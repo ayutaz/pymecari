@@ -263,7 +263,11 @@ python benchmarks/eval_accuracy.py     --out benchmarks/results --datasets hard,
 | 中身 | 5,000 文すべてに読み（発音形: は→わ、長音「ー」、を はそのまま）とアクセント（句境界・核）がある。平板と句末核は区別していない（句末の `]` は 0 件） |
 | クレジット | JSUT: R. Sonobe, S. Takamichi, H. Saruwatari, "JSUT corpus: free large-scale Japanese speech corpus for end-to-end speech synthesis," arXiv:1711.00354, 2017. ラベル: T. Koriyama, S. Takamichi（jsut-label） |
 
-**確認できていないこと**: JSUT 本体の配布ページ（https://sites.google.com/site/shinnosuketakamichi/publication/jsut）の利用条件の原文は、この作業では直接読んでいない。上の条件は jsut-label の LICENCE.txt の記載に基づく。音声データは使っていない。
+**JSUT 本体の条件**（https://sites.google.com/site/shinnosuketakamichi/publication/jsut と、配布 zip 内の `jsut_ver1.1/LICENCE.txt`）: テキストは "The text data is licensed with the CC-BY-SA 4.0 etc."（basic5000 は Wikipedia CC-BY-SA 3.0 / TANAKA CC-BY 2.0 / オリジナル文 CC-BY-SA 4.0）。音声は "Re-distribution is not permitted" で、商用は要問い合わせ。この評価は音声を使わず、テキストとラベルだけを使う。
+
+**確認できていないこと**: 各文の出典（Wikipedia / 田中コーパス / オリジナル）はファイルに書かれていない。実行時ダウンロードなら CC-BY-SA の継承がリポジトリのコードに及ばない、という点は解釈で、法的な確認はしていない。
+
+**検討して使わなかったデータ**: ITA コーパス（mmorise/ita-corpus、Unlicense）は読みだけでアクセントが無い。あみたろ版 ITA のアクセント（y-chan/amitaro-ita-corpus、Unlicense、424 文）は OpenJTalk の推定を手で直したもので、OpenJTalk 系に有利な偏りが出るおそれがある。r9y9/jsut-lab は OpenJTalk の自動生成で正解にならない。JVS とつくよみちゃんにはアクセントの正解が無く、つくよみちゃんは再配布も原則禁止。
 
 ### hard_readings（本リポジトリで作成）
 
