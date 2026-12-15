@@ -47,7 +47,7 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 - **並列**: runner の論理 CPU は 3〜4 個しかない。`analyze_batch` の `prons` は 1 → 4 スレッドで Linux 1,323 → 2,360 文/秒（1.8 倍）、macOS 782 → 2,598 文/秒（3.3 倍）、Windows 2,329 → 4,251 文/秒（1.8 倍）。
   4 → 8 スレッドは、4 モデル・3 環境で −15 %〜+7 % とほぼ伸びない。
 - **精度**: 表の値は 3 環境で同じ（下の「精度評価」）。JSUT basic5000 では pymecari が OpenJTalk 系を上回り、自作の hard_readings では pymecari が最も低い。
-- **環境による出力の差**: 予測を文ごとに比べると、Windows x64 の `prons` で 5,000 文中 1 文だけ Linux / macOS と違う読みになった（下の「精度評価」の注記）。
+- **環境による出力の差**: 予測を文ごとに比べると、Windows x64 の `prons` で 5,000 文中 1 文だけ Linux / macOS と違う読みになった。Windows でだけ起きる上流の不具合が原因で、patches/0005 で修正済み（下の「精度評価」の注記）。
 
 ### Linux x86_64（`ubuntu-24.04`）
 
@@ -251,8 +251,12 @@ pymecari の予測を文ごとに比べると、違いは 1 文だけでした�
   `ニーイチニハチサンロクノイチナナ…` を返しました。Linux x86_64 と macOS arm64 は `ニーイチニノハチサンロクノイチナナ…` でした。
   参照（`ニーイチニハチサンロクイチナナ…`）とはどちらも一致しないので、表の値は変わりません。
 - 同じ文の `prons_pitch` の結果は 3 環境で同じでした。ほかの予測ファイル（hard_readings の全システム、JSUT の `prons_pitch`）は 3 環境で文ごとに同じでした。
-- したがって、**プラットフォームの違うビルドが常に同じ結果を返すとは、まだ言えません。**
-  <!-- TODO(verify): Windows x64 の prons で BASIC5000_2258 だけ結果が違う原因を調べる（公式 CLI の Windows ビルドとの比較を含む）。 -->
+- 原因: 上流の依存ライブラリ subako_nlp の `EntryDecoder` が関数引数の評価順（仕様では未規定）に依存しており、
+  clang-cl（右から左に評価）でビルドした Windows 版だけ、1 語に複数ある辞書エントリの 2 番目以降をずれた位置から読んでいた。
+  表に出たのは 1 文だが、生の発音（`sil-s` などを含む）で比べると JSUT と tests/data の 5,359 文中 6〜7 文、数字とダッシュを
+  組み合わせた 760 文では 515〜569 文が違っていた。`patches/0005-subako-nlp-entry-decoder-eval-order.patch` で直し、
+  修正後は Windows x64・Linux x86_64・macOS arm64 で 5,359 文 × 3 モデルの出力が一致した（[probe の実行 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)）。
+  この表の Windows の値は修正前の測定。Linux / macOS の出力は修正で変わらない。
 
 データセットと利用条件は下の「データセットと利用条件」を参照してください。
 JSUT basic5000 のラベル（sarulab-speech/jsut-label、CC-BY-SA 4.0 ほか）は実行時にダウンロードし、このリポジトリには含めません。

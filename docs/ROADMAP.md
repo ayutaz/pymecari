@@ -125,5 +125,6 @@ src/pymecari/
 - フェーズ 4（PR #2、commit `9c15783`）: [Compatibility の実行 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754) で、Linux x86_64 の公式 CLI と
   4 モデル × 379 件の `mcorpus` / `ltsv` がバイト単位で一致。以前の失敗は、比較用にコピーした CLI に ICU データを探す
   runfiles が無く、毎回 SIGSEGV で落ちていたため。
-- 未解決: Windows x64 の `prons` で JSUT の 1 文だけ
-  Linux / macOS と違う結果になった（原因は未調査）。windows-arm64 はインストールテストをしていない。free-threaded 版の Python は未テスト。
+- Windows x64 の `prons` で JSUT の 1 文だけ Linux / macOS と違う結果になった件は、上流 subako_nlp の関数引数の評価順への依存
+  （Windows でだけ辞書エントリを誤読）が原因。patches/0005 で修正し、[probe の実行 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925) で 3 環境の一致を確認。
+- 未解決:windows-arm64 はインストールテストをしていない。free-threaded 版の Python は未テスト。

@@ -219,8 +219,14 @@ musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません
   `tests/data/test_sentences.tsv` の 379 件で比べ、`mcorpus` と `ltsv` がバイト単位で一致し、トークン分割・発音・アクセント核・
   句境界・正規化後のテキストも全件一致しました（唯一の差 `info:tokenization_exact=2` は、JSON API で `㈱` などのトークンを
   まとめる仕様どおりの差です）。公式 CLI は Linux でしかビルドできない（gloop の fiber を使う）ため、ほかの行は 🚧 のままです。
-  プラットフォーム間で結果が同じことも、まだ確認できていません。ベンチマークの実行では、Windows x64 の `prons` モデルが
-  JSUT の 5,000 文のうち 1 文で Linux / macOS と違う発音を返しました（[docs/BENCHMARKS.md](docs/BENCHMARKS.md) を参照）。
+- **全プラットフォームで同じ出力になること** — ベンチマークの実行では、JSUT の 1 文で Windows x64 だけ Linux / macOS と
+  違う結果になりました。原因は、上流の依存ライブラリ subako_nlp の Windows でだけ起きる不具合でした（関数引数の評価順は
+  仕様で決まっておらず、clang-cl は右から左に評価するため、辞書のエントリをずれた位置から読んでいた）。
+  `patches/0005-subako-nlp-entry-decoder-eval-order.patch` で直し、修正後は Windows x64・Linux x86_64・macOS arm64 で
+  5,359 文 × 3 モデルの出力が一致しました（[probe の実行 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)）。下のベンチマークの値は修正前に測ったものです
+  （精度の値はどちらでも 3 環境で同じです）。インストールテストでは、全プラットフォームの出力を期待値と照合する
+  ゴールデンテスト（`tests/integration/test_golden_outputs.py`）も実行します。
+  <!-- TODO(verify): インストールテストでゴールデンテストが全プラットフォームで通ること（PR #2）。 -->
 
 <!-- TODO(verify): Linux aarch64 での公式 CLI との比較。macOS / Windows は CLI がビルドできないので間接的にしか比べられない。 -->
 <!-- TODO(verify): Windows arm64 のインストールテスト。 -->

@@ -220,9 +220,15 @@ Evidence (commit `879bfaf`, merged to `main` in PR #1, 2026-12-15):
   `tests/data/test_sentences.tsv`, and tokenization, pronunciations, accent nuclei, phrase boundaries and normalized text
   matched in every unit (the only reported difference, `info:tokenization_exact=2`, is the documented merge of
   `㈱`-style tokens in the JSON API). The official CLI can only be built on Linux (it uses gloop fibers), so the other
-  rows stay 🚧. Results are also not yet confirmed identical across platforms: in the benchmark run, the `prons` model on Windows x64
-  returned a different pronunciation from Linux / macOS for 1 of 5,000 JSUT sentences
-  (see [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
+  rows stay 🚧.
+- **Same output on every platform** — the benchmark run showed one JSUT sentence where Windows x64 differed from
+  Linux / macOS. The cause was a Windows-only bug in the upstream dependency subako_nlp (dictionary entries decoded from
+  the wrong offset because of the unspecified evaluation order of function arguments; clang-cl evaluates right to left),
+  fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`. With the fix, Windows x64, Linux x86_64 and macOS arm64
+  produced identical output for 5,359 sentences × 3 models ([probe run 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)). The benchmark numbers below
+  were measured before the fix (the accuracy figures are the same on all three platforms either way).
+  A golden-output test (`tests/integration/test_golden_outputs.py`) now checks every platform in the install test.
+  <!-- TODO(verify): golden-output test passing in the install test on all platforms (PR #2). -->
 
 <!-- TODO(verify): official CLI comparison on Linux aarch64; macOS / Windows can only be compared indirectly (the CLI does not build there). -->
 <!-- TODO(verify): install test on Windows arm64. -->
