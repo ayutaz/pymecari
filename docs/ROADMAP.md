@@ -107,7 +107,7 @@ src/pymecari/
 | 1 最小動作版 | C ABI、Bazel overlay、macOS/Linux でのビルド、単文推論 | 完了 |
 | 2 Python API | Analyzer、構造化出力、モデル管理、バッチ、型、例外 | 進行中 |
 | 3 クロスプラットフォーム | Linux x86_64/arm64、macOS arm64/x86_64、Windows x86_64 の wheel | 完了（Windows arm64 は wheel のビルドのみ） |
-| 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 進行中（公式 CLI との一致が未達） |
+| 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 進行中（公式 CLI との一致は Linux x86_64 で達成。プラットフォーム間の差を調査中） |
 | 5 公開準備 | ドキュメント、リリースワークフロー、TestPyPI | 未着手 |
 | 6 将来 | ユーザー辞書、強制指定、量子化、piper-plus 統合、Unity | 範囲外 |
 
@@ -122,5 +122,8 @@ src/pymecari/
   [CI の実行 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287)（lint、mypy、unit 3.11〜3.14、Linux ネイティブ + gtest、integration、オフライン）も成功。
 - フェーズ 4: [Benchmark の実行 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197) で、
   Linux x86_64 / macOS arm64 / Windows x64 の速度・メモリ・精度（OpenJTalk 系との比較を含む）を実測し、[BENCHMARKS.md](BENCHMARKS.md) に載せた。
-- 未解決: 公式 CLI とのバイト単位の一致（`compatibility.yml`）はまだ成功していない。Windows x64 の `prons` で JSUT の 1 文だけ
+- フェーズ 4（PR #2、commit `9c15783`）: [Compatibility の実行 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754) で、Linux x86_64 の公式 CLI と
+  4 モデル × 379 件の `mcorpus` / `ltsv` がバイト単位で一致。以前の失敗は、比較用にコピーした CLI に ICU データを探す
+  runfiles が無く、毎回 SIGSEGV で落ちていたため。
+- 未解決: Windows x64 の `prons` で JSUT の 1 文だけ
   Linux / macOS と違う結果になった（原因は未調査）。windows-arm64 はインストールテストをしていない。free-threaded 版の Python は未テスト。

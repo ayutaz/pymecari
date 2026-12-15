@@ -185,7 +185,7 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
 | Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
 |---|---|---|---|---|
-| Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | 🚧 |
+| Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
@@ -214,13 +214,17 @@ Evidence (commit `879bfaf`, merged to `main` in PR #1, 2026-12-15):
 - **Source-tree CI** — [CI run 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) also passed:
   ruff + mypy, unit tests on Python 3.11–3.14, native build + gtest on Linux x86_64, integration tests with models,
   and offline mode without models.
-- **Matches official CLI** — the byte-for-byte comparison with the official `mecari_analyze_main` (`compatibility.yml`)
-  has not passed yet, so this column stays 🚧. The ✅ above do not mean "identical to the upstream CLI output".
-  Results are also not yet confirmed identical across platforms: in the benchmark run, the `prons` model on Windows x64
+- **Matches official CLI** — [Compatibility run 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754) (PR #2, commit `9c15783`, Linux x86_64 in the
+  manylinux_2_28 container): for all four models, pymecari and the official `mecari_analyze_main` built from the same
+  upstream commit produced byte-identical `mcorpus` and `ltsv` output for all 379 test units of
+  `tests/data/test_sentences.tsv`, and tokenization, pronunciations, accent nuclei, phrase boundaries and normalized text
+  matched in every unit (the only reported difference, `info:tokenization_exact=2`, is the documented merge of
+  `㈱`-style tokens in the JSON API). The official CLI can only be built on Linux (it uses gloop fibers), so the other
+  rows stay 🚧. Results are also not yet confirmed identical across platforms: in the benchmark run, the `prons` model on Windows x64
   returned a different pronunciation from Linux / macOS for 1 of 5,000 JSUT sentences
   (see [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
 
-<!-- TODO(verify): official CLI comparison (compatibility.yml) on every platform. -->
+<!-- TODO(verify): official CLI comparison on Linux aarch64; macOS / Windows can only be compared indirectly (the CLI does not build there). -->
 <!-- TODO(verify): install test on Windows arm64. -->
 <!-- TODO(verify): the Linux wheels carry manylinux_2_27 / 2_28 tags, but the install tests ran only on Ubuntu 26.04 (x86_64) and 24.04 (aarch64) runners; test on an older glibc distribution. -->
 <!-- TODO(verify): the macOS wheels target macOS 11.0, but the install tests ran only on macOS 15 runners. -->

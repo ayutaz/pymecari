@@ -185,7 +185,7 @@ for ph in result.accent_phrases:      # ピッチアクセントの無いモデ�
 
 | プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.14） | 公式 CLI との一致 |
 |---|---|---|---|---|
-| Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | 🚧 |
+| Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
@@ -214,12 +214,15 @@ musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません
 - **ソースツリーの CI** — [CI の実行 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) も成功しています:
   ruff と mypy、Python 3.11〜3.14 の unit テスト、Linux x86_64 のネイティブビルドと gtest、モデルを使う integration テスト、
   モデルの無いオフライン動作。
-- **公式 CLI との一致** — 公式 `mecari_analyze_main` とのバイト単位の比較（`compatibility.yml`）はまだ成功していないので、
-  この列は 🚧 のままです。上の ✅ は「上流 CLI と同じ出力になる」という意味ではありません。
+- **公式 CLI との一致** — [Compatibility の実行 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754)（PR #2、commit `9c15783`、manylinux_2_28 コンテナの
+  Linux x86_64）: 4 モデルすべてで、同じ上流コミットからビルドした公式 `mecari_analyze_main` と pymecari の出力を
+  `tests/data/test_sentences.tsv` の 379 件で比べ、`mcorpus` と `ltsv` がバイト単位で一致し、トークン分割・発音・アクセント核・
+  句境界・正規化後のテキストも全件一致しました（唯一の差 `info:tokenization_exact=2` は、JSON API で `㈱` などのトークンを
+  まとめる仕様どおりの差です）。公式 CLI は Linux でしかビルドできない（gloop の fiber を使う）ため、ほかの行は 🚧 のままです。
   プラットフォーム間で結果が同じことも、まだ確認できていません。ベンチマークの実行では、Windows x64 の `prons` モデルが
   JSUT の 5,000 文のうち 1 文で Linux / macOS と違う発音を返しました（[docs/BENCHMARKS.md](docs/BENCHMARKS.md) を参照）。
 
-<!-- TODO(verify): 公式 CLI との比較（compatibility.yml）を全プラットフォームで成功させる。 -->
+<!-- TODO(verify): Linux aarch64 での公式 CLI との比較。macOS / Windows は CLI がビルドできないので間接的にしか比べられない。 -->
 <!-- TODO(verify): Windows arm64 のインストールテスト。 -->
 <!-- TODO(verify): Linux の wheel には manylinux_2_27 / 2_28 のタグが付くが、インストールテストは Ubuntu 26.04（x86_64）と 24.04（aarch64）の runner でしかしていない。古い glibc のディストリビューションで試す。 -->
 <!-- TODO(verify): macOS の wheel は macOS 11.0 向けだが、インストールテストは macOS 15 の runner でしかしていない。 -->
