@@ -1,6 +1,10 @@
 name: Benchmark
 
 on:
+  pull_request:
+    paths:
+      - "benchmarks/**"
+      - ".github/workflows/benchmark.yml"
   workflow_dispatch:
   schedule:
     - cron: "41 4 * * 0" # weekly, Sunday 04:41 UTC
