@@ -533,6 +533,27 @@ def copy_artifact(src: Path, dst: Path) -> None:
     log(f"copied {src.name} -> {dst} ({dst.stat().st_size / 1e6:.2f} MB)")
 
 
+def copy_runfiles(src_exe: Path, dst_exe: Path) -> None:
+    """Copies <src_exe>.runfiles (symlinks dereferenced) and its manifest next to dst_exe."""
+    src_dir = Path(f"{src_exe}.runfiles")
+    if not src_dir.is_dir():
+        raise SystemExit(f"runfiles tree not found: {src_dir}")
+    dst_dir = Path(f"{dst_exe}.runfiles")
+    if dst_dir.exists():
+        shutil.rmtree(dst_dir)
+    shutil.copytree(src_dir, dst_dir, symlinks=False)
+    manifest = Path(f"{src_exe}.runfiles_manifest")
+    if manifest.is_file():
+        # Entries point into the Bazel output base; point them at the copy instead.
+        lines = []
+        for line in manifest.read_text(encoding="utf-8").splitlines():
+            key = line.partition(" ")[0]
+            lines.append(f"{key} {dst_dir / key}" if key else line)
+        Path(f"{dst_exe}.runfiles_manifest").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    size = sum(f.stat().st_size for f in dst_dir.rglob("*") if f.is_file())
+    log(f"copied {src_dir.name} -> {dst_dir} ({size / 1e6:.2f} MB)")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", default="opt", choices=["opt", "dbg", "fastbuild"],
@@ -605,6 +626,10 @@ def main(argv: list[str] | None = None) -> int:
         if not cli_files:
             raise SystemExit(f"could not find {exe} in the outputs of {CLI_TARGET}")
         copy_artifact(cli_files[0], args.bin_dir.resolve() / exe)
+        # The CLI finds ICU's data through Bazel runfiles (@icu resolves it with
+        # rules_cc's Runfiles). Without "<exe>.runfiles" next to the binary it
+        # crashes with SIGSEGV in Runfiles::Rlocation, so copy the tree as well.
+        copy_runfiles(cli_files[0], args.bin_dir.resolve() / exe)
 
     if args.test:
         test_flags = list(args.test_arg)

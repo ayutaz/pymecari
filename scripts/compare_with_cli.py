@@ -466,6 +466,19 @@ def split_ltsv(out: str) -> list[str]:
     return chunks
 
 
+def _cli_env(cli: str) -> dict[str, str]:
+    """Points Bazel's runfiles library at <cli>.runfiles (copied by build_native.py
+    --with-cli). ICU finds its data through runfiles; without them the CLI crashes."""
+    env = dict(os.environ)
+    runfiles = Path(f"{cli}.runfiles")
+    if runfiles.is_dir() and "RUNFILES_DIR" not in env:
+        env["RUNFILES_DIR"] = str(runfiles.resolve())
+    manifest = Path(f"{cli}.runfiles_manifest")
+    if manifest.is_file() and "RUNFILES_MANIFEST_FILE" not in env:
+        env["RUNFILES_MANIFEST_FILE"] = str(manifest.resolve())
+    return env
+
+
 def _run_cli_once(
     cli: str, model: str, fmt: str, texts: Sequence[str], workdir: Path, timeout: float
 ) -> tuple[int, str, str, list[str]]:
@@ -482,7 +495,7 @@ def _run_cli_once(
         f"--output_format={fmt}",
     ]
     try:
-        p = subprocess.run(cmd, capture_output=True, timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, timeout=timeout, env=_cli_env(cli))
         rc, stderr = p.returncode, p.stderr.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
         rc, stderr = -999, f"timeout after {timeout}s"
@@ -492,6 +505,26 @@ def _run_cli_once(
         os.unlink(out_path)
     os.unlink(in_path)
     return rc, out, stderr, cmd
+
+
+class CliUnusableError(RuntimeError):
+    """The official CLI fails even on a trivial sentence (broken build or environment)."""
+
+
+def preflight_cli(cli: str, model: str, timeout: float) -> None:
+    """Runs the CLI once on a trivial sentence before the real comparison.
+
+    run_cli() bisects a failing batch to isolate bad lines; if the CLI cannot run at
+    all, that turns into ~2 invocations per line (hours). Fail fast instead.
+    """
+    with tempfile.TemporaryDirectory(prefix="mecari_cli_preflight_") as td:
+        for fmt in ("mcorpus", "ltsv"):
+            rc, out, stderr, cmd = _run_cli_once(cli, model, fmt, ["テスト"], Path(td), timeout)
+            if rc != 0 or not out.strip():
+                raise CliUnusableError(
+                    f"the official CLI fails on a trivial sentence ({fmt}): exit code {rc}\n"
+                    f"command: {' '.join(cmd)}\n{stderr.strip()[-4000:]}"
+                )
 
 
 def run_cli(
@@ -815,6 +848,8 @@ def run_compare(
     model_bytes = Path(model).read_bytes()
     be = make_backend(backend, native_lib, model_bytes)
     log(f"[compare] backend={be.name} model={model} units={len(units)} skipped={len(skipped)}")
+    if cli is not None:
+        preflight_cli(cli, model, timeout=min(timeout, 300.0))
     try:
         with tempfile.TemporaryDirectory(prefix="mecari_cli_") as td:
             with concurrent.futures.ThreadPoolExecutor(max_workers=2 + threads) as pool:

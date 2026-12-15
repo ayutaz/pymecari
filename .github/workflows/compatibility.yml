@@ -104,7 +104,8 @@ jobs:
                 --input tests/data/test_sentences.tsv \
                 --report "out/compat-$m.md" \
                 --json "out/compat-$m.json" \
-                --backend pymecari; then
+                --backend pymecari \
+                --timeout 600; then
               result="OK"
             else
               result="FAILED"
