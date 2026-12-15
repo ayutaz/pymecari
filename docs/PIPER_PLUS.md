@@ -33,11 +33,11 @@ mora_prosody(result)        # モーラごとの A1/A2/A3、句番号、高低�
 
 | 関数 | 内容 |
 |---|---|
-| `kana_to_phonemes(kana, *, extended=False)` | カタカナ・ひらがな → 音素。OpenJTalk の表（`jpcommon_rule_utf_8.h`、162 項目）をそのまま使う。`extended=True` で pyopenjtalk-plus の追加分（クァ→`kw a`、フュ→`fy u`、ヂャ→`j a` など）と ヵ・ヷ〜ヺ を足す |
+| `kana_to_phonemes(kana, *, extended=False)` | カタカナ・ひらがな → 音素。OpenJTalk の表（`jpcommon_rule_utf_8.h`、162 項目）に、表に無いかな（ヵ・ゕ→`k a`、ヷ→`v a`、ヸ→`v i`、ヹ→`v e`、ヺ→`v o`）を足したもの。`extended=True` で pyopenjtalk-plus の追加分（クァ→`kw a`、フュ→`fy u`、ヂャ→`j a` など）も足す |
 | `split_moras(pron, *, keep_non_kana=False)` | Mecari の `MoraIterator` と同じ規則でモーラに分ける |
 | `to_phonemes(result, *, n_variants=False, devoice=False, extended=False)` | 平らな音素列。ポーズは `pau`、先頭と末尾の `sil` は付けない（`pyopenjtalk.g2p` と同じ形） |
 | `to_prosody_symbols(result, *, n_variants=True, devoice=False, extended=False, style="piper-plus")` | piper-plus と同じ記号つきの列 |
-| `mora_prosody(result, *, extended=False)` | モーラごとの `MoraProsody`（`mora`、`phonemes`、`phrase_index`、`a1`、`a2`、`a3`、`accent_type`、`mora_count`、`high`、`pause_before`） |
+| `mora_prosody(result, *, extended=False)` | モーラごとの `MoraProsody`（`mora`、`phonemes`、`phrase_index`、`a1`、`a2`、`a3`、`accent_type`、`mora_count`、`high`、`pause_before`）。アクセントが不明な句では `accent_type` と `high` が `None`（下の「アクセント情報の無い句」） |
 | `apply_n_variants(tokens)` | `N` を後ろの音素に応じて `N_m` / `N_n` / `N_ng` / `N_uvular` に置き換える（piper-plus と同じ規則） |
 | `devoice_vowels(tokens)` | 母音の無声化（`I`、`U`）。**経験則で、既定ではどこでも使わない** |
 | `question_marker(text)` | 文末の記号 `$` / `?` / `?!` / `?.` / `?~`（piper-plus と同じ判定） |
@@ -61,7 +61,26 @@ mora_prosody(result)        # モーラごとの A1/A2/A3、句番号、高低�
 
 このため `mora_prosody` は、句の核（OpenJTalk の accent type に相当）を
 「句の中で、そのパートより前にあるモーラ数 + パートの `accent_type`」と計算し、句の中で最初に見つかった 0 以外の値を使います。
-句の中のどのパートも 0 なら平板（0）です。
+句の中のどのパートも 0 なら平板（0）です。ただし、アクセント情報の無いパートがあるときは平板とせず「不明」にします（次の節）。
+
+### アクセント情報の無い句
+
+ピッチ付きモデルの結果でも、上流はラベルを付けないパートに `has_accent=false` を返します
+（31 モーラを超える発音。例: `Antidisestablishmentarianismantidisestablishmentarianism`。`mecari/pitch_accent/japanese_allowed_accent_labels.cc` の `ShouldConsiderPitchAccent`）。
+このパートは句の途中に入ったまま句が続きますが、その部分の高低は分かりません。そこで次のように扱います（`AccentPhrase.accent_type` の `None` と同じ規則）。
+
+- 句のどのパートにもアクセント情報が無いとき、または核が見つかる前にアクセント情報の無いパートがあるときは、句のアクセントを**不明**にします。
+  核がそのパートより前で見つかっていれば、その核を使います。そのパートより後ろで見つかった核は使いません（そのパートに下がり目があったかもしれないため）。
+  かなのモーラを持たないパートは数えません。
+- 不明な句のモーラは、`MoraProsody.accent_type` と `high` が `None` です。`a1` は A1/A2/A3 の形を保つため、平板と同じ式（`a2 - モーラ数`）の仮の値です。
+- `to_prosody_symbols` は、不明な句に `[` と `]` を出しません。句境界の `#` とポーズの `_` は出します。
+
+```
+Antidisestablishment...（1 句、不明）    → ^ a N_n ch i d i s e s u t a b u ... z u m u $   （[ も ] もなし）
+これは<上の語>です（1 句、核は不明）     → ^ k o r e w a a N_n ch i ... z u m u d e s u $
+```
+
+変更前は、どちらも平板として `[` を出し、`AccentPhrase.accent_type` も 2 つ目は `0` でした。
 `pymecari.types.AccentPhrase.accent_type`（句単位）も同じ換算で求めるのが正しい、と python 担当に伝えています。
 
 ### パートの境界をまたぐ拗音
@@ -80,7 +99,7 @@ piper-plus の参照先は `src/python_run/piper_plus/phonemize/japanese.py`（�
 | 入力 | `pyopenjtalk.extract_fullcontext(text)` | Mecari の `AnalysisResult`（`prons_pitch`） |
 | 音素の種類 | OpenJTalk（a i u e o, A I U E O, N, cl, k ky kw g gy gw s sh z j t ty ch ts d dy n ny h hy f m my y r ry w v p py b by） | 同じ表。無声化母音（大文字）は `devoice=True` のときだけ |
 | かな→音素 | OpenJTalk の辞書と `jpcommon_mora_list`（pyopenjtalk-plus は表を追加） | `jpcommon_mora_list` をそのまま（`extended=True` で pyopenjtalk-plus の追加分） |
-| 長音「ー」 | 直前の音素を繰り返す | 同じ（ポーズ直後の「ー」は落とす） |
+| 長音「ー」 | 直前の音素を繰り返す | 同じ（文頭・ポーズ直後の「ー」は音素を出さない。そのモーラに付く記号は直前のトークンの後ろに置く。例: 核 1 の `ーか` → `^ ] [ k a $`） |
 | 文頭・文末 | `^`、`$`（疑問は `?` `?!` `?.` `?~`、文末の文字で判定） | 同じ（`result.text` の末尾で判定） |
 | ポーズ | `pau` → `_` | Mecari の `sil*` と `*` → `_`（連続は 1 つ、先頭と末尾は出さない）。`∅` は何も出さない |
 | 句境界 `#` | `a2 == a3 and a2_next == 1` | 同じ条件（下の注意を参照） |

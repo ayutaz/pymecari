@@ -249,7 +249,8 @@ jobs:
       - name: Check native library dependencies
         run: |
           # macOS: minos must not exceed MACOSX_DEPLOYMENT_TARGET.
-          args=()
+          # --strict-exports: only mecari_* may be exported (C ABI, mecari_capi.h).
+          args=(--strict-exports)
           if [[ "$RUNNER_OS" == "macOS" ]]; then args+=(--macos-min "$MACOSX_DEPLOYMENT_TARGET"); fi
           python scripts/ci/check_native_deps.py dist/final "${args[@]}"
 

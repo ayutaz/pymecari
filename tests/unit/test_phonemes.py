@@ -144,16 +144,33 @@ def test_kana_extended_table() -> None:
     assert ph.kana_to_phonemes("クァルテット", extended=True) == sp("kw a r u t e cl t o")
     assert ph.kana_to_phonemes("フュージョン", extended=True) == sp("fy u u j o N")
     assert ph.kana_to_phonemes("ぢゃ", extended=True) == ["j", "a"]
-    assert ph.kana_to_phonemes("ヵ") == []
     assert ph.kana_to_phonemes("ヵ", extended=True) == ["k", "a"]
 
 
-def test_every_basic_katakana_is_covered() -> None:
-    # ァ (U+30A1) .. ヶ (U+30F6): every code point except the ones OpenJTalk
-    # does not define (ヵ, ヮ is defined) must produce phonemes.
-    missing = [
-        chr(c) for c in range(0x30A1, 0x30F7) if not ph.kana_to_phonemes(chr(c)) and chr(c) != "ヵ"
-    ]
+@pytest.mark.parametrize(
+    ("kana", "expected"),
+    [
+        # Kana that OpenJTalk's table lacks but Mecari keeps in prons
+        # ("ヷヸヹヺヵ" -> pron "ヷヸヹヺか"); in the default table too.
+        ("ヵ", "k a"),
+        ("ゕ", "k a"),  # hiragana ゕ = katakana ヵ
+        ("ヷ", "v a"),
+        ("ヸ", "v i"),
+        ("ヹ", "v e"),
+        ("ヺ", "v o"),
+        ("ヷヸヹヺか", "v a v i v e v o k a"),
+    ],
+)
+def test_kana_outside_openjtalk_table(kana: str, expected: str) -> None:
+    assert ph.kana_to_phonemes(kana) == expected.split()
+    assert ph.kana_to_phonemes(kana, extended=True) == expected.split()
+
+
+def test_every_kana_is_covered() -> None:
+    # Every kana Mecari counts as a mora (ぁ U+3041 .. ゖ U+3096, ァ U+30A1 ..
+    # ヺ U+30FA) produces phonemes with the default table.
+    kana = [chr(c) for c in (*range(0x3041, 0x3097), *range(0x30A1, 0x30FB))]
+    missing = [k for k in kana if not ph.kana_to_phonemes(k)]
     assert missing == []
 
 
@@ -400,3 +417,78 @@ def test_part_relative_accent_type_example() -> None:
     moras = ph.mora_prosody(r)
     assert {m.accent_type for m in moras} == {3}
     assert ph.to_prosody_symbols(r) == sp("^ i [ k i m a ] sh i t a $")
+
+
+# --------------------------------------------------------------------------- accent information
+
+
+def unknown(pron: str) -> Part:
+    """A regular part without accent information (e.g. over the accent limit)."""
+    return Part(pron, has_accent=False, accent_type=None)
+
+
+def test_phrase_without_accent_information_is_unknown() -> None:
+    # No part of the phrase has accent information (upstream: a word longer
+    # than the accent limit): unknown, not heiban, and no "[" / "]".
+    r = res("x", unknown("あいう"))
+    moras = ph.mora_prosody(r)
+    assert [m.accent_type for m in moras] == [None, None, None]
+    assert [m.high for m in moras] == [None, None, None]
+    # A1 uses the heiban formula as a placeholder; A2/A3 as usual.
+    assert [(m.a1, m.a2, m.a3) for m in moras] == [(-2, 1, 3), (-1, 2, 2), (0, 3, 1)]
+    assert ph.to_prosody_symbols(r) == sp("^ a i u $")
+    assert ph.to_prosody_symbols(r, style="espnet") == sp("^ a i u $")
+    # Known phrases around it keep their marks; "#" / "_" boundaries stay.
+    r = res("x", start("はな"), sil(), unknown("あいう"), sil(), start("はな", 1))
+    assert ph.to_prosody_symbols(r) == sp("^ h a [ n a _ a i u _ h a ] [ n a $")
+    r = res("x", unknown("か"), start("はな"))
+    assert ph.to_prosody_symbols(r) == sp("^ k # a # h a [ n a $")
+    assert ph.to_prosody_symbols(r, style="espnet") == sp("^ k a # h a [ n a $")
+
+
+def test_unknown_part_before_nucleus_makes_phrase_unknown() -> None:
+    # これは<long word>です: one phrase; the unknown part could hold the fall.
+    r = res("x", start("これ"), cont("わ"), unknown("あんち"), cont("です"))
+    moras = ph.mora_prosody(r)
+    assert {m.phrase_index for m in moras} == {0}
+    assert {m.accent_type for m in moras} == {None}
+    assert {m.high for m in moras} == {None}
+    assert ph.to_prosody_symbols(r) == sp("^ k o r e w a a N_n ch i d e s u $")
+    # A nucleus found only after the unknown part is not used.
+    r = res("x", start("これ"), unknown("あんち"), cont("です", 1))
+    assert {m.accent_type for m in ph.mora_prosody(r)} == {None}
+    assert "]" not in ph.to_prosody_symbols(r)
+    # A nucleus found before the unknown part is kept.
+    r = res("x", start("これ", 1), unknown("あんち"), cont("です"))
+    moras = ph.mora_prosody(r)
+    assert {m.accent_type for m in moras} == {1}
+    assert moras[0].high is True
+    assert ph.to_prosody_symbols(r) == sp("^ k o ] [ r e a N_n ch i d e s u $")
+
+
+def test_unknown_part_without_kana_does_not_hide_the_accent() -> None:
+    # A part with no kana mora has no pitch to hide (and adds no mora).
+    r = res("x", start("これ"), unknown("abc"), cont("です", 1))
+    assert {m.accent_type for m in ph.mora_prosody(r)} == {3}
+
+
+def test_kana_outside_openjtalk_table_in_prosody() -> None:
+    # Real prons_pitch output for "ヷヸヹヺヵ": one part "ヷヸヹヺか", nucleus 3.
+    r = res("ヷヸヹヺヵ", start("ヷヸヹヺか", 3))
+    assert ph.to_phonemes(r) == sp("v a v i v e v o k a")
+    assert ph.to_prosody_symbols(r) == sp("^ v a [ v i v e ] v o k a $")
+
+
+def test_marks_of_phoneme_less_mora_are_kept() -> None:
+    # "ー" at the start of the utterance has no phonemes; its marks (here the
+    # nucleus "]" and the rise "[") go right after the previous token.
+    r = res("x", start("ーか", 1))
+    assert ph.to_prosody_symbols(r) == sp("^ ] [ k a $")
+    assert ph.to_prosody_symbols(r, style="espnet") == sp("^ ] k a $")
+    # Right after a pause: placed after "_".
+    r = res("x", start("か"), sil(), start("ーい", 1))
+    assert ph.to_prosody_symbols(r) == sp("^ k # a _ ] [ i $")
+    r = res("x", start("か"), sil(), start("ーい"))
+    assert ph.to_prosody_symbols(r) == sp("^ k # a _ [ i $")
+    # The phonemes themselves are unchanged (nothing for that "ー").
+    assert ph.to_phonemes(r) == sp("k a pau i")

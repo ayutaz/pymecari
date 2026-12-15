@@ -1,0 +1,62 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+index 31f9ccd..137b916 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -105,6 +105,10 @@ git_override(
+ git_override(
+     module_name = "subako_nlp",
+     commit = "28bdd875011570306442d9a08feae1bf45266dcf",
++    # pymecari: fix an argument evaluation order dependency in the hamlex
++    # entry decoder that misdecodes dictionary entries with clang-cl (Windows).
++    patch_strip = 1,
++    patches = ["//ci:subako_nlp_entry_decoder_eval_order.patch"],
+     remote = "https://github.com/google/subako-nlp.git",
+ )
+ 
+diff --git a/ci/BUILD b/ci/BUILD
+index c3473f7..fb2b0c4 100644
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -24,6 +24,7 @@ exports_files([
+     "gloop_sysinfo_wasm.patch",
+     "gloop_windows.patch",
+     "icu_asan_odr.patch",
++    "subako_nlp_entry_decoder_eval_order.patch",
+     "tcmalloc_emscripten.patch",
+     "tcmalloc_portable.patch",
+     "xz_emscripten.patch",
+diff --git a/ci/subako_nlp_entry_decoder_eval_order.patch b/ci/subako_nlp_entry_decoder_eval_order.patch
+new file mode 100644
+index 0000000..f798965
+--- /dev/null
++++ b/ci/subako_nlp_entry_decoder_eval_order.patch
+@@ -0,0 +1,29 @@
++diff --git a/subako_nlp/hamlex/entry_decoder.h b/subako_nlp/hamlex/entry_decoder.h
++index 8a8f671..fd38409 100644
++--- a/subako_nlp/hamlex/entry_decoder.h
+++++ b/subako_nlp/hamlex/entry_decoder.h
++@@ -110,9 +110,23 @@ class EntryDecoder {
++   }
++ 
++   // Requires: `fields_decoder` must outlive the `EntryDecoder`.
+++  //
+++  // pymecari: the fields mask is decoded from `data_` in the member
+++  // initializer list (members are initialized in declaration order). The
+++  // original `EntryDecoder(fields_decoder, FieldsMask::Decode(data), data)`
+++  // relied on the unspecified evaluation order of function arguments: clang-cl
+++  // (Microsoft C++ ABI) evaluates them right to left, so `data` was copied
+++  // before the mask was consumed and every entry after the first was
+++  // misdecoded on Windows.
++   explicit EntryDecoder(const FieldsDecoderT* fields_decoder,
++                         absl::string_view data)
++-      : EntryDecoder(fields_decoder, FieldsMask::Decode(data), data) {}
+++      : fields_decoder_(fields_decoder),
+++        data_(data),
+++        fields_mask_(FieldsMask::Decode(data_)) {
+++    if (!AtEnd()) {
+++      value_ = fields_decoder_->Decode(fields_mask_.CurrentId(), data_);
+++    }
+++  }
++ 
++   EntryDecoder() : fields_decoder_(nullptr), fields_mask_() {}
++ 

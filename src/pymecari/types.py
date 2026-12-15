@@ -109,7 +109,9 @@ class AccentPhrase:
 
     ``accent_type`` is the accent nucleus as a 1-based mora index in the phrase
     (the last high mora before the fall), ``0`` for heiban (flat, no fall), and
-    ``None`` when no accent information is available for the phrase.
+    ``None`` when the accent is unknown: no part of the phrase has accent
+    information, or a part without it (e.g. a word over upstream's accent
+    limit) comes before the nucleus.
     ``start``/``end`` are ``str`` offsets in the original text covering the
     tokens in ``token_indices``.
     """

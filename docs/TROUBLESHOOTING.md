@@ -153,7 +153,8 @@ what is pronounced (東京 → とーきょー, particle は → わ). See [MODE
 ### `accent_type` is `None`
 
 The model has no pitch accent (`readings` or `prons`), or the part carries no accent
-information (pauses such as punctuation). `0` is not "unknown": for an `AccentPhrase` it means
+information (pauses such as punctuation, or a word over upstream's accent limit of 31 moras).
+An `AccentPhrase` is also `None` when such a part comes before its nucleus. `0` is not "unknown": for an `AccentPhrase` it means
 heiban (flat), for a `PronPart` it means the pitch does not fall inside that part.
 `PronPart.accent_type` counts from the start of the part; use `AccentPhrase.accent_type` for
 the phrase. Use `prons_pitch` or `readings_pitch` for accents.

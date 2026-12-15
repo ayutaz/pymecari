@@ -148,10 +148,18 @@ _OJT_MORA_TABLE: dict[str, tuple[str, ...]] = {
     "ヴャ": ("by", "a"), "ヴュ": ("by", "u"), "ヴョ": ("by", "o"),
 }  # fmt: skip
 
-#: Additions of the pyopenjtalk-plus OpenJTalk fork (tsukumijima/open_jtalk),
-#: plus a few kana OpenJTalk does not know at all (ヵ, ヷ-ヺ).  Enabled with
-#: ``extended=True``.  Note that ``fy`` is not in piper-plus' Japanese
-#: phoneme list.
+#: Kana that OpenJTalk's table does not define but Mecari keeps in its prons
+#: (``ヷヸヹヺヵ`` -> pron ``ヷヸヹヺか``).  Always enabled, so that every kana
+#: Mecari counts as a mora (ぁ-ゖ, ァ-ヺ) has phonemes; hiragana ``ゕ`` maps to
+#: ``ヵ``.  OpenJTalk itself produces nothing for these kana on their own.
+_KANA_ADDITIONS: dict[str, tuple[str, ...]] = {
+    "ヵ": ("k", "a"),
+    "ヷ": ("v", "a"), "ヸ": ("v", "i"), "ヹ": ("v", "e"), "ヺ": ("v", "o"),
+}  # fmt: skip
+
+#: Additions of the pyopenjtalk-plus OpenJTalk fork (tsukumijima/open_jtalk).
+#: Enabled with ``extended=True``.  Note that ``fy`` is not in piper-plus'
+#: Japanese phoneme list.
 _EXTENDED_MORA_TABLE: dict[str, tuple[str, ...]] = {
     "クァ": ("kw", "a"), "クィ": ("kw", "i"), "クゥ": ("kw", "u"), "クェ": ("kw", "e"),
     "クォ": ("kw", "o"),
@@ -159,11 +167,10 @@ _EXTENDED_MORA_TABLE: dict[str, tuple[str, ...]] = {
     "グォ": ("gw", "o"),
     "デェ": ("dy", "e"), "シィ": ("s", "i"), "フュ": ("fy", "u"),
     "ヂャ": ("j", "a"), "ヂュ": ("j", "u"), "ヂョ": ("j", "o"),
-    "ヵ": ("k", "a"),
-    "ヷ": ("v", "a"), "ヸ": ("v", "i"), "ヹ": ("v", "e"), "ヺ": ("v", "o"),
 }  # fmt: skip
 
-_EXTENDED_TABLE: dict[str, tuple[str, ...]] = {**_OJT_MORA_TABLE, **_EXTENDED_MORA_TABLE}
+_DEFAULT_TABLE: dict[str, tuple[str, ...]] = {**_OJT_MORA_TABLE, **_KANA_ADDITIONS}
+_EXTENDED_TABLE: dict[str, tuple[str, ...]] = {**_DEFAULT_TABLE, **_EXTENDED_MORA_TABLE}
 
 #: Symbols inserted by :func:`to_prosody_symbols` (same set as piper-plus).
 PROSODY_SYMBOLS: frozenset[str] = frozenset(("^", "$", "?", "?!", "?.", "?~", "_", "#", "[", "]"))
@@ -257,9 +264,10 @@ def _mora_to_phonemes(
 def kana_to_phonemes(kana: str, *, extended: bool = False) -> list[str]:
     """Converts katakana or hiragana to an OpenJTalk-style phoneme list.
 
-    * Uses OpenJTalk's kana table (``a i u e o N cl k ky ... v``); with
-      ``extended=True`` also the additions of pyopenjtalk-plus (``kw a`` for
-      クァ, ``fy u`` for フュ, ...).
+    * Uses OpenJTalk's kana table (``a i u e o N cl k ky ... v``) plus the kana
+      it lacks (ヵ/ゕ -> ``k a``, ヷ ヸ ヹ ヺ -> ``v a`` ``v i`` ``v e`` ``v o``);
+      with ``extended=True`` also the additions of pyopenjtalk-plus (``kw a``
+      for クァ, ``fy u`` for フュ, ...).
     * ``ー`` repeats the previous phoneme (``トーキョー`` -> ``t o o ky o o``),
       as OpenJTalk does.  ``ッ`` -> ``cl``, ``ン`` -> ``N``.
     * Punctuation (、。！？ etc.) becomes ``pau`` between phonemes; leading,
@@ -269,7 +277,7 @@ def kana_to_phonemes(kana: str, *, extended: bool = False) -> list[str]:
     >>> kana_to_phonemes("とーきょー")
     ['t', 'o', 'o', 'ky', 'o', 'o']
     """
-    table = _EXTENDED_TABLE if extended else _OJT_MORA_TABLE
+    table = _EXTENDED_TABLE if extended else _DEFAULT_TABLE
     out: list[str] = []
     pending_pause = False
     for mora in split_moras(_to_katakana(kana), keep_non_kana=True):
@@ -396,15 +404,24 @@ class MoraProsody:
         phonemes: Phonemes of this mora (no devoicing, ``N`` not specialised).
         phrase_index: 0-based index of the accent phrase in the result.
         a1: Position relative to the nucleus: ``a2 - accent_type``, or
-            ``a2 - mora_count`` for flat (heiban) phrases.  0 = nucleus
-            (or the last mora of a flat phrase).  Not clipped to +-49.
+            ``a2 - mora_count`` for flat (heiban) phrases and, as a
+            placeholder, for phrases with unknown accent.  0 = nucleus
+            (or the last mora of a flat / unknown phrase).  Not clipped to +-49.
         a2: 1-based mora position in the accent phrase (forward).
         a3: 1-based mora position in the accent phrase (backward).
-        accent_type: Nucleus mora of the phrase (1-based), 0 = heiban.
+        accent_type: Nucleus mora of the phrase (1-based), 0 = heiban,
+            ``None`` = unknown (see below).
         mora_count: Number of moras in the phrase.
         high: Tokyo-style pitch: first mora is high only for accent 1;
             later moras are high up to the nucleus (all, for heiban).
+            ``None`` when the accent of the phrase is unknown.
         pause_before: A pause (Mecari ``sil*`` / ``*`` pron) precedes this mora.
+
+    The accent of a phrase is unknown (``accent_type is None``) when no part
+    of it has accent information, or when a part without accent information
+    (``has_accent`` false, e.g. a word longer than upstream's accent limit)
+    comes before the nucleus was found: that part could hold the fall.  Same
+    rule as :attr:`pymecari.types.AccentPhrase.accent_type`.
     """
 
     mora: str
@@ -413,9 +430,9 @@ class MoraProsody:
     a1: int
     a2: int
     a3: int
-    accent_type: int
+    accent_type: int | None
     mora_count: int
-    high: bool
+    high: bool | None
     pause_before: bool
 
 
@@ -424,6 +441,14 @@ class _Phrase:
     moras: list[str] = field(default_factory=list)
     accent: int = 0
     pause_before: bool = False
+    #: Some part of the phrase has accent information.
+    any_accent: bool = False
+    #: A part with kana but without accent information came before the nucleus.
+    unknown_before_nucleus: bool = False
+
+    @property
+    def accent_known(self) -> bool:
+        return self.any_accent and not self.unknown_before_nucleus
 
 
 def _is_pause_pron(pron: str) -> bool:
@@ -472,8 +497,16 @@ def _build_phrases(result: _ResultLike) -> list[_Phrase]:
             else:
                 cur.moras.extend(local)
                 first_index = base + 1
+            if not part.has_accent:
+                # No accent information for these moras (e.g. a part over the
+                # accent limit): the fall may be in them, so the phrase accent
+                # is unknown unless the nucleus was already found.
+                if cur.accent == 0:
+                    cur.unknown_before_nucleus = True
+                continue
+            cur.any_accent = True
             accent_type = part.accent_type or 0
-            if part.has_accent and 0 < accent_type <= len(local) and cur.accent == 0:
+            if 0 < accent_type <= len(local) and cur.accent == 0 and not cur.unknown_before_nucleus:
                 cur.accent = first_index + accent_type - 1
     return phrases
 
@@ -491,7 +524,9 @@ def mora_prosody(result: _ResultLike, *, extended: bool = False) -> tuple[MoraPr
 
     Accent phrases start at pron parts with ``phrase_start`` (and after
     pauses); the nucleus is the first non-zero part ``accent_type`` in the
-    phrase, converted to a phrase-level mora index.  A1/A2/A3 follow the
+    phrase, converted to a phrase-level mora index.  A phrase without accent
+    information, or with a part without it before the nucleus, has
+    ``accent_type=None`` and ``high=None`` (see :class:`MoraProsody`).  A1/A2/A3 follow the
     definitions of OpenJTalk's ``/A:`` label field but are computed from
     Mecari's predictions, so they are *not* identical to OpenJTalk's labels.
 
@@ -499,17 +534,20 @@ def mora_prosody(result: _ResultLike, *, extended: bool = False) -> tuple[MoraPr
         ValueError: if ``result`` comes from a model without pitch accent.
     """
     _require_pitch(result)
-    table = _EXTENDED_TABLE if extended else _OJT_MORA_TABLE
+    table = _EXTENDED_TABLE if extended else _DEFAULT_TABLE
     out: list[MoraProsody] = []
     prev: str | None = None
     for p_idx, phrase in enumerate(_build_phrases(result)):
         count = len(phrase.moras)
-        acc = phrase.accent
+        known = phrase.accent_known
+        acc = phrase.accent if known else 0
         for i, mora in enumerate(phrase.moras, start=1):
             phs = _mora_to_phonemes(mora, None if (i == 1 and phrase.pause_before) else prev, table)
             if phs:
                 prev = phs[-1]
-            high = (acc == 1) if i == 1 else (acc == 0 or i <= acc)
+            high: bool | None = None
+            if known:
+                high = (acc == 1) if i == 1 else (acc == 0 or i <= acc)
             out.append(
                 MoraProsody(
                     mora=mora,
@@ -518,7 +556,7 @@ def mora_prosody(result: _ResultLike, *, extended: bool = False) -> tuple[MoraPr
                     a1=i - (acc if acc else count),
                     a2=i,
                     a3=count - i + 1,
-                    accent_type=acc,
+                    accent_type=acc if known else None,
                     mora_count=count,
                     high=high,
                     pause_before=phrase.pause_before and i == 1,
@@ -548,7 +586,7 @@ def to_phonemes(
         devoice: Apply the :func:`devoice_vowels` heuristic.
         extended: Use the pyopenjtalk-plus table additions.
     """
-    table = _EXTENDED_TABLE if extended else _OJT_MORA_TABLE
+    table = _EXTENDED_TABLE if extended else _DEFAULT_TABLE
     out: list[str] = []
     for phrase in _build_phrases(result):
         if phrase.pause_before and out:
@@ -566,26 +604,30 @@ def to_phonemes(
     return out
 
 
-def _piper_plus_marks(a1: int, a2: int, a3: int, a2_next: int, last_in_mora: bool) -> list[str]:
-    # Exactly piper-plus' conditions (independent ifs, in this order).
+def _piper_plus_marks(m: MoraProsody, a2_next: int, last_in_mora: bool) -> list[str]:
+    # Exactly piper-plus' conditions (independent ifs, in this order).  No
+    # pitch marks ("]" / "[") when the phrase accent is unknown.
     del last_in_mora
+    a1, a2, a3, pitch = m.a1, m.a2, m.a3, m.accent_type is not None
     marks: list[str] = []
-    if a1 == 0 and a2_next == a2 + 1:
+    if pitch and a1 == 0 and a2_next == a2 + 1:
         marks.append("]")
     if a2 == a3 and a2_next == 1:
         marks.append("#")
-    if a2 == 1 and a2_next == a2 + 1:
+    if pitch and a2 == 1 and a2_next == a2 + 1:
         marks.append("[")
     return marks
 
 
-def _espnet_marks(a1: int, a2: int, a3: int, a2_next: int, last_in_mora: bool) -> list[str]:
-    # ESPnet pyopenjtalk_g2p_prosody (Kurihara et al. 2021): elif chain.
+def _espnet_marks(m: MoraProsody, a2_next: int, last_in_mora: bool) -> list[str]:
+    # ESPnet pyopenjtalk_g2p_prosody (Kurihara et al. 2021): elif chain.  No
+    # pitch marks ("]" / "[") when the phrase accent is unknown.
+    a1, a2, a3, pitch = m.a1, m.a2, m.a3, m.accent_type is not None
     if a3 == 1 and a2_next == 1 and last_in_mora:
         return ["#"]
-    if a1 == 0 and a2_next == a2 + 1:
+    if pitch and a1 == 0 and a2_next == a2 + 1:
         return ["]"]
-    if a2 == 1 and a2_next == a2 + 1:
+    if pitch and a2 == 1 and a2_next == a2 + 1:
         return ["["]
     return []
 
@@ -602,13 +644,19 @@ def _symbols_for_mora_stream(
         has_next = k + 1 < len(seq) and not seq[k + 1].pause_before
         # -1 stands for a following pau / sil label (A:xx).
         a2_next_mora = seq[k + 1].a2 if has_next else -1
+        if not m.phonemes:
+            # A mora without phonemes ("ー" at the start or right after a
+            # pause) still ends here: put its marks (e.g. the "]" of a nucleus
+            # on it) right after the previous token instead of dropping them.
+            tokens.extend(marks_fn(m, a2_next_mora, True))
+            continue
         for j, ph in enumerate(m.phonemes):
             tokens.append(ph)
             # One OpenJTalk label per phoneme: the next label is the next
             # phoneme of the same mora unless this is the mora's last one.
             last = j + 1 == len(m.phonemes)
             a2_next = a2_next_mora if last else m.a2
-            tokens.extend(marks_fn(m.a1, m.a2, m.a3, a2_next, last))
+            tokens.extend(marks_fn(m, a2_next, last))
     return tokens
 
 
@@ -624,7 +672,11 @@ def to_prosody_symbols(
 
     Symbols: ``^`` sentence start, ``$`` end (``?``, ``?!``, ``?.``, ``?~`` for
     questions, from the text ending), ``_`` pause, ``#`` accent phrase
-    boundary, ``[`` pitch rise, ``]`` pitch fall (accent nucleus).
+    boundary, ``[`` pitch rise, ``]`` pitch fall (accent nucleus).  A phrase
+    whose accent is unknown (``MoraProsody.accent_type is None``) gets no
+    ``[`` / ``]``, only its ``#`` / ``_`` boundaries.  The marks of a mora
+    without phonemes (``ー`` at the start or after a pause) are placed right
+    after the previous token.
 
     The symbols are derived by applying piper-plus' rules to A1/A2/A3 values
     computed by :func:`mora_prosody`, one "label" per phoneme as in

@@ -105,3 +105,8 @@ def to_prosody_symbols(result: AnalysisResult) -> list[str]    # piper-plus styl
   `download_model(..., offline=None)`, env `PYMECARI_MODEL_BASE_URL`, `get_shared_analyzer` / `close_shared_analyzers`,
   `PymecariError.status`, `NativeEngine.closed`. `ModelNotFoundError` also subclasses `FileNotFoundError`.
 - `phonemes` functions accept keyword-only options (`extended`, `n_variants`, `devoice`, `style`).
+- `AccentPhrase.accent_type` is also `None` when a non-special part with kana but `has_accent=False`
+  (e.g. over upstream's accent limit) comes before the nucleus; a nucleus found only after it is not
+  used. `phonemes.MoraProsody` follows the same rule: `accent_type: int | None` and
+  `high: bool | None` (`None` = unknown; `a1` is then the heiban formula as a placeholder), and
+  `to_prosody_symbols` emits no `[` / `]` for such phrases. See `docs/design/accent_semantics.md`.

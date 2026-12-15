@@ -92,7 +92,15 @@ def _is_pause_pron(pron: str) -> bool:
 
 
 class _PhraseBuilder:
-    __slots__ = ("any_accent", "first", "last", "moras", "nucleus", "prons")
+    __slots__ = (
+        "any_accent",
+        "first",
+        "last",
+        "moras",
+        "nucleus",
+        "prons",
+        "unknown_before_nucleus",
+    )
 
     def __init__(self) -> None:
         self.first = -1
@@ -101,14 +109,19 @@ class _PhraseBuilder:
         self.moras: list[str] = []
         self.nucleus: int | None = None
         self.any_accent = False
+        # A part with kana but without accent information came before the
+        # nucleus: the fall may be in it, so the phrase accent is unknown.
+        self.unknown_before_nucleus = False
 
     def add(self, index: int, part: PronPart) -> None:
         part_moras = [m for m in part.moras if _is_kana_mora(m)]
         if part.has_accent:
             self.any_accent = True
             local = part.accent_type or 0
-            if local > 0 and self.nucleus is None:
+            if local > 0 and self.nucleus is None and not self.unknown_before_nucleus:
                 self.nucleus = len(self.moras) + min(local, len(part_moras))
+        elif part_moras and (self.nucleus is None or self.nucleus <= 0):
+            self.unknown_before_nucleus = True
         if self.first < 0:
             self.first = index
         self.last = index
@@ -119,7 +132,7 @@ class _PhraseBuilder:
         if self.first < 0:
             return None
         accent: int | None
-        if not self.any_accent:
+        if not self.any_accent or self.unknown_before_nucleus:
             accent = None
         elif self.nucleus is None or self.nucleus <= 0:
             accent = 0
@@ -148,7 +161,10 @@ def build_accent_phrases(text: str, tokens: Sequence[Token]) -> tuple[AccentPhra
     * ``PronPart.accent_type`` is relative to the part, so the phrase nucleus is
       the number of moras of the phrase before the part + the part's
       ``accent_type`` (first non-zero one). No nucleus -> ``0`` (heiban) when some
-      part has accent information, else ``None``.
+      part has accent information, else ``None``. A part with kana moras but
+      without accent information (e.g. over upstream's accent limit) before
+      the nucleus makes the phrase ``None`` too: the fall may be in it, and a
+      nucleus found only after it is not used.
     * ``moras`` keeps kana moras only (what ``accent_type`` counts).
     * ``token_indices`` is the contiguous token range from the first to the last
       token contributing a part. A token whose parts belong to two phrases is in
