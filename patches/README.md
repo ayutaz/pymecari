@@ -14,12 +14,21 @@ patches in plain `git diff` form without binary hunks or renames).
 
 Patches 0001-0003 are owned by the platform probe (branch `probe/platforms`)
 and are taken from there unchanged (currently `6d5ecda`); send changes to them there.
+Patch 0004 comes from [uMecari](https://github.com/ayutaz/uMecari)
+(`native/mobile/patches/0200-android-gloop-bionic.patch`, staged there as
+upstream proposal 1); it is kept as its own file, applied after 0001, so that
+0001 stays identical to the platform probe's copy. 0004 carries the same
+`MODULE.bazel` / `ci/BUILD` hunks and `ci/gloop_android.patch` as uMecari's
+0200 (only the comments differ), so uMecari drops its 0200 when it moves to a
+pymecari commit with 0004; applying both fails loudly (`ci/gloop_android.patch`
+already exists) instead of patching gloop twice.
 
 | Patch | What | Why |
 |---|---|---|
 | `0001-portable-module-overrides.patch` | `MODULE.bazel`: (a) expose `@local_config_cc` (`cc_configure_extension`) so `.bazelrc` can pick the clang-cl toolchain; (b) gloop `git_override`: drop the `sed -i` `patch_cmds` and use the patch files `ci/gloop_emscripten.patch` (upstream), `ci/gloop_sysinfo_wasm.patch`, `ci/gloop_portable.patch`, `ci/gloop_windows.patch`, `ci/gloop_linux_old_headers.patch`; (c) tcmalloc `git_override`: same, with `ci/tcmalloc_emscripten.patch` and `ci/tcmalloc_portable.patch` (`patch_strip = 1`). Adds those files to `ci/` and `ci/BUILD` `exports_files`. | GNU `sed -i` fails with BSD sed (macOS) and needs a shell on Windows; `*_sysinfo_wasm` / `tcmalloc_emscripten` are the same edits as patch files. `gloop_portable`: `enforce_gloop_support.h` rejects anything but Clang >= 22 / Linux >= 6.6 / glibc >= 2.39 / libc++ >= 22; with `-DGLOOP_PORTABLE_BUILD=1` the version/OS checks are skipped (C++20, 64-bit, unsigned char and no-exceptions checks remain; libstdc++ is acknowledged). `tcmalloc_portable`: `config.h` rejects non-Linux, and Gloop needs tcmalloc's `malloc_extension`; with the define it compiles (no weak stubs on `_WIN32`), the allocator itself is never linked. `gloop_windows`: what the Windows exec tools need (`__gnu_cxx::hash` fallback for MSVC STL in `hash.h` / `strong_int.h`, `_aligned_malloc` in `port.h`, includes in `sysinfo.cc` / `user_name.cc`, no nsscache dependency, `uint` -> `unsigned int` in `status_builder.cc`, `filewrapper.cc` (cc_embed_data) ported with `std::filesystem`, `_stricmp`). `gloop_linux_old_headers`: ioprio fallback for old kernel headers (manylinux, needed by the CLI). |
 | `0002-platform-specific-bazelrc.patch` | `.bazelrc`: move GCC-driver flags under `build:gcc_like` (Linux/macOS via `--enable_platform_specific_config`), add `build:windows` / `build:windows_arm64` for clang-cl, define `GLOOP_PORTABLE_BUILD=1` globally, `-Wno-error` for tcmalloc. | Windows (clang-cl) needs MSVC-style flags; every platform needs the portable define. |
 | `0003-build-tool-without-init-google.patch` | `build_short_string_prefix_map_data` (a build-time data generator): `InitGoogle` -> `absl::ParseCommandLine`. | `InitGoogle` pulls in gloop's Linux-only process/signal/RCU code, so the analyzer libraries could not be built on macOS/Windows. |
+| `0004-gloop-android-bionic.patch` | On top of 0001: adds `ci/gloop_android.patch` as the last entry of the gloop `git_override` `patches` (after `gloop_windows.patch`, which also touches `gloop/base/port.h`, but only `aligned_malloc` near line 573) and to `ci/BUILD` `exports_files`. The gloop patch adds `defined(__BIONIC__)` to the `<byteswap.h>` branch of `gloop/base/port.h` (around line 269). | Android's Bionic libc provides `<byteswap.h>`; without `__BIONIC__` gloop also defines its own `bswap_16/32/64` fallback and the Android NDK build fails. pymecari does not build for Android: the patch is collected from uMecari, which verified it with an arm64-v8a build with NDK 28.2 / API 24 and an emulator smoke test (see uMecari `docs/design/UPSTREAM_PROPOSALS.md`). The condition is never true on the platforms pymecari builds. |
 
 Verified with these patches (`6d5ecda`):
 
@@ -28,6 +37,12 @@ Verified with these patches (`6d5ecda`):
   `libmecari_capi.dylib` and the native gtest suite passes; the same from an
   unpacked sdist (`python -m build --sdist`) and without git
   (`PYMECARI_NO_GIT=1`, built-in applier: workspace identical to `git apply`).
+- 0004 added, 2026-12-15: macOS 26 arm64, Xcode clang 17: `python3 scripts/build_native.py
+  --macos-min 11.0 --test` builds and the native gtest suite passes; the fetched
+  gloop `port.h` carries both the `gloop_windows` and the `gloop_android` hunks;
+  the built-in applier gives the same workspace as `git apply` for 0001-0004.
+  0004 has not been built for Android by pymecari (Android NDK 28.2 / API 24
+  verification is uMecari's).
 - platform probe: Windows x64 / arm64 with clang-cl 22.1.3 (inference smoke in
   CI), manylinux CLI.
 
