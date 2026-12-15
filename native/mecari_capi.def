@@ -1,0 +1,16 @@
+; Windows module-definition file: export only the C ABI declared in
+; include/pymecari/mecari_capi.h (kept in sync; checked by scripts/build_native.py).
+LIBRARY mecari_capi
+EXPORTS
+    mecari_build_info
+    mecari_capi_abi_version
+    mecari_count_moras
+    mecari_engine_analyze_corpus
+    mecari_engine_analyze_json
+    mecari_engine_create
+    mecari_engine_destroy
+    mecari_engine_info_json
+    mecari_free
+    mecari_is_special_pron
+    mecari_normalize
+    mecari_split_moras_json
