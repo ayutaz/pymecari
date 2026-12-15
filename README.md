@@ -229,8 +229,9 @@ Evidence (commit `879bfaf`, merged to `main` in PR #1, 2026-12-15):
   fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`. With the fix, Windows x64, Linux x86_64 and macOS arm64
   produced identical output for 5,359 sentences × 3 models ([probe run 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)). The benchmark numbers below
   were measured before the fix (the accuracy figures are the same on all three platforms either way).
-  A golden-output test (`tests/integration/test_golden_outputs.py`) now checks every platform in the install test.
-  <!-- TODO(verify): golden-output test passing in the install test on all platforms (PR #2). -->
+  A golden-output test (`tests/integration/test_golden_outputs.py`, 4 models × 391 sentences) now runs in the install
+  test; with the fix it passed on Linux x86_64 / aarch64, macOS arm64 / x86_64 and Windows x64 × Python 3.11–3.14
+  ([Build wheels run 49519496060](https://github.com/ayutaz/pymecari/actions/runs/49519496060), PR #2, commit `668b6c2`).
 
 <!-- TODO(verify): official CLI comparison on Linux aarch64; macOS / Windows can only be compared indirectly (the CLI does not build there). -->
 <!-- TODO(verify): install test on Windows arm64. -->

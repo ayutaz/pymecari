@@ -227,8 +227,8 @@ musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません
   `patches/0005-subako-nlp-entry-decoder-eval-order.patch` で直し、修正後は Windows x64・Linux x86_64・macOS arm64 で
   5,359 文 × 3 モデルの出力が一致しました（[probe の実行 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)）。下のベンチマークの値は修正前に測ったものです
   （精度の値はどちらでも 3 環境で同じです）。インストールテストでは、全プラットフォームの出力を期待値と照合する
-  ゴールデンテスト（`tests/integration/test_golden_outputs.py`）も実行します。
-  <!-- TODO(verify): インストールテストでゴールデンテストが全プラットフォームで通ること（PR #2）。 -->
+  ゴールデンテスト（`tests/integration/test_golden_outputs.py`、4 モデル × 391 文）も実行し、修正後は Linux x86_64 / aarch64・
+  macOS arm64 / x86_64・Windows x64 × Python 3.11〜3.14 で通りました（[Build wheels の実行 49519496060](https://github.com/ayutaz/pymecari/actions/runs/49519496060)、PR #2、commit `668b6c2`）。
 
 <!-- TODO(verify): Linux aarch64 での公式 CLI との比較。macOS / Windows は CLI がビルドできないので間接的にしか比べられない。 -->
 <!-- TODO(verify): Windows arm64 のインストールテスト。 -->
