@@ -154,12 +154,12 @@ jobs:
             cc: ""
             cxx: ""
             extra-env: ${{ vars.PYMECARI_WINDOWS_EXTRA_ENV }}
-            extra-config: ""
+            # /MT: the DLL must not need the VC++ redistributable (msvcp140/vcruntime140).
+            extra-config: ${{ vars.PYMECARI_WINDOWS_EXTRA_CONFIG || 'pymecari_static_msvcrt' }}
             # Short output root: MAX_PATH limits on Windows.
             bazelrc: ${{ vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl' }}
             macos-target: ""
             experimental: false
-          # TODO(platform-probe): `windows_arm64` config from probe/platforms patches/0002.
           - name: windows-arm64
             family: windows
             runner: windows-11-arm
@@ -173,7 +173,7 @@ jobs:
             cc: ""
             cxx: ""
             extra-env: ${{ vars.PYMECARI_WINDOWS_EXTRA_ENV }}
-            extra-config: windows_arm64
+            extra-config: windows_arm64 pymecari_static_msvcrt
             # Short output root: MAX_PATH limits on Windows.
             bazelrc: ${{ vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl' }}
             macos-target: ""
