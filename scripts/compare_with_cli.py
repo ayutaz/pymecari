@@ -28,6 +28,14 @@ Usage::
         --model .cache/models/models-20261212/mecari_prons_pitch.bin.xz \
         --input tests/data/test_sentences.tsv --report out.md --json out.json
 
+``--self-check`` runs without the CLI (it only builds on Linux): pymecari's own
+CLI-format output stands in for the CLI, so the byte metrics are skipped and the
+structural metrics compare pymecari's two code paths.
+
+Accepted difference: the JSON API maps tokens onto the original text, so CLI tokens that
+come from one indivisible normalization edit ("㈱" -> "(株)") form one JSON token; the
+``tokenization`` metric allows this, ``tokenization_exact`` (informational) does not.
+
 Exit code: 0 if every unit matches on every metric (or ``--allow-diff``),
 1 if there are differences or errors, 2 for setup errors.
 """
@@ -65,7 +73,12 @@ STRUCT_METRICS = (
     "phrase_boundary",
     "normalized_text",
 )
-ALL_METRICS = BYTE_METRICS + STRUCT_METRICS
+# pymecari-internal consistency: the prons in its mcorpus line equal those in its LTSV.
+SELF_METRICS = ("pymecari_mcorpus_vs_ltsv",)
+ALL_METRICS = BYTE_METRICS + STRUCT_METRICS + SELF_METRICS
+# Informational only (never fails a line): token lists identical without the
+# normalization-merge allowance described in compare_structure().
+INFO_METRICS = ("tokenization_exact",)
 
 
 # --------------------------------------------------------------------------
@@ -543,6 +556,7 @@ class Tok:
     parts: list[Part]
     preceding_space: bool
     extra: dict[str, str] = dataclasses.field(default_factory=dict)
+    orig: str | None = None  # JSON only: slice of the original (un-normalized) input
 
 
 def parse_cli_part(raw: str, split_moras: Callable[[str], list[str]]) -> Part:
@@ -609,8 +623,51 @@ def json_tokens(res: dict[str, Any]) -> list[Tok]:
                     p.get("accent_type") if ha else None,
                 )
             )
-        toks.append(Tok(t.get("normalized_surface", ""), parts, sp))
+        toks.append(Tok(t.get("normalized_surface", ""), parts, sp, orig=t.get("surface")))
     return toks
+
+
+def mcorpus_prons(line: str) -> list[str]:
+    """Pron groups (``{...}`` / ``(...)``) of one mcorpus line, unescaped, in order."""
+    out: list[str] = []
+    cur: list[str] | None = None
+    close = ""
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and i + 1 < len(line):
+            if cur is not None:
+                cur.append(line[i + 1])
+            i += 2
+            continue
+        if cur is None and ch in "{(":
+            cur, close = [], "}" if ch == "{" else ")"
+        elif cur is not None and ch == close:
+            out.append("".join(cur))
+            cur = None
+        elif cur is not None:
+            cur.append(ch)
+        i += 1
+    if cur is not None:
+        raise ValueError(f"unterminated pron group in {line!r}")
+    return out
+
+
+def ltsv_to_mcorpus_prons(chunk: str) -> list[str]:
+    """The pron groups an mcorpus line should contain, derived from the LTSV of the same
+    sentence (SerializeMcorpusLine: no ``>`` markers, ``∅`` removed, ``*``/LITERAL and
+    pron-less tokens unannotated)."""
+    out: list[str] = []
+    for line in chunk.split("\n"):
+        if not line:
+            continue
+        fields = dict(f.partition(":")[::2] for f in line.split("\t"))
+        pron = fields.get("pron")
+        if pron is None or pron == "*" or fields.get("token_type") == "LITERAL":
+            continue
+        parts = [p[1:] if p.startswith(">") else p for p in pron.split(" ")]
+        out.append(" ".join(parts).replace("∅", ""))
+    return out
 
 
 def reconstruct_text(toks: Sequence[Tok]) -> str:
@@ -620,11 +677,21 @@ def reconstruct_text(toks: Sequence[Tok]) -> str:
 def compare_structure(
     cli: Sequence[Tok], py: Sequence[Tok], py_norm: str
 ) -> dict[str, bool | None]:
+    """Structural comparison of CLI tokens and JSON tokens.
+
+    ``tokenization`` allows one documented difference: the JSON API maps tokens back onto the
+    original input, so CLI tokens that come from one indivisible normalization edit (e.g.
+    "㈱" -> "(株)" gives CLI tokens "(", "株", ")") are one JSON token. Such a merge is
+    accepted only when the JSON token's original surface differs from its normalized surface.
+    ``tokenization_exact`` (informational) has no allowance.
+    """
     r: dict[str, bool | None] = {}
-    r["tokenization"] = [t.surface for t in cli] == [t.surface for t in py]
+    r["tokenization_exact"] = [t.surface for t in cli] == [t.surface for t in py]
+    groups = _group_cli_tokens(cli, py)
+    r["tokenization"] = groups is not None
     r["preceding_space"] = (
-        [t.preceding_space for t in cli] == [t.preceding_space for t in py]
-        if r["tokenization"]
+        [cli[g[0]].preceding_space for g in groups] == [t.preceding_space for t in py]
+        if groups is not None
         else None
     )
     cp = [p for t in cli for p in t.parts]
@@ -636,6 +703,28 @@ def compare_structure(
     r["phrase_boundary"] = [p.phrase_start for p in cp] == [p.phrase_start for p in pp]
     r["normalized_text"] = reconstruct_text(cli) == py_norm
     return r
+
+
+def _group_cli_tokens(cli: Sequence[Tok], py: Sequence[Tok]) -> list[list[int]] | None:
+    """Assigns consecutive CLI tokens to each JSON token, or returns None if impossible."""
+    groups: list[list[int]] = []
+    i = 0
+    for t in py:
+        if i >= len(cli):
+            return None
+        idx = [i]
+        acc = cli[i].surface
+        i += 1
+        while acc != t.surface and i < len(cli) and len(acc) < len(t.surface):
+            acc += (" " if cli[i].preceding_space else "") + cli[i].surface
+            idx.append(i)
+            i += 1
+        if acc != t.surface:
+            return None
+        if len(idx) > 1 and (t.orig is None or t.orig == t.surface):
+            return None  # merged although normalization did not change this span
+        groups.append(idx)
+    return groups if i == len(cli) else None
 
 
 def render_toks(toks: Sequence[Tok]) -> str:
@@ -707,7 +796,7 @@ def _sha256(path: str) -> str:
 
 
 def run_compare(
-    cli: str,
+    cli: str | None,
     model: str,
     input_path: str | os.PathLike[str] = DEFAULT_INPUT,
     *,
@@ -729,10 +818,14 @@ def run_compare(
     try:
         with tempfile.TemporaryDirectory(prefix="mecari_cli_") as td:
             with concurrent.futures.ThreadPoolExecutor(max_workers=2 + threads) as pool:
-                cli_futs = {
-                    fmt: pool.submit(run_cli, cli, model, fmt, units, Path(td), timeout)
-                    for fmt in ("mcorpus", "ltsv")
-                }
+                cli_futs = (
+                    {
+                        fmt: pool.submit(run_cli, cli, model, fmt, units, Path(td), timeout)
+                        for fmt in ("mcorpus", "ltsv")
+                    }
+                    if cli is not None
+                    else {}
+                )
 
                 def py_one(u: Unit) -> dict[str, Any]:
                     r: dict[str, Any] = {}
@@ -756,6 +849,14 @@ def run_compare(
                 py_res = [f.result() for f in py_futs]
                 extra_res = [f.result() for f in extra_futs]
                 cli_res = {fmt: f.result() for fmt, f in cli_futs.items()}
+        if cli is None:
+            # --self-check: no CLI; pymecari's own CLI-format output stands in for it, so the
+            # byte metrics are not evaluated and the structural ones compare the two
+            # pymecari code paths (PopulateAnalyzerResult vs. the JSON token extraction).
+            for fmt in ("mcorpus", "ltsv"):
+                cli_res[fmt] = CliRun(
+                    {u.uid: r[fmt] for u, r in zip(units, py_res, strict=True) if fmt in r}, {}
+                )
         engine_info = be.info()
         build_info = be.build_info()
 
@@ -785,8 +886,8 @@ def run_compare(
                 if fmt + "_error" in pr:
                     errors[f"pymecari_{fmt}"] = pr[fmt + "_error"]
                 p = pr.get(fmt)
-                if c is None or p is None:
-                    m[metric] = None  # not evaluated (see errors)
+                if c is None or p is None or cli is None:
+                    m[metric] = None  # not evaluated (see errors / --self-check)
                 else:
                     m[metric] = c == p
                     if c != p:
@@ -819,8 +920,22 @@ def run_compare(
             else:
                 for k in STRUCT_METRICS:
                     m[k] = None
+            if "mcorpus" in pr and "ltsv" in pr:
+                try:
+                    a = mcorpus_prons(pr["mcorpus"])
+                    b = ltsv_to_mcorpus_prons(pr["ltsv"])
+                    m["pymecari_mcorpus_vs_ltsv"] = a == b
+                    if a != b:
+                        details["pymecari_mcorpus_vs_ltsv"] = {"mcorpus": a, "ltsv": b}
+                except Exception as e:
+                    errors["self_parse"] = f"{type(e).__name__}: {e}"
+                    m["pymecari_mcorpus_vs_ltsv"] = None
+            else:
+                m["pymecari_mcorpus_vs_ltsv"] = None
             row["metrics"] = m
-            row["match"] = all(v is not False for v in m.values()) and not errors
+            row["match"] = (
+                all(v is not False for k, v in m.items() if k not in INFO_METRICS) and not errors
+            )
             if errors:
                 row["errors"] = errors
             if details:
@@ -856,7 +971,7 @@ def summarize(
     rows: Sequence[dict[str, Any]], skipped: Sequence[Any], extra_errors: Sequence[Any]
 ) -> dict[str, Any]:
     metrics: dict[str, dict[str, Any]] = {}
-    for k in ALL_METRICS:
+    for k in ALL_METRICS + INFO_METRICS:
         ev = [r for r in rows if r["metrics"].get(k) is not None]
         ok = sum(1 for r in ev if r["metrics"][k])
         metrics[k] = {"matched": ok, "evaluated": len(ev), "rate": (ok / len(ev)) if ev else None}
@@ -877,7 +992,7 @@ def summarize(
     by_cat: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for r in rows:
         c = by_cat[r["category"]]
-        for k in ("mcorpus_bytes", "ltsv_bytes"):
+        for k in ("mcorpus_bytes", "ltsv_bytes", "pymecari_mcorpus_vs_ltsv"):
             if r["metrics"].get(k) is not None:
                 c[k][1] += 1
                 c[k][0] += bool(r["metrics"][k])
@@ -891,7 +1006,7 @@ def summarize(
     for r in rows:
         for k, v in r["metrics"].items():
             if v is False:
-                kind = k
+                kind = f"info:{k}" if k in INFO_METRICS else k
                 d = r.get("details", {}).get(k)
                 if d and "kind" in d:
                     kind = f"{k}:{d['kind']}"
@@ -948,13 +1063,17 @@ def to_markdown(res: CompareResult, max_examples: int = 10) -> str:
     out.append("\n## Match rate per metric (per CLI line)\n\n| metric | matched |\n|---|---|\n")
     for k, v in s["metrics"].items():
         out.append(f"| {k} | {_pct(v)} |\n")
+    cat_cols = ("mcorpus_bytes", "ltsv_bytes", "structure_all", "pymecari_mcorpus_vs_ltsv", "all")
     out.append(
-        "\n## Per category\n\n| category | mcorpus_bytes | ltsv_bytes | structure_all | all |\n|---|---|---|---|---|\n"
+        "\n## Per category\n\n| category | "
+        + " | ".join(cat_cols)
+        + " |\n|---|"
+        + "---|" * len(cat_cols)
+        + "\n"
     )
+    empty = {"matched": 0, "evaluated": 0}
     for c, d in s["by_category"].items():
-        out.append(
-            f"| {c} | {_pct(d['mcorpus_bytes'])} | {_pct(d['ltsv_bytes'])} | {_pct(d['structure_all'])} | {_pct(d['all'])} |\n"
-        )
+        out.append(f"| {c} | " + " | ".join(_pct(d.get(k, empty)) for k in cat_cols) + " |\n")
     if s["diff_kinds"]:
         out.append("\n## Difference kinds\n\n| kind | lines |\n|---|---|\n")
         for k, v in s["diff_kinds"].items():
@@ -970,6 +1089,25 @@ def to_markdown(res: CompareResult, max_examples: int = 10) -> str:
                 f"- `{e['id']}`: {json.dumps({k: v for k, v in e.items() if k.endswith('_error')}, ensure_ascii=False)}\n"
             )
 
+    merged = [
+        r
+        for r in res.units
+        if r["metrics"].get("tokenization_exact") is False and r["metrics"].get("tokenization")
+    ]
+    if merged:
+        out.append(
+            "\n## Accepted differences: CLI tokens merged into one JSON token by normalization\n\n"
+            "The JSON API maps tokens onto the original text, so CLI tokens produced from one "
+            "indivisible normalization edit (e.g. `㈱` -> `(株)`) form one JSON token.\n"
+        )
+        for r in merged[:max_examples]:
+            st = r.get("details", {}).get("structure", {})
+            out.append(
+                f"\n**`{r['uid']}`** ({r['category']}): `{escape_text(r['text'])[:200]}`\n\n"
+            )
+            out.append(
+                _md_code(f"cli:      {st.get('cli_tokens')}\npymecari: {st.get('pymecari_tokens')}")
+            )
     bad = [r for r in res.units if not r["match"]]
     if bad:
         out.append(f"\n## Examples (up to {max_examples} per kind)\n")
@@ -978,7 +1116,7 @@ def to_markdown(res: CompareResult, max_examples: int = 10) -> str:
             for e in r.get("errors", {}):
                 groups[f"error:{e}"].append(r)
             for k, v in r["metrics"].items():
-                if v is False:
+                if v is False and k not in INFO_METRICS:
                     groups[k].append(r)
         for g, rs in groups.items():
             out.append(f"\n### {g} ({len(rs)})\n")
@@ -1003,6 +1141,8 @@ def to_markdown(res: CompareResult, max_examples: int = 10) -> str:
                         n=1,
                     )
                     out.append(_md_code("".join(diff) or repr((dd["cli"], dd["pymecari"]))))
+                elif g in SELF_METRICS and g in d:
+                    out.append(_md_code(f"mcorpus: {d[g]['mcorpus']}\nltsv:    {d[g]['ltsv']}"))
                 elif "structure" in d:
                     st = d["structure"]
                     out.append(
@@ -1019,7 +1159,12 @@ def to_markdown(res: CompareResult, max_examples: int = 10) -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--cli", required=True, help="path to mecari_analyze_main")
+    ap.add_argument("--cli", help="path to mecari_analyze_main (required unless --self-check)")
+    ap.add_argument(
+        "--self-check",
+        action="store_true",
+        help="no CLI: compare pymecari's CLI-format output with its JSON (byte metrics skipped)",
+    )
     ap.add_argument("--model", required=True, help="model file (*.bin.xz or *.bin)")
     ap.add_argument("--input", default=str(DEFAULT_INPUT), help="test sentences TSV")
     ap.add_argument("--report", help="write a Markdown report here")
@@ -1038,13 +1183,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
 
-    for p, what in ((args.cli, "--cli"), (args.model, "--model"), (args.input, "--input")):
+    if not args.cli and not args.self_check:
+        ap.error("--cli is required (or use --self-check)")
+    cli = None if args.self_check else args.cli
+    checks = [(args.model, "--model"), (args.input, "--input")]
+    if cli is not None:
+        checks.insert(0, (cli, "--cli"))
+    for p, what in checks:
         if not Path(p).is_file():
             print(f"error: {what} {p} not found", file=sys.stderr)
             return 2
     try:
         res = run_compare(
-            args.cli,
+            cli,
             args.model,
             args.input,
             native_lib=args.native_lib,

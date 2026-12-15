@@ -47,3 +47,9 @@ unknown_word, multi_part, offset_change, empty。
   （pymecari は改行を空白として正規化するので、CLI の行分割とは結果が違うのが正しい）。
 - **空白だけの文（`whitespace`）**: 長さ 0 ではないので CLI はスキップしない。正規化で空になった後の出力
   （トークン 0 個）を比べる。
+- **正規化で 1 文字が複数トークンに展開される場合**（例: `㈱` → `(株)`）: CLI は `(` `株` `)` の 3 トークンを出すが、
+  pymecari の JSON は元テキストの 1 文字に対応づけて 1 トークンにまとめる。構造比較の `tokenization` はこれだけを許容し
+  （JSON トークンの元表記が正規化後と異なる場合に限る）、許容なしの結果は参考値 `tokenization_exact` に残す。
+
+CLI をビルドできない環境（macOS など。CLI は Linux でのみビルドできる）では
+`python scripts/compare_with_cli.py --self-check --model ...` で、pymecari 自身の CLI 形式の出力と JSON の整合だけを確かめられる。

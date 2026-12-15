@@ -142,3 +142,38 @@ def test_matches_official_cli(compare: ModuleType, model: str) -> None:
             f"{model}: {s['units'] - s['metrics']['all']['matched']} of {s['units']} CLI lines "
             f"differ; kinds={s['diff_kinds']}; extra_errors={res.extra_errors[:5]}; first={bad}"
         )
+
+
+def test_group_cli_tokens_allows_only_normalization_merges(compare: ModuleType) -> None:
+    tok = compare.Tok
+    cli = [tok("(", [], False), tok("株", [], False), tok(")", [], False), tok("商事", [], False)]
+    merged = [tok("(株)", [], False, orig="㈱"), tok("商事", [], False, orig="商事")]
+    assert compare._group_cli_tokens(cli, merged) == [[0, 1, 2], [3]]
+    unchanged = [tok("(株)", [], False, orig="(株)"), tok("商事", [], False, orig="商事")]
+    assert compare._group_cli_tokens(cli, unchanged) is None
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("model", MODELS)
+def test_self_consistency_without_cli(compare: ModuleType, model: str) -> None:
+    """No CLI needed: pymecari's CLI-format output (PopulateAnalyzerResult) agrees with its
+    JSON (token extraction mapped onto the original text) and mcorpus agrees with LTSV."""
+    model_dir = os.environ.get("MECARI_TEST_MODEL_DIR")
+    if not model_dir:
+        pytest.skip("MECARI_TEST_MODEL_DIR is not set")
+    model_path = Path(model_dir) / f"mecari_{model}.bin.xz"
+    if not model_path.is_file():
+        pytest.skip(f"{model_path} not found")
+    try:
+        res = compare.run_compare(
+            None,
+            str(model_path),
+            DATA,
+            native_lib=os.environ.get("PYMECARI_NATIVE_LIB"),
+            log=lambda _s: None,
+        )
+    except RuntimeError as e:  # no native library
+        pytest.skip(str(e))
+    if not res.ok:
+        bad = [r["uid"] for r in res.units if not r["match"]][:20]
+        pytest.fail(f"{model}: kinds={res.summary['diff_kinds']}; first={bad}")
