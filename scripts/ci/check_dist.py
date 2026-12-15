@@ -26,14 +26,16 @@ from packaging.specifiers import SpecifierSet
 from packaging.utils import parse_sdist_filename, parse_wheel_filename
 from packaging.version import Version
 
+# label -> platform tag regex. The manylinux glibc level and the macOS deployment target
+# are not fixed here (they follow the toolchain chosen in build-wheels.yml).
 REQUIRED_PLATFORMS = {
-    "manylinux_2_28_x86_64",
-    "manylinux_2_28_aarch64",
-    "macosx_11_0_arm64",
-    "macosx_11_0_x86_64",
-    "win_amd64",
+    "linux-x86_64": r"manylinux_2_\d+_x86_64",
+    "linux-aarch64": r"manylinux_2_\d+_aarch64",
+    "macos-arm64": r"macosx_\d+_\d+_arm64",
+    "macos-x86_64": r"macosx_\d+_\d+_x86_64",
+    "windows-x64": r"win_amd64",
 }
-OPTIONAL_PLATFORMS = {"win_arm64"}
+OPTIONAL_PLATFORMS = {"windows-arm64": r"win_arm64"}
 SUPPORTED_PYTHONS = ("3.11", "3.12", "3.13", "3.14")
 
 
@@ -135,17 +137,27 @@ def main() -> int:
             if binaries:
                 errors.append(f"{s.name}: contains prebuilt native libraries {binaries}")
 
-    missing = REQUIRED_PLATFORMS - platforms.keys()
-    if missing:
-        errors.append(f"missing wheels for required platforms: {sorted(missing)}")
-    unexpected = platforms.keys() - REQUIRED_PLATFORMS - OPTIONAL_PLATFORMS
-    if unexpected:
-        errors.append(f"wheels for unexpected platforms: {sorted(unexpected)}")
+    # Each wheel has one platform tag (no multi-platform wheels are built).
+    by_label: dict[str, list[str]] = {}
     for plat, names in platforms.items():
-        if len(names) > 1:
-            errors.append(f"more than one wheel for {plat}: {names}")
-    for opt in sorted(OPTIONAL_PLATFORMS - platforms.keys()):
-        print(f"::warning title=check_dist::optional platform {opt} has no wheel")
+        labels = [
+            label
+            for label, rx in {**REQUIRED_PLATFORMS, **OPTIONAL_PLATFORMS}.items()
+            if re.fullmatch(rx, plat)
+        ]
+        if not labels:
+            errors.append(f"wheels for an unexpected platform {plat}: {names}")
+        for label in labels:
+            by_label.setdefault(label, []).extend(names)
+    for label in REQUIRED_PLATFORMS:
+        if label not in by_label:
+            errors.append(f"missing wheel for required platform {label}")
+    for label, names in by_label.items():
+        if len(set(names)) > 1:
+            errors.append(f"more than one wheel for {label}: {sorted(set(names))}")
+    for label in OPTIONAL_PLATFORMS:
+        if label not in by_label:
+            print(f"::warning title=check_dist::optional platform {label} has no wheel")
 
     if len(versions) != 1:
         errors.append(f"artifacts disagree on the version: {sorted(map(str, versions))}")

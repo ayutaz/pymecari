@@ -1,94 +1,204 @@
 #!/usr/bin/env bash
 # Prepare the C++ toolchain for scripts/build_native.py on a CI runner.
 #
-# Called by .github/actions/build-native. Exports variables through $GITHUB_ENV so
-# that later steps (Bazel) see them.
+# Called by .github/actions/build-native, which maps its inputs to these variables.
+# Results are exported through $GITHUB_ENV / $GITHUB_PATH for the later steps.
 #
-#   $1 = toolchain flavour: auto (default) | none
+#   TOOLCHAIN     flavour (see below); default "auto"
+#   LLVM_VERSION  LLVM major version for apt-llvm / homebrew-llvm (e.g. 22); empty = default
+#   LLVM_URL      llvm-release: URL of an LLVM binary tarball (.tar.xz / .tar.gz)
+#   LLVM_SHA256   llvm-release: SHA256 of that tarball (required)
+#   CC_OVERRIDE   if set, exported as CC last (wins over the flavour)
+#   CXX_OVERRIDE  if set, exported as CXX last
+#   EXTRA_ENV     extra KEY=VALUE lines appended to $GITHUB_ENV last
 #
-# TODO(platform-probe): the recipes below follow branch probe/platforms
-# (.github/workflows/probe.yml, commit 0d07e99) whose runs had not finished when this
-# was written. Update this file (only) when the probe settles:
-#   * Linux   : manylinux_2_28 + AlmaLinux clang driven against gcc-toolset's libstdc++
-#               (wrapper with --gcc-toolchain), static libstdc++ via
-#               build_native.py --extra-config pymecari_static_cxx
-#   * macOS   : build_native.py needs clang >= 22 (gloop); Apple clang is older, so
-#               Homebrew LLVM is installed and passed as PYMECARI_LLVM_PREFIX
-#   * Windows : clang-cl from the LLVM bundled with Visual Studio (BAZEL_LLVM),
-#               BAZEL_SH = Git bash
+# Flavours
+#   auto            Linux container: dnf-clang; Linux host: system; macOS: homebrew-llvm;
+#                   Windows: vs-llvm
+#   none            do nothing (the job prepared the toolchain itself)
+#   system          use whatever clang is on PATH (CC=clang, CXX=clang++)
+#   dnf-clang       manylinux (AlmaLinux): dnf clang/lld/llvm + wrapper pointing clang at
+#                   the newest gcc-toolset (its libstdc++ supports C++20)
+#   llvm-release    download LLVM_URL, verify LLVM_SHA256, unpack to /opt/llvm, use it
+#                   (sets PYMECARI_LLVM_PREFIX, CC, CXX, PATH)
+#   apt-llvm        Ubuntu host: clang/lld/libc++ LLVM_VERSION from apt.llvm.org (key pinned
+#                   by fingerprint), sets PYMECARI_LLVM_PREFIX=/usr/lib/llvm-<ver>
+#   homebrew-llvm   macOS: brew install llvm (or llvm@LLVM_VERSION), sets
+#                   PYMECARI_LLVM_PREFIX, CC, CXX
+#   xcode           macOS: Apple clang (CC=clang, CXX=clang++)
+#   vs-llvm         Windows: clang-cl bundled with Visual Studio (BAZEL_LLVM), BAZEL_SH
+#   llvm            Windows: C:\Program Files\LLVM (BAZEL_LLVM), BAZEL_SH
+#   script:<path>   run <path> (repository-relative bash script) instead
+#
+# TODO(platform-probe): pick the verified flavour per platform in the workflows'
+# PYMECARI_*_TOOLCHAIN settings (repository variables or the workflow env defaults).
+# gloop enforces clang >= 22, libc++ >= 22, glibc >= 2.39 and kernel headers >= 6.6 at
+# compile time unless patched, so manylinux_2_28 + dnf-clang may not be enough.
 set -euo pipefail
 
-flavour="${1:-auto}"
-if [[ "${flavour}" == "none" ]]; then
-  echo "toolchain setup skipped (flavour=none)"
-  exit 0
+flavour="${TOOLCHAIN:-auto}"
+env_out="${GITHUB_ENV:-/dev/null}"
+path_out="${GITHUB_PATH:-/dev/null}"
+os="${RUNNER_OS:-$(uname -s)}"
+in_manylinux=0
+[[ -n "${AUDITWHEEL_PLAT:-}" ]] && in_manylinux=1
+
+setenv() { printf '%s=%s\n' "$1" "$2" >>"${env_out}"; }
+sudo_if_needed() { if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi; }
+
+if [[ "${flavour}" == "auto" ]]; then
+  case "${os}" in
+    Linux) if ((in_manylinux)); then flavour=dnf-clang; else flavour=system; fi ;;
+    macOS) flavour=homebrew-llvm ;;
+    Windows) flavour=vs-llvm ;;
+  esac
+fi
+echo "toolchain flavour: ${flavour} (runner: ${os}${AUDITWHEEL_PLAT:+, ${AUDITWHEEL_PLAT}})"
+
+if ((in_manylinux)); then
+  # The workspace belongs to another uid inside the container; build_native.py runs
+  # `git archive` in the submodule and setuptools-scm runs git.
+  git config --global --add safe.directory '*'
 fi
 
-env_out="${GITHUB_ENV:-/dev/null}"
+case "${flavour}" in
+  none) ;;
 
-case "${RUNNER_OS:-$(uname -s)}" in
-  Linux)
-    if [[ -n "${AUDITWHEEL_PLAT:-}" ]]; then
-      echo "manylinux container detected: ${AUDITWHEEL_PLAT}"
-      # The workspace belongs to another uid inside the container; build_native.py
-      # runs `git archive` in the submodule and setuptools-scm runs git.
-      git config --global --add safe.directory '*'
-      dnf install -y -q clang lld llvm
-      gts=""
-      for d in /opt/rh/gcc-toolset-*/root/usr; do
-        [[ -d "${d}" ]] && gts="$(printf '%s\n' "${gts}" "${d}" | sort -V | tail -1)"
-      done
-      if [[ -z "${gts}" ]]; then
-        echo "::error title=setup_toolchain::no gcc-toolset found under /opt/rh"
-        exit 1
-      fi
-      # Clang from AlmaLinux 8 would otherwise pick GCC 8's libstdc++ (no C++20).
-      cat >/usr/local/bin/clang-gts <<EOS
-#!/bin/sh
-exec clang --gcc-toolchain=${gts} "\$@"
-EOS
-      chmod +x /usr/local/bin/clang-gts
-      echo "CC=/usr/local/bin/clang-gts" >>"${env_out}"
-      /usr/local/bin/clang-gts --version
-    else
-      # GitHub-hosted Ubuntu image (not used for wheels).
-      echo "CC=clang" >>"${env_out}"
-      clang --version || true
-    fi
-    ;;
-  macOS)
-    xcode-select -p || true
+  system)
+    setenv CC clang
+    setenv CXX clang++
     clang --version || true
-    prefix="$(brew --prefix)/opt/llvm"
-    if [[ ! -x "${prefix}/bin/clang" ]]; then
-      brew install --quiet llvm
-    fi
-    prefix="$(brew --prefix llvm)"
-    echo "PYMECARI_LLVM_PREFIX=${prefix}" >>"${env_out}"
-    "${prefix}/bin/clang" --version
     ;;
-  Windows)
-    printf '%s\n' 'BAZEL_SH=C:\Program Files\Git\bin\bash.exe' >>"${env_out}"
-    vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
-    inst="$("${vswhere}" -latest -products '*' -property installationPath | tr -d '\r')"
-    case "${RUNNER_ARCH:-X64}" in
-      ARM64) d=ARM64 ;;
-      *) d=x64 ;;
-    esac
-    llvm="${inst}\\VC\\Tools\\Llvm\\${d}"
-    if [[ -x "$(cygpath -u "${llvm}")/bin/clang-cl.exe" ]]; then
-      echo "BAZEL_LLVM=${llvm}" >>"${env_out}"
-      "$(cygpath -u "${llvm}")/bin/clang-cl.exe" --version
-    elif [[ -x "/c/Program Files/LLVM/bin/clang-cl.exe" ]]; then
-      echo "::warning title=setup_toolchain::Visual Studio LLVM not found; using C:\\Program Files\\LLVM"
-      printf '%s\n' 'BAZEL_LLVM=C:\Program Files\LLVM' >>"${env_out}"
-    else
-      echo "::error title=setup_toolchain::clang-cl not found"
+
+  dnf-clang)
+    dnf install -y -q clang lld llvm
+    gts=""
+    for d in /opt/rh/gcc-toolset-*/root/usr; do
+      [[ -d "${d}" ]] && gts="$(printf '%s\n' "${gts}" "${d}" | sort -V | tail -1)"
+    done
+    if [[ -z "${gts}" ]]; then
+      echo "::error title=setup_toolchain::no gcc-toolset found under /opt/rh"
       exit 1
     fi
+    # Clang from AlmaLinux 8 would otherwise pick GCC 8's libstdc++ (no C++20).
+    for tool in clang clang++; do
+      cat >"/usr/local/bin/${tool}-gts" <<EOS
+#!/bin/sh
+exec ${tool} --gcc-toolchain=${gts} "\$@"
+EOS
+      chmod +x "/usr/local/bin/${tool}-gts"
+    done
+    setenv CC /usr/local/bin/clang-gts
+    setenv CXX /usr/local/bin/clang++-gts
+    /usr/local/bin/clang-gts --version
     ;;
+
+  llvm-release)
+    if [[ -z "${LLVM_URL:-}" || -z "${LLVM_SHA256:-}" ]]; then
+      echo "::error title=setup_toolchain::llvm-release needs llvm-url and llvm-sha256"
+      exit 1
+    fi
+    tmp="${RUNNER_TEMP:-/tmp}/llvm-download"
+    mkdir -p "${tmp}"
+    archive="${tmp}/$(basename "${LLVM_URL%%\?*}")"
+    curl -fsSL --retry 3 -o "${archive}" "${LLVM_URL}"
+    echo "${LLVM_SHA256}  ${archive}" | sha256sum -c -
+    prefix=/opt/llvm
+    sudo_if_needed mkdir -p "${prefix}"
+    sudo_if_needed tar -xf "${archive}" -C "${prefix}" --strip-components=1
+    echo "${prefix}/bin" >>"${path_out}"
+    setenv PYMECARI_LLVM_PREFIX "${prefix}"
+    setenv CC "${prefix}/bin/clang"
+    setenv CXX "${prefix}/bin/clang++"
+    "${prefix}/bin/clang" --version
+    ;;
+
+  apt-llvm)
+    ver="${LLVM_VERSION:?apt-llvm needs llvm-version}"
+    # shellcheck disable=SC1091
+    codename="$(. /etc/os-release && echo "${VERSION_CODENAME}")"
+    key="${RUNNER_TEMP:-/tmp}/llvm-snapshot.gpg"
+    curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor >"${key}"
+    fpr="$(gpg --show-keys --with-colons "${key}" | awk -F: '/^fpr/ {print $10; exit}')"
+    if [[ "${fpr}" != "6084F3CF814B57C1CF12EFD515CF4D18AF4F7421" ]]; then
+      echo "::error title=setup_toolchain::unexpected apt.llvm.org key fingerprint ${fpr}"
+      exit 1
+    fi
+    sudo_if_needed install -m 0644 "${key}" /usr/share/keyrings/llvm-snapshot.gpg
+    echo "deb [signed-by=/usr/share/keyrings/llvm-snapshot.gpg] https://apt.llvm.org/${codename}/ llvm-toolchain-${codename}-${ver} main" |
+      sudo_if_needed tee /etc/apt/sources.list.d/llvm.list >/dev/null
+    sudo_if_needed apt-get update -qq
+    sudo_if_needed apt-get install -y -qq --no-install-recommends \
+      "clang-${ver}" "lld-${ver}" "llvm-${ver}" "libc++-${ver}-dev" "libc++abi-${ver}-dev"
+    prefix="/usr/lib/llvm-${ver}"
+    setenv PYMECARI_LLVM_PREFIX "${prefix}"
+    setenv CC "${prefix}/bin/clang"
+    setenv CXX "${prefix}/bin/clang++"
+    "${prefix}/bin/clang" --version
+    ;;
+
+  homebrew-llvm)
+    formula="llvm${LLVM_VERSION:+@${LLVM_VERSION}}"
+    if ! brew list --versions "${formula}" >/dev/null 2>&1; then
+      brew install --quiet "${formula}"
+    fi
+    prefix="$(brew --prefix "${formula}")"
+    setenv PYMECARI_LLVM_PREFIX "${prefix}"
+    setenv CC "${prefix}/bin/clang"
+    setenv CXX "${prefix}/bin/clang++"
+    "${prefix}/bin/clang" --version
+    ;;
+
+  xcode)
+    xcode-select -p
+    setenv CC clang
+    setenv CXX clang++
+    clang --version
+    ;;
+
+  vs-llvm | llvm)
+    printf '%s\n' 'BAZEL_SH=C:\Program Files\Git\bin\bash.exe' >>"${env_out}"
+    if [[ "${flavour}" == "vs-llvm" ]]; then
+      vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+      inst="$("${vswhere}" -latest -products '*' -property installationPath | tr -d '\r')"
+      case "${RUNNER_ARCH:-X64}" in
+        ARM64) d=ARM64 ;;
+        *) d=x64 ;;
+      esac
+      llvm="${inst}\\VC\\Tools\\Llvm\\${d}"
+    else
+      llvm='C:\Program Files\LLVM'
+    fi
+    if [[ ! -x "$(cygpath -u "${llvm}")/bin/clang-cl.exe" ]]; then
+      echo "::error title=setup_toolchain::clang-cl not found under ${llvm}"
+      exit 1
+    fi
+    printf 'BAZEL_LLVM=%s\n' "${llvm}" >>"${env_out}"
+    "$(cygpath -u "${llvm}")/bin/clang-cl.exe" --version
+    ;;
+
+  script:*)
+    script="${flavour#script:}"
+    echo "running custom toolchain script ${script}"
+    bash "${script}"
+    ;;
+
   *)
-    echo "unsupported runner OS: ${RUNNER_OS:-unknown}" >&2
+    echo "::error title=setup_toolchain::unknown toolchain flavour '${flavour}'"
     exit 1
     ;;
 esac
+
+[[ -n "${CC_OVERRIDE:-}" ]] && setenv CC "${CC_OVERRIDE}"
+[[ -n "${CXX_OVERRIDE:-}" ]] && setenv CXX "${CXX_OVERRIDE}"
+if [[ -n "${EXTRA_ENV:-}" ]]; then
+  while IFS= read -r line; do
+    [[ -z "${line}" || "${line}" == \#* ]] && continue
+    if [[ "${line}" != *=* ]]; then
+      echo "::error title=setup_toolchain::extra-env line is not KEY=VALUE: ${line}"
+      exit 1
+    fi
+    printf '%s\n' "${line}" >>"${env_out}"
+  done <<<"${EXTRA_ENV}"
+fi
+exit 0

@@ -1,8 +1,10 @@
 name: Build pymecari native library
 description: >-
   Prepare the C++ toolchain, restore Bazel caches and run scripts/build_native.py.
-  Expects the repository to be checked out with submodules. In a manylinux container
-  it also puts /opt/python/cp312-cp312/bin on PATH for the rest of the job.
+  Expects the repository to be checked out with submodules. On host runners Python
+  must already be set up; in a manylinux container /opt/python/cp312-cp312/bin is put
+  on PATH for the rest of the job. On macOS, MACOSX_DEPLOYMENT_TARGET (job env) is
+  turned into the matching Bazel flags.
 
 inputs:
   config:
@@ -28,13 +30,39 @@ inputs:
       Release builds pass 'false' (fresh build).
     default: "true"
   cache-flavor:
-    description: Extra string mixed into the disk-cache key (e.g. manylinux_2_28, macos-11.0)
+    description: >-
+      Extra string mixed into the disk-cache key. The toolchain inputs, the manylinux
+      platform (or "host") and the extra configs are already part of the key.
     default: default
+  # ---- toolchain selection (see scripts/ci/setup_toolchain.sh for the flavours) ----
+  # TODO(platform-probe): the workflows feed these from PYMECARI_* env defaults that
+  # repository variables can override; set the verified values there.
   toolchain:
     description: >-
-      Flavour passed to scripts/ci/setup_toolchain.sh (auto | none).
-      TODO(platform-probe): add verified flavours (e.g. clang-cl) there.
+      setup_toolchain.sh flavour: auto | none | system | dnf-clang | llvm-release |
+      apt-llvm | homebrew-llvm | xcode | vs-llvm | llvm | script:<repo-relative path>
     default: auto
+  llvm-version:
+    description: LLVM major version for apt-llvm / homebrew-llvm (e.g. 22); empty = default
+    default: ""
+  llvm-url:
+    description: llvm-release only. URL of an LLVM binary tarball
+    default: ""
+  llvm-sha256:
+    description: llvm-release only. SHA256 of the tarball (required with llvm-url)
+    default: ""
+  cc:
+    description: Exported as CC after the flavour ran (overrides it)
+    default: ""
+  cxx:
+    description: Exported as CXX after the flavour ran (overrides it)
+    default: ""
+  extra-env:
+    description: Extra KEY=VALUE lines exported to the job environment after the flavour ran
+    default: ""
+  native-toolchain:
+    description: build_native.py --toolchain value (auto | system | llvm); empty = its default
+    default: ""
   bazelrc:
     description: >-
       Extra lines appended to the user ~/.bazelrc (one option per line), e.g.
@@ -62,7 +90,13 @@ runs:
       shell: bash
       env:
         TOOLCHAIN: ${{ inputs.toolchain }}
-      run: bash scripts/ci/setup_toolchain.sh "$TOOLCHAIN"
+        LLVM_VERSION: ${{ inputs.llvm-version }}
+        LLVM_URL: ${{ inputs.llvm-url }}
+        LLVM_SHA256: ${{ inputs.llvm-sha256 }}
+        CC_OVERRIDE: ${{ inputs.cc }}
+        CXX_OVERRIDE: ${{ inputs.cxx }}
+        EXTRA_ENV: ${{ inputs.extra-env }}
+      run: bash scripts/ci/setup_toolchain.sh
 
     - name: Install Bazelisk if missing
       shell: bash
@@ -83,13 +117,20 @@ runs:
         CONFIG: ${{ inputs.config }}
         EXTRA_CONFIG: ${{ inputs.extra-config }}
         EXTRA_BAZELRC: ${{ inputs.bazelrc }}
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        LLVM_VERSION: ${{ inputs.llvm-version }}
+        LLVM_SHA256: ${{ inputs.llvm-sha256 }}
         SOURCES_HASH: ${{ hashFiles('native/**', 'patches/**', 'scripts/build_native.py', '.github/actions/build-native/action.yml', 'scripts/ci/setup_toolchain.sh') }}
         PATCHES_HASH: ${{ hashFiles('patches/**') }}
       run: |
         upstream="$(git rev-parse HEAD:third_party/mecari)"
         echo "upstream submodule: ${upstream}"
         configs="${EXTRA_CONFIG// /+}"
-        prefix="pymecari-bazel-disk-${RUNNER_OS}-${RUNNER_ARCH}-${FLAVOR}-${CONFIG}${configs:+-$configs}"
+        # The toolchain (flavour, LLVM version / tarball, container platform) is part of
+        # the key so that switching recipes never mixes object files.
+        tc="${TOOLCHAIN//[^A-Za-z0-9._-]/_}${LLVM_VERSION:+-llvm$LLVM_VERSION}${LLVM_SHA256:+-${LLVM_SHA256:0:8}}"
+        where="${AUDITWHEEL_PLAT:-host}"
+        prefix="pymecari-bazel-disk-${RUNNER_OS}-${RUNNER_ARCH}-${where}-${tc}-${FLAVOR}-${CONFIG}${configs:+-$configs}"
         disk="${RUNNER_TEMP}/bazel-disk"
         repo="${RUNNER_TEMP}/bazel-repo"
         if command -v cygpath >/dev/null 2>&1; then disk="$(cygpath -m "$disk")"; repo="$(cygpath -m "$repo")"; fi
@@ -105,6 +146,15 @@ runs:
           echo "bazelrc<<${delim}"
           echo "build --disk_cache=${disk}"
           echo "common --repository_cache=${repo}"
+          if [[ "$RUNNER_OS" == "macOS" && -n "${MACOSX_DEPLOYMENT_TARGET:-}" ]]; then
+            # Apple toolchain reads --macos_minimum_os; the plain unix toolchain used with
+            # Homebrew LLVM relies on clang reading MACOSX_DEPLOYMENT_TARGET.
+            echo "build --macos_minimum_os=${MACOSX_DEPLOYMENT_TARGET}"
+            echo "build --host_macos_minimum_os=${MACOSX_DEPLOYMENT_TARGET}"
+            echo "build --action_env=MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET}"
+            echo "build --host_action_env=MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET}"
+            echo "build --repo_env=MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET}"
+          fi
           if [[ -n "${EXTRA_BAZELRC}" ]]; then printf '%s\n' "${EXTRA_BAZELRC}"; fi
           echo "${delim}"
         } >> "$GITHUB_OUTPUT"
@@ -150,6 +200,7 @@ runs:
         WITH_CLI: ${{ inputs.with-cli }}
         RUN_TESTS: ${{ inputs.test }}
         EXTRA_CONFIG: ${{ inputs.extra-config }}
+        NATIVE_TOOLCHAIN: ${{ inputs.native-toolchain }}
         # Git bash on Windows: do not rewrite //labels or /flags into Windows paths.
         MSYS_NO_PATHCONV: "1"
         MSYS2_ARG_CONV_EXCL: "*"
@@ -158,6 +209,8 @@ runs:
         if [[ "$WITH_CLI" == "true" ]]; then args+=(--with-cli); fi
         if [[ "$RUN_TESTS" == "true" ]]; then args+=(--test); fi
         for c in $EXTRA_CONFIG; do args+=(--extra-config "$c"); done
+        if [[ -n "$NATIVE_TOOLCHAIN" ]]; then args+=(--toolchain "$NATIVE_TOOLCHAIN"); fi
+        echo "CC=${CC:-} CXX=${CXX:-} PYMECARI_LLVM_PREFIX=${PYMECARI_LLVM_PREFIX:-} BAZEL_LLVM=${BAZEL_LLVM:-}"
         echo "--- ~/.bazelrc"; cat ~/.bazelrc 2>/dev/null || true; echo "---"
         python scripts/build_native.py "${args[@]}"
         ls -la "$OUT_DIR"

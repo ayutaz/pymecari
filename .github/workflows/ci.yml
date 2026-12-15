@@ -75,23 +75,38 @@ jobs:
           python -m pytest -p no:cacheprovider tests/unit
 
   native-linux:
-    name: Native build + gtest (Linux x86_64, manylinux_2_28)
+    name: Native build + gtest (Linux x86_64)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    container:
-      # Same image digest as build-wheels.yml (linux-x86_64) so the Bazel disk cache is shared.
-      image: quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
+    # Same image / toolchain variables as build-wheels.yml (linux-x86_64), so the Bazel
+    # disk cache is shared. PYMECARI_LINUX_X86_64_IMAGE='none' runs on the host runner.
+    # The default is pinned by digest; an override must be pinned by digest too.
+    container: ${{ (vars.PYMECARI_LINUX_X86_64_IMAGE != 'none' && (vars.PYMECARI_LINUX_X86_64_IMAGE || 'quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e')) || '' }} # zizmor: ignore[unpinned-images]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: true
+      - name: Set up Python (host runner)
+        if: vars.PYMECARI_LINUX_X86_64_IMAGE == 'none'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - name: Build native library + native gtest
         uses: ./.github/actions/build-native
         with:
-          cache-flavor: manylinux_2_28
-          extra-config: pymecari_static_cxx
+          cache-flavor: linux
           test: "true"
+          toolchain: ${{ vars.PYMECARI_LINUX_TOOLCHAIN || 'auto' }}
+          llvm-version: ${{ vars.PYMECARI_LINUX_LLVM_VERSION }}
+          llvm-url: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_URL }}
+          llvm-sha256: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_SHA256 }}
+          cc: ${{ vars.PYMECARI_LINUX_CC }}
+          cxx: ${{ vars.PYMECARI_LINUX_CXX }}
+          extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
+          native-toolchain: ${{ vars.PYMECARI_LINUX_NATIVE_TOOLCHAIN }}
+          extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
+          bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
       - name: Upload gtest logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
