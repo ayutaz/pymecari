@@ -19,3 +19,4 @@ bazel-*
 /benchmarks/results/
 /benchmarks/data/downloads/
 .DS_Store
+/src/pymecari/_version.py

@@ -1,0 +1,582 @@
+"""Model definitions, download, integrity verification and caching.
+
+Nothing in this module touches the network at import time. Models are fetched
+lazily by :func:`ensure_model` (used by the analyzer) or explicitly with
+:func:`download_model`.
+
+Cache layout::
+
+    <cache_dir()>/models/<MODEL_RELEASE>/<filename>            the model
+    <cache_dir()>/models/<MODEL_RELEASE>/<filename>.verified   verification marker (JSON)
+    <cache_dir()>/models/<MODEL_RELEASE>/<filename>.lock       inter-process download lock
+
+Environment variables (read on every call, never cached):
+
+``PYMECARI_CACHE_DIR``
+    Cache root. Takes precedence over everything else.
+``XDG_CACHE_HOME``
+    When set (absolute path), the cache root is ``$XDG_CACHE_HOME/pymecari``.
+``PYMECARI_OFFLINE``
+    ``1``/``true``/``yes``/``on`` forbids downloads.
+``PYMECARI_MODEL_BASE_URL``
+    Mirror base URL; models are fetched from ``<base>/<filename>``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import http.client
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Iterator
+from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _pkg_version
+from pathlib import Path
+from typing import Final, Literal
+
+from .errors import (
+    ModelDownloadError,
+    ModelIntegrityError,
+    ModelNotFoundError,
+)
+
+__all__ = [
+    "MODELS",
+    "MODEL_RELEASE",
+    "ModelSpec",
+    "PronType",
+    "cache_dir",
+    "download_model",
+    "ensure_model",
+    "is_cached",
+    "model_path",
+    "resolve_model",
+    "verify_model",
+]
+
+MODEL_RELEASE: Final = "models-20261212"
+_DEFAULT_BASE_URL: Final = f"https://github.com/google/mecari/releases/download/{MODEL_RELEASE}"
+
+PronType = Literal["readings", "prons", "tenji"]
+
+# Tunables. Module-level so tests (and unusual deployments) can adjust them.
+#: Number of retries after the first failed attempt (total attempts = 1 + retries).
+DOWNLOAD_RETRIES: int = 3
+#: Base of the exponential backoff in seconds (waits base, 2*base, 4*base, ...).
+RETRY_BACKOFF: float = 1.0
+#: Socket timeout in seconds for connecting and for each read.
+DOWNLOAD_TIMEOUT: float = 60.0
+#: Maximum number of seconds to wait for another process' download lock.
+LOCK_TIMEOUT: float = 1800.0
+#: Read size for downloading and hashing.
+_CHUNK_SIZE: Final = 1 << 20
+_LOCK_POLL_INTERVAL: Final = 0.1
+_ALLOWED_SCHEMES: Final = frozenset({"http", "https", "file"})
+#: 4xx statuses that are worth retrying (timeout, too early, rate limited).
+_RETRYABLE_HTTP_STATUS: Final = frozenset({408, 425, 429})
+_HTTP_SERVER_ERROR: Final = 500
+
+
+@dataclass(frozen=True, slots=True)
+class ModelSpec:
+    """Static description of a released Mecari model."""
+
+    name: str
+    filename: str
+    sha256: str
+    size: int
+    url: str
+    pron_type: PronType
+    has_pitch_accent: bool
+
+
+def _spec(
+    name: str, sha256: str, size: int, pron_type: PronType, has_pitch_accent: bool
+) -> ModelSpec:
+    filename = f"mecari_{name}.bin.xz"
+    return ModelSpec(
+        name=name,
+        filename=filename,
+        sha256=sha256,
+        size=size,
+        url=f"{_DEFAULT_BASE_URL}/{filename}",
+        pron_type=pron_type,
+        has_pitch_accent=has_pitch_accent,
+    )
+
+
+MODELS: dict[str, ModelSpec] = {
+    s.name: s
+    for s in (
+        _spec(
+            "readings",
+            "2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca",
+            14992092,
+            "readings",
+            False,
+        ),
+        _spec(
+            "readings_pitch",
+            "dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8",
+            25918132,
+            "readings",
+            True,
+        ),
+        _spec(
+            "prons",
+            "c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5",
+            15010172,
+            "prons",
+            False,
+        ),
+        _spec(
+            "prons_pitch",
+            "43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3",
+            25876900,
+            "prons",
+            True,
+        ),
+        _spec(
+            "tenji",
+            "f1babe0c5485d2df452e35390e4ceded6cd8b7457612b8beac3858b14745cb2e",
+            12631480,
+            "tenji",
+            False,
+        ),
+    )
+}
+
+
+# --------------------------------------------------------------------------- resolution
+
+
+def resolve_model(name: str | ModelSpec) -> ModelSpec:
+    """Return the :class:`ModelSpec` for ``name``.
+
+    Accepts a key of :data:`MODELS` (``"prons_pitch"``), the file stem
+    (``"mecari_prons_pitch"``) or the file name (``"mecari_prons_pitch.bin.xz"``).
+    A :class:`ModelSpec` is returned unchanged. Unknown names raise ``ValueError``.
+    """
+    if isinstance(name, ModelSpec):
+        return name
+    if not isinstance(name, str):
+        raise TypeError(f"model name must be a str or ModelSpec, not {type(name).__name__}")
+    spec = MODELS.get(name)
+    if spec is not None:
+        return spec
+    for candidate in MODELS.values():
+        stem = candidate.filename.removesuffix(".bin.xz")
+        if name in (candidate.filename, stem, stem + ".bin"):
+            return candidate
+    known = ", ".join(sorted(MODELS))
+    raise ValueError(f"unknown model {name!r}; known models: {known}")
+
+
+# --------------------------------------------------------------------------- paths
+
+
+def cache_dir() -> Path:
+    """Return the pymecari cache root (not created).
+
+    ``PYMECARI_CACHE_DIR`` > ``$XDG_CACHE_HOME/pymecari`` > platform default
+    (``%LOCALAPPDATA%\\pymecari\\Cache`` on Windows, ``~/.cache/pymecari`` elsewhere).
+    """
+    env = os.environ.get("PYMECARI_CACHE_DIR")
+    if env:
+        return Path(env).expanduser()
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    if xdg and os.path.isabs(xdg):
+        return Path(xdg) / "pymecari"
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA")
+        base = Path(local) if local else Path.home() / "AppData" / "Local"
+        return base / "pymecari" / "Cache"
+    return Path.home() / ".cache" / "pymecari"
+
+
+def model_path(name: str | ModelSpec = "prons_pitch") -> Path:
+    """Return where the model is (or would be) cached."""
+    spec = resolve_model(name)
+    return cache_dir() / "models" / MODEL_RELEASE / spec.filename
+
+
+def is_cached(name: str | ModelSpec = "prons_pitch") -> bool:
+    """Return True if the model file exists with the expected size.
+
+    This is a cheap check (no hashing); :func:`ensure_model` verifies the SHA-256.
+    """
+    spec = resolve_model(name)
+    try:
+        return model_path(spec).stat().st_size == spec.size
+    except OSError:
+        return False
+
+
+# --------------------------------------------------------------------------- verification
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(_CHUNK_SIZE):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None = None) -> None:
+    """Check that ``path`` has the given SHA-256 (and ``size`` if given).
+
+    Raises :class:`ModelNotFoundError` if the file does not exist and
+    :class:`ModelIntegrityError` on any mismatch.
+    """
+    p = Path(path)
+    try:
+        actual_size = p.stat().st_size
+    except FileNotFoundError:
+        raise ModelNotFoundError(f"model file not found: {p}") from None
+    if size is not None and actual_size != size:
+        raise ModelIntegrityError(
+            f"size mismatch for {p}: expected {size} bytes, got {actual_size}"
+        )
+    actual = _sha256_file(p)
+    if actual.lower() != sha256.lower():
+        raise ModelIntegrityError(
+            f"SHA-256 mismatch for {p}: expected {sha256.lower()}, got {actual}"
+        )
+
+
+def _marker_path(path: Path) -> Path:
+    return path.with_name(path.name + ".verified")
+
+
+def _write_marker(path: Path, spec: ModelSpec) -> None:
+    """Record that ``path`` (as it is now) matches ``spec``. Best effort."""
+    marker = _marker_path(path)
+    tmp = marker.with_name(f"{marker.name}.{os.getpid()}.tmp")
+    try:
+        st = path.stat()
+        payload = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": spec.sha256}
+        tmp.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(tmp, marker)
+    except OSError:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+
+
+def _remove_marker(path: Path) -> None:
+    with contextlib.suppress(OSError):
+        _marker_path(path).unlink()
+
+
+def _marker_matches(path: Path, spec: ModelSpec, st: os.stat_result) -> bool:
+    try:
+        data = json.loads(_marker_path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (
+        isinstance(data, dict)
+        and data.get("size") == st.st_size
+        and data.get("mtime_ns") == st.st_mtime_ns
+        and data.get("sha256") == spec.sha256
+    )
+
+
+def _is_valid_cached(path: Path, spec: ModelSpec) -> bool | None:
+    """Return None if missing, True if size+SHA-256 match, False if corrupted.
+
+    A ``.verified`` marker with matching size/mtime_ns lets us skip hashing.
+    """
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    if st.st_size != spec.size:
+        return False
+    if _marker_matches(path, spec, st):
+        return True
+    try:
+        ok = _sha256_file(path) == spec.sha256
+    except OSError:
+        return False
+    if ok:
+        _write_marker(path, spec)
+    return ok
+
+
+# --------------------------------------------------------------------------- locking
+
+
+@contextlib.contextmanager
+def _file_lock(lock_path: Path, timeout: float) -> Iterator[None]:
+    """Exclusive inter-process lock on ``lock_path`` (created if needed)."""
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                _try_lock(fd)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise ModelDownloadError(
+                        f"timed out after {timeout:g}s waiting for lock {lock_path}"
+                    ) from None
+                time.sleep(_LOCK_POLL_INTERVAL)
+        try:
+            yield
+        finally:
+            _unlock(fd)
+    finally:
+        os.close(fd)
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _try_lock(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+    def _unlock(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        with contextlib.suppress(OSError):
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _try_lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock(fd: int) -> None:
+        with contextlib.suppress(OSError):
+            fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+# --------------------------------------------------------------------------- download
+
+
+class _RetryableDownloadError(ModelDownloadError):
+    """Transient failure; the download may be retried."""
+
+
+def _offline(offline: bool | None) -> bool:
+    if offline is not None:
+        return offline
+    value = os.environ.get("PYMECARI_OFFLINE", "").strip().lower()
+    return value in ("1", "true", "yes", "on")
+
+
+def _download_url(spec: ModelSpec) -> str:
+    base = os.environ.get("PYMECARI_MODEL_BASE_URL")
+    url = f"{base.rstrip('/')}/{spec.filename}" if base else spec.url
+    scheme = urllib.parse.urlsplit(url).scheme.lower()
+    if scheme not in _ALLOWED_SCHEMES:
+        raise ModelDownloadError(f"unsupported URL scheme {scheme!r} in {url!r}")
+    return url
+
+
+def _user_agent() -> str:
+    try:
+        v = _pkg_version("pymecari")
+    except PackageNotFoundError:
+        v = "0+unknown"
+    return f"pymecari/{v}"
+
+
+class _Progress:
+    def __init__(self, enabled: bool, filename: str, total: int) -> None:
+        self.enabled = enabled
+        self.filename = filename
+        self.total = total
+        self._last_pct = -1
+
+    def update(self, done: int) -> None:
+        if not self.enabled:
+            return
+        pct = done * 100 // self.total if self.total else 100
+        if pct == self._last_pct:
+            return
+        self._last_pct = pct
+        sys.stderr.write(
+            f"\rpymecari: downloading {self.filename} "
+            f"{done / 1e6:.1f}/{self.total / 1e6:.1f} MB ({pct}%)"
+        )
+        sys.stderr.flush()
+
+    def finish(self) -> None:
+        if self.enabled and self._last_pct >= 0:
+            sys.stderr.write("\n")
+            sys.stderr.flush()
+
+
+def _fetch_once(url: str, tmp: Path, spec: ModelSpec, progress: _Progress) -> None:
+    """One download attempt of ``url`` into ``tmp``, verifying size and SHA-256."""
+    request = urllib.request.Request(url, headers={"User-Agent": _user_agent()})
+    try:
+        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
+            length = response.headers.get("Content-Length")
+            if length is not None:
+                try:
+                    declared = int(length)
+                except ValueError:
+                    declared = -1
+                if declared != spec.size:
+                    raise ModelDownloadError(
+                        f"unexpected Content-Length for {url}: {length} "
+                        f"(expected {spec.size} bytes)"
+                    )
+            digest = hashlib.sha256()
+            received = 0
+            with tmp.open("wb") as out:
+                while chunk := response.read(_CHUNK_SIZE):
+                    received += len(chunk)
+                    if received > spec.size:
+                        raise ModelDownloadError(
+                            f"download of {url} exceeded the expected size of {spec.size} bytes"
+                        )
+                    digest.update(chunk)
+                    out.write(chunk)
+                    progress.update(received)
+    except urllib.error.HTTPError as e:
+        message = f"HTTP {e.code} while downloading {url}"
+        if e.code in _RETRYABLE_HTTP_STATUS or e.code >= _HTTP_SERVER_ERROR:
+            raise _RetryableDownloadError(message) from e
+        raise ModelDownloadError(message) from e
+    except ModelDownloadError:
+        raise
+    except (OSError, http.client.HTTPException) as e:
+        # URLError, socket timeouts, connection resets, IncompleteRead, ...
+        raise _RetryableDownloadError(f"error while downloading {url}: {e!r}") from e
+    if received != spec.size:
+        raise _RetryableDownloadError(
+            f"download of {url} was truncated: got {received} of {spec.size} bytes"
+        )
+    if digest.hexdigest() != spec.sha256:
+        raise ModelIntegrityError(
+            f"SHA-256 mismatch for {url}: expected {spec.sha256}, got {digest.hexdigest()}"
+        )
+
+
+def _unlink_quietly(path: Path) -> None:
+    with contextlib.suppress(OSError):
+        path.unlink()
+
+
+def _download_to(spec: ModelSpec, dest: Path, *, progress: bool) -> None:
+    """Download ``spec`` to a temporary file and atomically move it to ``dest``.
+
+    The caller must hold the download lock for ``dest``.
+    """
+    url = _download_url(spec)
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.part")
+    attempts = 1 + max(0, DOWNLOAD_RETRIES)
+    last: ModelDownloadError | None = None
+    for attempt in range(attempts):
+        bar = _Progress(progress, spec.filename, spec.size)
+        try:
+            _fetch_once(url, tmp, spec, bar)
+        except _RetryableDownloadError as e:
+            last = e
+        except BaseException:
+            _unlink_quietly(tmp)
+            raise
+        else:
+            break
+        finally:
+            bar.finish()
+        _unlink_quietly(tmp)
+        if attempt + 1 < attempts:
+            time.sleep(RETRY_BACKOFF * (2**attempt))
+    else:
+        raise ModelDownloadError(
+            f"failed to download {spec.filename} after {attempts} attempt(s): {last}"
+        ) from last
+    try:
+        _remove_marker(dest)
+        os.replace(tmp, dest)
+    except OSError as e:
+        _unlink_quietly(tmp)
+        raise ModelDownloadError(f"could not move downloaded model to {dest}: {e}") from e
+    _write_marker(dest, spec)
+
+
+def _locked_download(spec: ModelSpec, dest: Path, *, force: bool, progress: bool) -> Path:
+    """Download under the inter-process lock, re-checking the cache once locked."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with _file_lock(dest.with_name(dest.name + ".lock"), LOCK_TIMEOUT):
+        if not force and _is_valid_cached(dest, spec):
+            # Another process finished the download while we were waiting.
+            return dest
+        _remove_marker(dest)
+        _unlink_quietly(dest)
+        _download_to(spec, dest, progress=progress)
+    return dest
+
+
+# --------------------------------------------------------------------------- public API
+
+
+def ensure_model(
+    name: str | ModelSpec = "prons_pitch",
+    *,
+    offline: bool | None = None,
+    progress: bool = False,
+) -> Path:
+    """Return the path of a verified cached model, downloading it if needed.
+
+    The cached file is checked for size and SHA-256 (the hash is skipped when the
+    ``.verified`` marker matches the file's size and mtime). A corrupted file is
+    deleted and downloaded again.
+
+    ``offline=None`` follows ``PYMECARI_OFFLINE``. When offline, a missing model raises
+    :class:`ModelNotFoundError` and a corrupted one :class:`ModelIntegrityError`.
+    """
+    spec = resolve_model(name)
+    path = model_path(spec)
+    state = _is_valid_cached(path, spec)
+    if state:
+        return path
+    if _offline(offline):
+        if state is None:
+            raise ModelNotFoundError(
+                f"model {spec.name!r} is not cached at {path} and downloads are disabled "
+                "(offline mode / PYMECARI_OFFLINE)"
+            )
+        raise ModelIntegrityError(
+            f"cached model {path} is corrupted (size or SHA-256 mismatch) and downloads "
+            "are disabled (offline mode / PYMECARI_OFFLINE)"
+        )
+    return _locked_download(spec, path, force=False, progress=progress)
+
+
+def download_model(
+    name: str | ModelSpec = "prons_pitch",
+    *,
+    force: bool = False,
+    progress: bool = False,
+    offline: bool | None = None,
+) -> Path:
+    """Download the model into the cache (if needed) and return its path.
+
+    Without ``force`` an already cached, valid model is not downloaded again.
+    With ``force`` the model is always downloaded again. ``offline=None`` follows
+    ``PYMECARI_OFFLINE``; in offline mode this behaves like :func:`ensure_model`
+    without network access, and ``force=True`` raises :class:`ModelDownloadError`.
+    """
+    spec = resolve_model(name)
+    if not force:
+        return ensure_model(spec, offline=offline, progress=progress)
+    if _offline(offline):
+        raise ModelDownloadError(
+            f"cannot download model {spec.name!r}: offline mode (PYMECARI_OFFLINE)"
+        )
+    return _locked_download(spec, model_path(spec), force=True, progress=progress)

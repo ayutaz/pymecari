@@ -1,0 +1,119 @@
+[build-system]
+# setuptools>=77: PEP 639 license expression (`license = "Apache-2.0"` + `license-files`)
+# and `setuptools.command.bdist_wheel` (>=70.1).
+requires = ["setuptools>=77", "setuptools-scm>=8", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pymecari"
+dynamic = ["version"]
+description = "Unofficial Python bindings for Google Mecari (Japanese reading, pronunciation and pitch accent analyzer). Not an official Google product."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["mecari", "japanese", "nlp", "g2p", "pitch-accent", "tts", "reading", "pronunciation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: Japanese",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Text Processing :: Linguistic",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[project.urls]
+# The pymecari repository URL is not decided yet; only the upstream project is listed.
+Upstream = "https://github.com/google/mecari"
+
+# --------------------------------------------------------------------------- setuptools
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["pymecari*"]
+namespaces = false  # _lib/ is a data directory, not a package
+
+[tool.setuptools.package-data]
+pymecari = ["py.typed", "_lib/*.so", "_lib/*.dylib", "_lib/*.dll"]
+
+[tool.setuptools.exclude-package-data]
+pymecari = ["_lib/.gitkeep"]
+
+[tool.setuptools_scm]
+# Tag `v0.1.0` -> version 0.1.0 (the default tag_regex strips the leading "v").
+version_file = "src/pymecari/_version.py"
+fallback_version = "0.0.0"
+
+# --------------------------------------------------------------------------- ruff
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+# Lint/format scope: the package, tests, examples and setup.py.
+include = [
+    "src/**/*.py",
+    "src/**/*.pyi",
+    "tests/**/*.py",
+    "examples/**/*.py",
+    "setup.py",
+]
+extend-exclude = ["third_party", "build", ".cache", "src/pymecari/_version.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PT", "PL"]
+ignore = [
+    # Japanese text legitimately contains full-width characters that RUF001-003
+    # report as "ambiguous unicode" (e.g. （ ） ， ： ー).
+    "RUF001",
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "PLR2004", # magic values in assertions
+    "PLR0913", # many fixtures
+    "PLC0415", # imports inside tests (optional deps, skip logic)
+]
+"examples/**/*.py" = ["PLR2004"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pymecari"]
+
+# --------------------------------------------------------------------------- mypy
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src"]
+warn_unreachable = true
+
+# --------------------------------------------------------------------------- pytest
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]
+markers = [
+    "model: requires Mecari model files",
+    "native: requires the native library",
+    "network: requires network access",
+    "slow: slow test",
+]
