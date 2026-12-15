@@ -1,17 +1,23 @@
 name: Compatibility with the official CLI
 
+# Pushes to main (same paths) save the -with-cli Bazel disk cache that pull requests
+# restore; without it every PR rebuilt the CLI's ~1200 extra actions (~18 min).
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &compat-paths
       - "native/**"
       - "patches/**"
       - "third_party/**"
       - "scripts/build_native.py"
+      - "scripts/ci/setup_toolchain.sh"
       - "scripts/compare_with_cli.py"
       - "tests/data/**"
       - "tests/compatibility/**"
       - ".github/workflows/compatibility.yml"
       - ".github/actions/build-native/**"
+  pull_request:
+    paths: *compat-paths
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 1" # weekly, Monday 03:17 UTC
@@ -36,8 +42,9 @@ jobs:
     name: pymecari vs mecari_analyze_main (4 models, Linux x86_64)
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    # Same image / toolchain variables as build-wheels.yml (linux-x86_64), so the Bazel
-    # disk cache is shared. PYMECARI_LINUX_X86_64_IMAGE='none' runs on the host runner.
+    # Same image / toolchain variables as build-wheels.yml (linux-x86_64): the CLI build has
+    # its own Bazel disk-cache entry (-with-cli, saved on pushes to main) and falls back to
+    # the wheel's entry. PYMECARI_LINUX_X86_64_IMAGE='none' runs on the host runner.
     # The default is pinned by digest; an override must be pinned by digest too.
     container: ${{ (vars.PYMECARI_LINUX_X86_64_IMAGE != 'none' && (vars.PYMECARI_LINUX_X86_64_IMAGE || 'quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e')) || '' }} # zizmor: ignore[unpinned-images]
     steps:
@@ -59,7 +66,8 @@ jobs:
         uses: ./.github/actions/build-native
         with:
           with-cli: "true"
-          # Same flavor and toolchain inputs as ci.yml so the dependencies come from its cache.
+          # Same flavor and toolchain inputs as build-wheels.yml (linux-x86_64), so that the
+          # library-only entry is a valid fallback for the -with-cli disk cache.
           cache-flavor: linux
           toolchain: ${{ vars.PYMECARI_LINUX_TOOLCHAIN || 'auto' }}
           llvm-version: ${{ vars.PYMECARI_LINUX_LLVM_VERSION }}
