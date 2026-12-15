@@ -1,0 +1,189 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  FORCE_COLOR: "1"
+  # Editable installs here never build the native library (it is built by the
+  # native-linux job and downloaded where needed).
+  PYMECARI_SKIP_NATIVE_BUILD: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Lint (ruff, mypy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install tools and the package (editable, no native library)
+        run: |
+          python -m pip install -r scripts/ci/requirements-lint.txt
+          python -m pip install --no-deps -e .
+      - name: ruff check
+        run: ruff check --output-format=github .
+      - name: ruff format --check
+        run: ruff format --check .
+      - name: mypy
+        # Scope and strictness come from [tool.mypy] in pyproject.toml.
+        run: mypy
+
+  unit:
+    name: Unit tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the package (editable, no native library)
+        run: |
+          python -m pip install -r scripts/ci/requirements-test.txt
+          python -m pip install --no-deps -e .
+      - name: pytest tests/unit (no native library)
+        run: |
+          # The native library is never built in this job; unit tests must not need it.
+          test -z "$(find src/pymecari/_lib -name '*mecari_capi*' 2>/dev/null)"
+          python -m pytest -p no:cacheprovider tests/unit
+
+  native-linux:
+    name: Native build + gtest (Linux x86_64, manylinux_2_28)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    container:
+      # Same image digest as build-wheels.yml (linux-x86_64) so the Bazel disk cache is shared.
+      image: quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Build native library + native gtest
+        uses: ./.github/actions/build-native
+        with:
+          cache-flavor: manylinux_2_28
+          extra-config: pymecari_static_cxx
+          test: "true"
+      - name: Upload gtest logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-linux-testlogs
+          path: build/ws/bazel-testlogs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload native library
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-linux-x86_64
+          path: src/pymecari/_lib/
+          if-no-files-found: error
+          retention-days: 7
+
+  integration:
+    name: Integration (with models)
+    needs: native-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-linux-x86_64
+          path: src/pymecari/_lib
+      - name: Restore model cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .model-cache
+          key: mecari-models-20261212-${{ hashFiles('scripts/ci/fetch_models.py') }}
+      - name: Fetch and verify models (SHA256)
+        run: python scripts/ci/fetch_models.py --cache-dir .model-cache
+      - name: Install the package (editable, with the downloaded library)
+        run: |
+          python -m pip install -r scripts/ci/requirements-test.txt
+          python -m pip install --no-deps -e .
+      - name: Smoke test (source tree + built library)
+        run: python scripts/ci/smoke_installed.py --phase online
+      - name: pytest tests/integration (skips are failures)
+        env:
+          PYMECARI_TEST_ALLOW_DOWNLOAD: "1"
+        run: |
+          python -m pytest -p no:cacheprovider --junitxml=pytest-integration.xml tests/integration
+          python scripts/ci/assert_no_skips.py pytest-integration.xml
+
+  offline-no-model:
+    name: Offline without models (ModelNotFoundError)
+    needs: native-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-linux-x86_64
+          path: src/pymecari/_lib
+      - name: Install the package (editable, with the downloaded library)
+        run: python -m pip install --no-deps -e .
+      - name: PYMECARI_OFFLINE=1 with an empty cache
+        env:
+          PYMECARI_OFFLINE: "1"
+        run: |
+          export PYMECARI_CACHE_DIR="$RUNNER_TEMP/empty-model-cache"
+          mkdir -p "$PYMECARI_CACHE_DIR"
+          python scripts/ci/smoke_installed.py --phase missing
+
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [lint, unit, native-linux, integration, offline-no-model]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needs results: $RESULTS"
+          for r in $RESULTS; do
+            if [[ "$r" != "success" ]]; then echo "::error::a required job finished with '$r'"; exit 1; fi
+          done

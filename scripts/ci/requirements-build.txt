@@ -1,0 +1,5 @@
+# Wheel build and repair tools (build-wheels.yml). Updated by Dependabot.
+build==1.6.1
+wheel==0.48.0
+auditwheel==6.8.2; sys_platform == "linux"
+delocate==0.13.0; sys_platform == "darwin"

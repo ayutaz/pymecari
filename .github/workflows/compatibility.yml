@@ -1,0 +1,113 @@
+name: Compatibility with the official CLI
+
+on:
+  pull_request:
+    paths:
+      - "native/**"
+      - "patches/**"
+      - "third_party/**"
+      - "scripts/build_native.py"
+      - "scripts/compare_with_cli.py"
+      - "tests/data/**"
+      - "tests/compatibility/**"
+      - ".github/workflows/compatibility.yml"
+      - ".github/actions/build-native/**"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1" # weekly, Monday 03:17 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compare:
+    name: pymecari vs mecari_analyze_main (4 models, Linux x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    container:
+      image: quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      # The CLI and libmecari_capi come from the same Bazel invocation / workspace.
+      - name: Build native library and official CLI
+        uses: ./.github/actions/build-native
+        with:
+          with-cli: "true"
+          # Same flavor as ci.yml so the upstream dependencies come from its cache.
+          cache-flavor: manylinux_2_28
+          extra-config: pymecari_static_cxx
+
+      - name: Install pymecari (editable, uses the library built above)
+        env:
+          PYMECARI_SKIP_NATIVE_BUILD: "1"
+        run: python -m pip install --no-deps -e .
+
+      - name: Restore model cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .model-cache
+          key: mecari-models-20261212-${{ hashFiles('scripts/ci/fetch_models.py') }}
+
+      - name: Fetch and verify models (SHA256)
+        run: python scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch
+
+      - name: Compare
+        run: |
+          mkdir -p out
+          status=0
+          {
+            echo "# Compatibility: pymecari vs official CLI"
+            echo
+            echo "upstream: \`$(git rev-parse HEAD:third_party/mecari)\`, input: \`tests/data/test_sentences.tsv\`"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for m in readings readings_pitch prons prons_pitch; do
+            model="$(python scripts/ci/fetch_models.py --cache-dir .model-cache --print-path "$m")"
+            echo "::group::$m"
+            if python scripts/compare_with_cli.py \
+                --cli build/bin/mecari_analyze_main \
+                --model "$model" \
+                --input tests/data/test_sentences.tsv \
+                --report "out/compat-$m.md" \
+                --json "out/compat-$m.json" \
+                --backend pymecari; then
+              result="OK"
+            else
+              result="FAILED"
+              status=1
+              echo "::error title=compatibility::$m: pymecari output differs from the official CLI (see out/compat-$m.md)"
+            fi
+            echo "::endgroup::"
+            {
+              echo "## $m: $result"
+              echo
+              if [[ -f "out/compat-$m.md" ]]; then head -c 150000 "out/compat-$m.md"; else echo "(no report written)"; fi
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$status"
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility-report
+          path: out/
+          if-no-files-found: warn
+          retention-days: 30
