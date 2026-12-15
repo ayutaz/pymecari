@@ -1,0 +1,122 @@
+diff --git a/.bazelrc b/.bazelrc
+index 394c653..cea2d73 100644
+--- a/.bazelrc
++++ b/.bazelrc
+@@ -24,27 +24,63 @@ common --repo_env=DO_NOT_TRACK=1
+ # requiring a system python3 in PATH.
+ build --@rules_python//python/config_settings:bootstrap_impl=script
+ 
++# pymecari: GCC/Clang-driver style flags are grouped in `gcc_like`, applied on
++# Linux and macOS via --enable_platform_specific_config. Windows (clang-cl)
++# gets MSVC-driver equivalents in `build:windows`.
++common --enable_platform_specific_config
++build:linux --config=gcc_like
++build:macos --config=gcc_like
++build:freebsd --config=gcc_like
++
+ # Mecari requires C++20 and Clang (for Gloop and Subako NLP).
+-build --cxxopt=-std=c++20 --host_cxxopt=-std=c++20
+-build --cxxopt=-fsized-deallocation --host_cxxopt=-fsized-deallocation
++build:gcc_like --cxxopt=-std=c++20 --host_cxxopt=-std=c++20
++build:gcc_like --cxxopt=-fsized-deallocation --host_cxxopt=-fsized-deallocation
+ 
+ # Enable threadsafe death tests and Abseil flags support for GTest.
+-build --copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"' --host_copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"'
++build:gcc_like --copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"' --host_copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"'
+ build --define=absl=1
+ 
+ # Build with unsigned chars and without exceptions (except marisa-trie).
+-build --copt=-funsigned-char --host_copt=-funsigned-char
+-build --copt=-fno-exceptions --host_copt=-fno-exceptions
+-build --per_file_copt=external/.*marisa.*@-fexceptions --host_per_file_copt=external/.*marisa.*@-fexceptions
++build:gcc_like --copt=-funsigned-char --host_copt=-funsigned-char
++build:gcc_like --copt=-fno-exceptions --host_copt=-fno-exceptions
++build:gcc_like --per_file_copt=external/.*marisa.*@-fexceptions --host_per_file_copt=external/.*marisa.*@-fexceptions
+ 
+ # Disable noisy warnings from external dependencies.
+-build --copt=-Wno-deprecated-declarations --host_copt=-Wno-deprecated-declarations
+-build --copt=-Wno-attributes --host_copt=-Wno-attributes
+-build --copt=-Wno-unknown-warning-option --host_copt=-Wno-unknown-warning-option
+-build --copt=-Wno-deprecated --host_copt=-Wno-deprecated
+-build --copt=-Wno-sign-compare --host_copt=-Wno-sign-compare
+-build --copt=-Wno-unused-parameter --host_copt=-Wno-unused-parameter
+-build --copt=-Wno-nullability-completeness --host_copt=-Wno-nullability-completeness
++build:gcc_like --copt=-Wno-deprecated-declarations --host_copt=-Wno-deprecated-declarations
++build:gcc_like --copt=-Wno-attributes --host_copt=-Wno-attributes
++build:gcc_like --copt=-Wno-unknown-warning-option --host_copt=-Wno-unknown-warning-option
++build:gcc_like --copt=-Wno-deprecated --host_copt=-Wno-deprecated
++build:gcc_like --copt=-Wno-sign-compare --host_copt=-Wno-sign-compare
++build:gcc_like --copt=-Wno-unused-parameter --host_copt=-Wno-unused-parameter
++build:gcc_like --copt=-Wno-nullability-completeness --host_copt=-Wno-nullability-completeness
++
++
++# pymecari: build the portable subset of Gloop outside its Linux-only support
++# matrix (see ci/gloop_portable.patch).
++build --copt=-DGLOOP_PORTABLE_BUILD=1 --host_copt=-DGLOOP_PORTABLE_BUILD=1
++# tcmalloc builds with -Werror; do not fail on warnings from other compilers.
++build --per_file_copt=external/.*tcmalloc.*@-Wno-error --host_per_file_copt=external/.*tcmalloc.*@-Wno-error
++
++# pymecari: Windows with clang-cl (LLVM). -std=c++20 -> /std:c++20,
++# -funsigned-char -> /J, -fno-exceptions -> /clang:-fno-exceptions + /EHs-c-.
++build:windows --extra_toolchains=@local_config_cc//:cc-toolchain-x64_windows-clang-cl
++build:windows --extra_execution_platforms=//ci/platforms:x64_windows-clang-cl
++build:windows --cxxopt=/std:c++20 --host_cxxopt=/std:c++20
++build:windows --copt=/J --host_copt=/J
++build:windows --copt=/clang:-fno-exceptions --host_copt=/clang:-fno-exceptions
++build:windows --copt=/EHs-c- --host_copt=/EHs-c-
++build:windows --copt=-D_HAS_EXCEPTIONS=0 --host_copt=-D_HAS_EXCEPTIONS=0
++build:windows --copt=-DNOMINMAX --host_copt=-DNOMINMAX
++build:windows --copt=-DWIN32_LEAN_AND_MEAN --host_copt=-DWIN32_LEAN_AND_MEAN
++build:windows --copt=-D_CRT_SECURE_NO_WARNINGS --host_copt=-D_CRT_SECURE_NO_WARNINGS
++build:windows --copt=-Wno-deprecated-declarations --host_copt=-Wno-deprecated-declarations
++build:windows --copt=-Wno-unknown-warning-option --host_copt=-Wno-unknown-warning-option
++build:windows --copt=-Wno-sign-compare --host_copt=-Wno-sign-compare
++build:windows --copt=-Wno-unused-parameter --host_copt=-Wno-unused-parameter
++build:windows --copt=-Wno-microsoft-cast --host_copt=-Wno-microsoft-cast
++build:windows --per_file_copt=external/.*marisa.*@/EHsc --host_per_file_copt=external/.*marisa.*@/EHsc
++build:windows --per_file_copt=external/.*marisa.*@/clang:-fexceptions --host_per_file_copt=external/.*marisa.*@/clang:-fexceptions
++build:windows --per_file_copt=external/.*marisa.*@-D_HAS_EXCEPTIONS=1 --host_per_file_copt=external/.*marisa.*@-D_HAS_EXCEPTIONS=1
+ 
+ # Register explicit C++ toolchain from @docker_toolchain.
+ # This can be overridden by test docker images to inject custom toolchains.
+@@ -92,3 +128,7 @@ test:tsan --build_tag_filters=-nosan,-notsan
+ 
+ build:libstdc++-base --features=libstdc++
+ build:libstdc++ --config=libstdc++-base --config=asan --copt=-DGLOOP_I_ACKNOWLEDGE_THAT_GLOOP_DOES_NOT_SUPPORT_LIBSTDCXX=1 --host_copt=-DGLOOP_I_ACKNOWLEDGE_THAT_GLOOP_DOES_NOT_SUPPORT_LIBSTDCXX=1
++
++# pymecari: Windows on Arm64 host (windows-11-arm).
++build:windows_arm64 --extra_toolchains=@local_config_cc//:cc-toolchain-arm64_windows-clang-cl
++build:windows_arm64 --extra_execution_platforms=//ci/platforms:arm64_windows-clang-cl
+diff --git a/ci/platforms/BUILD b/ci/platforms/BUILD
+new file mode 100644
+index 0000000..7cf46ad
+--- /dev/null
++++ b/ci/platforms/BUILD
+@@ -0,0 +1,27 @@
++# pymecari: execution platforms used to select non-default local C++ toolchains.
++
++package(
++    default_applicable_licenses = ["//mecari:license"],
++    default_visibility = ["//visibility:public"],
++)
++
++# Windows x64 host using clang-cl from the local LLVM installation
++# (BAZEL_LLVM, or the LLVM bundled with Visual Studio).
++platform(
++    name = "x64_windows-clang-cl",
++    constraint_values = [
++        "@platforms//cpu:x86_64",
++        "@platforms//os:windows",
++        "@rules_cc//cc/private/toolchain:clang-cl",
++    ],
++)
++
++# Windows arm64 host using clang-cl.
++platform(
++    name = "arm64_windows-clang-cl",
++    constraint_values = [
++        "@platforms//cpu:arm64",
++        "@platforms//os:windows",
++        "@rules_cc//cc/private/toolchain:clang-cl",
++    ],
++)

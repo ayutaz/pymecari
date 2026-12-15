@@ -1,0 +1,200 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+index deccb4e..b06ec8b 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -43,6 +43,11 @@ bazel_dep(name = "google_benchmark", version = "1.10.0", dev_dependency = True)
+ bazel_dep(name = "protobuf-matchers", version = "0.1.2", dev_dependency = True)
+ bazel_dep(name = "docker_toolchain", version = "0.1", dev_dependency = True)
+ 
++# pymecari: expose the autoconfigured local C++ toolchains so that .bazelrc can
++# select the clang-cl toolchain on Windows.
++cc_configure = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
++use_repo(cc_configure, "local_config_cc")
++
+ python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+ python.toolchain(
+     ignore_root_user_error = True,
+@@ -84,11 +89,14 @@ git_override(
+ git_override(
+     module_name = "gloop",
+     commit = "a6633c520b1324de046a5b55cd3662aaa20e379f",
+-    patch_cmds = [
+-        "sed -i 's/^#if !defined(_WIN32)$/#if !defined(_WIN32) \\&\\& !defined(__wasm__)/' gloop/base/sysinfo.cc",
+-    ],
+     patch_strip = 1,
+-    patches = ["//ci:gloop_emscripten.patch"],
++    # pymecari: the upstream `sed -i` patch_cmds are GNU-only (fail with BSD
++    # sed on macOS, need bash on Windows); use equivalent patch files instead.
++    patches = [
++        "//ci:gloop_emscripten.patch",
++        "//ci:gloop_sysinfo_wasm.patch",
++        "//ci:gloop_portable.patch",
++    ],
+     remote = "https://github.com/abseil/gloop",
+ )
+ 
+@@ -101,10 +109,10 @@ git_override(
+ git_override(
+     module_name = "tcmalloc",
+     commit = "0c30c0f90303784ddcee8f7e9311bf5574f888f7",
+-    patch_cmds = [
+-        "sed -i 's/^#ifndef __linux__$/#if !defined(__linux__) \\&\\& !defined(__EMSCRIPTEN__)/' tcmalloc/internal/config.h",
+-        "sed -i '/\"\\/\\/tcmalloc:llvm\": TCMALLOC_LLVM_FLAGS,/a\\    \"@platforms//os:emscripten\": TCMALLOC_LLVM_FLAGS,' tcmalloc/copts.bzl",
+-        "sed -i '/\"\\/\\/tcmalloc:llvm\": _TCMALLOC_LLVM_CXX_FLAGS,/a\\    \"@platforms//os:emscripten\": _TCMALLOC_LLVM_CXX_FLAGS,' tcmalloc/copts.bzl",
++    patch_strip = 1,
++    patches = [
++        "//ci:tcmalloc_emscripten.patch",
++        "//ci:tcmalloc_portable.patch",
+     ],
+     remote = "https://github.com/google/tcmalloc",
+ )
+diff --git a/ci/BUILD b/ci/BUILD
+index 1608333..309d31e 100644
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -19,6 +19,10 @@ package(
+ 
+ exports_files([
+     "gloop_emscripten.patch",
++    "gloop_portable.patch",
++    "gloop_sysinfo_wasm.patch",
+     "icu_asan_odr.patch",
++    "tcmalloc_emscripten.patch",
++    "tcmalloc_portable.patch",
+     "xz_emscripten.patch",
+ ])
+diff --git a/ci/gloop_portable.patch b/ci/gloop_portable.patch
+new file mode 100644
+index 0000000..50a384a
+--- /dev/null
++++ b/ci/gloop_portable.patch
+@@ -0,0 +1,40 @@
++diff --git a/gloop/enforce_gloop_support.h b/gloop/enforce_gloop_support.h
++index 432db9b..b9d5ffb 100644
++--- a/gloop/enforce_gloop_support.h
+++++ b/gloop/enforce_gloop_support.h
++@@ -32,7 +32,8 @@
++ #error "Gloop requires Clang."
++ #endif
++ 
++-#if !defined(__clang_major__) || __clang_major__ < 22
+++#if !defined(GLOOP_PORTABLE_BUILD) && \
+++    (!defined(__clang_major__) || __clang_major__ < 22)
++ #error "Gloop requires Clang 22 or later."
++ #endif
++ 
++@@ -52,7 +53,7 @@ consteval void requires_cpp20() {}
++  * Test platform support.
++  */
++ 
++-#ifndef __EMSCRIPTEN__
+++#if !defined(__EMSCRIPTEN__) && !defined(GLOOP_PORTABLE_BUILD)
++ 
++ #if !defined(__linux__)
++ #error "Gloop only supports Linux."
++@@ -95,7 +96,15 @@ static_assert(sizeof(void*) == 8, "Gloop only supports 64-bit platforms.");
++ #error "Gloop requires glibc 2.39 or later."
++ #endif
++ 
++-#endif  // !__EMSCRIPTEN__
+++#endif  // !__EMSCRIPTEN__ && !GLOOP_PORTABLE_BUILD
+++
+++// pymecari: GLOOP_PORTABLE_BUILD skips the platform/toolchain version checks so
+++// that the portable subset of Gloop can be built for macOS, Windows and older
+++// glibc (manylinux). The compiler-flag checks below still apply.
+++#if defined(GLOOP_PORTABLE_BUILD) && defined(__GLIBCXX__) && \
+++    !defined(GLOOP_UNSUPPORTED_LIBSTDCXX)
+++#define GLOOP_UNSUPPORTED_LIBSTDCXX 1
+++#endif
++ 
++ /*
++  * Test compiler flags.
+diff --git a/ci/gloop_sysinfo_wasm.patch b/ci/gloop_sysinfo_wasm.patch
+new file mode 100644
+index 0000000..05e0dc6
+--- /dev/null
++++ b/ci/gloop_sysinfo_wasm.patch
+@@ -0,0 +1,22 @@
++diff --git a/gloop/base/sysinfo.cc b/gloop/base/sysinfo.cc
++index 57e2023..a298665 100644
++--- a/gloop/base/sysinfo.cc
+++++ b/gloop/base/sysinfo.cc
++@@ -538,7 +538,7 @@ uint64_t PhysicalMem() {
++ #endif  // defined(__native_client__)
++ 
++ // This doesn't seem possible on windows
++-#if !defined(_WIN32)
+++#if !defined(_WIN32) && !defined(__wasm__)
++ // ----------------------------------------------------------------------
++ // MaxVMArea()
++ //    Returns the largest single available VM area. Watch out for race
++@@ -1136,7 +1136,7 @@ std::string ProcessExePath(pid_t pid) {
++ // ----------------------------------------------------------------------
++ 
++ int Nice() {
++-#if !defined(_WIN32)
+++#if !defined(_WIN32) && !defined(__wasm__)
++   // Note: We can't use nice() here, since it always returns 0 due to a
++   // problem with the version of glibc we run in production.
++   errno = 0;
+diff --git a/ci/tcmalloc_emscripten.patch b/ci/tcmalloc_emscripten.patch
+new file mode 100644
+index 0000000..b834950
+--- /dev/null
++++ b/ci/tcmalloc_emscripten.patch
+@@ -0,0 +1,32 @@
++diff --git a/tcmalloc/copts.bzl b/tcmalloc/copts.bzl
++index 72896181..1a6fe2c6 100644
++--- a/tcmalloc/copts.bzl
+++++ b/tcmalloc/copts.bzl
++@@ -49,6 +49,7 @@ TCMALLOC_GCC_FLAGS = [
++ 
++ TCMALLOC_DEFAULT_COPTS = select({
++     "//tcmalloc:llvm": TCMALLOC_LLVM_FLAGS,
+++    "@platforms//os:emscripten": TCMALLOC_LLVM_FLAGS,
++     "//conditions:default": TCMALLOC_GCC_FLAGS,
++ })
++ 
++@@ -63,5 +64,6 @@ _TCMALLOC_GCC_CXX_FLAGS = [
++ 
++ TCMALLOC_DEFAULT_CXXOPTS = select({
++     "//tcmalloc:llvm": _TCMALLOC_LLVM_CXX_FLAGS,
+++    "@platforms//os:emscripten": _TCMALLOC_LLVM_CXX_FLAGS,
++     "//conditions:default": _TCMALLOC_GCC_CXX_FLAGS,
++ })
++diff --git a/tcmalloc/internal/config.h b/tcmalloc/internal/config.h
++index c87c2592..2524c0b1 100644
++--- a/tcmalloc/internal/config.h
+++++ b/tcmalloc/internal/config.h
++@@ -127,7 +127,7 @@
++ #endif
++ #endif
++ 
++-#ifndef __linux__
+++#if !defined(__linux__) && !defined(__EMSCRIPTEN__)
++ #error "TCMalloc is only supported on Linux."
++ #endif
++ 
+diff --git a/ci/tcmalloc_portable.patch b/ci/tcmalloc_portable.patch
+new file mode 100644
+index 0000000..075e9b9
+--- /dev/null
++++ b/ci/tcmalloc_portable.patch
+@@ -0,0 +1,17 @@
++diff --git a/tcmalloc/internal/config.h b/tcmalloc/internal/config.h
++index 2524c0b1..61313337 100644
++--- a/tcmalloc/internal/config.h
+++++ b/tcmalloc/internal/config.h
++@@ -127,7 +127,11 @@
++ #endif
++ #endif
++ 
++-#if !defined(__linux__) && !defined(__EMSCRIPTEN__)
+++// pymecari: GLOOP_PORTABLE_BUILD allows the allocator-independent parts
+++// (malloc_extension / malloc_hook) that Gloop depends on to be compiled on
+++// macOS and Windows. The allocator itself is never linked.
+++#if !defined(__linux__) && !defined(__EMSCRIPTEN__) && \
+++    !defined(GLOOP_PORTABLE_BUILD)
++ #error "TCMalloc is only supported on Linux."
++ #endif
++ 

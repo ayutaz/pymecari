@@ -1,0 +1,26 @@
+# patches/
+
+Minimal patches applied to the pinned upstream Mecari tree
+(`third_party/mecari`, never edited in place). `scripts/build_native.py`
+exports the submodule with `git archive` into `build/ws`, then applies every
+`*.patch` here in lexical order with `git apply -p1` (with
+`GIT_CEILING_DIRECTORIES` set, because `build/ws` lives inside the pymecari
+repository and `git apply` would otherwise resolve paths against it and skip
+the patch silently).
+
+Patches 0001-0003 are owned by the platform probe (branch `probe/platforms`)
+and are taken from there unchanged; send changes to them there.
+
+| Patch | What | Why |
+|---|---|---|
+| `0001-portable-module-overrides.patch` | `MODULE.bazel`: replace the `sed -i` `patch_cmds` of the gloop and tcmalloc `git_override`s with equivalent patch files (`ci/gloop_sysinfo_wasm.patch`, `ci/tcmalloc_emscripten.patch`), add `ci/gloop_portable.patch` and `ci/tcmalloc_portable.patch`, expose `@local_config_cc`. | GNU `sed -i` fails with BSD sed (macOS) and needs a shell on Windows. Gloop's `enforce_gloop_support.h` rejects anything but Clang >= 22 / Linux >= 6.6 / glibc >= 2.39 / libc++ >= 22, and tcmalloc's `config.h` rejects non-Linux; with `-DGLOOP_PORTABLE_BUILD=1` those version/OS checks are skipped (C++20, 64-bit, unsigned char and no-exceptions checks remain). The analyzer only needs the portable part of gloop. |
+| `0002-platform-specific-bazelrc.patch` | `.bazelrc`: move GCC-driver flags under `build:gcc_like` (Linux/macOS via `--enable_platform_specific_config`), add `build:windows` for clang-cl, define `GLOOP_PORTABLE_BUILD=1` globally, `-Wno-error` for tcmalloc. | Windows (clang-cl) needs MSVC-style flags; every platform needs the portable define. |
+| `0003-build-tool-without-init-google.patch` | `build_short_string_prefix_map_data` (a build-time data generator): `InitGoogle` -> `absl::ParseCommandLine`. | `InitGoogle` pulls in gloop's Linux-only process/signal/RCU code, so the analyzer libraries could not be built on macOS/Windows. |
+
+Verified (native owner, 2026-12-15): macOS 26 arm64, Xcode clang 17
+(Bazel's default toolchain), `python3 scripts/build_native.py --macos-min 11.0 --test`
+builds `libmecari_capi.dylib` and the native gtest suite passes.
+
+Not needed any more: the native owner's earlier `rules_cc` patch (plain unix
+toolchain with Homebrew LLVM 22 on macOS) became unnecessary once
+`GLOOP_PORTABLE_BUILD` removed the Clang 22 / libc++ 22 requirement.

@@ -1,0 +1,6 @@
+# Imported by build/ws/.bazelrc (appended by scripts/build_native.py).
+# GLOOP_PORTABLE_BUILD and the per-OS compiler flags come from
+# patches/0002-platform-specific-bazelrc.patch.
+
+# Linux: link the C++ runtime statically into libmecari_capi.so (CI / wheels).
+build:pymecari_static_cxx --define=pymecari_static_cxx=1

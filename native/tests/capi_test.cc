@@ -1,0 +1,445 @@
+// Copyright 2026 pymecari authors.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// Tests of the mecari_capi C ABI. Model-dependent tests read
+// $MECARI_TEST_MODEL_DIR/mecari_<name>.bin.xz and are skipped without it.
+
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "gtest/gtest.h"
+#include "lzma.h"
+#include "pymecari/mecari_capi.h"
+#include "pymecari_native/src/engine.h"
+
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#elif defined(__linux__)
+#include <unistd.h>
+#endif
+
+namespace {
+
+std::optional<std::string> ReadFile(const std::string& path) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) return std::nullopt;
+  return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+std::string ModelDir() {
+  const char* d = std::getenv("MECARI_TEST_MODEL_DIR");
+  return d == nullptr ? "" : d;
+}
+
+std::optional<std::string> ReadModel(const std::string& name) {
+  const std::string dir = ModelDir();
+  if (dir.empty()) return std::nullopt;
+  return ReadFile(dir + "/mecari_" + name + ".bin.xz");
+}
+
+#define REQUIRE_MODEL(var, name)                                      \
+  std::optional<std::string> var = ReadModel(name);                   \
+  if (!var.has_value()) {                                             \
+    GTEST_SKIP() << "MECARI_TEST_MODEL_DIR not set or model missing"; \
+  }
+
+size_t CurrentRssBytes() {
+#if defined(__APPLE__)
+  mach_task_basic_info info;
+  mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+  if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS) {
+    return 0;
+  }
+  return info.resident_size;
+#elif defined(__linux__)
+  std::ifstream f("/proc/self/statm");
+  size_t pages = 0, resident = 0;
+  f >> pages >> resident;
+  return resident * static_cast<size_t>(sysconf(_SC_PAGESIZE));
+#else
+  return 0;
+#endif
+}
+
+struct CallResult {
+  int rc = -1;
+  std::string out;
+  std::string err;
+};
+
+CallResult Take(int rc, char* out, size_t len, char* err) {
+  CallResult r;
+  r.rc = rc;
+  if (out != nullptr) r.out.assign(out, len);
+  if (err != nullptr) r.err = err;
+  mecari_free(out);
+  mecari_free(err);
+  return r;
+}
+
+CallResult Create(const std::string& data, MecariEngine** engine,
+                  uint64_t max_bytes = 0) {
+  char* err = nullptr;
+  const int rc = mecari_engine_create(
+      reinterpret_cast<const uint8_t*>(data.data()), data.size(), max_bytes,
+      engine, &err);
+  return Take(rc, nullptr, 0, err);
+}
+
+CallResult Analyze(const MecariEngine* engine, const std::string& text) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_analyze_json(engine, text.data(), text.size(),
+                                            &out, &len, &err);
+  if (rc == MECARI_OK) EXPECT_EQ(err, nullptr);
+  return Take(rc, out, len, err);
+}
+
+CallResult Corpus(const MecariEngine* engine, const std::string& text,
+                  const char* fmt) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_analyze_corpus(engine, text.data(), text.size(),
+                                              fmt, &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
+std::string XzCompress(const std::string& in) {
+  std::string out(lzma_stream_buffer_bound(in.size()), '\0');
+  size_t pos = 0;
+  const lzma_ret ret = lzma_easy_buffer_encode(
+      6, LZMA_CHECK_CRC64, nullptr, reinterpret_cast<const uint8_t*>(in.data()),
+      in.size(), reinterpret_cast<uint8_t*>(out.data()), &pos, out.size());
+  EXPECT_EQ(ret, LZMA_OK);
+  out.resize(pos);
+  return out;
+}
+
+std::string RandomBytes(size_t n, uint32_t seed) {
+  std::mt19937 rng(seed);
+  std::string s(n, '\0');
+  for (char& c : s) c = static_cast<char>(rng() & 0xFF);
+  return s;
+}
+
+void ExpectModelRejected(const std::string& data, const char* what,
+                         int expected = MECARI_INVALID_ARGUMENT,
+                         uint64_t max_bytes = 0) {
+  MecariEngine* engine = reinterpret_cast<MecariEngine*>(0x1);
+  const CallResult r = Create(data, &engine, max_bytes);
+  EXPECT_EQ(r.rc, expected) << what << ": " << r.err;
+  EXPECT_FALSE(r.err.empty()) << what;
+  EXPECT_EQ(engine, nullptr) << what;
+  mecari_engine_destroy(engine);
+}
+
+const std::vector<std::string>& Sentences() {
+  static const auto* const kSentences = new std::vector<std::string>{
+      "今日はいい天気です。",
+      "東京都庁は新宿区にあります。",
+      "2026年12月15日 10:30に3.14kgの荷物が届いた。",
+      "彼は「明日行く」と言った。",
+      "Pythonでmecariを使う。",
+      "㈱テスト ½ ①",
+      "雨ニモマケズ風ニモマケズ",
+      "👍🏽 絵文字",
+      "  前後に空白  ",
+      "ｶﾞｷﾞｸﾞ",
+      "",
+      "あいうえおかきくけこさしすせそ",
+  };
+  return *kSentences;
+}
+
+// ---------------------------------------------------------------------------
+// No model required.
+// ---------------------------------------------------------------------------
+
+TEST(CapiTest, AbiAndBuildInfo) {
+  EXPECT_EQ(mecari_capi_abi_version(), MECARI_CAPI_ABI_VERSION);
+  const std::string info = mecari_build_info();
+  EXPECT_NE(info.find("\"abi_version\":1"), std::string::npos) << info;
+  EXPECT_NE(info.find("\"upstream_commit\":"), std::string::npos) << info;
+  EXPECT_NE(info.find("\"icu_data\":\"embedded\""), std::string::npos) << info;
+}
+
+TEST(CapiTest, Utf8Validation) {
+  EXPECT_TRUE(pymecari::ValidateUtf8("").ok());
+  EXPECT_TRUE(pymecari::ValidateUtf8(std::string("a\0b", 3)).ok());
+  EXPECT_TRUE(pymecari::ValidateUtf8("今日👍🏽\xF4\x8F\xBF\xBF").ok());
+  for (const char* bad :
+       {"\xFF", "\xC0\xAF", "\xC1\xBF", "\xE0\x80\xAF", "\xED\xA0\x80",
+        "\xED\xBF\xBF", "\xF0\x80\x80\xAF", "\xF4\x90\x80\x80", "\xF5\x80\x80\x80",
+        "\xE3\x81", "ab\xE3", "\x80", "\xC3\x28"}) {
+    EXPECT_FALSE(pymecari::ValidateUtf8(bad).ok()) << bad;
+  }
+}
+
+TEST(CapiTest, JsonEscape) {
+  std::string out;
+  pymecari::AppendJsonString(&out, std::string("a\"\\\n\x01\0z日", 10));
+  EXPECT_EQ(out, std::string("\"a\\\"\\\\\\u000a\\u0001\\u0000z日\""));
+}
+
+TEST(CapiTest, NormalizeAndMoras) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const std::string in = "ｶﾞｷﾞｸﾞ  ＡＢＣ  ";
+  CallResult r =
+      Take(mecari_normalize(in.data(), in.size(), 0, &out, &len, &err), out,
+           len, err);
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_EQ(r.out, "ガギグ ABC");
+
+  const std::string bad = "\xFF";
+  out = err = nullptr;
+  r = Take(mecari_normalize(bad.data(), bad.size(), 0, &out, &len, &err), out,
+           len, err);
+  EXPECT_EQ(r.rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_FALSE(r.err.empty());
+
+  const std::string pron = "きょーわ";
+  out = err = nullptr;
+  r = Take(mecari_split_moras_json(pron.data(), pron.size(), &out, &len, &err),
+           out, len, err);
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_EQ(r.out, "[\"きょ\",\"ー\",\"わ\"]");
+  EXPECT_EQ(mecari_count_moras(pron.data(), pron.size()), 3u);
+  EXPECT_EQ(mecari_count_moras(bad.data(), bad.size()), 0u);
+  EXPECT_EQ(mecari_is_special_pron("∅", strlen("∅")), 1);
+  EXPECT_EQ(mecari_is_special_pron("*", 1), 1);
+  EXPECT_EQ(mecari_is_special_pron("sil", 3), 1);
+  EXPECT_EQ(mecari_is_special_pron("きょー", strlen("きょー")), 0);
+}
+
+TEST(CapiTest, NullArguments) {
+  char* err = nullptr;
+  EXPECT_EQ(mecari_engine_create(nullptr, 0, 0, nullptr, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  MecariEngine* engine = nullptr;
+  err = nullptr;
+  EXPECT_EQ(mecari_engine_create(nullptr, 10, 0, &engine, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(engine, nullptr);
+  mecari_free(err);
+  char* out = nullptr;
+  size_t len = 0;
+  err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_json(nullptr, "a", 1, &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  err = nullptr;
+  EXPECT_EQ(mecari_normalize(nullptr, 5, 0, &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  // err_msg may be NULL.
+  EXPECT_EQ(mecari_normalize(nullptr, 5, 0, &out, &len, nullptr),
+            MECARI_INVALID_ARGUMENT);
+  mecari_engine_destroy(nullptr);
+  mecari_free(nullptr);
+}
+
+TEST(CapiTest, CorruptModelsWithoutRealModel) {
+  ExpectModelRejected(std::string(), "empty");
+  ExpectModelRejected("x", "one byte");
+  ExpectModelRejected(RandomBytes(1 << 20, 1), "random 1 MiB");
+  ExpectModelRejected(std::string("\xFD" "7zXZ\x00", 6), "xz magic only");
+  ExpectModelRejected(std::string("\xFD" "7zXZ\x00", 6) + RandomBytes(4096, 2),
+                      "xz magic + garbage");
+  ExpectModelRejected(XzCompress(RandomBytes(1 << 16, 3)),
+                      "valid xz of garbage");
+  ExpectModelRejected(XzCompress(""), "valid xz of nothing");
+  // Over the output cap -> RESOURCE_EXHAUSTED (bounded decompression).
+  ExpectModelRejected(XzCompress(std::string(4 << 20, 'A')), "xz bomb",
+                      MECARI_RESOURCE_EXHAUSTED, /*max_bytes=*/1 << 20);
+  // Valid xz stream followed by trailing bytes.
+  ExpectModelRejected(XzCompress(RandomBytes(100, 4)) + "junk",
+                      "xz trailing junk");
+}
+
+// ---------------------------------------------------------------------------
+// With models.
+// ---------------------------------------------------------------------------
+
+TEST(CapiModelTest, CorruptRealModels) {
+  REQUIRE_MODEL(xz, "readings");
+  // Truncated XZ streams.
+  for (const double frac : {0.0001, 0.1, 0.5, 0.99}) {
+    ExpectModelRejected(xz->substr(0, static_cast<size_t>(xz->size() * frac)),
+                        "truncated xz");
+  }
+  // Bit flip inside the compressed data (CRC / LZMA errors).
+  std::string flipped = *xz;
+  flipped[flipped.size() / 2] ^= 0x55;
+  ExpectModelRejected(flipped, "flipped xz");
+
+  absl::StatusOr<std::string> raw = pymecari::XzDecompress(*xz, 1ULL << 30);
+  ASSERT_TRUE(raw.ok()) << raw.status();
+  // Raw FlatBuffer truncated at various points.
+  for (const double frac : {0.0, 0.01, 0.5, 0.999}) {
+    ExpectModelRejected(raw->substr(0, 8 + static_cast<size_t>(
+                                               (raw->size() - 8) * frac)),
+                        "truncated raw");
+  }
+  // Only the root offset + file identifier are right; the rest is garbage.
+  ExpectModelRejected(raw->substr(0, 8) + RandomBytes(1 << 20, 5),
+                      "identifier + garbage");
+  ExpectModelRejected(XzCompress(raw->substr(0, 8) + RandomBytes(1 << 16, 6)),
+                      "xz(identifier + garbage)");
+  // Random identifier with the real payload.
+  std::string wrong_id = *raw;
+  std::memcpy(wrong_id.data() + 4, "ZZZZ", 4);
+  ExpectModelRejected(wrong_id, "unknown identifier");
+  // Bounded decompression of the real model.
+  ExpectModelRejected(*xz, "max_decompressed_bytes", MECARI_RESOURCE_EXHAUSTED,
+                      /*max_bytes=*/1 << 20);
+
+  // The raw (uncompressed) model is accepted too.
+  MecariEngine* engine = nullptr;
+  const CallResult ok = Create(*raw, &engine);
+  ASSERT_EQ(ok.rc, MECARI_OK) << ok.err;
+  EXPECT_EQ(Analyze(engine, "今日").rc, MECARI_OK);
+  mecari_engine_destroy(engine);
+}
+
+class PerModelTest : public ::testing::TestWithParam<const char*> {};
+
+TEST_P(PerModelTest, AnalyzeEdgeInputs) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+
+  const std::vector<std::string> inputs = {
+      "",
+      " ",
+      " \t\n\r　",
+      "\n",
+      std::string("\0", 1),
+      std::string("今日\0は", 10),
+      "\x01\x02\x7F",
+      "👍🏽👨‍👩‍👧🇯🇵",
+      "が́",
+      "́あ",
+      "葛\U000E0100城市",
+      "﻿￿￾\U0010FFFF",
+      "㈱①½㍻ⅷ",
+      "2026年12月15日 10:30に3.14kgと1/2を$300で",
+      "https://example.com/a?b=1",
+      "Hello世界Привет안녕하세요مرحبا",
+      std::string(30000, '9'),
+      [] {
+        std::string s;
+        for (int i = 0; i < 20000; ++i) s += "あ ";
+        return s;
+      }(),
+  };
+  for (const std::string& in : inputs) {
+    const CallResult r = Analyze(engine, in);
+    EXPECT_EQ(r.rc, MECARI_OK) << "[" << in.substr(0, 40) << "] " << r.err;
+    EXPECT_EQ(r.out.front(), '{');
+    EXPECT_EQ(r.out.back(), '}');
+    EXPECT_EQ(r.out.size(), strlen(r.out.c_str()));  // no raw NUL in JSON
+    for (const char* fmt : {"mcorpus", "ltsv"}) {
+      const CallResult c = Corpus(engine, in, fmt);
+      EXPECT_EQ(c.rc, MECARI_OK) << fmt << " " << c.err;
+    }
+  }
+  for (const std::string& bad :
+       {std::string("\xFF"), std::string("\xED\xA0\x80"),
+        std::string("ab\xE3\x81"), std::string("\xC0\xAF")}) {
+    const CallResult r = Analyze(engine, bad);
+    EXPECT_EQ(r.rc, MECARI_INVALID_ARGUMENT);
+    EXPECT_FALSE(r.err.empty());
+    EXPECT_TRUE(r.out.empty());
+    EXPECT_EQ(Corpus(engine, bad, "mcorpus").rc, MECARI_INVALID_ARGUMENT);
+  }
+  EXPECT_EQ(Corpus(engine, "abc", "xml").rc, MECARI_INVALID_ARGUMENT);
+  mecari_engine_destroy(engine);
+}
+
+TEST_P(PerModelTest, ConcurrentAnalyze16Threads) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+  const auto& sentences = Sentences();
+  std::vector<std::string> expected;
+  for (const auto& s : sentences) {
+    const CallResult r = Analyze(engine, s);
+    ASSERT_EQ(r.rc, MECARI_OK);
+    expected.push_back(r.out);
+  }
+  constexpr int kThreads = 16;
+  constexpr int kIters = 300;
+  std::atomic<int> mismatches{0};
+  std::vector<std::thread> threads;
+  for (int t = 0; t < kThreads; ++t) {
+    threads.emplace_back([&, t] {
+      for (int i = 0; i < kIters; ++i) {
+        const size_t k = (t * 7 + i) % sentences.size();
+        const CallResult r = Analyze(engine, sentences[k]);
+        if (r.rc != MECARI_OK || r.out != expected[k]) ++mismatches;
+        if (i % 50 == 0) {
+          const CallResult c = Corpus(engine, sentences[k], "mcorpus");
+          if (c.rc != MECARI_OK) ++mismatches;
+        }
+      }
+    });
+  }
+  for (auto& th : threads) th.join();
+  EXPECT_EQ(mismatches.load(), 0);
+  mecari_engine_destroy(engine);
+}
+
+INSTANTIATE_TEST_SUITE_P(Models, PerModelTest,
+                         ::testing::Values("readings", "readings_pitch",
+                                           "prons", "prons_pitch"));
+
+TEST(CapiModelTest, CreateDestroyRepeatedlyDoesNotGrow) {
+  REQUIRE_MODEL(xz, "prons_pitch");
+  auto cycle = [&] {
+    MecariEngine* engine = nullptr;
+    ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+    for (const auto& s : Sentences()) ASSERT_EQ(Analyze(engine, s).rc, MECARI_OK);
+    mecari_engine_destroy(engine);
+  };
+  for (int i = 0; i < 3; ++i) cycle();  // warm up allocator caches
+  const size_t before = CurrentRssBytes();
+  constexpr int kCycles = 15;
+  for (int i = 0; i < kCycles; ++i) cycle();
+  const size_t after = CurrentRssBytes();
+  const double growth_mb =
+      (static_cast<double>(after) - static_cast<double>(before)) / 1e6;
+  std::printf("RSS before=%.1f MB after=%.1f MB growth=%.1f MB over %d cycles\n",
+              before / 1e6, after / 1e6, growth_mb, kCycles);
+  // One engine holds ~30 MB of model data; a leak of the model per cycle
+  // would show up as hundreds of MB.
+  EXPECT_LT(growth_mb, 40.0);
+}
+
+}  // namespace
