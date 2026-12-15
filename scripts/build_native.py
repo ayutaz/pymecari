@@ -296,7 +296,23 @@ def write_build_info(dst: Path, commit: str) -> None:
     )
 
 
+def check_export_lists() -> None:
+    """The Windows .def file must list exactly the functions the C header
+    exports (Linux/macOS use a mecari_* wildcard)."""
+    header = (NATIVE_DIR / "include" / "pymecari" / "mecari_capi.h").read_text(encoding="utf-8")
+    declared = set(re.findall(r"MECARI_CAPI_EXPORT\s[^;{]*?\b(mecari_\w+)\s*\(", header))
+    def_text = (NATIVE_DIR / "mecari_capi.def").read_text(encoding="utf-8")
+    body = def_text.split("EXPORTS", 1)[1] if "EXPORTS" in def_text else ""
+    listed = {ln.split()[0] for ln in body.splitlines() if ln.strip() and not ln.strip().startswith(";")}
+    if declared != listed:
+        raise SystemExit(
+            "native/mecari_capi.def is out of sync with mecari_capi.h: "
+            f"missing {sorted(declared - listed)}, extra {sorted(listed - declared)}"
+        )
+
+
 def copy_native(ws: Path, commit: str) -> None:
+    check_export_lists()
     dst = ws / "pymecari_native"
     if dst.exists():
         _remove(dst)

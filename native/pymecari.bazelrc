@@ -5,8 +5,10 @@
 # Linux: link the C++ runtime statically into libmecari_capi.so (CI / wheels).
 build:pymecari_static_cxx --define=pymecari_static_cxx=1
 
-# Windows: link the MSVC runtime statically (/MT) so that mecari_capi.dll does
-# not need the VC++ redistributable. Opt-in and UNVERIFIED: use
-# `--extra-config=pymecari_static_msvcrt`. The feature must apply to every
-# target (and exec tools) to avoid RuntimeLibrary mismatches, hence global.
-build:pymecari_static_msvcrt --features=static_link_msvcrt --host_features=static_link_msvcrt
+# Windows: link the MSVC runtime statically (/MT instead of /MD) so that
+# mecari_capi.dll does not depend on MSVCP140.dll / VCRUNTIME140.dll (no VC++
+# redistributable needed). It must apply to every target, otherwise the link
+# fails with RuntimeLibrary mismatches (LNK2038); exec tools get it too so the
+# whole build is consistent. Requires --enable_platform_specific_config, which
+# patches/0002 sets in the upstream .bazelrc.
+build:windows --features=static_link_msvcrt --host_features=static_link_msvcrt

@@ -25,6 +25,7 @@ package(default_visibility = ["//visibility:public"])
 licenses(["notice"])
 
 exports_files([
+    "mecari_capi.def",
     "mecari_capi.lds",
     "exported_symbols_macos.txt",
 ])
@@ -158,9 +159,17 @@ cc_binary(
     deps = [":capi_impl"],
 )
 
+# Windows: mecari_capi.cc is compiled with MECARI_CAPI_BUILD, so the C ABI is
+# __declspec(dllexport); the .def file pins the export table to exactly those
+# functions, and windows_export_all_symbols is disabled. Dependencies are built
+# as static libraries (ICU: U_STATIC_IMPLEMENTATION, xz: LZMA_API_STATIC, no
+# PROTOBUF_USE_DLLS / ABSL_BUILD_DLL), so they add no dllexport of their own.
+# The MSVC runtime is linked statically via build:windows in pymecari.bazelrc.
 cc_binary(
     name = "mecari_capi.dll",
+    features = ["-windows_export_all_symbols"],
     linkshared = True,
+    win_def_file = ":mecari_capi.def",
     target_compatible_with = ["@platforms//os:windows"],
     deps = [":capi_impl"],
 )
