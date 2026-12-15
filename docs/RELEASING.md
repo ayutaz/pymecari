@@ -4,9 +4,9 @@ This document is for maintainers. It describes how pymecari is versioned and pub
 TestPyPI and PyPI with [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC, no API tokens).
 
-Status: no release has been made yet. The release workflow (`.github/workflows/release.yml`)
-is still being written, so the trigger and job details below are 🚧 being verified.
-<!-- TODO(verify): align this document with the actual .github/workflows/release.yml (triggers, job names, environments) -->
+Status: no release has been made yet, and `.github/workflows/release.yml` has not been run
+yet. This document describes what that workflow does; nothing below is 🚧-free until the
+first run (see the checklist).
 
 ## Versioning
 
@@ -17,9 +17,8 @@ is still being written, so the trigger and job details below are 🚧 being veri
 - The pymecari version is independent of the C ABI version (`MECARI_CAPI_ABI_VERSION`), the
   upstream Mecari commit and the model release (`models-20261212`). All three are recorded in
   the release notes.
-- Source of the package version (static in `pyproject.toml` vs. derived from the git tag with
-  setuptools-scm): 🚧 being verified.
-  <!-- TODO(verify): version source (static vs setuptools-scm) once pyproject.toml exists -->
+- The package version is derived from the git tag by setuptools-scm (`dynamic = ["version"]`
+  in `pyproject.toml`; tag `v0.1.0` → version `0.1.0`). There is no version to bump by hand.
 
 ## One-time setup
 
@@ -59,21 +58,18 @@ The environment names must match exactly what was entered on PyPI / TestPyPI.
 
 ### 3. Workflow requirements
 
-The publish job in `release.yml` needs:
+The publish jobs in `release.yml` (`publish-testpypi`, `publish-pypi`) already have:
 
 ```yaml
-environment: pypi            # or testpypi
+environment: pypi            # testpypi for publish-testpypi
 permissions:
   id-token: write            # required for Trusted Publishing
 steps:
-  - uses: pypa/gh-action-pypi-publish@release/v1
-    # for TestPyPI:
-    # with:
-    #   repository-url: https://test.pypi.org/legacy/
+  - uses: pypa/gh-action-pypi-publish@<commit SHA> # v1.14.3
 ```
 
-No `PYPI_API_TOKEN` secret is needed. Pin the action to a commit SHA in the real workflow.
-<!-- TODO(verify): match against the job written by the ci owner -->
+No `PYPI_API_TOKEN` secret is needed or stored. Only the repository environments (step 2)
+and the publishers on PyPI / TestPyPI (step 1) have to be set up by a maintainer.
 
 ## Release checklist
 
@@ -91,7 +87,6 @@ No `PYPI_API_TOKEN` secret is needed. Pin the action to a commit SHA in the real
 4. Update the platform table and benchmark numbers in the README only with verified results.
 5. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the bundled license files match
    the dependencies actually linked.
-6. Version bumped (if the version is static).
 
 ## Cutting a release
 
@@ -104,12 +99,27 @@ git tag -a v0.1.0 -m "pymecari 0.1.0"
 git push origin v0.1.0
 ```
 
-Planned flow (🚧 being verified):
+What `release.yml` does (🚧 not run yet):
 
-- Pre-release tags (`v0.1.0rc1`) → build wheels → publish to **TestPyPI**.
-- Final tags (`v0.1.0`) → build wheels → (approval in the `pypi` environment) → publish to
-  **PyPI** → create a GitHub Release with the wheels attached.
-<!-- TODO(verify): actual tag patterns and TestPyPI/PyPI routing in release.yml -->
+| Trigger | Build + verify | GitHub Release | TestPyPI | PyPI |
+|---|---|---|---|---|
+| Push of a tag `v*` (any `v*`, including `v0.1.0rc1`) | yes | **draft** created / updated | no | yes, after approval in the `pypi` environment |
+| Manual run (`workflow_dispatch`), `publish-testpypi` off | yes | no | no | no |
+| Manual run (`workflow_dispatch`), `publish-testpypi` on | yes | no | yes (`skip-existing`) | no |
+
+- "Build + verify": all wheels are built from scratch (no Bazel cache) by
+  `build-wheels.yml` with its install tests, plus the sdist; then `twine check --strict`,
+  `scripts/ci/check_dist.py` (metadata, platform set, version vs. tag) and `SHA256SUMS.txt`.
+- The version comes from the git tag through setuptools-scm.
+- Pre-release tags are **not** routed to TestPyPI: a pushed `v0.1.0rc1` goes to PyPI (as a
+  pre-release) once approved. Rehearse on TestPyPI with a manual run first.
+- The GitHub Release stays a draft; publish it by hand after checking it.
+
+Suggested order for the first release:
+
+1. Manual run of `release.yml` on `main` with `publish-testpypi` off (dry run).
+2. Manual run with `publish-testpypi` on, then [verify the TestPyPI upload](#verify-a-testpypi-upload).
+3. Push the tag `v0.1.0`, approve the `pypi` deployment, check and publish the draft release.
 
 Never move or delete a pushed release tag, and never force-push.
 
