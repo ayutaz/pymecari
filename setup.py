@@ -26,6 +26,7 @@ wheel does not depend on the Python ABI but does depend on the platform:
 from __future__ import annotations
 
 import os
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -115,6 +116,12 @@ class bdist_wheel(_bdist_wheel):  # named like the setuptools command
     def get_tag(self) -> tuple[str, str, str]:
         # The library is loaded with ctypes: any CPython 3 works, only the platform matters.
         _, _, plat = super().get_tag()
+        if sys.platform == "darwin" and plat.endswith(("universal2", "universal")):
+            # A universal2 CPython (e.g. the python.org / setup-python builds) would
+            # tag the wheel universal2, but the bundled dylib is single-arch: tag it
+            # with the architecture it was actually built for.
+            arch = os.environ.get("PYMECARI_MACOS_ARCH") or platform.machine()
+            plat = plat.rsplit("_", 1)[0] + "_" + arch
         return "py3", "none", plat
 
 
