@@ -69,8 +69,20 @@ def check(wheel: Path, expect_platform: str | None, forbid_vendored: bool) -> li
     for p in plat.split("."):
         if "universal2" in p:
             errors.append(f"platform tag {p!r} is universal2 but the native library is single-arch")
-    if expect_platform and not all(re.fullmatch(expect_platform, p) for p in plat.split(".")):
-        errors.append(f"platform tag {plat!r} does not match expected /{expect_platform}/")
+    if expect_platform:
+        # auditwheel may emit a compressed tag set such as
+        # "manylinux_2_27_x86_64.manylinux_2_28_x86_64" when the library is
+        # compatible with an even older glibc. Require the expected tag to be
+        # present and every sub-tag to target the same architecture.
+        subtags = plat.split(".")
+        matched = [p for p in subtags if re.fullmatch(expect_platform, p)]
+        if not matched:
+            errors.append(f"platform tag {plat!r} does not match expected /{expect_platform}/")
+        else:
+            arch = re.sub(r"^(manylinux|musllinux)_\d+_\d+_|^macosx_\d+_\d+_|^win_", "", matched[0])
+            for p in subtags:
+                if not p.endswith(arch):
+                    errors.append(f"platform sub-tag {p!r} targets a different arch than {arch!r}")
 
     with zipfile.ZipFile(wheel) as zf:
         names = zf.namelist()
