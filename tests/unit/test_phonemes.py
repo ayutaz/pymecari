@@ -392,3 +392,11 @@ def test_accent_edge_cases() -> None:
 def test_katakana_prons_are_accepted() -> None:
     r = res("東京へ行きます", start("トーキョー"), cont("エ"), start("イキ"), cont("マス", 1))
     assert ph.to_prosody_symbols(r) == ph.to_prosody_symbols(TOKYO)
+
+
+def test_part_relative_accent_type_example() -> None:
+    # 行きました: いき (^, 0) + まし (1) + た (0) -> phrase nucleus 3 (ま).
+    r = res("行きました", start("いき"), cont("まし", 1), cont("た"))
+    moras = ph.mora_prosody(r)
+    assert {m.accent_type for m in moras} == {3}
+    assert ph.to_prosody_symbols(r) == sp("^ i [ k i m a ] sh i t a $")
