@@ -377,6 +377,39 @@ offset_change-013	offset_change	\u{20}\u{20}先頭と末尾の空白\u{20}\u{20}
 offset_change-014	offset_change	東京―大阪、10–20、5−3
 offset_change-015	offset_change	03ー1234ー5678
 offset_change-016	offset_change	ジョン=スミス
+# ---- dash_number ----
+dash_number-001	dash_number	２１２ー８３６ー１７２５に、指名電話をかけたいんだけど。
+dash_number-002	dash_number	今朝の気温は-5度でした。
+dash_number-003	dash_number	03-1234-5678
+dash_number-004	dash_number	東京―大阪、10–20
+dash_number-005	dash_number	™
+dash_number-006	dash_number	０３ー１２３４ー５６７８へお電話ください。
+dash_number-007	dash_number	090-1234-5678に折り返してください。
+dash_number-008	dash_number	郵便番号は〒100-0001です。
+dash_number-009	dash_number	1990—2000年の統計を見る。
+dash_number-010	dash_number	気温は−3℃から＋5℃まで変わる。
+dash_number-011	dash_number	10〜20ページを読んでおいて。
+dash_number-012	dash_number	試合は3−2で勝った。
+dash_number-013	dash_number	品番ＡＢ－１２３を注文した。
+dash_number-014	dash_number	第1‐3章を復習する。
+dash_number-015	dash_number	電話番号は(03)1234‐5678です。
+dash_number-016	dash_number	2024-12-15の予定を確認する。
+dash_number-017	dash_number	平成３０ー令和２年の記録。
+dash_number-018	dash_number	ーーー１２３ーーー
+dash_number-019	dash_number	ラーメン1杯とコーヒー2杯。
+dash_number-020	dash_number	スコアは100ー0だった。
+dash_number-021	dash_number	-10と―10と–10と−10を比べる。
+dash_number-022	dash_number	™と®と©の記号。
+dash_number-023	dash_number	製品名はMecari™です。
+dash_number-024	dash_number	①−②＝③
+dash_number-025	dash_number	1–2–3、ダー！
+dash_number-026	dash_number	国道２４６号線ー環状８号線の交差点。
+dash_number-027	dash_number	０１２０ー１２３ー４５６は無料です。
+dash_number-028	dash_number	内線は#123-45です。
+dash_number-029	dash_number	受付は10:30-11:45です。
+dash_number-030	dash_number	-1、-2、-3と減っていく。
+dash_number-031	dash_number	―１２―
+dash_number-032	dash_number	気温は‒2度で、湿度は40%でした。
 # ---- empty ----
 empty-001	empty	
 empty-002	empty	
