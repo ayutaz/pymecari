@@ -1,0 +1,463 @@
+"""ctypes bindings for the ``mecari_capi`` shared library.
+
+The C ABI is defined in ``native/include/pymecari/mecari_capi.h``. Every
+function gets explicit ``argtypes``/``restype``; every buffer handed out by the
+library is released with ``mecari_free``. ctypes releases the GIL during the
+foreign call, so :meth:`NativeEngine.analyze` runs in parallel from threads.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import sys
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Final
+
+from .errors import (
+    AnalysisError,
+    ModelLoadError,
+    NativeLibraryError,
+    PymecariError,
+)
+
+__all__ = [
+    "EXPECTED_ABI_VERSION",
+    "NativeEngine",
+    "abi_version",
+    "build_info",
+    "count_moras",
+    "is_special_pron",
+    "library_filename",
+    "load_library",
+    "normalize",
+    "split_moras",
+]
+
+#: ABI version this module was written against (``MECARI_CAPI_ABI_VERSION``).
+EXPECTED_ABI_VERSION: Final = 1
+
+# Status codes (absl::StatusCode numbering), see mecari_capi.h.
+MECARI_OK: Final = 0
+_STATUS_NAMES: Final[dict[int, str]] = {
+    0: "OK",
+    1: "CANCELLED",
+    2: "UNKNOWN",
+    3: "INVALID_ARGUMENT",
+    5: "NOT_FOUND",
+    8: "RESOURCE_EXHAUSTED",
+    9: "FAILED_PRECONDITION",
+    11: "OUT_OF_RANGE",
+    12: "UNIMPLEMENTED",
+    13: "INTERNAL",
+}
+
+_c_char_pp = ctypes.POINTER(ctypes.c_void_p)  # char** (kept as void* so we can free it)
+_c_size_p = ctypes.POINTER(ctypes.c_size_t)
+
+
+def library_filename() -> str:
+    """File name of the shared library on this platform."""
+    platform: str = sys.platform
+    if platform == "win32":
+        return "mecari_capi.dll"
+    if platform == "darwin":
+        return "libmecari_capi.dylib"
+    return "libmecari_capi.so"
+
+
+def _candidate_paths() -> list[Path]:
+    env = os.environ.get("PYMECARI_NATIVE_LIB")
+    if env:
+        return [Path(env)]
+    return [Path(__file__).resolve().parent / "_lib" / library_filename()]
+
+
+def _configure(lib: ctypes.CDLL) -> None:
+    """Set argtypes/restype of every exported function."""
+    vp = ctypes.c_void_p
+    lib.mecari_capi_abi_version.argtypes = []
+    lib.mecari_capi_abi_version.restype = ctypes.c_uint32
+
+    lib.mecari_build_info.argtypes = []
+    lib.mecari_build_info.restype = ctypes.c_char_p
+
+    lib.mecari_engine_create.argtypes = [
+        ctypes.c_char_p,  # const uint8_t* data
+        ctypes.c_size_t,
+        ctypes.c_uint64,
+        ctypes.POINTER(vp),  # MecariEngine** out_engine
+        _c_char_pp,
+    ]
+    lib.mecari_engine_create.restype = ctypes.c_int
+
+    lib.mecari_engine_destroy.argtypes = [vp]
+    lib.mecari_engine_destroy.restype = None
+
+    lib.mecari_engine_info_json.argtypes = [vp, _c_char_pp, _c_size_p, _c_char_pp]
+    lib.mecari_engine_info_json.restype = ctypes.c_int
+
+    lib.mecari_engine_analyze_json.argtypes = [
+        vp,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_engine_analyze_json.restype = ctypes.c_int
+
+    lib.mecari_engine_analyze_corpus.argtypes = [
+        vp,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_engine_analyze_corpus.restype = ctypes.c_int
+
+    lib.mecari_normalize.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_int,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_normalize.restype = ctypes.c_int
+
+    lib.mecari_split_moras_json.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_split_moras_json.restype = ctypes.c_int
+
+    lib.mecari_count_moras.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+    lib.mecari_count_moras.restype = ctypes.c_size_t
+
+    lib.mecari_is_special_pron.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+    lib.mecari_is_special_pron.restype = ctypes.c_int
+
+    lib.mecari_free.argtypes = [vp]
+    lib.mecari_free.restype = None
+
+
+_lib: ctypes.CDLL | None = None
+_lib_lock = threading.Lock()
+
+
+def load_library() -> ctypes.CDLL:
+    """Load (once) and return the native library.
+
+    Search order: ``$PYMECARI_NATIVE_LIB``, then ``pymecari/_lib/<platform name>``.
+    Raises :class:`NativeLibraryError` when the library is missing, cannot be
+    loaded, lacks a symbol, or has an incompatible ABI version.
+    """
+    global _lib  # noqa: PLW0603
+    lib = _lib
+    if lib is not None:
+        return lib
+    with _lib_lock:
+        if _lib is not None:
+            return _lib
+        errors: list[str] = []
+        for path in _candidate_paths():
+            if not path.is_file():
+                errors.append(f"{path}: not found")
+                continue
+            try:
+                loaded = ctypes.CDLL(str(path))
+            except OSError as exc:
+                errors.append(f"{path}: {exc}")
+                continue
+            try:
+                _configure(loaded)
+            except AttributeError as exc:
+                raise NativeLibraryError(
+                    f"{path} is not a compatible mecari_capi library: {exc}"
+                ) from exc
+            version = int(loaded.mecari_capi_abi_version())
+            if version != EXPECTED_ABI_VERSION:
+                raise NativeLibraryError(
+                    f"{path} has ABI version {version}, but this pymecari expects "
+                    f"{EXPECTED_ABI_VERSION}; reinstall pymecari or rebuild the native library"
+                )
+            _lib = loaded
+            return loaded
+        raise NativeLibraryError(
+            "could not load the pymecari native library ("
+            + "; ".join(errors)
+            + "). Install a pymecari wheel for your platform, build it with "
+            "`python scripts/build_native.py`, or set PYMECARI_NATIVE_LIB."
+        )
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _encode(text: str, what: str = "text") -> bytes:
+    if not isinstance(text, str):
+        raise TypeError(f"{what} must be str, not {type(text).__name__}")
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError as exc:  # lone surrogates
+        raise AnalysisError(
+            f"{what} is not valid Unicode (cannot be encoded as UTF-8): {exc}"
+        ) from exc
+
+
+def _take_string(lib: ctypes.CDLL, ptr: ctypes.c_void_p) -> str | None:
+    """Copy a NUL-terminated library string and free it."""
+    if not ptr.value:
+        return None
+    try:
+        raw = ctypes.string_at(ptr.value)
+    finally:
+        lib.mecari_free(ptr)
+    return raw.decode("utf-8", errors="replace")
+
+
+def _take_buffer(lib: ctypes.CDLL, ptr: ctypes.c_void_p, length: int) -> bytes:
+    """Copy ``length`` bytes from a library buffer and free it."""
+    if not ptr.value:
+        return b""
+    try:
+        return ctypes.string_at(ptr.value, length)
+    finally:
+        lib.mecari_free(ptr)
+
+
+def _raise_status(
+    status: int,
+    message: str | None,
+    default: type[PymecariError],
+    context: str,
+) -> None:
+    name = _STATUS_NAMES.get(status, f"status {status}")
+    detail = message or "(no message)"
+    raise default(f"{context} failed [{name}]: {detail}", status=status)
+
+
+def _call_out(
+    lib: ctypes.CDLL,
+    func: Callable[..., int],
+    args: tuple[Any, ...],
+    error_type: type[PymecariError],
+    context: str,
+) -> bytes:
+    """Call ``func(*args, &out, &out_len, &err)`` and return the output bytes."""
+    out = ctypes.c_void_p()
+    out_len = ctypes.c_size_t()
+    err = ctypes.c_void_p()
+    status = int(func(*args, ctypes.byref(out), ctypes.byref(out_len), ctypes.byref(err)))
+    message = _take_string(lib, err)
+    if status != MECARI_OK:
+        _take_buffer(lib, out, 0)  # never leak a partially produced buffer
+        _raise_status(status, message, error_type, context)
+    return _take_buffer(lib, out, out_len.value)
+
+
+# --------------------------------------------------------------------------- module functions
+
+
+def abi_version() -> int:
+    """ABI version reported by the loaded native library."""
+    return int(load_library().mecari_capi_abi_version())
+
+
+def build_info() -> dict[str, Any]:
+    """Build information of the native library (compiler, upstream commit, ...)."""
+    raw = load_library().mecari_build_info()
+    info: dict[str, Any] = json.loads(raw.decode("utf-8")) if raw else {}
+    return info
+
+
+def normalize(text: str, *, for_braille: bool = False) -> str:
+    """Mecari input normalization (``NormalizeAndRewrite``)."""
+    lib = load_library()
+    data = _encode(text)
+    out = _call_out(
+        lib,
+        lib.mecari_normalize,
+        (data, len(data), 1 if for_braille else 0),
+        AnalysisError,
+        "mecari_normalize",
+    )
+    return out.decode("utf-8")
+
+
+def split_moras(pron: str) -> list[str]:
+    """Split a pronunciation into moras (non-mora characters become single code points)."""
+    lib = load_library()
+    data = _encode(pron, "pron")
+    out = _call_out(
+        lib, lib.mecari_split_moras_json, (data, len(data)), AnalysisError, "split_moras"
+    )
+    moras = json.loads(out.decode("utf-8"))
+    return [str(m) for m in moras]
+
+
+def count_moras(pron: str) -> int:
+    """Number of moras of ``pron`` (``LengthInMora``)."""
+    lib = load_library()
+    data = _encode(pron, "pron")
+    return int(lib.mecari_count_moras(data, len(data)))
+
+
+def is_special_pron(pron: str) -> bool:
+    """True for special Mecari pronunciations (``∅``, ``*``, ``sil``, ...)."""
+    lib = load_library()
+    data = _encode(pron, "pron")
+    return bool(lib.mecari_is_special_pron(data, len(data)))
+
+
+# --------------------------------------------------------------------------- engine
+
+
+class NativeEngine:
+    """Owns one ``MecariEngine*``.
+
+    The engine is immutable, so :meth:`analyze` may be called concurrently from
+    many threads. :meth:`close` never races with in-flight calls: it marks the
+    engine closed and the last in-flight call (or ``close`` itself, when idle)
+    destroys the native handle.
+    """
+
+    def __init__(self, data: bytes, *, max_decompressed_bytes: int = 0) -> None:
+        self._handle: int | None = None
+        self._closed = True
+        self._inflight = 0
+        self._lock = threading.Lock()
+        if not isinstance(data, bytes | bytearray | memoryview):
+            raise TypeError(f"data must be bytes, not {type(data).__name__}")
+        if max_decompressed_bytes < 0:
+            raise ValueError("max_decompressed_bytes must be >= 0")
+        self._lib = load_library()
+        payload = bytes(data)
+        engine = ctypes.c_void_p()
+        err = ctypes.c_void_p()
+        status = int(
+            self._lib.mecari_engine_create(
+                payload,
+                len(payload),
+                max_decompressed_bytes,
+                ctypes.byref(engine),
+                ctypes.byref(err),
+            )
+        )
+        message = _take_string(self._lib, err)
+        if status != MECARI_OK or not engine.value:
+            if engine.value:
+                self._lib.mecari_engine_destroy(engine)
+            _raise_status(status or 2, message, ModelLoadError, "loading the model")
+        self._handle = engine.value
+        self._closed = False
+
+    # -- lifetime -----------------------------------------------------------
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _enter(self) -> ctypes.c_void_p:
+        with self._lock:
+            if self._closed or self._handle is None:
+                raise PymecariError("the engine is closed")
+            self._inflight += 1
+            return ctypes.c_void_p(self._handle)
+
+    def _exit(self) -> None:
+        handle: int | None = None
+        with self._lock:
+            self._inflight -= 1
+            if self._closed and self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_engine_destroy(ctypes.c_void_p(handle))
+
+    def close(self) -> None:
+        """Release the native engine (idempotent). Later calls raise PymecariError."""
+        handle: int | None = None
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            if self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_engine_destroy(ctypes.c_void_p(handle))
+
+    def __del__(self) -> None:
+        # Attributes may be missing if __init__ failed early.
+        if getattr(self, "_handle", None) is None:
+            return
+        try:  # noqa: SIM105 - contextlib may be gone at interpreter shutdown
+            self.close()
+        except Exception:  # pragma: no cover - interpreter shutdown
+            pass
+
+    def __enter__(self) -> NativeEngine:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # -- calls ----------------------------------------------------------------
+
+    def info(self) -> dict[str, Any]:
+        """``mecari_engine_info_json``: has_pitch_accent, pron_type, model_kind."""
+        handle = self._enter()
+        try:
+            out = _call_out(
+                self._lib,
+                self._lib.mecari_engine_info_json,
+                (handle,),
+                PymecariError,
+                "mecari_engine_info_json",
+            )
+        finally:
+            self._exit()
+        info: dict[str, Any] = json.loads(out.decode("utf-8"))
+        return info
+
+    def analyze(self, text: str) -> dict[str, Any]:
+        """Analyze ``text`` and return the decoded JSON (schema: mecari_capi.h)."""
+        data = _encode(text)
+        handle = self._enter()
+        try:
+            out = _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze_json,
+                (handle, data, len(data)),
+                AnalysisError,
+                "analysis",
+            )
+        finally:
+            self._exit()
+        result: dict[str, Any] = json.loads(out.decode("utf-8"))
+        return result
+
+    def analyze_corpus(self, text: str, output_format: str = "mcorpus") -> str:
+        """Serialize like the official CLI (``mcorpus`` or ``ltsv``)."""
+        data = _encode(text)
+        fmt = _encode(output_format, "output_format")
+        handle = self._enter()
+        try:
+            out = _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze_corpus,
+                (handle, data, len(data), fmt),
+                AnalysisError,
+                "analysis",
+            )
+        finally:
+            self._exit()
+        return out.decode("utf-8")

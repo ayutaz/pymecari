@@ -1,0 +1,633 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+index deccb4e..31f9ccd 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -43,6 +43,11 @@ bazel_dep(name = "google_benchmark", version = "1.10.0", dev_dependency = True)
+ bazel_dep(name = "protobuf-matchers", version = "0.1.2", dev_dependency = True)
+ bazel_dep(name = "docker_toolchain", version = "0.1", dev_dependency = True)
+ 
++# pymecari: expose the autoconfigured local C++ toolchains so that .bazelrc can
++# select the clang-cl toolchain on Windows.
++cc_configure = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
++use_repo(cc_configure, "local_config_cc")
++
+ python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+ python.toolchain(
+     ignore_root_user_error = True,
+@@ -84,11 +89,16 @@ git_override(
+ git_override(
+     module_name = "gloop",
+     commit = "a6633c520b1324de046a5b55cd3662aaa20e379f",
+-    patch_cmds = [
+-        "sed -i 's/^#if !defined(_WIN32)$/#if !defined(_WIN32) \\&\\& !defined(__wasm__)/' gloop/base/sysinfo.cc",
+-    ],
+     patch_strip = 1,
+-    patches = ["//ci:gloop_emscripten.patch"],
++    # pymecari: the upstream `sed -i` patch_cmds are GNU-only (fail with BSD
++    # sed on macOS, need bash on Windows); use equivalent patch files instead.
++    patches = [
++        "//ci:gloop_emscripten.patch",
++        "//ci:gloop_sysinfo_wasm.patch",
++        "//ci:gloop_portable.patch",
++        "//ci:gloop_windows.patch",
++        "//ci:gloop_linux_old_headers.patch",
++    ],
+     remote = "https://github.com/abseil/gloop",
+ )
+ 
+@@ -101,10 +111,10 @@ git_override(
+ git_override(
+     module_name = "tcmalloc",
+     commit = "0c30c0f90303784ddcee8f7e9311bf5574f888f7",
+-    patch_cmds = [
+-        "sed -i 's/^#ifndef __linux__$/#if !defined(__linux__) \\&\\& !defined(__EMSCRIPTEN__)/' tcmalloc/internal/config.h",
+-        "sed -i '/\"\\/\\/tcmalloc:llvm\": TCMALLOC_LLVM_FLAGS,/a\\    \"@platforms//os:emscripten\": TCMALLOC_LLVM_FLAGS,' tcmalloc/copts.bzl",
+-        "sed -i '/\"\\/\\/tcmalloc:llvm\": _TCMALLOC_LLVM_CXX_FLAGS,/a\\    \"@platforms//os:emscripten\": _TCMALLOC_LLVM_CXX_FLAGS,' tcmalloc/copts.bzl",
++    patch_strip = 1,
++    patches = [
++        "//ci:tcmalloc_emscripten.patch",
++        "//ci:tcmalloc_portable.patch",
+     ],
+     remote = "https://github.com/google/tcmalloc",
+ )
+diff --git a/ci/BUILD b/ci/BUILD
+index 1608333..c3473f7 100644
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -19,6 +19,12 @@ package(
+ 
+ exports_files([
+     "gloop_emscripten.patch",
++    "gloop_linux_old_headers.patch",
++    "gloop_portable.patch",
++    "gloop_sysinfo_wasm.patch",
++    "gloop_windows.patch",
+     "icu_asan_odr.patch",
++    "tcmalloc_emscripten.patch",
++    "tcmalloc_portable.patch",
+     "xz_emscripten.patch",
+ ])
+diff --git a/ci/gloop_linux_old_headers.patch b/ci/gloop_linux_old_headers.patch
+new file mode 100644
+index 0000000..07b0f67
+--- /dev/null
++++ b/ci/gloop_linux_old_headers.patch
+@@ -0,0 +1,86 @@
++diff --git a/gloop/util/priority/io-priority.cc b/gloop/util/priority/io-priority.cc
++index 7b842ba..07e5ec7 100644
++--- a/gloop/util/priority/io-priority.cc
+++++ b/gloop/util/priority/io-priority.cc
++@@ -20,7 +20,81 @@
++ 
++ #include "gloop/util/priority/io-priority.h"
++ 
+++#if __has_include(<linux/ioprio.h>)
++ #include <linux/ioprio.h>
+++#endif
+++// pymecari: fallbacks for older kernel UAPI headers (e.g. manylinux_2_28 ships
+++// Linux 4.18 headers without <linux/ioprio.h>). Values are those of Linux 6.6
+++// include/uapi/linux/ioprio.h.
+++#ifndef IOPRIO_CLASS_SHIFT
+++#define IOPRIO_CLASS_SHIFT 13
+++#define IOPRIO_PRIO_MASK ((1UL << IOPRIO_CLASS_SHIFT) - 1)
+++enum {
+++  IOPRIO_CLASS_NONE = 0,
+++  IOPRIO_CLASS_RT = 1,
+++  IOPRIO_CLASS_BE = 2,
+++  IOPRIO_CLASS_IDLE = 3,
+++  IOPRIO_CLASS_INVALID = 7,
+++};
+++enum {
+++  IOPRIO_WHO_PROCESS = 1,
+++  IOPRIO_WHO_PGRP,
+++  IOPRIO_WHO_USER,
+++};
+++#endif
+++#ifndef IOPRIO_NR_CLASSES
+++#define IOPRIO_NR_CLASSES 8
+++#endif
+++#ifndef IOPRIO_CLASS_MASK
+++#define IOPRIO_CLASS_MASK (IOPRIO_NR_CLASSES - 1)
+++#endif
+++#ifndef IOPRIO_PRIO_CLASS
+++#define IOPRIO_PRIO_CLASS(ioprio) \
+++  (((ioprio) >> IOPRIO_CLASS_SHIFT) & IOPRIO_CLASS_MASK)
+++#endif
+++#ifndef IOPRIO_PRIO_DATA
+++#define IOPRIO_PRIO_DATA(ioprio) ((ioprio) & IOPRIO_PRIO_MASK)
+++#endif
+++#ifndef IOPRIO_LEVEL_NR_BITS
+++#define IOPRIO_LEVEL_NR_BITS 3
+++#endif
+++#ifndef IOPRIO_NR_LEVELS
+++#define IOPRIO_NR_LEVELS (1 << IOPRIO_LEVEL_NR_BITS)
+++#endif
+++#ifndef IOPRIO_LEVEL_MASK
+++#define IOPRIO_LEVEL_MASK (IOPRIO_NR_LEVELS - 1)
+++#endif
+++#ifndef IOPRIO_PRIO_LEVEL
+++#define IOPRIO_PRIO_LEVEL(ioprio) ((ioprio) & IOPRIO_LEVEL_MASK)
+++#endif
+++#ifndef IOPRIO_BE_NR
+++#define IOPRIO_BE_NR IOPRIO_NR_LEVELS
+++#endif
+++#ifndef IOPRIO_NR_HINTS
+++#define IOPRIO_HINT_SHIFT IOPRIO_LEVEL_NR_BITS
+++#define IOPRIO_HINT_NR_BITS 10
+++#define IOPRIO_NR_HINTS (1 << IOPRIO_HINT_NR_BITS)
+++#define IOPRIO_HINT_MASK (IOPRIO_NR_HINTS - 1)
+++#define IOPRIO_PRIO_HINT(ioprio) \
+++  (((ioprio) >> IOPRIO_HINT_SHIFT) & IOPRIO_HINT_MASK)
+++enum { IOPRIO_HINT_NONE = 0 };
+++static inline unsigned short pymecari_ioprio_value(int prioclass,
+++                                                   int priolevel,
+++                                                   int priohint) {
+++  if (prioclass < 0 || prioclass >= IOPRIO_NR_CLASSES || priolevel < 0 ||
+++      priolevel >= IOPRIO_NR_LEVELS || priohint < 0 ||
+++      priohint >= IOPRIO_NR_HINTS) {
+++    return IOPRIO_CLASS_INVALID << IOPRIO_CLASS_SHIFT;
+++  }
+++  return (prioclass << IOPRIO_CLASS_SHIFT) | (priohint << IOPRIO_HINT_SHIFT) |
+++         priolevel;
+++}
+++#undef IOPRIO_PRIO_VALUE
+++#define IOPRIO_PRIO_VALUE(prioclass, priolevel) \
+++  pymecari_ioprio_value(prioclass, priolevel, IOPRIO_HINT_NONE)
+++#define IOPRIO_PRIO_VALUE_HINT(prioclass, priolevel, priohint) \
+++  pymecari_ioprio_value(prioclass, priolevel, priohint)
+++#endif
++ #include <unistd.h>
++ 
++ #include <string>
+diff --git a/ci/gloop_portable.patch b/ci/gloop_portable.patch
+new file mode 100644
+index 0000000..50a384a
+--- /dev/null
++++ b/ci/gloop_portable.patch
+@@ -0,0 +1,40 @@
++diff --git a/gloop/enforce_gloop_support.h b/gloop/enforce_gloop_support.h
++index 432db9b..b9d5ffb 100644
++--- a/gloop/enforce_gloop_support.h
+++++ b/gloop/enforce_gloop_support.h
++@@ -32,7 +32,8 @@
++ #error "Gloop requires Clang."
++ #endif
++ 
++-#if !defined(__clang_major__) || __clang_major__ < 22
+++#if !defined(GLOOP_PORTABLE_BUILD) && \
+++    (!defined(__clang_major__) || __clang_major__ < 22)
++ #error "Gloop requires Clang 22 or later."
++ #endif
++ 
++@@ -52,7 +53,7 @@ consteval void requires_cpp20() {}
++  * Test platform support.
++  */
++ 
++-#ifndef __EMSCRIPTEN__
+++#if !defined(__EMSCRIPTEN__) && !defined(GLOOP_PORTABLE_BUILD)
++ 
++ #if !defined(__linux__)
++ #error "Gloop only supports Linux."
++@@ -95,7 +96,15 @@ static_assert(sizeof(void*) == 8, "Gloop only supports 64-bit platforms.");
++ #error "Gloop requires glibc 2.39 or later."
++ #endif
++ 
++-#endif  // !__EMSCRIPTEN__
+++#endif  // !__EMSCRIPTEN__ && !GLOOP_PORTABLE_BUILD
+++
+++// pymecari: GLOOP_PORTABLE_BUILD skips the platform/toolchain version checks so
+++// that the portable subset of Gloop can be built for macOS, Windows and older
+++// glibc (manylinux). The compiler-flag checks below still apply.
+++#if defined(GLOOP_PORTABLE_BUILD) && defined(__GLIBCXX__) && \
+++    !defined(GLOOP_UNSUPPORTED_LIBSTDCXX)
+++#define GLOOP_UNSUPPORTED_LIBSTDCXX 1
+++#endif
++ 
++ /*
++  * Test compiler flags.
+diff --git a/ci/gloop_sysinfo_wasm.patch b/ci/gloop_sysinfo_wasm.patch
+new file mode 100644
+index 0000000..05e0dc6
+--- /dev/null
++++ b/ci/gloop_sysinfo_wasm.patch
+@@ -0,0 +1,22 @@
++diff --git a/gloop/base/sysinfo.cc b/gloop/base/sysinfo.cc
++index 57e2023..a298665 100644
++--- a/gloop/base/sysinfo.cc
+++++ b/gloop/base/sysinfo.cc
++@@ -538,7 +538,7 @@ uint64_t PhysicalMem() {
++ #endif  // defined(__native_client__)
++ 
++ // This doesn't seem possible on windows
++-#if !defined(_WIN32)
+++#if !defined(_WIN32) && !defined(__wasm__)
++ // ----------------------------------------------------------------------
++ // MaxVMArea()
++ //    Returns the largest single available VM area. Watch out for race
++@@ -1136,7 +1136,7 @@ std::string ProcessExePath(pid_t pid) {
++ // ----------------------------------------------------------------------
++ 
++ int Nice() {
++-#if !defined(_WIN32)
+++#if !defined(_WIN32) && !defined(__wasm__)
++   // Note: We can't use nice() here, since it always returns 0 due to a
++   // problem with the version of glibc we run in production.
++   errno = 0;
+diff --git a/ci/gloop_windows.patch b/ci/gloop_windows.patch
+new file mode 100644
+index 0000000..326ae9f
+--- /dev/null
++++ b/ci/gloop_windows.patch
+@@ -0,0 +1,303 @@
++diff --git a/gloop/base/BUILD b/gloop/base/BUILD
++index bef4697..d228d73 100644
++--- a/gloop/base/BUILD
+++++ b/gloop/base/BUILD
++@@ -2301,6 +2301,7 @@ cc_library(
++         "@abseil-cpp//absl/base:core_headers",
++         "@abseil-cpp//absl/synchronization",
++     ] + select({
+++        "@platforms//os:windows": [],
++         "//conditions:default": [":nsscache"],
++     }),
++ )
++diff --git a/gloop/base/port.h b/gloop/base/port.h
++index 28b4b20..5be3e09 100644
++--- a/gloop/base/port.h
+++++ b/gloop/base/port.h
++@@ -573,7 +573,7 @@ inline void UNALIGNED_STORE64(void* p, uint64_t v) {
++ // aligned_malloc, aligned_free
++ #if defined(__cplusplus)
++ 
++-#if defined(COMPILER_MSVC)
+++#if defined(COMPILER_MSVC) || defined(_WIN32)
++ inline void* aligned_malloc(size_t size, size_t minimum_alignment) {
++   return _aligned_malloc(size, minimum_alignment);
++ }
++diff --git a/gloop/base/sysinfo.cc b/gloop/base/sysinfo.cc
++index a298665..38c61c3 100644
++--- a/gloop/base/sysinfo.cc
+++++ b/gloop/base/sysinfo.cc
++@@ -63,6 +63,7 @@
++ #include <sys/sysctl.h>  // how os x figures things out
++ #include <sys/time.h>    // for fbsd to get clockinfo
++ #elif defined(_WIN32)
+++#include <process.h>  // getpid
++ 
++ #include <processthreadsapi.h>
++ #include <stringapiset.h>
++diff --git a/gloop/base/user_name.cc b/gloop/base/user_name.cc
++index 415c88b..b46301f 100644
++--- a/gloop/base/user_name.cc
+++++ b/gloop/base/user_name.cc
++@@ -141,6 +141,7 @@ std::string UserName(const uid_t uid) {
++ std::string MyUserName() { return "wasi"; }
++ 
++ #else                                 // _WIN32
+++#include <windows.h>
++ 
++ std::string MyUserName() {
++ #pragma comment(lib, "advapi32.lib")  // Has GetUserName() implementation.
++diff --git a/gloop/tools/filewrapper.cc b/gloop/tools/filewrapper.cc
++index b1eceb2..8d79e9d 100755
++--- a/gloop/tools/filewrapper.cc
+++++ b/gloop/tools/filewrapper.cc
++@@ -60,14 +60,26 @@
++ // The create function initializes and returns a static array containing the
++ // table of contents, while the size function returns the size of that array.
++ 
+++#ifndef _WIN32
++ #include <fts.h>
++ #include <getopt.h>
+++#endif
++ #include <openssl/md5.h>
++ #include <stdio.h>
++ #include <sys/stat.h>
++ #include <sys/types.h>
+++#ifndef _WIN32
++ #include <sys/wait.h>
++ #include <unistd.h>
+++#else
+++// pymecari: Windows host support. Only the --data_in_cc mode (used when the
+++// C++ toolchain has no objcopy_embed_data action, as with clang-cl/MSVC) is
+++// supported; the objcopy/ld path below is compiled out.
+++#include <filesystem>
+++#include <system_error>
+++#include <string.h>
+++#define strcasecmp _stricmp
+++#endif
++ 
++ #include <algorithm>
++ #include <cassert>
++@@ -101,6 +113,57 @@ using rules_cc::cc::runfiles::Runfiles;
++ #define PATH_MAX (512)
++ #endif
++ 
+++#ifdef _WIN32
+++// Minimal getopt_long_only() for the option table below: options must precede
+++// positional arguments, values are given as --name=value or --name value.
+++namespace {
+++enum { no_argument = 0, required_argument = 1, optional_argument = 2 };
+++struct option {
+++  const char* name;
+++  int has_arg;
+++  int* flag;
+++  int val;
+++};
+++int optind = 1;
+++int opterr = 1;
+++char* optarg = nullptr;
+++int getopt_long_only(int argc, char* const argv[], const char* /*optstring*/,
+++                     const struct option* longopts, int* longindex) {
+++  optarg = nullptr;
+++  if (optind >= argc) return -1;
+++  char* const arg = argv[optind];
+++  if (arg[0] != '-' || arg[1] == '\0') return -1;
+++  if (std::strcmp(arg, "--") == 0) {
+++    ++optind;
+++    return -1;
+++  }
+++  const char* name = arg + 1;
+++  if (*name == '-') ++name;
+++  const char* const eq = std::strchr(name, '=');
+++  const std::size_t len = eq ? static_cast<std::size_t>(eq - name)
+++                             : std::strlen(name);
+++  for (int i = 0; longopts[i].name != nullptr; ++i) {
+++    if (std::strlen(longopts[i].name) != len ||
+++        std::strncmp(longopts[i].name, name, len) != 0) {
+++      continue;
+++    }
+++    ++optind;
+++    *longindex = i;
+++    if (eq != nullptr) {
+++      if (longopts[i].has_arg == no_argument) return '?';
+++      optarg = const_cast<char*>(eq + 1);
+++    } else if (longopts[i].has_arg == required_argument) {
+++      if (optind >= argc) return '?';
+++      optarg = argv[optind++];
+++    }
+++    return longopts[i].val;
+++  }
+++  ++optind;
+++  return '?';
+++}
+++}  // namespace
+++#endif  // _WIN32
+++
++ namespace {
++ 
++ std::string progname;  // NOLINT(runtime/string)
++@@ -431,6 +494,25 @@ int ParseCommandLineFlags(int* argc, char*** argv) {
++ // Expands any directories in the input list to the files they contain.
++ std::vector<std::string> ExpandDirs(const std::vector<std::string>& infiles) {
++   std::vector<std::string> allfiles;
+++#ifdef _WIN32
+++  namespace fs = std::filesystem;
+++  for (const auto& filename : infiles) {
+++    std::error_code ec;
+++    if (!fs::is_directory(filename, ec)) {
+++      allfiles.push_back(filename);
+++      continue;
+++    }
+++    if (!FLAGS_allow_dir) {
+++      FatalError("refusing to process dir '%s'", filename.c_str());
+++    }
+++    for (fs::recursive_directory_iterator it(filename, ec), end;
+++         !ec && it != end; it.increment(ec)) {
+++      if (it->is_regular_file(ec)) {
+++        allfiles.push_back(it->path().generic_string());
+++      }
+++    }
+++  }
+++#else
++   for (auto filename : infiles) {
++     char* const paths[] = {&filename[0], nullptr};
++     if (FTS* const tree = fts_open(paths, FTS_LOGICAL, nullptr)) {
++@@ -444,6 +526,7 @@ std::vector<std::string> ExpandDirs(const std::vector<std::string>& infiles) {
++       fts_close(tree);
++     }
++   }
+++#endif  // _WIN32
++   return allfiles;
++ }
++ 
++@@ -601,6 +684,11 @@ void EncapsulateFiles(const std::vector<std::string>& infiles,
++                       const std::string& obj_name,
++                       std::vector<Initializer>& initializers,
++                       std::vector<std::string>& externs) {
+++#ifdef _WIN32
+++  FatalError("objcopy-based embedding is not supported on Windows; use "
+++             "--data_in_cc");
+++}
+++#else
++   const std::string set_symbol_size = GetRunfilePath("<path>");
++ 
++   // Create a temporary directory for the intermediate .o files.  Note
++@@ -823,6 +911,7 @@ void EncapsulateFiles(const std::vector<std::string>& infiles,
++     FatalError("Could not remove temporary directory '%s'", tmpdir.c_str());
++   }
++ }
+++#endif  // _WIN32
++ 
++ // "what-was-done" comment written at the top of each file.
++ std::string Comment(const std::string& base) {
++@@ -908,7 +997,7 @@ std::vector<Initializer> EmbedFiles(const std::vector<std::string>& infiles,
++   initializers.reserve(infiles.size());
++ 
++   // Copied from base/port.h and renamed.
++-  f_cc << "#if defined(COMPILER_MSVC)\n";
+++  f_cc << "#if defined(COMPILER_MSVC) || defined(_MSC_VER)\n";
++   f_cc << "#define ALIGN_ATTRIBUTE(X) __declspec(align(X))\n";
++   f_cc << "#elif defined(__GNUC__) || defined(COMPILER_ICC)\n";
++   f_cc << "#define ALIGN_ATTRIBUTE(X) __attribute__((aligned(X)))\n";
++@@ -1103,7 +1192,14 @@ void WriteCpp(const std::string& cc_filename, const std::string& comment,
++   if (FLAGS_data_in_cc && FLAGS_eliminate_duplication) {
++     // If we did a backwards seek in EmbedFiles() we may have written
++     // data past end_pos, so we truncate() now just in case we did.
+++#ifdef _WIN32
+++    std::error_code ec;
+++    std::filesystem::resize_file(cc_filename,
+++                                 static_cast<std::uintmax_t>(end_pos), ec);
+++    if (ec) {
+++#else
++     if (truncate(cc_filename.c_str(), end_pos) != 0) {
+++#endif
++       FatalError("Unable to truncate cc file '%s'", cc_filename.c_str());
++     }
++   }
++diff --git a/gloop/util/hash/hash.h b/gloop/util/hash/hash.h
++index 3e8c488..b55f283 100644
++--- a/gloop/util/hash/hash.h
+++++ b/gloop/util/hash/hash.h
++@@ -78,8 +78,21 @@
++ 
++ #pragma clang diagnostic push
++ #pragma clang diagnostic ignored "-W#warnings"
+++#if __has_include(<ext/hash_map>)
++ #include <ext/hash_map>
++ #include <ext/hash_set>
+++#else
+++// pymecari: MSVC STL (clang-cl) has no <ext/hash_map>; provide the
+++// __gnu_cxx::hash primary template that Gloop specializes and falls back to.
+++#include <functional>
+++#ifndef GLOOP_GNU_CXX_HASH_FALLBACK_
+++#define GLOOP_GNU_CXX_HASH_FALLBACK_
+++namespace __gnu_cxx {
+++template <typename T>
+++struct hash : std::hash<T> {};
+++}  // namespace __gnu_cxx
+++#endif  // GLOOP_GNU_CXX_HASH_FALLBACK_
+++#endif
++ #pragma clang diagnostic pop
++ 
++ #include <array>
++diff --git a/gloop/util/intops/strong_int.h b/gloop/util/intops/strong_int.h
++index 6a275ed..178c61b 100644
++--- a/gloop/util/intops/strong_int.h
+++++ b/gloop/util/intops/strong_int.h
++@@ -129,7 +129,21 @@
++ 
++ #pragma clang diagnostic push
++ #pragma clang diagnostic ignored "-W#warnings"
+++#if __has_include(<ext/hash_map>)
++ #include <ext/hash_map>
+++#include <ext/hash_set>
+++#else
+++// pymecari: MSVC STL (clang-cl) has no <ext/hash_map>; provide the
+++// __gnu_cxx::hash primary template that Gloop specializes and falls back to.
+++#include <functional>
+++#ifndef GLOOP_GNU_CXX_HASH_FALLBACK_
+++#define GLOOP_GNU_CXX_HASH_FALLBACK_
+++namespace __gnu_cxx {
+++template <typename T>
+++struct hash : std::hash<T> {};
+++}  // namespace __gnu_cxx
+++#endif  // GLOOP_GNU_CXX_HASH_FALLBACK_
+++#endif
++ #pragma clang diagnostic pop
++ 
++ #include <algorithm>
++diff --git a/gloop/util/status/status_builder.cc b/gloop/util/status/status_builder.cc
++index c441f2f..86d1320 100644
++--- a/gloop/util/status/status_builder.cc
+++++ b/gloop/util/status/status_builder.cc
++@@ -126,18 +126,18 @@ absl::Status StatusBuilder::CreateStatusAndConditionallyLog(
++       case Rep::LoggingMode::kLogEveryN: {
++         struct LogSites {
++           absl::Mutex mutex;
++-          absl::flat_hash_map<std::pair<const void*, uint>, uint>
+++          absl::flat_hash_map<std::pair<const void*, unsigned int>, unsigned int>
++               counts_by_file_and_line ABSL_GUARDED_BY(mutex);
++         };
++         static auto* log_every_n_sites = new LogSites();
++ 
++         log_every_n_sites->mutex.lock();
++-        const uint count =
+++        const unsigned int count =
++             log_every_n_sites
++                 ->counts_by_file_and_line[{loc.file_name(), loc.line()}]++;
++         log_every_n_sites->mutex.unlock();
++ 
++-        if (count % static_cast<uint>(rep.n) != 0) {
+++        if (count % static_cast<unsigned int>(rep.n) != 0) {
++           return;
++         }
++         break;
++@@ -145,7 +145,7 @@ absl::Status StatusBuilder::CreateStatusAndConditionallyLog(
++       case Rep::LoggingMode::kLogEveryPeriod: {
++         struct LogSites {
++           absl::Mutex mutex;
++-          absl::flat_hash_map<std::pair<const void*, uint>, absl::Time>
+++          absl::flat_hash_map<std::pair<const void*, unsigned int>, absl::Time>
++               next_log_by_file_and_line ABSL_GUARDED_BY(mutex);
++         };
++         static auto* log_every_sites = new LogSites();
+diff --git a/ci/tcmalloc_emscripten.patch b/ci/tcmalloc_emscripten.patch
+new file mode 100644
+index 0000000..b834950
+--- /dev/null
++++ b/ci/tcmalloc_emscripten.patch
+@@ -0,0 +1,32 @@
++diff --git a/tcmalloc/copts.bzl b/tcmalloc/copts.bzl
++index 72896181..1a6fe2c6 100644
++--- a/tcmalloc/copts.bzl
+++++ b/tcmalloc/copts.bzl
++@@ -49,6 +49,7 @@ TCMALLOC_GCC_FLAGS = [
++ 
++ TCMALLOC_DEFAULT_COPTS = select({
++     "//tcmalloc:llvm": TCMALLOC_LLVM_FLAGS,
+++    "@platforms//os:emscripten": TCMALLOC_LLVM_FLAGS,
++     "//conditions:default": TCMALLOC_GCC_FLAGS,
++ })
++ 
++@@ -63,5 +64,6 @@ _TCMALLOC_GCC_CXX_FLAGS = [
++ 
++ TCMALLOC_DEFAULT_CXXOPTS = select({
++     "//tcmalloc:llvm": _TCMALLOC_LLVM_CXX_FLAGS,
+++    "@platforms//os:emscripten": _TCMALLOC_LLVM_CXX_FLAGS,
++     "//conditions:default": _TCMALLOC_GCC_CXX_FLAGS,
++ })
++diff --git a/tcmalloc/internal/config.h b/tcmalloc/internal/config.h
++index c87c2592..2524c0b1 100644
++--- a/tcmalloc/internal/config.h
+++++ b/tcmalloc/internal/config.h
++@@ -127,7 +127,7 @@
++ #endif
++ #endif
++ 
++-#ifndef __linux__
+++#if !defined(__linux__) && !defined(__EMSCRIPTEN__)
++ #error "TCMalloc is only supported on Linux."
++ #endif
++ 
+diff --git a/ci/tcmalloc_portable.patch b/ci/tcmalloc_portable.patch
+new file mode 100644
+index 0000000..8f3010f
+--- /dev/null
++++ b/ci/tcmalloc_portable.patch
+@@ -0,0 +1,45 @@
++diff --git a/tcmalloc/internal/config.h b/tcmalloc/internal/config.h
++index 2524c0b1..61313337 100644
++--- a/tcmalloc/internal/config.h
+++++ b/tcmalloc/internal/config.h
++@@ -127,7 +127,11 @@
++ #endif
++ #endif
++ 
++-#if !defined(__linux__) && !defined(__EMSCRIPTEN__)
+++// pymecari: GLOOP_PORTABLE_BUILD allows the allocator-independent parts
+++// (malloc_extension / malloc_hook) that Gloop depends on to be compiled on
+++// macOS and Windows. The allocator itself is never linked.
+++#if !defined(__linux__) && !defined(__EMSCRIPTEN__) && \
+++    !defined(GLOOP_PORTABLE_BUILD)
++ #error "TCMalloc is only supported on Linux."
++ #endif
++ 
++diff --git a/tcmalloc/internal_malloc_extension.h b/tcmalloc/internal_malloc_extension.h
++index c958e3b8..e7715b9c 100644
++--- a/tcmalloc/internal_malloc_extension.h
+++++ b/tcmalloc/internal_malloc_extension.h
++@@ -57,7 +57,8 @@ class ProfileAccessor {
++ }  // namespace tcmalloc_internal
++ }  // namespace tcmalloc
++ 
++-#if ABSL_HAVE_ATTRIBUTE_WEAK && !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
+++#if ABSL_HAVE_ATTRIBUTE_WEAK && !defined(__APPLE__) && \
+++    !defined(__EMSCRIPTEN__) && !defined(_WIN32)
++ 
++ extern "C" {
++ 
++diff --git a/tcmalloc/malloc_extension.cc b/tcmalloc/malloc_extension.cc
++index 791beae3..74a028ba 100644
++--- a/tcmalloc/malloc_extension.cc
+++++ b/tcmalloc/malloc_extension.cc
++@@ -212,7 +212,8 @@ void* AddressRegionFactory::MallocInternal(size_t size) {
++   return result;
++ }
++ 
++-#if !ABSL_HAVE_ATTRIBUTE_WEAK || defined(__APPLE__) || defined(__EMSCRIPTEN__)
+++#if !ABSL_HAVE_ATTRIBUTE_WEAK || defined(__APPLE__) || defined(__EMSCRIPTEN__) || \
+++    defined(_WIN32)
++ #define ABSL_INTERNAL_HAVE_WEAK_MALLOCEXTENSION_STUBS 0
++ #else
++ #define ABSL_INTERNAL_HAVE_WEAK_MALLOCEXTENSION_STUBS 1

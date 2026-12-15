@@ -1,0 +1,239 @@
+"""Conversion of the native analysis JSON into :mod:`pymecari.types` objects.
+
+Kept free of ctypes so it can be unit-tested without the native library: the
+mora splitter is injected by the caller.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+from .errors import AnalysisError
+from .types import AccentPhrase, AnalysisResult, ModelInfo, PronPart, Token
+
+__all__ = ["ByteToCharMapper", "build_accent_phrases", "build_result"]
+
+MoraSplitter = Callable[[str], Sequence[str]]
+
+
+class ByteToCharMapper:
+    """Maps UTF-8 byte offsets of ``text`` to ``str`` (code point) offsets.
+
+    Queries with non-decreasing offsets cost O(total length) overall: the mapper
+    keeps a cursor and only decodes the bytes between the cursor and the target.
+    A query behind the cursor restarts from the beginning (still correct).
+    """
+
+    __slots__ = ("_ascii", "_byte", "_char", "_data")
+
+    def __init__(self, text: str) -> None:
+        self._data = text.encode("utf-8")
+        self._ascii = len(self._data) == len(text)
+        self._byte = 0
+        self._char = 0
+
+    @property
+    def byte_length(self) -> int:
+        return len(self._data)
+
+    def __call__(self, offset: int) -> int:
+        if not isinstance(offset, int) or offset < 0 or offset > len(self._data):
+            raise AnalysisError(
+                f"native library returned byte offset {offset!r} outside the text "
+                f"(0..{len(self._data)})"
+            )
+        if self._ascii:
+            return offset
+        if offset < self._byte:
+            self._byte = 0
+            self._char = 0
+        try:
+            step = len(self._data[self._byte : offset].decode("utf-8"))
+        except UnicodeDecodeError as exc:
+            raise AnalysisError(
+                f"native library returned byte offset {offset} that is not on a character boundary"
+            ) from exc
+        self._char += step
+        self._byte = offset
+        return self._char
+
+
+def _bool(value: Any) -> bool:
+    return bool(value)
+
+
+def _build_part(raw: Mapping[str, Any], split_moras: MoraSplitter) -> PronPart:
+    pron = str(raw.get("pron", ""))
+    is_special = _bool(raw.get("is_special", False))
+    has_accent = _bool(raw.get("has_accent", False))
+    moras: tuple[str, ...] = () if is_special or not pron else tuple(split_moras(pron))
+    accent_type: int | None = int(raw.get("accent_type", 0)) if has_accent else None
+    return PronPart(
+        pron=pron,
+        moras=moras,
+        is_special=is_special,
+        is_foreign_script=_bool(raw.get("is_foreign_script", False)),
+        has_accent=has_accent,
+        phrase_start=_bool(raw.get("phrase_start", False)),
+        accent_type=accent_type,
+    )
+
+
+def _is_kana_mora(mora: str) -> bool:
+    # Same test as upstream IsKana (japanese_moras.cc): first code point is kana or "ー".
+    c = mora[:1]
+    return bool(c) and ("ぁ" <= c <= "ゖ" or "ァ" <= c <= "ヺ" or c == "ー")
+
+
+def _is_pause_pron(pron: str) -> bool:
+    # Upstream IsSilPron (japanese_allowed_accent_labels.cc): "sil*" and "*".
+    return pron.startswith("sil") or pron == "*"
+
+
+class _PhraseBuilder:
+    __slots__ = ("any_accent", "first", "last", "moras", "nucleus", "prons")
+
+    def __init__(self) -> None:
+        self.first = -1
+        self.last = -1
+        self.prons: list[str] = []
+        self.moras: list[str] = []
+        self.nucleus: int | None = None
+        self.any_accent = False
+
+    def add(self, index: int, part: PronPart) -> None:
+        part_moras = [m for m in part.moras if _is_kana_mora(m)]
+        if part.has_accent:
+            self.any_accent = True
+            local = part.accent_type or 0
+            if local > 0 and self.nucleus is None:
+                self.nucleus = len(self.moras) + min(local, len(part_moras))
+        if self.first < 0:
+            self.first = index
+        self.last = index
+        self.prons.append(part.pron)
+        self.moras.extend(part_moras)
+
+    def build(self, text: str, tokens: Sequence[Token]) -> AccentPhrase | None:
+        if self.first < 0:
+            return None
+        accent: int | None
+        if not self.any_accent:
+            accent = None
+        elif self.nucleus is None or self.nucleus <= 0:
+            accent = 0
+        else:
+            accent = self.nucleus
+        start = tokens[self.first].start
+        end = tokens[self.last].end
+        return AccentPhrase(
+            text=text[start:end],
+            pron="".join(self.prons),
+            moras=tuple(self.moras),
+            accent_type=accent,
+            start=start,
+            end=end,
+            token_indices=tuple(range(self.first, self.last + 1)),
+        )
+
+
+def build_accent_phrases(text: str, tokens: Sequence[Token]) -> tuple[AccentPhrase, ...]:
+    """Group pron parts into accent phrases (see docs/design/accent_semantics.md).
+
+    * A part with accent information and ``phrase_start`` opens a new phrase; a
+      regular part with no open phrase opens one implicitly.
+    * Pause parts (``sil*``) and ``*`` close the current phrase and belong to no
+      phrase. ``∅`` parts are ignored (they neither close nor join a phrase).
+    * ``PronPart.accent_type`` is relative to the part, so the phrase nucleus is
+      the number of moras of the phrase before the part + the part's
+      ``accent_type`` (first non-zero one). No nucleus -> ``0`` (heiban) when some
+      part has accent information, else ``None``.
+    * ``moras`` keeps kana moras only (what ``accent_type`` counts).
+    * ``token_indices`` is the contiguous token range from the first to the last
+      token contributing a part. A token whose parts belong to two phrases is in
+      both (their ``start``/``end`` overlap).
+    """
+    phrases: list[AccentPhrase] = []
+    current: _PhraseBuilder | None = None
+
+    def close() -> None:
+        nonlocal current
+        if current is not None:
+            phrase = current.build(text, tokens)
+            if phrase is not None:
+                phrases.append(phrase)
+        current = None
+
+    for index, token in enumerate(tokens):
+        for part in token.pron_parts:
+            if _is_pause_pron(part.pron):
+                close()
+                continue
+            if part.is_special or not part.pron or part.pron == "∅":
+                continue
+            if part.has_accent and part.phrase_start:
+                close()
+                current = _PhraseBuilder()
+            elif current is None:
+                current = _PhraseBuilder()
+            current.add(index, part)
+    close()
+    return tuple(phrases)
+
+
+def build_result(
+    raw: Mapping[str, Any],
+    text: str,
+    model: ModelInfo,
+    split_moras: MoraSplitter,
+) -> AnalysisResult:
+    """Build an :class:`AnalysisResult` from the decoded native JSON."""
+    try:
+        normalized_text = str(raw["normalized_text"])
+        raw_tokens = raw["tokens"]
+    except (KeyError, TypeError) as exc:
+        raise AnalysisError(f"malformed analysis result from the native library: {exc}") from exc
+    has_pitch = _bool(raw.get("has_pitch_accent", model.has_pitch_accent))
+
+    orig = ByteToCharMapper(text)
+    norm = ByteToCharMapper(normalized_text)
+    tokens: list[Token] = []
+    for raw_token in raw_tokens:
+        try:
+            ob, oe = int(raw_token["orig_byte_begin"]), int(raw_token["orig_byte_end"])
+            nb, ne = int(raw_token["norm_byte_begin"]), int(raw_token["norm_byte_end"])
+            parts = tuple(_build_part(p, split_moras) for p in raw_token.get("pron_parts", ()))
+            semiotic = raw_token.get("semiotic_type")
+            tokens.append(
+                Token(
+                    surface=str(raw_token["surface"]),
+                    normalized_surface=str(raw_token["normalized_surface"]),
+                    leading_whitespace=str(raw_token.get("leading_whitespace", "")),
+                    start=orig(ob),
+                    end=orig(oe),
+                    byte_start=ob,
+                    byte_end=oe,
+                    norm_start=norm(nb),
+                    norm_end=norm(ne),
+                    norm_byte_start=nb,
+                    norm_byte_end=ne,
+                    is_semiotic=_bool(raw_token.get("is_semiotic", False)),
+                    semiotic_type=None if semiotic is None else str(semiotic),
+                    pron_parts=parts,
+                )
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AnalysisError(f"malformed token in the native analysis result: {exc}") from exc
+
+    token_tuple = tuple(tokens)
+    phrases = build_accent_phrases(text, token_tuple) if has_pitch else ()
+    return AnalysisResult(
+        text=text,
+        normalized_text=normalized_text,
+        tokens=token_tuple,
+        trailing_whitespace=str(raw.get("trailing_whitespace", "")),
+        has_pitch_accent=has_pitch,
+        model=model,
+        accent_phrases=phrases,
+    )

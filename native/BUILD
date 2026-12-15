@@ -1,0 +1,184 @@
+# Copyright 2026 pymecari authors.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# This package is copied to `build/ws/pymecari_native/` by
+# scripts/build_native.py, i.e. it is built as a package inside the upstream
+# Mecari Bazel module (so the upstream MODULE.bazel overrides apply).
+
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//mecari/bazel:icu_wasm_data.bzl", "build_icu_wasm_data")
+
+package(default_visibility = ["//visibility:public"])
+
+licenses(["notice"])
+
+exports_files([
+    "mecari_capi.def",
+    "mecari_capi.lds",
+    "exported_symbols_macos.txt",
+])
+
+config_setting(
+    name = "static_cxx",
+    define_values = {"pymecari_static_cxx": "1"},
+)
+
+PYMECARI_COPTS = select({
+    "@rules_cc//cc/compiler:msvc-cl": [],
+    "@rules_cc//cc/compiler:clang-cl": [],
+    "//conditions:default": ["-fvisibility=hidden"],
+})
+
+# Minimal XZ-compressed slice of the ICU common data (the same items as the
+# upstream web demo), embedded into the library and registered with
+# udata_setCommonData() so that neither the file system nor the OS ICU is used.
+build_icu_wasm_data(
+    name = "pymecari_icu_data",
+    out = "pymecari_icu_data.h",
+    icu_deps = ["@icu//icu4c/source/common:platform"],
+)
+
+cc_library(
+    name = "capi_header",
+    hdrs = ["include/pymecari/mecari_capi.h"],
+    strip_include_prefix = "include",
+)
+
+cc_library(
+    name = "engine",
+    srcs = [
+        "src/engine.cc",
+        ":pymecari_icu_data.h",
+    ],
+    hdrs = ["src/engine.h"],
+    copts = PYMECARI_COPTS,
+    local_defines = ["PYMECARI_EMBED_ICU_DATA=1"],
+    deps = [
+        "//mecari:corpus_cc_proto",
+        "//mecari:corpus_to_ltsv",
+        "//mecari:input_normalization",
+        "//mecari:japanese_analyzer_linear",
+        "//mecari:japanese_analyzer_linear_pron_only",
+        "//mecari:japanese_analyzer_linear_pron_only_resources",
+        "//mecari:japanese_analyzer_linear_resources",
+        "//mecari:japanese_feature_extractor_cc_fbs",
+        "//mecari:japanese_lattice_mecari",
+        "//mecari:japanese_lattice_mecari_pron_only",
+        "//mecari:japanese_lattice_populator_cc_fbs",
+        "//mecari:japanese_mcorpus_format",
+        "//mecari:japanese_model_linear_cc_fbs",
+        "//mecari:japanese_model_linear_pron_only_cc_fbs",
+        "//mecari:japanese_moras",
+        "//mecari:japanese_node_mecari",
+        "//mecari:japanese_node_mecari_pron_only",
+        "//mecari:japanese_nodes_to_sentence",
+        "//mecari:japanese_util",
+        "//mecari:pron_type",
+        "//mecari:special_prons",
+        "//mecari:util",
+        "//mecari/pitch_accent:japanese_accent_feature_extractor_cc_fbs",
+        "//mecari/pitch_accent:japanese_accent_label",
+        "@abseil-cpp//absl/base:log_severity",
+        "@abseil-cpp//absl/functional:overload",
+        "@abseil-cpp//absl/log:globals",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
+        "@flatbuffers//:runtime_cc",
+        "@icu//icu4c/source/common:platform",
+        "@subako_nlp//subako_nlp/unicode:utf8_decode",
+        "@xz//:lzma",
+    ],
+)
+
+cc_library(
+    name = "capi_impl",
+    srcs = [
+        "src/build_info.h",
+        "src/mecari_capi.cc",
+    ],
+    copts = PYMECARI_COPTS,
+    local_defines = ["MECARI_CAPI_BUILD"],
+    deps = [
+        ":capi_header",
+        ":engine",
+        "//mecari:japanese_moras",
+        "//mecari:special_prons",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
+    alwayslink = True,
+)
+
+cc_binary(
+    name = "libmecari_capi.so",
+    additional_linker_inputs = [":mecari_capi.lds"],
+    linkopts = [
+        "-Wl,--version-script=$(location :mecari_capi.lds)",
+        "-Wl,--gc-sections",
+        "-Wl,-z,noexecstack",
+    ] + select({
+        ":static_cxx": [
+            "-static-libstdc++",
+            "-static-libgcc",
+        ],
+        "//conditions:default": [],
+    }),
+    linkshared = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [":capi_impl"],
+)
+
+cc_binary(
+    name = "libmecari_capi.dylib",
+    additional_linker_inputs = [":exported_symbols_macos.txt"],
+    linkopts = [
+        "-Wl,-exported_symbols_list,$(location :exported_symbols_macos.txt)",
+        "-Wl,-dead_strip",
+        "-Wl,-install_name,@rpath/libmecari_capi.dylib",
+    ],
+    linkshared = True,
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [":capi_impl"],
+)
+
+# Windows: mecari_capi.cc is compiled with MECARI_CAPI_BUILD, so the C ABI is
+# __declspec(dllexport); the .def file pins the export table to exactly those
+# functions, and windows_export_all_symbols is disabled. Dependencies are built
+# as static libraries (ICU: U_STATIC_IMPLEMENTATION, xz: LZMA_API_STATIC, no
+# PROTOBUF_USE_DLLS / ABSL_BUILD_DLL), so they add no dllexport of their own.
+# The MSVC runtime is linked statically via build:windows in pymecari.bazelrc.
+cc_binary(
+    name = "mecari_capi.dll",
+    features = ["-windows_export_all_symbols"],
+    linkshared = True,
+    win_def_file = ":mecari_capi.def",
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [":capi_impl"],
+)
+
+alias(
+    name = "mecari_capi",
+    actual = select({
+        "@platforms//os:linux": ":libmecari_capi.so",
+        "@platforms//os:macos": ":libmecari_capi.dylib",
+        "@platforms//os:windows": ":mecari_capi.dll",
+    }),
+)

@@ -1,0 +1,337 @@
+name: Build wheels
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      caller:
+        description: Name of the calling workflow (keeps concurrency groups apart)
+        type: string
+        default: ""
+      skip-install-tests:
+        description: Skip the install-test matrix
+        type: boolean
+        default: false
+      no-cache:
+        description: Build without restoring/saving Bazel caches (release builds)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # A called workflow must not share its caller's group (that cancels / deadlocks).
+  group: build-wheels-${{ inputs.caller || 'direct' }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  FORCE_COLOR: "1"
+  # setuptools-scm: drop the "+g<sha>" local part so that dev builds can be uploaded
+  # to TestPyPI (local versions are rejected there). Tag builds are unaffected.
+  SETUPTOOLS_SCM_OVERRIDES_FOR_PYMECARI: '{ local_scheme = "no-local-version" }'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Wheel (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    # Linux: manylinux container by default (pinned by digest; overrides through
+    # PYMECARI_LINUX_*_IMAGE must be pinned by digest too); '' runs on the host runner.
+    container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
+    continue-on-error: ${{ matrix.experimental }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      # The Linux recipe is not final (TODO(platform-probe)); macOS uses Xcode clang
+      # (verified with patches 0001-0003), Windows clang-cl via patches/0002. Every knob below
+      # can be switched with a repository variable (Settings > Secrets and variables >
+      # Actions > Variables) without editing this file; unset variables use the default.
+      #   PYMECARI_LINUX_{X86_64,AARCH64}_IMAGE   container image, or 'none' = host runner
+      #   PYMECARI_LINUX_{X86_64,AARCH64}_PLAT    auditwheel --plat (manylinux_2_28_*)
+      #   PYMECARI_LINUX_TOOLCHAIN                setup_toolchain.sh flavour (auto)
+      #   PYMECARI_LINUX_LLVM_VERSION             apt-llvm version
+      #   PYMECARI_LINUX_{X86_64,AARCH64}_LLVM_URL / _LLVM_SHA256   llvm-release tarball
+      #   PYMECARI_LINUX_CC / _CXX / _EXTRA_ENV / _EXTRA_CONFIG / _BAZELRC
+      #   PYMECARI_MACOS_TOOLCHAIN (auto = xcode) / _LLVM_VERSION / _CC / _CXX /
+      #   _EXTRA_ENV / _EXTRA_CONFIG / _BAZELRC / _DEPLOYMENT_TARGET (11.0; build_native.py
+      #   passes it as --macos_minimum_os)
+      #   PYMECARI_WINDOWS_TOOLCHAIN (auto = vs-llvm) / _EXTRA_ENV / _BAZELRC
+      # ci.yml and compatibility.yml read the same PYMECARI_LINUX_* variables (x86_64).
+      matrix:
+        include:
+          - name: linux-x86_64
+            family: linux
+            runner: ubuntu-24.04
+            container: ${{ (vars.PYMECARI_LINUX_X86_64_IMAGE != 'none' && (vars.PYMECARI_LINUX_X86_64_IMAGE || 'quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e')) || '' }}
+            plat: ${{ vars.PYMECARI_LINUX_X86_64_PLAT || 'manylinux_2_28_x86_64' }}
+            expect: ${{ vars.PYMECARI_LINUX_X86_64_PLAT || 'manylinux_2_28_x86_64' }}
+            toolchain: ${{ vars.PYMECARI_LINUX_TOOLCHAIN || 'auto' }}
+            llvm-version: ${{ vars.PYMECARI_LINUX_LLVM_VERSION }}
+            llvm-url: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_URL }}
+            llvm-sha256: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_SHA256 }}
+            cc: ${{ vars.PYMECARI_LINUX_CC }}
+            cxx: ${{ vars.PYMECARI_LINUX_CXX }}
+            extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
+            extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
+            bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
+            macos-target: ""
+            experimental: false
+          - name: linux-aarch64
+            family: linux
+            runner: ubuntu-24.04-arm
+            container: ${{ (vars.PYMECARI_LINUX_AARCH64_IMAGE != 'none' && (vars.PYMECARI_LINUX_AARCH64_IMAGE || 'quay.io/pypa/manylinux_2_28_aarch64@sha256:daedec8eee37001857cff8e048a301ccb6b70ac8e3c7200b6c431a8748028e96')) || '' }}
+            plat: ${{ vars.PYMECARI_LINUX_AARCH64_PLAT || 'manylinux_2_28_aarch64' }}
+            expect: ${{ vars.PYMECARI_LINUX_AARCH64_PLAT || 'manylinux_2_28_aarch64' }}
+            toolchain: ${{ vars.PYMECARI_LINUX_TOOLCHAIN || 'auto' }}
+            llvm-version: ${{ vars.PYMECARI_LINUX_LLVM_VERSION }}
+            llvm-url: ${{ vars.PYMECARI_LINUX_AARCH64_LLVM_URL }}
+            llvm-sha256: ${{ vars.PYMECARI_LINUX_AARCH64_LLVM_SHA256 }}
+            cc: ${{ vars.PYMECARI_LINUX_CC }}
+            cxx: ${{ vars.PYMECARI_LINUX_CXX }}
+            extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
+            extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
+            bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
+            macos-target: ""
+            experimental: false
+          - name: macos-arm64
+            family: macos
+            runner: macos-15
+            container: ""
+            plat: arm64
+            # Exact minos is checked by check_native_deps.py --macos-min.
+            expect: macosx_[0-9]+_[0-9]+_arm64
+            toolchain: ${{ vars.PYMECARI_MACOS_TOOLCHAIN || 'auto' }}
+            llvm-version: ${{ vars.PYMECARI_MACOS_LLVM_VERSION }}
+            llvm-url: ""
+            llvm-sha256: ""
+            cc: ${{ vars.PYMECARI_MACOS_CC }}
+            cxx: ${{ vars.PYMECARI_MACOS_CXX }}
+            extra-env: ${{ vars.PYMECARI_MACOS_EXTRA_ENV }}
+            extra-config: ${{ vars.PYMECARI_MACOS_EXTRA_CONFIG }}
+            bazelrc: ${{ vars.PYMECARI_MACOS_BAZELRC }}
+            macos-target: ${{ vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0' }}
+            experimental: false
+          - name: macos-x86_64
+            family: macos
+            runner: macos-15-intel
+            container: ""
+            plat: x86_64
+            # Exact minos is checked by check_native_deps.py --macos-min.
+            expect: macosx_[0-9]+_[0-9]+_x86_64
+            toolchain: ${{ vars.PYMECARI_MACOS_TOOLCHAIN || 'auto' }}
+            llvm-version: ${{ vars.PYMECARI_MACOS_LLVM_VERSION }}
+            llvm-url: ""
+            llvm-sha256: ""
+            cc: ${{ vars.PYMECARI_MACOS_CC }}
+            cxx: ${{ vars.PYMECARI_MACOS_CXX }}
+            extra-env: ${{ vars.PYMECARI_MACOS_EXTRA_ENV }}
+            extra-config: ${{ vars.PYMECARI_MACOS_EXTRA_CONFIG }}
+            bazelrc: ${{ vars.PYMECARI_MACOS_BAZELRC }}
+            macos-target: ${{ vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0' }}
+            experimental: false
+          # TODO(platform-probe): clang-cl flags come from the workspace .bazelrc
+          # (build:windows in probe/platforms patches/0002 via --enable_platform_specific_config).
+          - name: windows-x64
+            family: windows
+            runner: windows-2025
+            container: ""
+            plat: win_amd64
+            expect: win_amd64
+            toolchain: ${{ vars.PYMECARI_WINDOWS_TOOLCHAIN || 'auto' }}
+            llvm-version: ""
+            llvm-url: ""
+            llvm-sha256: ""
+            cc: ""
+            cxx: ""
+            extra-env: ${{ vars.PYMECARI_WINDOWS_EXTRA_ENV }}
+            # /MT is applied by build:windows in native/pymecari.bazelrc.
+            extra-config: ${{ vars.PYMECARI_WINDOWS_EXTRA_CONFIG }}
+            # Short output root: MAX_PATH limits on Windows.
+            bazelrc: ${{ vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl' }}
+            macos-target: ""
+            experimental: false
+          - name: windows-arm64
+            family: windows
+            runner: windows-11-arm
+            container: ""
+            plat: win_arm64
+            expect: win_arm64
+            toolchain: ${{ vars.PYMECARI_WINDOWS_TOOLCHAIN || 'auto' }}
+            llvm-version: ""
+            llvm-url: ""
+            llvm-sha256: ""
+            cc: ""
+            cxx: ""
+            extra-env: ${{ vars.PYMECARI_WINDOWS_EXTRA_ENV }}
+            extra-config: windows_arm64
+            # Short output root: MAX_PATH limits on Windows.
+            bazelrc: ${{ vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl' }}
+            macos-target: ""
+            experimental: true
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos-target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0 # setuptools-scm derives the version from tags
+
+      - name: Set up Python (host runners)
+        if: matrix.container == ''
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build native library
+        uses: ./.github/actions/build-native
+        with:
+          cache: ${{ inputs.no-cache && 'false' || 'true' }}
+          cache-flavor: ${{ matrix.family }}
+          toolchain: ${{ matrix.toolchain }}
+          llvm-version: ${{ matrix.llvm-version }}
+          llvm-url: ${{ matrix.llvm-url }}
+          llvm-sha256: ${{ matrix.llvm-sha256 }}
+          cc: ${{ matrix.cc }}
+          cxx: ${{ matrix.cxx }}
+          extra-env: ${{ matrix.extra-env }}
+          extra-config: ${{ matrix.extra-config }}
+          bazelrc: ${{ matrix.bazelrc }}
+
+      - name: Install build tools
+        run: python -m pip install -r scripts/ci/requirements-build.txt
+
+      - name: Build wheel
+        run: |
+          python -m build --wheel --outdir dist/raw .
+          ls -la dist/raw
+
+      - name: Repair wheel (Linux, auditwheel)
+        if: runner.os == 'Linux'
+        env:
+          PLAT: ${{ matrix.plat }}
+        run: |
+          auditwheel show dist/raw/*.whl
+          auditwheel repair --plat "$PLAT" -w dist/final dist/raw/*.whl
+          auditwheel show dist/final/*.whl
+
+      - name: Repair wheel (macOS, delocate)
+        if: runner.os == 'macOS'
+        env:
+          ARCH: ${{ matrix.plat }}
+        run: |
+          delocate-listdeps --all dist/raw/*.whl
+          delocate-wheel --require-archs "$ARCH" --require-target-macos-version "$MACOSX_DEPLOYMENT_TARGET" \
+            -w dist/final -v dist/raw/*.whl
+          delocate-listdeps --all dist/final/*.whl
+
+      - name: Copy wheel (Windows, no repair tool)
+        if: runner.os == 'Windows'
+        run: |
+          mkdir -p dist/final
+          cp dist/raw/*.whl dist/final/
+
+      - name: Check wheel tags and contents
+        env:
+          EXPECT: ${{ matrix.expect }}
+        run: python scripts/ci/check_wheel.py dist/final --expect-platform "$EXPECT" --forbid-vendored-libs
+
+      - name: Check native library dependencies
+        run: |
+          # macOS: minos must not exceed MACOSX_DEPLOYMENT_TARGET.
+          args=()
+          if [[ "$RUNNER_OS" == "macOS" ]]; then args+=(--macos-min "$MACOSX_DEPLOYMENT_TARGET"); fi
+          python scripts/ci/check_native_deps.py dist/final "${args[@]}"
+
+      - name: Upload wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-${{ matrix.name }}
+          path: dist/final/*.whl
+          if-no-files-found: error
+          retention-days: 14
+
+  install-test:
+    name: Install test (${{ matrix.target.wheel }}, Python ${{ matrix.python }})
+    needs: build
+    # Test every wheel that was built even if another platform failed (a missing
+    # wheel makes its own download step fail).
+    if: ${{ !cancelled() && !inputs.skip-install-tests }}
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { runner: ubuntu-latest, wheel: linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, wheel: linux-aarch64 }
+          - { runner: macos-15, wheel: macos-arm64 }
+          - { runner: macos-15-intel, wheel: macos-x86_64 }
+          - { runner: windows-2025, wheel: windows-x64 }
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      # Only the tests and the CI helpers; the package itself comes from the wheel.
+      - name: Check out tests only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: _tests
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tests/
+            /scripts/ci/
+            /pyproject.toml
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-${{ matrix.target.wheel }}
+          path: _wheel
+
+      # Python 3.11 jobs start with an empty cache so pymecari's own download +
+      # SHA256 verification path runs on every OS; the others reuse the cache.
+      # Only SHA256-verified model files are cached (pymecari re-verifies them), never
+      # build outputs, and release runs (no-cache) do not restore it at all.
+      - name: Restore model cache # zizmor: ignore[cache-poisoning]
+        if: matrix.python != '3.11' && !inputs.no-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .model-cache
+          key: pymecari-models-20261212-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install wheel into a clean venv and test without compilers on PATH
+        run: >-
+          python _tests/scripts/ci/install_test.py
+          --wheel-dir _wheel
+          --tests-root _tests
+          --cache-dir .model-cache
+          --work-dir "$RUNNER_TEMP/install-test"
+
+  build-wheels-ok:
+    name: Build wheels OK
+    if: always()
+    needs: [build, install-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        env:
+          BUILD: ${{ needs.build.result }}
+          INSTALL: ${{ needs.install-test.result }}
+        run: |
+          echo "build=$BUILD install-test=$INSTALL"
+          [[ "$BUILD" == "success" ]] || { echo "::error::wheel build finished with '$BUILD'"; exit 1; }
+          [[ "$INSTALL" == "success" || "$INSTALL" == "skipped" ]] || { echo "::error::install tests finished with '$INSTALL'"; exit 1; }

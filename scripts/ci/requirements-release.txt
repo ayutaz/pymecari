@@ -1,0 +1,4 @@
+# Release verification tools (release.yml). Updated by Dependabot.
+build==1.6.1
+twine==7.0.0
+packaging==26.4

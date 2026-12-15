@@ -1,0 +1,3 @@
+# Optional extras for benchmarks/ (installed by .github/workflows/benchmark.yml).
+# psutil: current RSS everywhere and peak RSS on Windows. Without it Windows peak RSS is omitted.
+psutil

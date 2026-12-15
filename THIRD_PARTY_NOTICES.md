@@ -1,0 +1,120 @@
+# Third-party notices
+
+pymecari is licensed under the Apache License 2.0 (see [LICENSE](LICENSE)).
+pymecari is an unofficial community project and is not an official Google product.
+
+The native library shipped in pymecari wheels (`libmecari_capi.so`, `libmecari_capi.dylib`,
+`mecari_capi.dll`) is built from the upstream Mecari source and **statically links** the
+third-party components listed below. This file lists each component, the version pinned by the
+build, its license and where the license text comes from.
+
+Status of this document: the list is derived from the upstream `MODULE.bazel` (Mecari commit
+`8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`) and from the license files of the pinned upstream
+versions, checked on 2026-12-15. The exact set of libraries that ends up linked into the shared
+library is 🚧 being verified.
+<!-- TODO(verify): run `bazel cquery 'deps(//pymecari_native:mecari_capi)' --output=package` in build/ws
+     and reconcile this list (add anything missing, move anything not linked to "Not distributed"). -->
+
+## 1. Mecari (upstream)
+
+| | |
+|---|---|
+| Component | Mecari C++ core |
+| Version | git commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` (submodule `third_party/mecari`) |
+| Copyright | Copyright Google LLC |
+| License | Apache-2.0 |
+| Source | <https://github.com/google/mecari> |
+| License text | `third_party/mecari/LICENSE` |
+
+Mecari is "not an official Google Product" (upstream README). pymecari applies small build patches
+from `patches/` to an extracted copy of the upstream tree; the upstream source itself is unchanged
+in the repository.
+
+### Mecari models (not redistributed)
+
+The models (`mecari_*.bin.xz`, release
+[`models-20261212`](https://github.com/google/mecari/releases/tag/models-20261212)) are published by
+Google under the Apache License 2.0. pymecari does **not** bundle them; they are downloaded from the
+official release at runtime and verified with SHA256.
+
+## 2. Statically linked into the native library
+
+Versions are the Bazel module versions requested by upstream `MODULE.bazel`. Where upstream uses
+`git_override`, the overriding commit is what is actually built (the overlay build keeps upstream as
+the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+
+| Component | Version built | License (SPDX) | Upstream | License file checked |
+|---|---|---|---|---|
+| Abseil C++ | `20260817.0`, overridden to commit `eff33cfb3b55efb344cd6f82cbebde6335c0175c` | Apache-2.0 | <https://github.com/abseil/abseil-cpp> | [LICENSE](https://github.com/abseil/abseil-cpp/blob/20260817.0/LICENSE) |
+| Gloop | commit `a6633c520b1324de046a5b55cd3662aaa20e379f` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/abseil/gloop> | [LICENSE](https://github.com/abseil/gloop/blob/a6633c520b1324de046a5b55cd3662aaa20e379f/LICENSE) |
+| Subako NLP | commit `28bdd875011570306442d9a08feae1bf45266dcf` | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/28bdd875011570306442d9a08feae1bf45266dcf/LICENSE) |
+| Protocol Buffers | `37.0` | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf> | [LICENSE](https://github.com/protocolbuffers/protobuf/blob/v37.0/LICENSE) |
+| FlatBuffers | `25.12.19` (BCR `25.12.19.bcr.1`) | Apache-2.0 | <https://github.com/google/flatbuffers> | [LICENSE](https://github.com/google/flatbuffers/blob/v25.12.19/LICENSE) |
+| ICU (ICU4C) | `78.2` (BCR `78.2.bcr.3`, with upstream `ci/icu_asan_odr.patch`) | Unicode-3.0, plus the third-party terms in ICU's LICENSE (see below) | <https://github.com/unicode-org/icu> | [LICENSE](https://github.com/unicode-org/icu/blob/release-78.2/LICENSE) |
+| RE2 | `2025-11-05` (BCR `2025-11-05.bcr.1`) | BSD-3-Clause | <https://github.com/google/re2> | [LICENSE](https://github.com/google/re2/blob/2025-11-05/LICENSE) |
+| xxHash | `0.8.3` (BCR `0.8.3.bcr.1`) | BSD-2-Clause (library) | <https://github.com/Cyan4973/xxHash> | [LICENSE](https://github.com/Cyan4973/xxHash/blob/v0.8.3/LICENSE) |
+| marisa-trie | `0.3.1` (BCR `0.3.1.bcr.2`) | BSD-2-Clause OR LGPL-2.1-or-later — **pymecari uses it under BSD-2-Clause** | <https://github.com/s-yata/marisa-trie> | [COPYING.md](https://github.com/s-yata/marisa-trie/blob/v0.3.1/COPYING.md) |
+| XZ Utils — liblzma | `5.4.5` (BCR `5.4.5.bcr.9`, with upstream `ci/xz_emscripten.patch`) | Public domain (liblzma in 5.4.x; see note) | <https://github.com/tukaani-project/xz> | [COPYING](https://github.com/tukaani-project/xz/blob/v5.4.5/COPYING) |
+| libunibreak | `8.0` | Zlib | <https://github.com/adah1972/libunibreak> | [LICENCE](https://github.com/adah1972/libunibreak/blob/libunibreak_8_0/LICENCE) |
+| LLVM libc++ / libc++abi (if statically linked) | toolchain-dependent | Apache-2.0 WITH LLVM-exception | <https://github.com/llvm/llvm-project> | [libcxx/LICENSE.TXT](https://github.com/llvm/llvm-project/blob/main/libcxx/LICENSE.TXT) |
+
+<!-- TODO(verify): whether protobuf is linked into mecari_capi (only needed for the mcorpus/ltsv CLI-compat path?). -->
+<!-- TODO(verify): whether libc++ is statically linked on each OS (macOS normally uses the system libc++; Windows uses the MSVC runtime?) and the exact LLVM version used. -->
+<!-- TODO(verify): which ICU data (.dat slice from @icu//icu4c/source/common:platform) is embedded; if it contains the CJ word-break dictionary (cjdict), the IPADIC-derived notice in ICU's LICENSE applies to the binary. -->
+
+### Notes on specific components
+
+- **ICU.** ICU's LICENSE file contains the Unicode License V3 for ICU itself followed by
+  "Third-Party Software Licenses" (Chinese/Japanese word break dictionary data derived from IPADIC,
+  Lao and Burmese word break dictionary data, the Time Zone Database, Google double-conversion, nlohmann/json,
+  and autoconf build files that are not part of the binary). pymecari redistributes ICU's **complete**
+  LICENSE file rather than an excerpt, so every notice that may apply to the embedded code and data is included.
+- **marisa-trie** is dual-licensed (BSD-2-Clause OR LGPL-2.1-or-later). pymecari elects the
+  **BSD-2-Clause** option, which allows static linking with attribution only. Only the BSD-2-Clause
+  text is shipped.
+- **xz / liblzma.** For XZ Utils 5.4.x, liblzma is in the **public domain** (the switch of liblzma to
+  0BSD happened in XZ Utils 5.6.0). Only liblzma is linked; the xz command-line tools, the LGPL getopt
+  replacement and the GPL scripts are not built into pymecari. The COPYING file of 5.4.5 is shipped for reference.
+  If the pinned version is ever bumped to 5.6 or later, update this entry to 0BSD.
+- **xxHash.** The library (`xxhash.c` / `xxhash.h`) is BSD-2-Clause. The `xxhsum` command-line tool
+  (GPL-2.0) is not built or shipped.
+- **Gloop** contains its own implementations of CityHash / FarmHash-style / Murmur hashes under
+  `gloop/util/hash/`. At the pinned commit those files carry Google LLC Apache-2.0 headers and Gloop has
+  no vendored `third_party/` directory, so they are covered by Gloop's Apache-2.0 license. The separate
+  [google/farmhash](https://github.com/google/farmhash) repository (MIT) is **not** a dependency.
+- **Subako NLP** has no vendored third-party code at the pinned commit; it depends on the same Bazel
+  modules listed above (abseil, gloop, protobuf, flatbuffers, xxhash, icu, libunibreak, marisa-trie, re2).
+
+## 3. Not distributed
+
+These appear in the Bazel dependency graph but, as far as we can tell, are **not** linked into the
+shipped library (build tooling, dev-only dependencies, or Gloop dependencies not reached by Mecari).
+🚧 Being verified with `bazel cquery`.
+<!-- TODO(verify): confirm none of these are linked; move any that are to section 2. -->
+
+| Component | Why it is in the graph | License |
+|---|---|---|
+| TCMalloc (`google/tcmalloc`, override commit `0c30c0f9…`) | non-dev dependency of Gloop; Mecari overrides it | Apache-2.0 |
+| zlib, BoringSSL, gRPC, googleapis | non-dev dependencies of Gloop | Zlib / Apache-2.0 & others / Apache-2.0 / Apache-2.0 |
+| googletest, Google Benchmark, protobuf-matchers, fuzztest | test / benchmark only (dev dependencies) | BSD-3-Clause / Apache-2.0 / Apache-2.0 / Apache-2.0 |
+| emsdk | WebAssembly toolchain for the upstream web demo only | MIT / NCSA (Emscripten) |
+| Bazel rules (`platforms`, `bazel_skylib`, `rules_cc`, `rules_license`, `rules_shell`, `rules_proto`, `rules_python`, ...) | build rules only | Apache-2.0 |
+
+Python runtime dependencies: none (`dependencies = []` in `pyproject.toml`).
+
+## 4. License files shipped in the wheel
+
+Policy (🚧 being implemented):
+<!-- TODO(verify): pyproject.toml currently has license-files = ["LICENSE"]; add THIRD_PARTY_NOTICES.md and licenses/*. -->
+
+1. The repository keeps the full license text of every component in section 2 under `licenses/`,
+   one file per component, named `licenses/<component>-<LICENSE file name>`, e.g.
+   `licenses/abseil-cpp-LICENSE`, `licenses/icu-LICENSE`, `licenses/marisa-trie-COPYING.md`
+   (BSD-2-Clause part), `licenses/xz-COPYING`, `licenses/libunibreak-LICENCE`,
+   `licenses/llvm-libcxx-LICENSE.TXT`, plus `licenses/mecari-LICENSE` for upstream Mecari.
+2. The texts are taken from the **exact pinned versions** (preferably copied from the Bazel external
+   repositories after a build, so a version bump cannot silently leave a stale text behind).
+3. The wheel includes `LICENSE`, `THIRD_PARTY_NOTICES.md` and every file in `licenses/` through
+   `license-files` in `pyproject.toml` (PEP 639), so they land in `*.dist-info/licenses/`.
+4. Any change to `MODULE.bazel` pins, to `patches/`, or to the submodule commit must update this file
+   and `licenses/` in the same change. Release checklist: [docs/RELEASING.md](docs/RELEASING.md).

@@ -1,0 +1,30 @@
+# sdist contents. The wheel contents are controlled by pyproject.toml (package-data).
+#
+# An sdist must be able to build the native library (scripts/build_native.py), so it
+# carries native/, patches/, scripts/ and the pinned upstream sources in third_party/mecari
+# (about 4.5 MB of source; the models are not part of it).
+
+include LICENSE README.md CHANGELOG.md CONTRIBUTING.md pyproject.toml setup.py MANIFEST.in
+
+graft src
+graft native
+graft patches
+graft scripts
+graft third_party/mecari
+graft tests
+graft docs
+graft examples
+
+# Generated / local artifacts.
+prune src/pymecari/_lib
+include src/pymecari/_lib/.gitkeep
+prune build
+prune dist
+prune wheelhouse
+prune .cache
+prune benchmarks/results
+prune benchmarks/data/downloads
+exclude third_party/mecari/.git
+prune third_party/mecari/.git
+global-exclude bazel-*
+global-exclude __pycache__ *.py[cod] *.so *.dylib *.dll *.pyd *.bin *.bin.xz .DS_Store

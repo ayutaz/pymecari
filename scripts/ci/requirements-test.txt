@@ -1,0 +1,2 @@
+# Test runner installed next to the wheel / source tree in CI. Updated by Dependabot.
+pytest==9.2.0

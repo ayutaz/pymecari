@@ -1,0 +1,74 @@
+# CLAUDE.md — pymecari で作業する AI / 開発者向けの要点
+
+pymecari は Google の [Mecari](https://github.com/google/mecari)（日本語の読み・発音・ピッチアクセント推定器）を
+Python から使うための、**コミュニティによる非公式**バインディングです。Google 公式ではありません。
+リポジトリ: https://github.com/ayutaz/pymecari（Apache-2.0）。
+
+設計の全体像は [docs/ROADMAP.md](docs/ROADMAP.md) と [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を最初に読むこと。
+
+## 構成
+
+```
+native/                 C ABI とネイティブ実装（上流ツリーに overlay して Bazel でビルド）
+  include/pymecari/mecari_capi.h   ← 契約（C ABI と JSON スキーマ）
+  src/engine.{h,cc}                推論専用エンジン
+src/pymecari/           Python パッケージ（_native.py = ctypes、analyzer.py、models.py、types.py、phonemes.py、errors.py）
+  _lib/                 ビルド済みネイティブライブラリ（git 管理外）
+scripts/build_native.py ネイティブビルドの入口
+patches/                上流に当てる最小パッチ（git archive 後に辞書順で適用）
+tests/                  unit / integration / compatibility（公式 CLI との一致）
+benchmarks/             速度・メモリ計測（結果は docs/BENCHMARKS.md）
+examples/               使用例
+docs/                   ドキュメント（design/ は内部の契約）
+third_party/mecari      上流 google/mecari の git submodule（commit 8c688b8 に固定）
+```
+
+## 契約ファイル
+
+- `native/include/pymecari/mecari_capi.h` — C ABI と analyze の JSON スキーマ。
+  互換性のない変更（ヘッダか JSON スキーマ）は `MECARI_CAPI_ABI_VERSION` を上げ、Python 側の期待値も同じ変更で上げる。
+- `docs/design/python_api_contract.md` — モジュール間の Python 契約。変更は合意のうえで、コードと同じ変更で更新する。
+
+## ビルド・テスト
+
+```bash
+git submodule update --init
+python scripts/build_native.py            # src/pymecari/_lib/ に共有ライブラリを置く
+python scripts/build_native.py --with-cli # 公式 CLI も build/bin/ に作る（互換テスト用）
+python -m pip install -e .                # TODO(verify): pyproject.toml 作成後に確認
+python -m pytest tests/unit               # TODO(verify): テストコマンドとマーカー
+```
+
+<!-- TODO(verify): pyproject.toml・テスト・lint（ruff / mypy）の正式なコマンドが決まったら上を差し替える。 -->
+
+- 前提: bazelisk（Bazel 9.x を build/ws/.bazelversion で指定）、clang（上流は clang 専用）、Python 3.11 以上。詳細は [docs/BUILDING.md](docs/BUILDING.md)。
+- `PYMECARI_BAZEL_DISK_CACHE` で Bazel の disk cache、`PYMECARI_NATIVE_LIB` で読み込むライブラリを上書きできる。
+- 実行時の環境変数: `PYMECARI_CACHE_DIR`（モデルのキャッシュ先）、`PYMECARI_OFFLINE=1`（ダウンロードしない）。
+
+## 守るべきルール
+
+- **上流 google/mecari へ push / PR / issue 作成をしない。** 上流の不具合は報告文を用意して人間に渡す。
+- **submodule の SHA を勝手に動かさない。** 上流の更新は専用の変更で、互換テストの結果と一緒に行う。
+- **モデル（`*.bin`, `*.bin.xz`）や `.cache/` をコミットしない。** モデルは実行時に公式リリースから取得する。
+- **ビルド成果物（`src/pymecari/_lib/*`, `build/`, `dist/`, `wheelhouse/`）をコミットしない。**
+- **force push しない。** 履歴の書き換えもしない。
+- **検証していないものを「対応済み」「✅」にしない。** 凡例は ✅ 検証済み / 🚧 検証中 / ❌ 非対応。
+  未検証の箇所には `<!-- TODO(verify): ... -->` を付ける。
+- **ドキュメントの数値（速度・メモリ・サイズ・精度）は実測値だけを書く。** 環境（OS、CPU、Python 版）を併記する。
+- **Google 公式と誤認させる表現を使わない。** 「非公式」「コミュニティ」を明記し、上流への帰属（Copyright Google LLC、Apache-2.0）を残す。
+- **import 時にネットワーク通信をしない。** モデル取得は初回推論か `pymecari.download_model()` のときだけ。
+- 例外を C ABI の境界に出さない（上流は `-fno-exceptions`）。ネイティブ側は stdout/stderr に書かず、不正入力で abort しない。
+- ネイティブが返すバッファは必ず `mecari_free()` で解放する（`mecari_build_info()` の戻り値だけは解放しない）。
+- 上流の `japanese_analyzer_file_loader.h` は使わない（上流が本番非推奨と明記）。モデルはメモリ上のバイト列から、XZ 上限と FlatBuffers Verifier を通して読む。
+- オフセットは Python の `str` 位置（`start`/`end`）と UTF-8 バイト位置（`byte_start`/`byte_end`）を混同しない。
+- `accent_type` の `0`（平板）と `None`（アクセント情報なし）を混同しない。
+- Mecari は品詞推定器ではない。品詞・原形を出す機能を足さない。
+- README.md と README_ja.md は同じ内容に保つ。
+
+## 関連ドキュメント
+
+[README.md](README.md) / [docs/API.md](docs/API.md) / [docs/MODELS.md](docs/MODELS.md) /
+[docs/BUILDING.md](docs/BUILDING.md) / [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) /
+[docs/RELEASING.md](docs/RELEASING.md) / [docs/BENCHMARKS.md](docs/BENCHMARKS.md) /
+[docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) /
+[CONTRIBUTING.md](CONTRIBUTING.md)

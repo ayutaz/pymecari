@@ -1,0 +1,4 @@
+# Pinned tools for the lint / type-check / unit-test jobs (ci.yml). Updated by Dependabot.
+ruff==0.17.7
+mypy==2.4.1
+pytest==9.2.0

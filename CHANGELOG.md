@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+pymecari is an **unofficial**, community-maintained Python binding for
+[Google Mecari](https://github.com/google/mecari). It is not an official Google product.
+
+## [Unreleased]
+
+No release has been published yet. The items below are planned for the first
+release and are still being implemented and verified (🚧).
+<!-- TODO(verify): move each item to a release section only after it is implemented and verified in CI -->
+
+### Added
+
+- C ABI `mecari_capi` (ABI version 1, `native/include/pymecari/mecari_capi.h`) over the
+  official Mecari C++ core, built from upstream commit
+  `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` as an overlay Bazel workspace.
+- ctypes binding (`pymecari._native`) that loads the shared library shipped in the wheel
+  (or the one named by `PYMECARI_NATIVE_LIB`).
+- `Analyzer` class and structured output (`AnalysisResult`, `Token`, `PronPart`,
+  `AccentPhrase`, `ModelInfo`) with code-point and UTF-8 byte offsets into both the
+  original and the normalized text.
+- Module-level helpers: `reading()`, `pronunciation()`, `accent()`, `g2p()`, `analyze()`,
+  `normalize()`, `split_moras()`, `count_moras()`.
+- Support for the four official models of release `models-20261212`
+  (`readings`, `readings_pitch`, `prons`, `prons_pitch`): automatic download,
+  SHA256 verification, local cache (`PYMECARI_CACHE_DIR`) and offline mode
+  (`PYMECARI_OFFLINE=1`).
+- `Analyzer.analyze_batch(texts, num_threads=...)` for multi-threaded batch analysis
+  (the GIL is released during native calls).
+- `pymecari.phonemes`: kana-to-phoneme conversion and piper-plus style prosody symbols
+  (see [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md)).
+- Byte-exact compatibility tests against the official `mecari_analyze_main` CLI.
+- Wheel builds (`py3-none-<platform>`) for Linux, macOS and Windows on GitHub Actions.
+
+[Unreleased]: https://github.com/ayutaz/pymecari/commits/develop

@@ -89,8 +89,14 @@ MECARI_CAPI_EXPORT const char* mecari_build_info(void);
  *
  * `max_decompressed_bytes` bounds XZ output (0 = library default, 512 MiB).
  * The XZ decoder memory limit is fixed at 256 MiB.
- * The FlatBuffer is verified (flatbuffers::Verifier) before use; corrupted or
- * unsupported models return MECARI_INVALID_ARGUMENT.
+ * The FlatBuffer is verified (flatbuffers::Verifier) before use; truncated,
+ * non-FlatBuffer, unknown-identifier and structurally broken models return
+ * MECARI_INVALID_ARGUMENT, and XZ integrity-check (CRC) failures are reported
+ * the same way. The Verifier only checks the FlatBuffer structure: the encoded
+ * dictionaries inside a structurally valid buffer are not validated, so a
+ * deliberately or randomly modified *raw* FlatBuffer can crash the process.
+ * Only load trusted models (prefer `*.bin.xz`, whose CRC catches accidental
+ * corruption, and check the published SHA-256).
  */
 MECARI_CAPI_EXPORT int mecari_engine_create(const uint8_t* data, size_t len,
                                             uint64_t max_decompressed_bytes,
@@ -132,12 +138,20 @@ MECARI_CAPI_EXPORT int mecari_engine_info_json(const MecariEngine* engine,
  *       "semiotic_type": str|null,  // e.g. "CARDINAL" when available, else null
  *       "pron_parts": [
  *         {
- *           "pron": str,            // reading (hiragana) or pronunciation (katakana) per model
- *           "is_special": bool,     // "∅", "*", "sil*" special prons
+ *           "pron": str,            // hiragana for every model: readings models
+ *                                   // give readings (とうきょう, は, を), prons
+ *                                   // models pronunciations (とーきょー, わ, お)
+ *           "is_special": bool,     // "∅", "*", "sil", "sil-s/m/l" special prons
  *           "is_foreign_script": bool,
  *           "has_accent": bool,     // false for models without pitch accent
  *           "phrase_start": bool,   // accent phrase starts at this part
- *           "accent_type": int      // accent nucleus in moras; 0 = heiban (flat)
+ *           "accent_type": int      // accent nucleus position in moras WITHIN
+ *                                   // THIS PART (1-based); 0 = no nucleus in
+ *                                   // this part. A phrase's nucleus is the
+ *                                   // mora offset of the part in the phrase +
+ *                                   // accent_type (e.g. いき^0 まし>1 た>0 ->
+ *                                   // いきま\した, nucleus 3). 0 when has_accent
+ *                                   // is false.
  *         }
  *       ]
  *     }

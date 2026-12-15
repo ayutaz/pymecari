@@ -1,0 +1,14 @@
+# Imported by build/ws/.bazelrc (appended by scripts/build_native.py).
+# GLOOP_PORTABLE_BUILD and the per-OS compiler flags come from
+# patches/0002-platform-specific-bazelrc.patch.
+
+# Linux: link the C++ runtime statically into libmecari_capi.so (CI / wheels).
+build:pymecari_static_cxx --define=pymecari_static_cxx=1
+
+# Windows: link the MSVC runtime statically (/MT instead of /MD) so that
+# mecari_capi.dll does not depend on MSVCP140.dll / VCRUNTIME140.dll (no VC++
+# redistributable needed). It must apply to every target, otherwise the link
+# fails with RuntimeLibrary mismatches (LNK2038); exec tools get it too so the
+# whole build is consistent. Requires --enable_platform_specific_config, which
+# patches/0002 sets in the upstream .bazelrc.
+build:windows --features=static_link_msvcrt --host_features=static_link_msvcrt
