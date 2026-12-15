@@ -92,6 +92,20 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      # The model-dependent gtests (native/tests/capi_test.cc) skip without
+      # MECARI_TEST_MODEL_DIR; build_native.py forwards it with --test_env.
+      - name: Restore model cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .model-cache
+          key: mecari-models-20261212-${{ hashFiles('scripts/ci/fetch_models.py') }}
+      - name: Fetch and verify models for the native gtests (SHA256)
+        run: |
+          py=python
+          if [[ -x /opt/python/cp312-cp312/bin/python ]]; then py=/opt/python/cp312-cp312/bin/python; fi
+          "$py" scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch
+          # $PWD, not github.workspace: inside a container the latter is the host path.
+          echo "MECARI_TEST_MODEL_DIR=$PWD/.model-cache/models/models-20261212" >> "$GITHUB_ENV"
       - name: Build native library + native gtest
         uses: ./.github/actions/build-native
         with:
@@ -104,9 +118,15 @@ jobs:
           cc: ${{ vars.PYMECARI_LINUX_CC }}
           cxx: ${{ vars.PYMECARI_LINUX_CXX }}
           extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
-          native-toolchain: ${{ vars.PYMECARI_LINUX_NATIVE_TOOLCHAIN }}
           extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
           bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
+      - name: Fail on skipped native gtests
+        run: |
+          mapfile -t reports < <(find -L build/ws/bazel-testlogs/pymecari_native -name test.xml)
+          if (( ${#reports[@]} == 0 )); then echo "::error::no gtest XML report found"; exit 1; fi
+          rc=0
+          for r in "${reports[@]}"; do python scripts/ci/assert_no_skips.py "$r" || rc=1; done
+          exit "$rc"
       - name: Upload gtest logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

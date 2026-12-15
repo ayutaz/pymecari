@@ -13,7 +13,7 @@
 #   EXTRA_ENV     extra KEY=VALUE lines appended to $GITHUB_ENV last
 #
 # Flavours
-#   auto            Linux container: dnf-clang; Linux host: system; macOS: homebrew-llvm;
+#   auto            Linux container: dnf-clang; Linux host: system; macOS: xcode;
 #                   Windows: vs-llvm
 #   none            do nothing (the job prepared the toolchain itself)
 #   system          use whatever clang is on PATH (CC=clang, CXX=clang++)
@@ -25,15 +25,15 @@
 #                   by fingerprint), sets PYMECARI_LLVM_PREFIX=/usr/lib/llvm-<ver>
 #   homebrew-llvm   macOS: brew install llvm (or llvm@LLVM_VERSION), sets
 #                   PYMECARI_LLVM_PREFIX, CC, CXX
-#   xcode           macOS: Apple clang (CC=clang, CXX=clang++)
+#   xcode           macOS: Bazel's default Apple toolchain (Xcode clang); CC/CXX are not
+#                   set. Verified by the native owner with patches 0001-0003 (Xcode clang 17).
 #   vs-llvm         Windows: clang-cl bundled with Visual Studio (BAZEL_LLVM), BAZEL_SH
 #   llvm            Windows: C:\Program Files\LLVM (BAZEL_LLVM), BAZEL_SH
 #   script:<path>   run <path> (repository-relative bash script) instead
 #
-# TODO(platform-probe): pick the verified flavour per platform in the workflows'
-# PYMECARI_*_TOOLCHAIN settings (repository variables or the workflow env defaults).
-# gloop enforces clang >= 22, libc++ >= 22, glibc >= 2.39 and kernel headers >= 6.6 at
-# compile time unless patched, so manylinux_2_28 + dnf-clang may not be enough.
+# TODO(platform-probe): confirm the Linux recipe (manylinux_2_28 + dnf-clang). With
+# patches/0001-0002 (GLOOP_PORTABLE_BUILD) gloop no longer requires clang/libc++ 22 or
+# glibc 2.39; switch through the PYMECARI_LINUX_* repository variables if needed.
 set -euo pipefail
 
 flavour="${TOOLCHAIN:-auto}"
@@ -49,7 +49,7 @@ sudo_if_needed() { if [[ "$(id -u)" == 0 ]]; then "$@"; else sudo "$@"; fi; }
 if [[ "${flavour}" == "auto" ]]; then
   case "${os}" in
     Linux) if ((in_manylinux)); then flavour=dnf-clang; else flavour=system; fi ;;
-    macOS) flavour=homebrew-llvm ;;
+    macOS) flavour=xcode ;;
     Windows) flavour=vs-llvm ;;
   esac
 fi
@@ -151,8 +151,6 @@ EOS
 
   xcode)
     xcode-select -p
-    setenv CC clang
-    setenv CXX clang++
     clang --version
     ;;
 

@@ -52,7 +52,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The CLI and libmecari_capi come from the same Bazel invocation / workspace.
+      # The CLI and libmecari_capi come from the same build_native.py --with-cli run
+      # (same Bazel workspace and flags). The official CLI builds on Linux only
+      # (gloop fibers / InitGoogle), so this workflow stays on a Linux runner.
       - name: Build native library and official CLI
         uses: ./.github/actions/build-native
         with:
@@ -66,7 +68,6 @@ jobs:
           cc: ${{ vars.PYMECARI_LINUX_CC }}
           cxx: ${{ vars.PYMECARI_LINUX_CXX }}
           extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
-          native-toolchain: ${{ vars.PYMECARI_LINUX_NATIVE_TOOLCHAIN }}
           extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
           bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
 

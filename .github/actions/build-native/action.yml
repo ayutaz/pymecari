@@ -3,8 +3,9 @@ description: >-
   Prepare the C++ toolchain, restore Bazel caches and run scripts/build_native.py.
   Expects the repository to be checked out with submodules. On host runners Python
   must already be set up; in a manylinux container /opt/python/cp312-cp312/bin is put
-  on PATH for the rest of the job. On macOS, MACOSX_DEPLOYMENT_TARGET (job env) is
-  turned into the matching Bazel flags.
+  on PATH for the rest of the job. On macOS, build_native.py turns the job's
+  MACOSX_DEPLOYMENT_TARGET into --macos_minimum_os. With test 'true', set
+  MECARI_TEST_MODEL_DIR (absolute) so that model-dependent gtests do not skip.
 
 inputs:
   config:
@@ -59,9 +60,6 @@ inputs:
     default: ""
   extra-env:
     description: Extra KEY=VALUE lines exported to the job environment after the flavour ran
-    default: ""
-  native-toolchain:
-    description: build_native.py --toolchain value (auto | system | llvm); empty = its default
     default: ""
   bazelrc:
     description: >-
@@ -146,15 +144,6 @@ runs:
           echo "bazelrc<<${delim}"
           echo "build --disk_cache=${disk}"
           echo "common --repository_cache=${repo}"
-          if [[ "$RUNNER_OS" == "macOS" && -n "${MACOSX_DEPLOYMENT_TARGET:-}" ]]; then
-            # Apple toolchain reads --macos_minimum_os; the plain unix toolchain used with
-            # Homebrew LLVM relies on clang reading MACOSX_DEPLOYMENT_TARGET.
-            echo "build --macos_minimum_os=${MACOSX_DEPLOYMENT_TARGET}"
-            echo "build --host_macos_minimum_os=${MACOSX_DEPLOYMENT_TARGET}"
-            echo "build --action_env=MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET}"
-            echo "build --host_action_env=MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET}"
-            echo "build --repo_env=MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET}"
-          fi
           if [[ -n "${EXTRA_BAZELRC}" ]]; then printf '%s\n' "${EXTRA_BAZELRC}"; fi
           echo "${delim}"
         } >> "$GITHUB_OUTPUT"
@@ -200,7 +189,6 @@ runs:
         WITH_CLI: ${{ inputs.with-cli }}
         RUN_TESTS: ${{ inputs.test }}
         EXTRA_CONFIG: ${{ inputs.extra-config }}
-        NATIVE_TOOLCHAIN: ${{ inputs.native-toolchain }}
         # Git bash on Windows: do not rewrite //labels or /flags into Windows paths.
         MSYS_NO_PATHCONV: "1"
         MSYS2_ARG_CONV_EXCL: "*"
@@ -209,8 +197,8 @@ runs:
         if [[ "$WITH_CLI" == "true" ]]; then args+=(--with-cli); fi
         if [[ "$RUN_TESTS" == "true" ]]; then args+=(--test); fi
         for c in $EXTRA_CONFIG; do args+=(--extra-config "$c"); done
-        if [[ -n "$NATIVE_TOOLCHAIN" ]]; then args+=(--toolchain "$NATIVE_TOOLCHAIN"); fi
-        echo "CC=${CC:-} CXX=${CXX:-} PYMECARI_LLVM_PREFIX=${PYMECARI_LLVM_PREFIX:-} BAZEL_LLVM=${BAZEL_LLVM:-}"
+        echo "CC=${CC:-} CXX=${CXX:-} BAZEL_LLVM=${BAZEL_LLVM:-} MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-}"
+        echo "MECARI_TEST_MODEL_DIR=${MECARI_TEST_MODEL_DIR:-}"
         echo "--- ~/.bazelrc"; cat ~/.bazelrc 2>/dev/null || true; echo "---"
         python scripts/build_native.py "${args[@]}"
         ls -la "$OUT_DIR"

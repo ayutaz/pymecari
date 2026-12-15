@@ -52,8 +52,8 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      # Toolchain recipes are not final (TODO(platform-probe): gloop enforces clang/libc++
-      # >= 22, glibc >= 2.39 and kernel headers >= 6.6 unless patched). Every knob below
+      # The Linux recipe is not final (TODO(platform-probe)); macOS uses Xcode clang
+      # (verified with patches 0001-0003), Windows clang-cl via patches/0002. Every knob below
       # can be switched with a repository variable (Settings > Secrets and variables >
       # Actions > Variables) without editing this file; unset variables use the default.
       #   PYMECARI_LINUX_{X86_64,AARCH64}_IMAGE   container image, or 'none' = host runner
@@ -61,9 +61,10 @@ jobs:
       #   PYMECARI_LINUX_TOOLCHAIN                setup_toolchain.sh flavour (auto)
       #   PYMECARI_LINUX_LLVM_VERSION             apt-llvm version
       #   PYMECARI_LINUX_{X86_64,AARCH64}_LLVM_URL / _LLVM_SHA256   llvm-release tarball
-      #   PYMECARI_LINUX_CC / _CXX / _EXTRA_ENV / _NATIVE_TOOLCHAIN / _EXTRA_CONFIG / _BAZELRC
-      #   PYMECARI_MACOS_TOOLCHAIN (auto = homebrew-llvm) / _LLVM_VERSION / _CC / _CXX /
-      #   _EXTRA_ENV / _NATIVE_TOOLCHAIN / _EXTRA_CONFIG / _BAZELRC / _DEPLOYMENT_TARGET (11.0)
+      #   PYMECARI_LINUX_CC / _CXX / _EXTRA_ENV / _EXTRA_CONFIG / _BAZELRC
+      #   PYMECARI_MACOS_TOOLCHAIN (auto = xcode) / _LLVM_VERSION / _CC / _CXX /
+      #   _EXTRA_ENV / _EXTRA_CONFIG / _BAZELRC / _DEPLOYMENT_TARGET (11.0; build_native.py
+      #   passes it as --macos_minimum_os)
       #   PYMECARI_WINDOWS_TOOLCHAIN (auto = vs-llvm) / _EXTRA_ENV / _BAZELRC
       # ci.yml and compatibility.yml read the same PYMECARI_LINUX_* variables (x86_64).
       matrix:
@@ -81,7 +82,6 @@ jobs:
             cc: ${{ vars.PYMECARI_LINUX_CC }}
             cxx: ${{ vars.PYMECARI_LINUX_CXX }}
             extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
-            native-toolchain: ${{ vars.PYMECARI_LINUX_NATIVE_TOOLCHAIN }}
             extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
             bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
             macos-target: ""
@@ -99,7 +99,6 @@ jobs:
             cc: ${{ vars.PYMECARI_LINUX_CC }}
             cxx: ${{ vars.PYMECARI_LINUX_CXX }}
             extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
-            native-toolchain: ${{ vars.PYMECARI_LINUX_NATIVE_TOOLCHAIN }}
             extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
             bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
             macos-target: ""
@@ -118,7 +117,6 @@ jobs:
             cc: ${{ vars.PYMECARI_MACOS_CC }}
             cxx: ${{ vars.PYMECARI_MACOS_CXX }}
             extra-env: ${{ vars.PYMECARI_MACOS_EXTRA_ENV }}
-            native-toolchain: ${{ vars.PYMECARI_MACOS_NATIVE_TOOLCHAIN }}
             extra-config: ${{ vars.PYMECARI_MACOS_EXTRA_CONFIG }}
             bazelrc: ${{ vars.PYMECARI_MACOS_BAZELRC }}
             macos-target: ${{ vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0' }}
@@ -137,7 +135,6 @@ jobs:
             cc: ${{ vars.PYMECARI_MACOS_CC }}
             cxx: ${{ vars.PYMECARI_MACOS_CXX }}
             extra-env: ${{ vars.PYMECARI_MACOS_EXTRA_ENV }}
-            native-toolchain: ${{ vars.PYMECARI_MACOS_NATIVE_TOOLCHAIN }}
             extra-config: ${{ vars.PYMECARI_MACOS_EXTRA_CONFIG }}
             bazelrc: ${{ vars.PYMECARI_MACOS_BAZELRC }}
             macos-target: ${{ vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0' }}
@@ -157,7 +154,6 @@ jobs:
             cc: ""
             cxx: ""
             extra-env: ${{ vars.PYMECARI_WINDOWS_EXTRA_ENV }}
-            native-toolchain: ""
             extra-config: ""
             # Short output root: MAX_PATH limits on Windows.
             bazelrc: ${{ vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl' }}
@@ -177,7 +173,6 @@ jobs:
             cc: ""
             cxx: ""
             extra-env: ${{ vars.PYMECARI_WINDOWS_EXTRA_ENV }}
-            native-toolchain: ""
             extra-config: windows_arm64
             # Short output root: MAX_PATH limits on Windows.
             bazelrc: ${{ vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl' }}
@@ -210,7 +205,6 @@ jobs:
           cc: ${{ matrix.cc }}
           cxx: ${{ matrix.cxx }}
           extra-env: ${{ matrix.extra-env }}
-          native-toolchain: ${{ matrix.native-toolchain }}
           extra-config: ${{ matrix.extra-config }}
           bazelrc: ${{ matrix.bazelrc }}
 
