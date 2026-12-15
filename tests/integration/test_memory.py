@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import gc
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -25,16 +24,39 @@ def _rss_linux() -> int | None:
 
 
 def _rss_macos() -> int | None:
+    # mach task_info(MACH_TASK_BASIC_INFO): no subprocess, so it works even when
+    # PATH has been stripped (scripts/ci/install_test.py keeps only the venv on PATH).
     try:
-        out = subprocess.run(
-            ["ps", "-o", "rss=", "-p", str(os.getpid())],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=30,
-        ).stdout
-        return int(out.strip()) * 1024
-    except (OSError, ValueError, subprocess.SubprocessError):
+        import ctypes
+        import ctypes.util
+
+        class MachTaskBasicInfo(ctypes.Structure):
+            _fields_ = [
+                ("virtual_size", ctypes.c_uint64),
+                ("resident_size", ctypes.c_uint64),
+                ("resident_size_max", ctypes.c_uint64),
+                ("user_time", ctypes.c_int32 * 2),
+                ("system_time", ctypes.c_int32 * 2),
+                ("policy", ctypes.c_int32),
+                ("suspend_count", ctypes.c_int32),
+            ]
+
+        mach_task_basic_info = 20
+        libc = ctypes.CDLL(ctypes.util.find_library("c") or "/usr/lib/libSystem.B.dylib")
+        task = ctypes.c_uint32.in_dll(libc, "mach_task_self_")
+        info = MachTaskBasicInfo()
+        count = ctypes.c_uint32(ctypes.sizeof(info) // ctypes.sizeof(ctypes.c_uint32))
+        libc.task_info.argtypes = [
+            ctypes.c_uint32,
+            ctypes.c_int32,
+            ctypes.POINTER(MachTaskBasicInfo),
+            ctypes.POINTER(ctypes.c_uint32),
+        ]
+        libc.task_info.restype = ctypes.c_int32
+        if libc.task_info(task, mach_task_basic_info, ctypes.byref(info), ctypes.byref(count)) != 0:
+            return None
+        return int(info.resident_size)
+    except (OSError, AttributeError, ValueError):
         return None
 
 
