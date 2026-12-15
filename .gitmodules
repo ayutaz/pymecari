@@ -1,0 +1,3 @@
+[submodule "third_party/mecari"]
+	path = third_party/mecari
+	url = https://github.com/google/mecari.git

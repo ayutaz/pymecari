@@ -1,0 +1,21 @@
+# Build
+/build/
+/dist/
+/wheelhouse/
+*.egg-info/
+__pycache__/
+*.py[cod]
+/src/pymecari/_lib/*
+!/src/pymecari/_lib/.gitkeep
+bazel-*
+# Models / caches
+*.bin
+*.bin.xz
+/.cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+/benchmarks/results/
+/benchmarks/data/downloads/
+.DS_Store
