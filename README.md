@@ -210,7 +210,9 @@ Evidence (commit `879bfaf`, merged to `main` in PR #1, 2026-12-15):
   library to load from site-packages, (2) runs `tests/integration` (495 passed in every job; any skip counts as a failure),
   (3) repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache, and (4) checks that `PYMECARI_OFFLINE=1` with an
   empty cache raises `ModelNotFoundError`.
-- **Windows arm64** — the wheel builds, but it is not part of the install test yet, so it stays 🚧.
+- **Windows arm64** — the wheel builds, but it is not part of the install test yet, so it stays 🚧. Supporting evidence
+  only: the downstream project uMecari built the same C ABI from pymecari commit `b481dc9` on `windows-11-arm` and its
+  `prons_pitch` output matched golden outputs byte for byte ([uMecari run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)); that is not a test of this wheel.
 - **Source-tree CI** — [CI run 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) also passed:
   ruff + mypy, unit tests on Python 3.11–3.14, native build + gtest on Linux x86_64, integration tests with models,
   and offline mode without models.

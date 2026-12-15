@@ -210,7 +210,9 @@ musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません
   確かめる smoke test を実行し、(2) `tests/integration` を実行し（全ジョブで 495 passed。skip が 1 件でもあれば失敗）、
   (3) `PYMECARI_OFFLINE=1` でキャッシュから smoke test をもう一度実行し、(4) 空のキャッシュで `PYMECARI_OFFLINE=1` にすると
   `ModelNotFoundError` になることを確かめます。
-- **Windows arm64** — wheel はビルドできていますが、まだインストールテストの対象に入っていないので 🚧 です。
+- **Windows arm64** — wheel はビルドできていますが、まだインストールテストの対象に入っていないので 🚧 です。参考情報として、
+  下流のプロジェクト uMecari が pymecari の commit `b481dc9` から同じ C ABI を `windows-11-arm` でビルドし、`prons_pitch` の出力が
+  期待値とバイト単位で一致しています（[uMecari の実行 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)）。ただし、これはこの wheel のテストではありません。
 - **ソースツリーの CI** — [CI の実行 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) も成功しています:
   ruff と mypy、Python 3.11〜3.14 の unit テスト、Linux x86_64 のネイティブビルドと gtest、モデルを使う integration テスト、
   モデルの無いオフライン動作。
