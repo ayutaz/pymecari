@@ -235,7 +235,7 @@ phrase-level value.
 | `text` | `str` | Original text of the tokens in the phrase (`text[start:end]` of the input). |
 | `pron` | `str` | Hiragana pronunciation of the phrase (non-special parts joined). |
 | `moras` | `tuple[str, ...]` | **Kana moras only** (kana and `ー`); this is what `accent_type` counts. |
-| `accent_type` | `int \| None` | Accent nucleus as a 1-based mora index **within the phrase** (the last high mora before the fall); `0` = heiban (flat, no fall); `None` = unknown (no part of the phrase carries accent information). |
+| `accent_type` | `int \| None` | Accent nucleus as a 1-based mora index **within the phrase** (the last high mora before the fall); `0` = heiban (flat, no fall); `None` = unknown: no part of the phrase carries accent information, or a part without it (e.g. a word over upstream's accent limit) comes before the nucleus. |
 | `start`, `end` | `int` | Code-point offsets of the phrase in the original text. |
 | `token_indices` | `tuple[int, ...]` | Contiguous indices into `AnalysisResult.tokens`. |
 | `mora_count` (property) | `int` | `len(moras)`. |
@@ -289,6 +289,12 @@ pymecari reports two kinds of offsets. Do not mix them.
 - **Part vs. phrase.** `PronPart.accent_type` counts moras from the start of the *part*;
   `AccentPhrase.accent_type` counts from the start of the *phrase*. For a phrase, the nucleus is
   (moras of the earlier parts in the phrase) + (the part's `accent_type`).
+- **Parts without accent information in a pitch result.** Upstream gives `has_accent=False` for
+  a regular part it does not label, e.g. a pronunciation over its accent limit (31 moras, such as
+  `Antidisestablishmentarianismantidisestablishmentarianism`). The part stays in its phrase, but
+  its pitch is unknown, so the phrase is `None` unless the nucleus was already found in an earlier
+  part (`これは<long word>です` → `None`; a nucleus found only after the part is not used).
+  Parts without any kana mora do not count.
 - Example: `accent("東京都に行きました。")` gives `東京都に` / `とーきょーとに` / `accent_type=3`
   (moras `と ー きょ ー と に`, the fall comes after `きょ`) and `行きました` / `いきました` / `accent_type=3`.
 
@@ -352,6 +358,14 @@ PROSODY_SYMBOLS: frozenset[str]   # "^", "$", "?", "?!", "?.", "?~", "_", "#", "
 - `to_phonemes` gives flat OpenJTalk-style phonemes (pauses become `pau`; no leading/trailing `sil`).
 - `to_prosody_symbols` adds piper-plus prosody symbols: `^` sentence start, `$` end (`?`, `?!`,
   `?.`, `?~` for questions), `_` pause, `#` accent phrase boundary, `[` rise, `]` fall.
+- A phrase whose accent is unknown (same rule as `AccentPhrase.accent_type is None`, see
+  [Accent information](#accent-information)) gets no `[` / `]`, only its `#` / `_` boundaries.
+  In `mora_prosody`, its moras have `accent_type=None` and `high=None`; `a1` uses the heiban
+  formula (`a2 - mora_count`) as a placeholder so that A1/A2/A3 stay well-formed.
+- The marks of a mora without phonemes (`ー` at the start or right after a pause) are placed right
+  after the previous token (`ーか` with nucleus 1 → `^ ] [ k a $`).
+- The kana table is OpenJTalk's plus the kana it lacks: `ヵ`/`ゕ` → `k a`, `ヷ ヸ ヹ ヺ` →
+  `v a`, `v i`, `v e`, `v o` (Mecari keeps these in prons).
 
 ```python
 >>> from pymecari.phonemes import to_prosody_symbols

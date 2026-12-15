@@ -284,13 +284,48 @@ def test_only_first_nucleus_counts() -> None:
 
 
 def test_heiban_vs_no_information() -> None:
+    text, toks = _tokens(("東京", [_make_part("とーきょー", start=True, acc=0)]))
+    assert _summary(text, toks) == [("とーきょー", 0, (0,))]
+    text, toks = _tokens(("x", [_make_part("えっくす", acc=None)]))
+    assert _summary(text, toks) == [("えっくす", None, (0,))]
+
+
+def test_part_without_accent_before_nucleus_makes_phrase_unknown() -> None:
+    # これは<word over the accent limit>です (one phrase in prons_pitch): the
+    # part without accent information could hold the fall -> None, not 0.
+    text, toks = _tokens(
+        ("これ", [_make_part("これ", start=True, acc=0)]),
+        ("は", [_make_part("わ", acc=0)]),
+        ("Anti", [_make_part("あんち", acc=None)]),
+        ("です", [_make_part("です", acc=0)]),
+    )
+    assert _summary(text, toks) == [("これわあんちです", None, (0, 1, 2, 3))]
+    # A nucleus found only after that part is not used either.
     text, toks = _tokens(
         ("東京", [_make_part("とーきょー", start=True, acc=0)]),
         ("x", [_make_part("えっくす", acc=None)]),
+        ("か", [_make_part("かー", acc=1)]),
     )
-    assert _summary(text, toks) == [("とーきょーえっくす", 0, (0, 1))]
-    text, toks = _tokens(("x", [_make_part("えっくす", acc=None)]))
-    assert _summary(text, toks) == [("えっくす", None, (0,))]
+    assert _summary(text, toks) == [("とーきょーえっくすかー", None, (0, 1, 2))]
+
+
+def test_nucleus_before_part_without_accent_is_kept() -> None:
+    text, toks = _tokens(
+        ("これ", [_make_part("これ", start=True, acc=1)]),
+        ("Anti", [_make_part("あんち", acc=None)]),
+        ("です", [_make_part("です", acc=0)]),
+    )
+    assert _summary(text, toks) == [("これあんちです", 1, (0, 1, 2))]
+
+
+def test_part_without_accent_and_without_kana_keeps_the_accent() -> None:
+    # No kana mora -> nothing whose pitch is unknown.
+    text, toks = _tokens(
+        ("これ", [_make_part("これ", start=True, acc=0)]),
+        ("abc", [_make_part("abc", acc=None)]),
+        ("です", [_make_part("です", acc=1)]),
+    )
+    assert _summary(text, toks) == [("これabcです", 3, (0, 1, 2))]
 
 
 def test_pause_closes_phrase_and_empty_pron_is_ignored() -> None:
