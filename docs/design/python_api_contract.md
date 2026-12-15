@@ -44,7 +44,7 @@ def verify_model(path, sha256) -> None        # raises ModelIntegrityError
 
 ```python
 class PronPart:  pron: str; moras: tuple[str, ...]; is_special: bool; is_foreign_script: bool
-                 has_accent: bool; phrase_start: bool; accent_type: int | None  # None when has_accent is False; 0 = heiban
+                 has_accent: bool; phrase_start: bool; accent_type: int | None  # nucleus position WITHIN this part (1-based); 0 = no fall in this part; None when has_accent is False
 class Token:     surface: str; normalized_surface: str; leading_whitespace: str
                  start: int; end: int                  # str (code point) offsets in the ORIGINAL text
                  byte_start: int; byte_end: int        # UTF-8 byte offsets in the original text
@@ -52,13 +52,17 @@ class Token:     surface: str; normalized_surface: str; leading_whitespace: str
                  is_semiotic: bool; semiotic_type: str | None
                  pron_parts: tuple[PronPart, ...]
                  pron: str (property)                  # concatenation of non-special part prons
-class AccentPhrase: text: str; pron: str; moras: tuple[str, ...]; accent_type: int | None  # nucleus mora index (1-based), 0 = heiban, None = unknown
+                 moras (property)
+class AccentPhrase: text: str; pron: str; moras: tuple[str, ...]  # kana moras only
+                 accent_type: int | None  # nucleus mora index within the phrase (1-based), 0 = heiban, None = unknown
+                 mora_count: int (property)
                  start: int; end: int; token_indices: tuple[int, ...]
 class ModelInfo: name: str; release: str; sha256: str | None; path: str | None; pron_type: str; has_pitch_accent: bool
 class AnalysisResult: text: str; normalized_text: str; tokens: tuple[Token, ...]; trailing_whitespace: str
                  has_pitch_accent: bool; model: ModelInfo
                  pron (property): str   # reading for readings models, pronunciation for prons models
-                 accent_phrases (property): tuple[AccentPhrase, ...]  # () when the model has no pitch accent
+                 accent_phrases: tuple[AccentPhrase, ...]  # built at analysis time; () when the model has no pitch accent
+                 moras (property)
                  to_dict() / to_json()
 ```
 
@@ -92,3 +96,12 @@ def to_prosody_symbols(result: AnalysisResult) -> list[str]    # piper-plus styl
 
 `PymecariError` > `NativeLibraryError`, `ModelError` (> `ModelNotFoundError`, `ModelDownloadError`,
 `ModelIntegrityError`, `ModelLoadError`), `AnalysisError`. Native status codes map to these + message.
+
+## Notes fixed after implementation (2026-12-15)
+
+- `pron` is **hiragana for all four models** (prons models write long vowels with `ー` and particles as わ/お).
+  Special prons (`sil-*`, `*`, `∅`) are excluded from readings, moras and phrases. See `docs/design/accent_semantics.md`.
+- Additions: `models.resolve_model`, `ensure_model(name, *, offline=None, progress=False)`,
+  `download_model(..., offline=None)`, env `PYMECARI_MODEL_BASE_URL`, `get_shared_analyzer` / `close_shared_analyzers`,
+  `PymecariError.status`, `NativeEngine.closed`. `ModelNotFoundError` also subclasses `FileNotFoundError`.
+- `phonemes` functions accept keyword-only options (`extended`, `n_variants`, `devoice`, `style`).
