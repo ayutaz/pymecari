@@ -120,6 +120,16 @@ jobs:
           extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
           extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
           bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
+      - name: Inspect native library (static C++ runtime, glibc symbol versions)
+        run: |
+          lib=src/pymecari/_lib/libmecari_capi.so
+          readelf -d "$lib" | grep NEEDED
+          echo "max GLIBC:   $(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
+          echo "max GLIBCXX: $(objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -Vu | tail -1)"
+          # --config=pymecari_static_cxx links libstdc++/libgcc statically.
+          if readelf -d "$lib" | grep -q 'libstdc++\.so'; then
+            echo "::warning title=static_cxx::libstdc++.so is still NEEDED with pymecari_static_cxx"
+          fi
       - name: Fail on skipped native gtests
         run: |
           mapfile -t reports < <(find -L build/ws/bazel-testlogs/pymecari_native -name test.xml)

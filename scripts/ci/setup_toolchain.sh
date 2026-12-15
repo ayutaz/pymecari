@@ -16,9 +16,9 @@
 #   auto            Linux container: dnf-clang; Linux host: system; macOS: xcode;
 #                   Windows: vs-llvm
 #   none            do nothing (the job prepared the toolchain itself)
-#   system          use whatever clang is on PATH (CC=clang, CXX=clang++)
-#   dnf-clang       manylinux (AlmaLinux): dnf clang/lld/llvm + wrapper pointing clang at
-#                   the newest gcc-toolset (its libstdc++ supports C++20)
+#   system          the clang found on PATH, exported as an absolute CC
+#   dnf-clang       manylinux (AlmaLinux): dnf clang/lld/llvm, CC=/usr/bin/clang (absolute,
+#                   no wrapper); clang picks the newest gcc-toolset libstdc++ by itself
 #   llvm-release    download LLVM_URL, verify LLVM_SHA256, unpack to /opt/llvm, use it
 #                   (sets PYMECARI_LLVM_PREFIX, CC, CXX, PATH)
 #   apt-llvm        Ubuntu host: clang/lld/libc++ LLVM_VERSION from apt.llvm.org (key pinned
@@ -31,7 +31,7 @@
 #   llvm            Windows: C:\Program Files\LLVM (BAZEL_LLVM), BAZEL_SH
 #   script:<path>   run <path> (repository-relative bash script) instead
 #
-# TODO(platform-probe): confirm the Linux recipe (manylinux_2_28 + dnf-clang). With
+# Linux recipe (manylinux_2_28 + dnf-clang) follows probe/platforms run 49446110087. With
 # patches/0001-0002 (GLOOP_PORTABLE_BUILD) gloop no longer requires clang/libc++ 22 or
 # glibc 2.39; switch through the PYMECARI_LINUX_* repository variables if needed.
 set -euo pipefail
@@ -65,32 +65,28 @@ case "${flavour}" in
   none) ;;
 
   system)
-    setenv CC clang
-    setenv CXX clang++
-    clang --version || true
+    # Absolute path for the same reason as dnf-clang (Bazel's action PATH differs).
+    cc="$(command -v clang)"
+    setenv CC "${cc}"
+    "${cc}" --version
     ;;
 
   dnf-clang)
+    # Recipe verified by platform-probe (probe/platforms run 49446110087, manylinux_2_28
+    # x86_64 + aarch64): AlmaLinux clang (22.x) auto-selects the newest gcc-toolset's
+    # libstdc++, so no wrapper is needed. CC must be an ABSOLUTE path: Bazel runs actions
+    # with /bin first on PATH, and a PATH-resolved clang reports its resource dir as
+    # /lib/clang/N (EL8: /lib -> /usr/lib), which fails Bazel's absolute-include check
+    # against the /usr/lib/clang/N recorded by cc_configure.
     dnf install -y -q clang lld llvm
-    gts=""
-    for d in /opt/rh/gcc-toolset-*/root/usr; do
-      [[ -d "${d}" ]] && gts="$(printf '%s\n' "${gts}" "${d}" | sort -V | tail -1)"
-    done
-    if [[ -z "${gts}" ]]; then
-      echo "::error title=setup_toolchain::no gcc-toolset found under /opt/rh"
-      exit 1
+    setenv CC /usr/bin/clang
+    /usr/bin/clang --version
+    echo "resource dir: $(/usr/bin/clang -print-resource-dir)"
+    gcc_sel="$(/usr/bin/clang -v -x c++ -E /dev/null -o /dev/null 2>&1 | sed -n 's/^Selected GCC installation: //p')"
+    echo "selected GCC installation: ${gcc_sel}"
+    if [[ "${gcc_sel}" != /opt/rh/gcc-toolset-* ]]; then
+      echo "::warning title=setup_toolchain::clang did not select a gcc-toolset libstdc++ (${gcc_sel:-none}); C++20 headers may be missing"
     fi
-    # Clang from AlmaLinux 8 would otherwise pick GCC 8's libstdc++ (no C++20).
-    for tool in clang clang++; do
-      cat >"/usr/local/bin/${tool}-gts" <<EOS
-#!/bin/sh
-exec ${tool} --gcc-toolchain=${gts} "\$@"
-EOS
-      chmod +x "/usr/local/bin/${tool}-gts"
-    done
-    setenv CC /usr/local/bin/clang-gts
-    setenv CXX /usr/local/bin/clang++-gts
-    /usr/local/bin/clang-gts --version
     ;;
 
   llvm-release)
@@ -163,7 +159,8 @@ EOS
         ARM64) d=ARM64 ;;
         *) d=x64 ;;
       esac
-      llvm="${inst}\\VC\\Tools\\Llvm\\${d}"
+      # Same as probe/platforms probe.yml: Windows-style path for BAZEL_LLVM.
+      llvm="$(cygpath -w "${inst}/VC/Tools/Llvm/${d}")"
     else
       llvm='C:\Program Files\LLVM'
     fi
