@@ -17,8 +17,12 @@
 Steps (docs/ROADMAP.md 1.2):
 
 1. Export the pinned upstream submodule (third_party/mecari) with
-   ``git archive`` into ``build/ws``.
-2. Apply ``patches/*.patch`` in lexical order.
+   ``git archive`` into ``build/ws``. In an sdist (no git, or
+   third_party/mecari is a plain directory) the tree is copied instead. The
+   pinned commit is read from ``native/UPSTREAM_COMMIT``; when git is
+   available it must match the submodule HEAD.
+2. Apply ``patches/*.patch`` in lexical order (``git apply``, or a small
+   built-in unified-diff applier when git is not available).
 3. Copy ``native/`` to ``build/ws/pymecari_native/``.
 4. Write ``.bazelversion`` and run ``bazelisk build`` inside ``build/ws`` so that
    the upstream ``.bazelrc`` and MODULE.bazel overrides apply unchanged.
@@ -48,6 +52,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM_DIR = REPO_ROOT / "third_party" / "mecari"
 NATIVE_DIR = REPO_ROOT / "native"
 PATCHES_DIR = REPO_ROOT / "patches"
+UPSTREAM_COMMIT_FILE = NATIVE_DIR / "UPSTREAM_COMMIT"
 DEFAULT_WS = REPO_ROOT / "build" / "ws"
 DEFAULT_OUT = REPO_ROOT / "src" / "pymecari" / "_lib"
 DEFAULT_BIN = REPO_ROOT / "build" / "bin"
@@ -88,13 +93,178 @@ def shared_lib_name() -> str:
     return "libmecari_capi.so"
 
 
+def _git() -> str | None:
+    """The git executable, or None (also when PYMECARI_NO_GIT=1, to emulate an
+    environment without git)."""
+    if os.environ.get("PYMECARI_NO_GIT") == "1":
+        return None
+    return shutil.which("git")
+
+
+def _upstream_git_head(git: str | None) -> str | None:
+    """HEAD of third_party/mecari if it is its own git checkout (submodule),
+    else None. A ceiling keeps git from finding an enclosing repository, e.g.
+    an sdist unpacked inside another checkout."""
+    if git is None or not (UPSTREAM_DIR / ".git").exists():
+        return None
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(UPSTREAM_DIR.parent))
+    res = subprocess.run([git, "-C", str(UPSTREAM_DIR), "rev-parse", "--show-toplevel", "HEAD"],
+                         check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+    if res.returncode != 0:
+        return None
+    toplevel, head = res.stdout.decode().split()
+    if Path(toplevel).resolve() != UPSTREAM_DIR.resolve():
+        return None
+    return head
+
+
 def upstream_commit() -> str:
-    out = subprocess.run(
-        ["git", "-C", str(UPSTREAM_DIR), "rev-parse", "HEAD"],
-        check=True,
-        stdout=subprocess.PIPE,
-    ).stdout
-    return out.decode().strip()
+    """The pinned upstream commit (native/UPSTREAM_COMMIT), checked against
+    the submodule HEAD when the submodule is a git checkout."""
+    pinned = None
+    if UPSTREAM_COMMIT_FILE.exists():
+        pinned = UPSTREAM_COMMIT_FILE.read_text(encoding="utf-8").strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", pinned):
+            raise SystemExit(f"{UPSTREAM_COMMIT_FILE}: expected a 40-digit commit SHA, got {pinned!r}")
+    head = _upstream_git_head(_git())
+    if pinned is None:
+        if head is None:
+            raise SystemExit(f"{UPSTREAM_COMMIT_FILE} is missing and {UPSTREAM_DIR} is not a git checkout")
+        log(f"warning: {UPSTREAM_COMMIT_FILE} is missing; using submodule HEAD {head}")
+        return head
+    if head is not None and head != pinned:
+        raise SystemExit(
+            f"third_party/mecari is at {head} but native/UPSTREAM_COMMIT pins {pinned}. "
+            "Check out the pinned commit (`git submodule update`), or, when bumping the "
+            "submodule on purpose, write the new SHA to native/UPSTREAM_COMMIT."
+        )
+    return pinned
+
+
+def export_upstream(ws: Path, commit: str) -> None:
+    git = _git()
+    if _upstream_git_head(git) is not None:
+        log(f"exporting upstream {commit} -> {ws} (git archive)")
+        archive = subprocess.run(
+            [git, "-C", str(UPSTREAM_DIR), "archive", "--format=tar", commit],
+            check=True,
+            stdout=subprocess.PIPE,
+        ).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
+            if sys.version_info >= (3, 12):
+                tar.extractall(ws, filter="data")
+            else:  # pragma: no cover
+                tar.extractall(ws)
+        return
+    # sdist: third_party/mecari is a plain copy of the pinned tree.
+    log(f"copying upstream tree (pinned {commit}; not a git checkout) -> {ws}")
+    ignore = shutil.ignore_patterns(".git", "bazel-*", "__pycache__", ".DS_Store")
+    for child in UPSTREAM_DIR.iterdir():
+        if child.name in (".git",) or child.name.startswith("bazel-"):
+            continue
+        if child.is_dir():
+            shutil.copytree(child, ws / child.name, ignore=ignore, symlinks=True)
+        else:
+            shutil.copy2(child, ws / child.name)
+
+
+_HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def _diff_path(header: str) -> str:
+    path = header.rstrip("\r\n").split("\t", 1)[0]
+    if path == "/dev/null":
+        return path
+    return path.split("/", 1)[1] if "/" in path else path  # -p1
+
+
+def apply_unified_diff(text: str, root: Path) -> None:
+    """Minimal `patch -p1` for git-style unified diffs (modify / create /
+    delete text files). Used when git is not available. Context must match
+    exactly (hunks may move); any mismatch is an error."""
+    lines = text.splitlines(keepends=True)
+    i = 0
+    n_files = 0
+    while i < len(lines):
+        if not (lines[i].startswith("--- ") and i + 1 < len(lines) and lines[i + 1].startswith("+++ ")):
+            i += 1
+            continue
+        old_path, new_path = _diff_path(lines[i][4:]), _diff_path(lines[i + 1][4:])
+        i += 2
+        hunks = []
+        while i < len(lines) and lines[i].startswith("@@"):
+            m = _HUNK_RE.match(lines[i])
+            if not m:
+                raise SystemExit(f"malformed hunk header: {lines[i]!r}")
+            old_n = int(m.group(2)) if m.group(2) is not None else 1
+            new_n = int(m.group(4)) if m.group(4) is not None else 1
+            i += 1
+            body: list[list[str]] = []
+            o = n = 0
+            while i < len(lines) and (o < old_n or n < new_n or lines[i].startswith("\\")):
+                line = lines[i]
+                if line.startswith("\\"):  # "\ No newline at end of file"
+                    body[-1][1] = body[-1][1].rstrip("\r\n")
+                    i += 1
+                    continue
+                tag, content = (" ", line) if line in ("\n", "\r\n") else (line[0], line[1:])
+                if tag == " ":
+                    o += 1
+                    n += 1
+                elif tag == "-":
+                    o += 1
+                elif tag == "+":
+                    n += 1
+                else:
+                    raise SystemExit(f"malformed hunk line in {new_path}: {line!r}")
+                body.append([tag, content])
+                i += 1
+            hunks.append((int(m.group(1)), old_n, body))
+
+        target = root / (new_path if new_path != "/dev/null" else old_path)
+        if old_path == "/dev/null":
+            src: list[str] = []
+        else:
+            src = (root / old_path).read_bytes().decode("utf-8").splitlines(keepends=True)
+        offset = 0
+        for start, old_n, body in hunks:
+            old_block = [c for t, c in body if t in " -"]
+            new_block = [c for t, c in body if t in " +"]
+            want = (start - 1 if old_n else start) + offset
+            pos = None
+            for delta in range(0, len(src) + 1):
+                for cand in (want - delta, want + delta):
+                    if 0 <= cand <= len(src) - len(old_block) and src[cand:cand + len(old_block)] == old_block:
+                        pos = cand
+                        break
+                if pos is not None:
+                    break
+            if pos is None:
+                raise SystemExit(f"patch does not apply: {target.relative_to(root)} near line {start}")
+            src[pos:pos + len(old_block)] = new_block
+            offset = pos - (start - 1 if old_n else start) + len(new_block) - len(old_block)
+        if new_path == "/dev/null":
+            target.unlink()
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes("".join(src).encode("utf-8"))
+        n_files += 1
+    if n_files == 0:
+        raise SystemExit("no file diffs found in patch")
+
+
+def apply_patch(patch: Path, ws: Path) -> None:
+    git = _git()
+    if git is not None:
+        # build/ws usually lives inside the pymecari git repository; without a
+        # ceiling git would resolve patch paths against that repository and
+        # silently skip them. Outside of a repository `git apply` works like
+        # patch(1).
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(ws.parent))
+        run([git, "apply", "-p1", "--verbose", "--whitespace=nowarn", str(patch)], cwd=ws, env=env)
+    else:
+        log(f"git not found; applying {patch.name} with the built-in applier")
+        apply_unified_diff(patch.read_bytes().decode("utf-8"), ws)
 
 
 def package_version() -> str:
@@ -162,26 +332,12 @@ def prepare_workspace(ws: Path) -> None:
         _remove(child)
 
     commit = upstream_commit()
-    log(f"exporting upstream {commit} -> {ws}")
-    archive = subprocess.run(
-        ["git", "-C", str(UPSTREAM_DIR), "archive", "--format=tar", commit],
-        check=True,
-        stdout=subprocess.PIPE,
-    ).stdout
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
-        if sys.version_info >= (3, 12):
-            tar.extractall(ws, filter="data")
-        else:  # pragma: no cover
-            tar.extractall(ws)
+    export_upstream(ws, commit)
 
     patches = sorted(PATCHES_DIR.glob("*.patch")) if PATCHES_DIR.is_dir() else []
     for patch in patches:
         log(f"applying {patch.name}")
-        # build/ws lives inside the pymecari git repository; without a ceiling
-        # git would resolve patch paths against that repository and silently
-        # skip them. Outside of a repository `git apply` works like patch(1).
-        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(ws.parent))
-        run(["git", "apply", "-p1", "--verbose", "--whitespace=nowarn", str(patch)], cwd=ws, env=env)
+        apply_patch(patch, ws)
 
     copy_native(ws, commit)
 
@@ -265,6 +421,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--test-arg", action="append", default=[],
                    help="extra argument for `bazel test` only (repeatable). $MECARI_TEST_MODEL_DIR "
                         "is forwarded with --test_env automatically")
+    p.add_argument("--prepare-only", action="store_true",
+                   help="only (re-)create the Bazel workspace; do not run bazel")
     p.add_argument("--skip-sync", action="store_true",
                    help="do not re-create the workspace (only re-copy native/)")
     args = p.parse_args(argv)
@@ -283,6 +441,9 @@ def main(argv: list[str] | None = None) -> int:
         copy_native(ws, upstream_commit())
     else:
         prepare_workspace(ws)
+    if args.prepare_only:
+        log(f"workspace ready: {ws}")
+        return 0
 
     flags = bazel_common_args(args, ws)
     targets = [LIB_TARGET]

@@ -1,8 +1,8 @@
 diff --git a/.bazelrc b/.bazelrc
-index 394c653..cea2d73 100644
+index 394c653..825a11f 100644
 --- a/.bazelrc
 +++ b/.bazelrc
-@@ -24,27 +24,63 @@ common --repo_env=DO_NOT_TRACK=1
+@@ -24,27 +24,69 @@ common --repo_env=DO_NOT_TRACK=1
  # requiring a system python3 in PATH.
  build --@rules_python//python/config_settings:bootstrap_impl=script
  
@@ -66,6 +66,12 @@ index 394c653..cea2d73 100644
 +build:windows --copt=/EHs-c- --host_copt=/EHs-c-
 +build:windows --copt=-D_HAS_EXCEPTIONS=0 --host_copt=-D_HAS_EXCEPTIONS=0
 +build:windows --copt=-DNOMINMAX --host_copt=-DNOMINMAX
++# windows.h's GDI ERROR macro breaks ABSL_RAW_LOG(ERROR, ...).
++build:windows --copt=-DNOGDI --host_copt=-DNOGDI
++build:windows --copt=/utf-8 --host_copt=/utf-8
++build:windows --copt=/Zc:__cplusplus --host_copt=/Zc:__cplusplus
++# Drop rules_cc's default /std:c++17 (the /std:c++20 cxxopt is used instead).
++build:windows --features=-default_cpp_std --host_features=-default_cpp_std
 +build:windows --copt=-DWIN32_LEAN_AND_MEAN --host_copt=-DWIN32_LEAN_AND_MEAN
 +build:windows --copt=-D_CRT_SECURE_NO_WARNINGS --host_copt=-D_CRT_SECURE_NO_WARNINGS
 +build:windows --copt=-Wno-deprecated-declarations --host_copt=-Wno-deprecated-declarations
@@ -79,7 +85,7 @@ index 394c653..cea2d73 100644
  
  # Register explicit C++ toolchain from @docker_toolchain.
  # This can be overridden by test docker images to inject custom toolchains.
-@@ -92,3 +128,7 @@ test:tsan --build_tag_filters=-nosan,-notsan
+@@ -92,3 +134,11 @@ test:tsan --build_tag_filters=-nosan,-notsan
  
  build:libstdc++-base --features=libstdc++
  build:libstdc++ --config=libstdc++-base --config=asan --copt=-DGLOOP_I_ACKNOWLEDGE_THAT_GLOOP_DOES_NOT_SUPPORT_LIBSTDCXX=1 --host_copt=-DGLOOP_I_ACKNOWLEDGE_THAT_GLOOP_DOES_NOT_SUPPORT_LIBSTDCXX=1
@@ -87,6 +93,10 @@ index 394c653..cea2d73 100644
 +# pymecari: Windows on Arm64 host (windows-11-arm).
 +build:windows_arm64 --extra_toolchains=@local_config_cc//:cc-toolchain-arm64_windows-clang-cl
 +build:windows_arm64 --extra_execution_platforms=//ci/platforms:arm64_windows-clang-cl
++# LLVM ARM64 COFF backend crash ("Failed to evaluate function length in SEH
++# unwind info") in upb's encoder.c: build that file without unwind tables.
++build:windows_arm64 --per_file_copt=external/protobuf.*/upb/wire/internal/encoder\.c@/clang:-fno-asynchronous-unwind-tables,/clang:-fno-unwind-tables
++build:windows_arm64 --host_per_file_copt=external/protobuf.*/upb/wire/internal/encoder\.c@/clang:-fno-asynchronous-unwind-tables,/clang:-fno-unwind-tables
 diff --git a/ci/platforms/BUILD b/ci/platforms/BUILD
 new file mode 100644
 index 0000000..7cf46ad
