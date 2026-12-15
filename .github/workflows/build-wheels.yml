@@ -1,10 +1,20 @@
 name: Build wheels
 
+# develop is checked through its pull requests (no push trigger there: it ran every job a
+# second time and competed for the few macOS runners). Pushes to main save the Bazel caches
+# that pull requests read.
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
     tags: ["v*"]
   pull_request:
+    # Nothing in docs/ is built, tested or packaged (no required checks depend on this).
+    paths-ignore:
+      - "docs/**"
+      - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
+      - "CLAUDE.md"
+      - "THIRD_PARTY_NOTICES.md"
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -262,24 +272,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # One job per wheel that tests every supported Python in turn: each run takes under a
+  # minute, while a separate job per version waited 8-15 min for a free macOS runner.
   install-test:
-    name: Install test (${{ matrix.target.wheel }}, Python ${{ matrix.python }})
+    name: Install test (${{ matrix.wheel }}, Python 3.11–3.14)
     needs: build
     # Test every wheel that was built even if another platform failed (a missing
     # wheel makes its own download step fail).
     if: ${{ !cancelled() && !inputs.skip-install-tests }}
-    runs-on: ${{ matrix.target.runner }}
-    timeout-minutes: 30
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        target:
+        include:
           - { runner: ubuntu-latest, wheel: linux-x86_64 }
           - { runner: ubuntu-24.04-arm, wheel: linux-aarch64 }
           - { runner: macos-15, wheel: macos-arm64 }
           - { runner: macos-15-intel, wheel: macos-x86_64 }
           - { runner: windows-2025, wheel: windows-x64 }
-        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       # Only the tests and the CI helpers; the package itself comes from the wheel.
       - name: Check out tests only
@@ -293,33 +304,107 @@ jobs:
             /scripts/ci/
             /pyproject.toml
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # One setup-python step per version so that each interpreter path is known
+      # (steps.<id>.outputs.python-path); install_test.py builds its venv from the
+      # interpreter that runs it.
+      - name: Set up Python 3.11
+        id: py311
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.11"
+          update-environment: false
+      - name: Set up Python 3.12
+        id: py312
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          update-environment: false
+      - name: Set up Python 3.13
+        id: py313
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          update-environment: false
+      - name: Set up Python 3.14
+        id: py314
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          update-environment: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: wheel-${{ matrix.target.wheel }}
+          name: wheel-${{ matrix.wheel }}
           path: _wheel
 
-      # Python 3.11 jobs start with an empty cache so pymecari's own download +
-      # SHA256 verification path runs on every OS; the others reuse the cache.
+      # Python 3.11 starts with an empty model cache of its own, so pymecari's own
+      # download + SHA256 verification path runs on every OS; 3.12-3.14 share this one.
       # Only SHA256-verified model files are cached (pymecari re-verifies them), never
       # build outputs, and release runs (no-cache) do not restore it at all.
       - name: Restore model cache # zizmor: ignore[cache-poisoning]
-        if: matrix.python != '3.11' && !inputs.no-cache
+        if: ${{ !inputs.no-cache }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .model-cache
           key: pymecari-models-20261212-${{ runner.os }}-${{ runner.arch }}
 
+      # Every version runs even if an earlier one failed; the step fails at the end and
+      # the job summary lists the result per version.
       - name: Install wheel into a clean venv and test without compilers on PATH
-        run: >-
-          python _tests/scripts/ci/install_test.py
-          --wheel-dir _wheel
-          --tests-root _tests
-          --cache-dir .model-cache
-          --work-dir "$RUNNER_TEMP/install-test"
+        env:
+          PY311: ${{ steps.py311.outputs.python-path }}
+          PY312: ${{ steps.py312.outputs.python-path }}
+          PY313: ${{ steps.py313.outputs.python-path }}
+          PY314: ${{ steps.py314.outputs.python-path }}
+          WHEEL: ${{ matrix.wheel }}
+        run: |
+          failed=()
+          {
+            echo "## Install test: ${WHEEL}"
+            echo
+            echo "| Python | interpreter | result |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for v in 3.11 3.12 3.13 3.14; do
+            var="PY${v/./}"
+            py="${!var}"
+            if [[ "$v" == "3.11" ]]; then
+              cache="$RUNNER_TEMP/model-cache-empty-$v"
+              rm -rf "$cache"
+            else
+              cache=".model-cache"
+            fi
+            echo "::group::Python $v ($py, model cache: $cache)"
+            if "$py" _tests/scripts/ci/install_test.py \
+                --wheel-dir _wheel \
+                --tests-root _tests \
+                --cache-dir "$cache" \
+                --work-dir "$RUNNER_TEMP/install-test-$v"; then
+              result="OK"
+            else
+              result="FAILED"
+              failed+=("$v")
+            fi
+            echo "::endgroup::"
+            if [[ "$result" == "FAILED" ]]; then
+              echo "::error title=install test (${WHEEL}, Python $v)::install_test.py failed; expand the 'Python $v' group above"
+            fi
+            echo "Python $v: $result"
+            echo "| $v | \`$("$py" -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo '?')\` | $result |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if (( ${#failed[@]} )); then
+            echo "::error title=install test (${WHEEL})::failed on Python ${failed[*]}"
+            exit 1
+          fi
+
+      - name: Upload pytest reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-test-reports-${{ matrix.wheel }}
+          path: ${{ runner.temp }}/install-test-*/pytest-integration.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
   build-wheels-ok:
     name: Build wheels OK
