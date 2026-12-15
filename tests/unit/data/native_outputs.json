@@ -1,0 +1,641 @@
+{
+ "prons_pitch": {
+  "info": {
+   "has_pitch_accent": true,
+   "pron_type": "prons",
+   "model_kind": "linear_accent"
+  },
+  "results": {
+   "東京に行きました。": {
+    "normalized_text": "東京に行きました。",
+    "has_normalization_changes": false,
+    "has_pitch_accent": true,
+    "trailing_whitespace": "",
+    "tokens": [
+     {
+      "surface": "東京",
+      "normalized_surface": "東京",
+      "leading_whitespace": "",
+      "orig_byte_begin": 0,
+      "orig_byte_end": 6,
+      "norm_byte_begin": 0,
+      "norm_byte_end": 6,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "とーきょー",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "に",
+      "normalized_surface": "に",
+      "leading_whitespace": "",
+      "orig_byte_begin": 6,
+      "orig_byte_end": 9,
+      "norm_byte_begin": 6,
+      "norm_byte_end": 9,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "に",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "行き",
+      "normalized_surface": "行き",
+      "leading_whitespace": "",
+      "orig_byte_begin": 9,
+      "orig_byte_end": 15,
+      "norm_byte_begin": 9,
+      "norm_byte_end": 15,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "いき",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "まし",
+      "normalized_surface": "まし",
+      "leading_whitespace": "",
+      "orig_byte_begin": 15,
+      "orig_byte_end": 21,
+      "norm_byte_begin": 15,
+      "norm_byte_end": 21,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "まし",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 1
+       }
+      ]
+     },
+     {
+      "surface": "た",
+      "normalized_surface": "た",
+      "leading_whitespace": "",
+      "orig_byte_begin": 21,
+      "orig_byte_end": 24,
+      "norm_byte_begin": 21,
+      "norm_byte_end": 24,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "た",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "。",
+      "normalized_surface": "。",
+      "leading_whitespace": "",
+      "orig_byte_begin": 24,
+      "orig_byte_end": 27,
+      "norm_byte_begin": 24,
+      "norm_byte_end": 27,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "sil-m",
+        "is_special": true,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     }
+    ]
+   },
+   " ㈱ＡＢ  12月 ": {
+    "normalized_text": "(株)AB 12月",
+    "has_normalization_changes": true,
+    "has_pitch_accent": true,
+    "trailing_whitespace": " ",
+    "tokens": [
+     {
+      "surface": "㈱",
+      "normalized_surface": "(株)",
+      "leading_whitespace": " ",
+      "orig_byte_begin": 1,
+      "orig_byte_end": 4,
+      "norm_byte_begin": 0,
+      "norm_byte_end": 5,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "∅",
+        "is_special": true,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       },
+       {
+        "pron": "かぶ",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       },
+       {
+        "pron": "sil-s",
+        "is_special": true,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "ＡＢ",
+      "normalized_surface": "AB",
+      "leading_whitespace": "",
+      "orig_byte_begin": 4,
+      "orig_byte_end": 10,
+      "norm_byte_begin": 5,
+      "norm_byte_end": 7,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "えー",
+        "is_special": false,
+        "is_foreign_script": true,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       },
+       {
+        "pron": "びー",
+        "is_special": false,
+        "is_foreign_script": true,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 1
+       }
+      ]
+     },
+     {
+      "surface": "12",
+      "normalized_surface": "12",
+      "leading_whitespace": "  ",
+      "orig_byte_begin": 12,
+      "orig_byte_end": 14,
+      "norm_byte_begin": 8,
+      "norm_byte_end": 10,
+      "is_semiotic": true,
+      "semiotic_type": "INTEGER",
+      "pron_parts": [
+       {
+        "pron": "じゅー",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       },
+       {
+        "pron": "に",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 1
+       }
+      ]
+     },
+     {
+      "surface": "月",
+      "normalized_surface": "月",
+      "leading_whitespace": "",
+      "orig_byte_begin": 14,
+      "orig_byte_end": 17,
+      "norm_byte_begin": 10,
+      "norm_byte_end": 13,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "つき",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     }
+    ]
+   },
+   "今日は、いい天気😀です\n½と㍻": {
+    "normalized_text": "今日は、いい天気😀です\n½と平成",
+    "has_normalization_changes": true,
+    "has_pitch_accent": true,
+    "trailing_whitespace": "",
+    "tokens": [
+     {
+      "surface": "今日",
+      "normalized_surface": "今日",
+      "leading_whitespace": "",
+      "orig_byte_begin": 0,
+      "orig_byte_end": 6,
+      "norm_byte_begin": 0,
+      "norm_byte_end": 6,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "きょー",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 1
+       }
+      ]
+     },
+     {
+      "surface": "は",
+      "normalized_surface": "は",
+      "leading_whitespace": "",
+      "orig_byte_begin": 6,
+      "orig_byte_end": 9,
+      "norm_byte_begin": 6,
+      "norm_byte_end": 9,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "わ",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "、",
+      "normalized_surface": "、",
+      "leading_whitespace": "",
+      "orig_byte_begin": 9,
+      "orig_byte_end": 12,
+      "norm_byte_begin": 9,
+      "norm_byte_end": 12,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "sil-m",
+        "is_special": true,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "いい",
+      "normalized_surface": "いい",
+      "leading_whitespace": "",
+      "orig_byte_begin": 12,
+      "orig_byte_end": 18,
+      "norm_byte_begin": 12,
+      "norm_byte_end": 18,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "いー",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 1
+       }
+      ]
+     },
+     {
+      "surface": "天気",
+      "normalized_surface": "天気",
+      "leading_whitespace": "",
+      "orig_byte_begin": 18,
+      "orig_byte_end": 24,
+      "norm_byte_begin": 18,
+      "norm_byte_end": 24,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "てんき",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "😀",
+      "normalized_surface": "😀",
+      "leading_whitespace": "",
+      "orig_byte_begin": 24,
+      "orig_byte_end": 28,
+      "norm_byte_begin": 24,
+      "norm_byte_end": 28,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "にっこり",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 1
+       },
+       {
+        "pron": "わらう",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "です",
+      "normalized_surface": "です",
+      "leading_whitespace": "",
+      "orig_byte_begin": 28,
+      "orig_byte_end": 34,
+      "norm_byte_begin": 28,
+      "norm_byte_end": 34,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "です",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "½",
+      "normalized_surface": "½",
+      "leading_whitespace": "\n",
+      "orig_byte_begin": 35,
+      "orig_byte_end": 37,
+      "norm_byte_begin": 35,
+      "norm_byte_end": 37,
+      "is_semiotic": true,
+      "semiotic_type": "FRACTION",
+      "pron_parts": [
+       {
+        "pron": "に",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       },
+       {
+        "pron": "ぶん",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       },
+       {
+        "pron": "の",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       },
+       {
+        "pron": "いち",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 2
+       }
+      ]
+     },
+     {
+      "surface": "と",
+      "normalized_surface": "と",
+      "leading_whitespace": "",
+      "orig_byte_begin": 37,
+      "orig_byte_end": 40,
+      "norm_byte_begin": 37,
+      "norm_byte_end": 40,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "と",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "㍻",
+      "normalized_surface": "平成",
+      "leading_whitespace": "",
+      "orig_byte_begin": 40,
+      "orig_byte_end": 43,
+      "norm_byte_begin": 40,
+      "norm_byte_end": 46,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "へーせー",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": true,
+        "phrase_start": true,
+        "accent_type": 0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "readings": {
+  "info": {
+   "has_pitch_accent": false,
+   "pron_type": "readings",
+   "model_kind": "linear_pron_only"
+  },
+  "results": {
+   "今日は東京へ行く": {
+    "normalized_text": "今日は東京へ行く",
+    "has_normalization_changes": false,
+    "has_pitch_accent": false,
+    "trailing_whitespace": "",
+    "tokens": [
+     {
+      "surface": "今日",
+      "normalized_surface": "今日",
+      "leading_whitespace": "",
+      "orig_byte_begin": 0,
+      "orig_byte_end": 6,
+      "norm_byte_begin": 0,
+      "norm_byte_end": 6,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "きょう",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "は",
+      "normalized_surface": "は",
+      "leading_whitespace": "",
+      "orig_byte_begin": 6,
+      "orig_byte_end": 9,
+      "norm_byte_begin": 6,
+      "norm_byte_end": 9,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "は",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "東京",
+      "normalized_surface": "東京",
+      "leading_whitespace": "",
+      "orig_byte_begin": 9,
+      "orig_byte_end": 15,
+      "norm_byte_begin": 9,
+      "norm_byte_end": 15,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "とうきょう",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "へ",
+      "normalized_surface": "へ",
+      "leading_whitespace": "",
+      "orig_byte_begin": 15,
+      "orig_byte_end": 18,
+      "norm_byte_begin": 15,
+      "norm_byte_end": 18,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "へ",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     },
+     {
+      "surface": "行く",
+      "normalized_surface": "行く",
+      "leading_whitespace": "",
+      "orig_byte_begin": 18,
+      "orig_byte_end": 24,
+      "norm_byte_begin": 18,
+      "norm_byte_end": 24,
+      "is_semiotic": false,
+      "semiotic_type": null,
+      "pron_parts": [
+       {
+        "pron": "いく",
+        "is_special": false,
+        "is_foreign_script": false,
+        "has_accent": false,
+        "phrase_start": false,
+        "accent_type": 0
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

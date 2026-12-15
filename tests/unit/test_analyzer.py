@@ -1,0 +1,219 @@
+"""Analyzer behaviour with a fake engine (no native library needed)."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+import pymecari
+from pymecari import AnalysisResult, PymecariError
+from pymecari import analyzer as analyzer_mod
+
+
+def test_analyze_returns_structured_result(make_analyzer: Callable[..., Any]) -> None:
+    with make_analyzer() as a:
+        r = a.analyze("東京に行きました。")
+        assert isinstance(r, AnalysisResult)
+        assert r.pron == "とーきょーにいきました"
+        assert r.model.name == "prons_pitch"
+        assert r.model.pron_type == "prons"
+        assert r.has_pitch_accent
+        assert [p.accent_type for p in r.accent_phrases] == [0, 3]
+        assert a.model_info.has_pitch_accent
+
+
+def test_shortcuts(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    assert a.reading("東京に行きました。") == "とーきょーにいきました"
+    assert a.pronunciation("東京に行きました。") == "とーきょーにいきました"
+    assert [p.pron for p in a.accent("東京に行きました。")] == ["とーきょーに", "いきました"]
+    assert a.g2p("東京に行きました。", kana=True) == [
+        "ト",
+        "ー",
+        "キョ",
+        "ー",
+        "ニ",
+        "イ",
+        "キ",
+        "マ",
+        "シ",
+        "タ",
+    ]
+
+
+def test_g2p_uses_phonemes_module(make_analyzer: Callable[..., Any]) -> None:
+    phonemes = pytest.importorskip("pymecari.phonemes")
+    a = make_analyzer()
+    result = a.analyze("東京に行きました。")
+    assert a.g2p("東京に行きました。") == list(phonemes.to_phonemes(result))
+
+
+def test_readings_model(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer("readings")
+    r = a.analyze("今日は東京へ行く")
+    assert not r.has_pitch_accent
+    assert r.accent_phrases == ()
+    assert a.accent("今日は東京へ行く") == []
+    assert a.model_info.pron_type == "readings"
+
+
+def test_to_dict_and_json_roundtrip(make_analyzer: Callable[..., Any]) -> None:
+    r = make_analyzer().analyze(" ㈱ＡＢ  12月 ")
+    d = r.to_dict()
+    assert json.loads(r.to_json()) == json.loads(json.dumps(d))
+    assert d["tokens"][0]["pron_parts"][0]["accent_type"] is None
+    assert d["model"]["name"] == "prons_pitch"
+    assert "㈱" in r.to_json()  # ensure_ascii=False by default
+    assert "\\u" in r.to_json(ensure_ascii=True)
+    with pytest.raises(AttributeError):
+        r.text = "x"  # type: ignore[misc]
+
+
+def test_type_errors(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    with pytest.raises(TypeError):
+        a.analyze(b"bytes")
+    with pytest.raises(TypeError):
+        a.analyze_batch(["ok", 1])
+
+
+def test_close_is_idempotent_and_blocks_further_use(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    engine = a.fake_engine
+    a.close()
+    a.close()
+    assert a.closed
+    assert engine.closed
+    assert "closed" in repr(a)
+    with pytest.raises(PymecariError):
+        a.analyze("x")
+
+
+def test_context_manager_closes(make_analyzer: Callable[..., Any]) -> None:
+    with make_analyzer() as a:
+        pass
+    assert a.closed
+
+
+def test_analyze_batch_preserves_order_and_uses_threads(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    rng_delays = {f"文{i}": (i * 7919 % 13) / 1000 for i in range(40)}
+
+    def delay(text: str) -> None:
+        time.sleep(rng_delays.get(text, 0))
+
+    a = make_analyzer(delay=delay)
+    texts = list(rng_delays)
+    results = a.analyze_batch(texts, num_threads=8)
+    assert [r.text for r in results] == texts
+    assert len(a.fake_engine.threads) > 1
+    seq = a.analyze_batch(iter(texts), num_threads=1)
+    assert [r.to_dict() for r in seq] == [r.to_dict() for r in results]
+
+
+def test_analyze_batch_edge_cases(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    assert a.analyze_batch([]) == []
+    assert [r.text for r in a.analyze_batch(["あ"])] == ["あ"]
+    assert len(a.analyze_batch(["あ", "い"], num_threads=None)) == 2
+    for bad in (0, -1, 1.5, True):
+        with pytest.raises(ValueError, match="num_threads"):
+            a.analyze_batch(["a"], num_threads=bad)
+
+
+def test_analyze_batch_propagates_errors(make_analyzer: Callable[..., Any]) -> None:
+    def delay(text: str) -> None:
+        if text == "bad":
+            raise pymecari.AnalysisError("boom")
+
+    a = make_analyzer(delay=delay)
+    with pytest.raises(pymecari.AnalysisError, match="boom"):
+        a.analyze_batch(["a", "bad", "c"], num_threads=3)
+
+
+def test_model_name_from_path() -> None:
+    from pathlib import Path
+
+    assert analyzer_mod._model_name_from_path(Path("mecari_prons.bin.xz")) == "prons"
+    assert analyzer_mod._model_name_from_path(Path("/x/custom.bin")) == "custom"
+    assert analyzer_mod._model_name_from_path(Path("weird")) == "weird"
+
+
+def test_missing_model_path_raises(tmp_path: Any) -> None:
+    with pytest.raises(pymecari.ModelNotFoundError):
+        pymecari.Analyzer(model_path=tmp_path / "nope.bin.xz")
+
+
+def test_unknown_model_name_raises() -> None:
+    with pytest.raises(ValueError, match="unknown model"):
+        pymecari.Analyzer("no_such_model")
+
+
+def test_shared_analyzer_is_created_once(
+    monkeypatch: pytest.MonkeyPatch, make_analyzer: Callable[..., Any]
+) -> None:
+    created: list[str] = []
+    gate = threading.Event()
+
+    def fake_analyzer(name: str) -> Any:
+        created.append(name)
+        gate.wait(0.05)
+        return make_analyzer()
+
+    monkeypatch.setattr(analyzer_mod, "Analyzer", fake_analyzer)
+    monkeypatch.setattr(analyzer_mod, "_shared", {})
+    got: list[Any] = []
+    threads = [
+        threading.Thread(target=lambda: got.append(analyzer_mod.get_shared_analyzer("prons_pitch")))
+        for _ in range(8)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert created == ["prons_pitch"]
+    assert len({id(a) for a in got}) == 1
+    # aliases resolve to the same shared analyzer
+    assert analyzer_mod.get_shared_analyzer("mecari_prons_pitch.bin.xz") is got[0]
+    # module-level functions use it
+    assert pymecari.pronunciation is not None
+    analyzer_mod.close_shared_analyzers()
+    assert got[0].closed
+
+
+def test_module_level_functions(
+    monkeypatch: pytest.MonkeyPatch, make_analyzer: Callable[..., Any]
+) -> None:
+    shared = {"prons_pitch": make_analyzer(), "prons": make_analyzer(), "readings": make_analyzer()}
+    monkeypatch.setattr(analyzer_mod, "_shared", shared)
+    assert pymecari.pronunciation("東京に行きました。") == "とーきょーにいきました"
+    assert pymecari.reading("東京に行きました。") == "とーきょーにいきました"
+    assert [p.accent_type for p in pymecari.accent("東京に行きました。")] == [0, 3]
+    assert pymecari.analyze("東京に行きました。").model.name == "prons_pitch"
+    assert pymecari.g2p("東京", kana=True) == ["東", "京"]
+
+
+def test_public_api_surface() -> None:
+    for name in pymecari.__all__:
+        assert hasattr(pymecari, name), name
+    assert isinstance(pymecari.__version__, str)
+    assert issubclass(pymecari.ModelNotFoundError, pymecari.ModelError)
+    assert issubclass(pymecari.ModelNotFoundError, FileNotFoundError)
+    for cls in (
+        pymecari.NativeLibraryError,
+        pymecari.ModelError,
+        pymecari.ModelDownloadError,
+        pymecari.ModelIntegrityError,
+        pymecari.ModelLoadError,
+        pymecari.AnalysisError,
+    ):
+        assert issubclass(cls, pymecari.PymecariError)
+    err = pymecari.ModelLoadError("bad", status=3)
+    assert err.status == 3
+    assert str(err) == "bad"
