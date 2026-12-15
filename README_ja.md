@@ -27,7 +27,9 @@ Mecari は Google で開発された、C++20 製の日本語の読み・発音�
   元テキストと正規化後テキストそれぞれに対する文字位置**と** UTF-8 バイト位置。
 - ICU データをネイティブライブラリに埋め込みます（上流 web demo と同じ方式）。
   OS に入っている ICU の版によって結果が変わりません。
-  <!-- TODO(verify): 手元の macOS arm64 ビルドでは build_info()["icu_data"] == "embedded"。CI の全プラットフォームで確認する。 -->
+  [Build wheels の実行 49481571125](https://github.com/ayutaz/pymecari/actions/runs/49481571125) のインストールテスト
+  20 件（5 環境 × Python 3.11〜3.14）すべてで、`build_info()["icu_data"]` は `"embedded"` でした。
+  <!-- TODO(verify): Windows arm64 はインストールテストをしていないので、icu_data は未確認。 -->
 - `ctypes` はネイティブ呼び出し中に GIL を解放するので、スレッドから並列に解析できます（`Analyzer.analyze_batch`）。
 - 解析結果を音素や韻律記号に変換する G2P 補助関数（piper-plus などの TTS フロントエンド向け）。
 
@@ -45,13 +47,16 @@ pymecari は**まだ PyPI に公開していません**。最初のリリース�
 ### それまでの入手方法
 
 - **GitHub Actions がビルドした wheel:** [ayutaz/pymecari の Actions](https://github.com/ayutaz/pymecari/actions)
-  で成功したワークフロー実行の *Artifacts* から、お使いのプラットフォーム向けの wheel を取得し、
-  `pip install ./pymecari-*.whl` を実行します。
-  <!-- TODO(verify): wheel をアップロードするワークフロー名と Artifact の名前。 -->
+  で *Build wheels* ワークフロー（`.github/workflows/build-wheels.yml`）の成功した実行を開き、*Artifacts* から
+  お使いのプラットフォーム向けの成果物（`wheel-linux-x86_64`、`wheel-linux-aarch64`、`wheel-macos-arm64`、
+  `wheel-macos-x86_64`、`wheel-windows-x64`、`wheel-windows-arm64`。取得には GitHub へのサインインが必要で、
+  14 日で消えます）をダウンロードして展開し、`pip install ./pymecari-*.whl` を実行します。
 - **ソースからビルド:** [docs/BUILDING.md](docs/BUILDING.md) を参照してください（bazelisk 経由の Bazel と clang が必要です）。
 
-対応する Python: 3.11〜3.14（free-threaded 版を含む） — 🚧 検証中。
-<!-- TODO(verify): CI での Python 版の組み合わせ。 -->
+対応する Python: CPython 3.11、3.12、3.13、3.14 — ✅ [対応プラットフォーム](#対応プラットフォーム) の 5 環境の
+インストールテストで検証済み（`actions/setup-python` の通常の GIL あり版）。
+free-threaded 版（`3.13t` / `3.14t`） — 🚧 まだテストしていません。
+<!-- TODO(verify): free-threaded 版の CPython をインストールテストに加える。 -->
 
 ## クイックスタート
 
@@ -178,21 +183,97 @@ for ph in result.accent_phrases:      # ピッチアクセントの無いモデ�
 
 凡例: ✅ 検証済み / 🚧 検証中 / ❌ 非対応
 
-| プラットフォーム | wheel のビルド | テスト | 公式 CLI との一致 |
-|---|---|---|---|
-| Linux x86_64（manylinux） | 🚧 | 🚧 | 🚧 |
-| Linux aarch64（manylinux） | 🚧 | 🚧 | 🚧 |
-| macOS arm64 | 🚧 | 🚧 | 🚧 |
-| macOS x86_64 | 🚧 | 🚧 | 🚧 |
-| Windows x86_64 | 🚧 | 🚧 | 🚧 |
+| プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.14） | 公式 CLI との一致 |
+|---|---|---|---|---|
+| Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
+| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
+| macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
+| macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
+| Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
+| Windows arm64 | `win_arm64` | ✅ | 🚧（未実施） | 🚧 |
 
-<!-- TODO(verify): CI の結果で各セルを埋める（実行の URL を付ける）。musllinux と Windows arm64 は今のところ予定なし。 -->
+musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。
+
+根拠（commit `879bfaf`。PR #1 で `main` にマージ済み。2026-12-15）:
+
+- **wheel のビルド** — [Build wheels の実行 49481571125](https://github.com/ayutaz/pymecari/actions/runs/49481571125):
+  6 本の wheel すべてを GitHub-hosted runner でビルドしました（Linux は固定した manylinux_2_28 コンテナ、
+  macOS は `MACOSX_DEPLOYMENT_TARGET=11.0`、Windows arm64 は `windows-11-arm`）。Linux / macOS は auditwheel / delocate で
+  修復し、どれも想定どおりのプラットフォームタグとネイティブライブラリの依存を確認しています。
+- **インストールテスト** — 同じ実行の 20 件 = 5 環境 × CPython 3.11 / 3.12 / 3.13 / 3.14
+  （runner のイメージ: `ubuntu-latest` の Ubuntu 26.04 x86_64、Ubuntu 24.04 arm64、macOS 15 arm64、macOS 15 x86_64、
+  Windows Server 2025）。ジョブは `tests/`・`scripts/ci/`・`pyproject.toml` だけを取り出し（`src/` は無い）、
+  `scripts/ci/install_test.py` が新しい venv を作り、
+  wheel と pytest だけを入れ、`PATH` を venv のスクリプトのディレクトリだけにして C/C++ コンパイラ
+  （`cc`、`c++`、`gcc`、`g++`、`clang`、`clang++`、`cl`、`clang-cl`）が見つからない状態にします。その環境で
+  (1) 公式モデルを取得（SHA256 を検証）し、パッケージとネイティブライブラリが site-packages から読み込まれることを
+  確かめる smoke test を実行し、(2) `tests/integration` を実行し（全ジョブで 495 passed。skip が 1 件でもあれば失敗）、
+  (3) `PYMECARI_OFFLINE=1` でキャッシュから smoke test をもう一度実行し、(4) 空のキャッシュで `PYMECARI_OFFLINE=1` にすると
+  `ModelNotFoundError` になることを確かめます。
+- **Windows arm64** — wheel はビルドできていますが、まだインストールテストの対象に入っていないので 🚧 です。参考情報として、
+  下流のプロジェクト uMecari が pymecari の commit `b481dc9` から同じ C ABI を `windows-11-arm` でビルドし、`prons_pitch` の出力が
+  期待値とバイト単位で一致しています（[uMecari の実行 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)）。ただし、これはこの wheel のテストではありません。
+- **ソースツリーの CI** — [CI の実行 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) も成功しています:
+  ruff と mypy、Python 3.11〜3.14 の unit テスト、Linux x86_64 のネイティブビルドと gtest、モデルを使う integration テスト、
+  モデルの無いオフライン動作。
+- **公式 CLI との一致** — [Compatibility の実行 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754)（PR #2、commit `9c15783`、manylinux_2_28 コンテナの
+  Linux x86_64）: 4 モデルすべてで、同じ上流コミットからビルドした公式 `mecari_analyze_main` と pymecari の出力を
+  `tests/data/test_sentences.tsv` の 379 件で比べ、`mcorpus` と `ltsv` がバイト単位で一致し、トークン分割・発音・アクセント核・
+  句境界・正規化後のテキストも全件一致しました（唯一の差 `info:tokenization_exact=2` は、JSON API で `㈱` などのトークンを
+  まとめる仕様どおりの差です）。公式 CLI は Linux でしかビルドできない（gloop の fiber を使う）ため、ほかの行は 🚧 のままです。
+- **全プラットフォームで同じ出力になること** — ベンチマークの実行では、JSUT の 1 文で Windows x64 だけ Linux / macOS と
+  違う結果になりました。原因は、上流の依存ライブラリ subako_nlp の Windows でだけ起きる不具合でした（関数引数の評価順は
+  仕様で決まっておらず、clang-cl は右から左に評価するため、辞書のエントリをずれた位置から読んでいた）。
+  `patches/0005-subako-nlp-entry-decoder-eval-order.patch` で直し、修正後は Windows x64・Linux x86_64・macOS arm64 で
+  5,359 文 × 3 モデルの出力が一致しました（[probe の実行 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)）。下のベンチマークの値は修正前に測ったものです
+  （精度の値はどちらでも 3 環境で同じです）。インストールテストでは、全プラットフォームの出力を期待値と照合する
+  ゴールデンテスト（`tests/integration/test_golden_outputs.py`、4 モデル × 391 文）も実行し、修正後は Linux x86_64 / aarch64・
+  macOS arm64 / x86_64・Windows x64 × Python 3.11〜3.14 で通りました（[Build wheels の実行 49519496060](https://github.com/ayutaz/pymecari/actions/runs/49519496060)、PR #2、commit `668b6c2`）。
+
+<!-- TODO(verify): Linux aarch64 での公式 CLI との比較。macOS / Windows は CLI がビルドできないので間接的にしか比べられない。 -->
+<!-- TODO(verify): Windows arm64 のインストールテスト。 -->
+<!-- TODO(verify): Linux の wheel には manylinux_2_27 / 2_28 のタグが付くが、インストールテストは Ubuntu 26.04（x86_64）と 24.04（aarch64）の runner でしかしていない。古い glibc のディストリビューションで試す。 -->
+<!-- TODO(verify): macOS の wheel は macOS 11.0 向けだが、インストールテストは macOS 15 の runner でしかしていない。 -->
 
 ## ベンチマーク
 
-速度、メモリ、精度の比較（OpenJTalk との比較を含む）は [docs/BENCHMARKS.md](docs/BENCHMARKS.md) にまとめます。
-実測するまで、ここには数値を載せません。
-<!-- TODO(verify): 実測結果へのリンク付きで 1 行の要約を載せる。 -->
+GitHub-hosted runner の [Benchmark の実行 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)
+で 1 回測った値です（2026-12-15、commit `879bfaf`、同じ実行でビルドした wheel、CPython 3.12、モデル `models-20261212`）。
+共有の runner なので値はぶれます。速度はおおよその倍率として見て、保証値とは考えないでください。
+runner のハードウェア、すべての表、別に測ったローカルの値は [docs/BENCHMARKS.md](docs/BENCHMARKS.md) にあります。
+
+1 文あたりの時間（p50）と初期化の時間。(a) = テキスト → カタカナ発音
+（`pyopenjtalk.g2p(kana=True)` / pymecari `prons`）、(b) = テキスト → アクセント付きの発音
+（`pyopenjtalk.extract_fullcontext` / pymecari `prons_pitch` の `analyze`）。
+
+| | Linux x86_64（`ubuntu-24.04`、AMD EPYC 7763、4 vCPU） | macOS arm64（`macos-15`、Apple M1 の VM、3 vCPU） | Windows x64（`windows-2025`、4 vCPU） |
+|---|---|---|---|
+| pymecari の p50、(a) / (b) | 0.421 / 0.837 ms | 0.564 / 1.389 ms | 0.272 / 0.516 ms |
+| pyopenjtalk 0.4.1 の p50、(a) / (b) | 0.049 / 0.129 ms | 0.034 / 0.141 ms | 0.026 / 0.100 ms |
+| pyopenjtalk-plus 0.4.1.post10 の p50、(a) / (b) | 0.495 / 0.622 ms | 0.262 / 0.375 ms | 0.240 / 0.306 ms |
+| pymecari の初期化、(a) / (b) | 656 / 1020 ms | 698 / 1004 ms | 517 / 817 ms |
+| pyopenjtalk の初期化、(a) / (b) | 88 / 88 ms | 62 / 98 ms | 61 / 61 ms |
+| pyopenjtalk-plus の初期化、(a) / (b) | 250 / 250 ms | 154 / 181 ms | 205 / 195 ms |
+
+- **pyopenjtalk のほうが速い**: どの runner でも、1 文あたりの p50 は pymecari の 5〜17 分の 1、読み込みは 7〜13 倍速い。
+  pyopenjtalk-plus は、pymecari より 1.2 倍遅い場合（Linux、(a)）から 3.7 倍速い場合（macOS、(b)）まである。
+- 読み込み後のメモリ: pymecari は OS によって 51〜133 MiB（`prons`）/ 63〜176 MiB（`prons_pitch`）、
+  pyopenjtalk は 35〜45 MiB、pyopenjtalk-plus は 80〜115 MiB。
+
+精度（strict 正規化。3 つの runner で値はすべて同じでした）:
+
+| システム | JSUT basic5000: 文完全一致 | JSUT: モーラ誤り率 | hard_readings: 文完全一致 | JSUT: アクセント句境界 F1 | JSUT: アクセント核 F1（句末核を平板と同一視） |
+|---|---|---|---|---|---|
+| pymecari `prons` | 91.72 % | 0.41 % | 86.06 % | – | – |
+| pymecari `prons_pitch` | 90.98 % | 0.45 % | 87.27 % | 98.74 % | 96.58 % |
+| pyopenjtalk | 71.54 % | 1.83 % | 89.09 % | 86.55 % | 72.42 % |
+| pyopenjtalk-plus | 75.64 % | 1.42 % | 92.12 % | 91.29 % | 79.56 % |
+
+- **JSUT basic5000**: 5,000 文。ラベルは [sarulab-speech/jsut-label](https://github.com/sarulab-speech/jsut-label)
+  （CC-BY-SA 4.0 ほか。ベンチマークの実行時にダウンロードし、このリポジトリには含めない）。Mecari の学習データは
+  公開されていないので、これらの文（Wikipedia と田中コーパス由来）と重なっている可能性を否定できません。
+  JSUT の値は、未知の文での pymecari の精度より高く出ているかもしれません。
+- **hard_readings**: このプロジェクトで作った難読文 165 文（Apache-2.0）。こちらでは pymecari が 4 つの中で**最も低い**。
 
 ## piper-plus との連携
 

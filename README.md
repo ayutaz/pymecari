@@ -26,7 +26,9 @@ without re-implementing the model and without spawning subprocesses.
   character offsets **and** UTF-8 byte offsets into both the original and the normalized text.
 - ICU data is embedded in the native library (same approach as the upstream web demo),
   so results do not depend on the ICU version installed on your OS.
-  <!-- TODO(verify): build_info()["icu_data"] == "embedded" on the local macOS arm64 build; confirm on every CI platform. -->
+  `build_info()["icu_data"]` was `"embedded"` in all 20 install-test jobs (5 platforms × Python 3.11–3.14) of
+  [Build wheels run 49481571125](https://github.com/ayutaz/pymecari/actions/runs/49481571125).
+  <!-- TODO(verify): Windows arm64 is not install-tested yet, so icu_data is unconfirmed there. -->
 - `ctypes` releases the GIL during native calls, so analysis can run in parallel from threads (`Analyzer.analyze_batch`).
 - G2P helpers that turn results into phonemes / prosody symbols for TTS front-ends such as piper-plus.
 
@@ -43,14 +45,17 @@ pymecari is **not on PyPI yet**. The command above will work once the first rele
 
 ### Until then
 
-- **Wheels built by GitHub Actions:** download the wheel for your platform from the *Artifacts*
-  section of a successful workflow run in [ayutaz/pymecari Actions](https://github.com/ayutaz/pymecari/actions),
-  then `pip install ./pymecari-*.whl`.
-  <!-- TODO(verify): name of the workflow that uploads wheels, and artifact naming. -->
+- **Wheels built by GitHub Actions:** open a successful run of the *Build wheels* workflow
+  (`.github/workflows/build-wheels.yml`) in [ayutaz/pymecari Actions](https://github.com/ayutaz/pymecari/actions),
+  download the artifact for your platform from its *Artifacts* section (`wheel-linux-x86_64`, `wheel-linux-aarch64`,
+  `wheel-macos-arm64`, `wheel-macos-x86_64`, `wheel-windows-x64`, `wheel-windows-arm64`; downloading requires a GitHub
+  sign-in, and artifacts expire after 14 days), unzip it, then `pip install ./pymecari-*.whl`.
 - **Build from source:** see [docs/BUILDING.md](docs/BUILDING.md) (requires Bazel via bazelisk and clang).
 
-Supported Python versions: 3.11 – 3.14 (including free-threaded builds) — 🚧 being verified.
-<!-- TODO(verify): Python version matrix in CI. -->
+Supported Python versions: CPython 3.11, 3.12, 3.13 and 3.14 — ✅ verified by the install tests on the
+5 platforms listed under [Supported platforms](#supported-platforms) (standard GIL builds from `actions/setup-python`).
+Free-threaded builds (`3.13t` / `3.14t`) — 🚧 not tested yet.
+<!-- TODO(verify): add free-threaded CPython to the install-test matrix. -->
 
 ## Quick start
 
@@ -178,21 +183,103 @@ Things that are easy to get wrong:
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-| Platform | Wheel builds | Tests pass | Matches official CLI |
-|---|---|---|---|
-| Linux x86_64 (manylinux) | 🚧 | 🚧 | 🚧 |
-| Linux aarch64 (manylinux) | 🚧 | 🚧 | 🚧 |
-| macOS arm64 | 🚧 | 🚧 | 🚧 |
-| macOS x86_64 | 🚧 | 🚧 | 🚧 |
-| Windows x86_64 | 🚧 | 🚧 | 🚧 |
+| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
+|---|---|---|---|---|
+| Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
+| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
+| macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
+| macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
+| Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
+| Windows arm64 | `win_arm64` | ✅ | 🚧 (not run yet) | 🚧 |
 
-<!-- TODO(verify): fill each cell from CI results (link the run). musllinux / Windows arm64 are not planned for now. -->
+musllinux (Alpine etc.) and 32-bit platforms: ❌ no wheels.
+
+Evidence (commit `879bfaf`, merged to `main` in PR #1, 2026-12-15):
+
+- **Wheel builds** — [Build wheels run 49481571125](https://github.com/ayutaz/pymecari/actions/runs/49481571125):
+  all six wheels were built on GitHub-hosted runners (Linux in the pinned manylinux_2_28 container,
+  macOS with `MACOSX_DEPLOYMENT_TARGET=11.0`, Windows arm64 on `windows-11-arm`), repaired with auditwheel / delocate
+  on Linux / macOS, and checked for the expected platform tag and native library dependencies.
+- **Install test** — same run, 20 jobs = 5 platforms × CPython 3.11 / 3.12 / 3.13 / 3.14
+  (runner images: Ubuntu 26.04 x86_64 via `ubuntu-latest`, Ubuntu 24.04 arm64, macOS 15 arm64, macOS 15 x86_64,
+  Windows Server 2025). The job checks out only `tests/`, `scripts/ci/` and `pyproject.toml` (no `src/`), and
+  `scripts/ci/install_test.py` creates a fresh venv,
+  installs only the wheel plus pytest, and sets `PATH` to the venv's scripts directory so that no C/C++ compiler
+  (`cc`, `c++`, `gcc`, `g++`, `clang`, `clang++`, `cl`, `clang-cl`) can be found. With that environment it
+  (1) downloads the official models (SHA256-checked) and runs a smoke test that requires the package and the native
+  library to load from site-packages, (2) runs `tests/integration` (495 passed in every job; any skip counts as a failure),
+  (3) repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache, and (4) checks that `PYMECARI_OFFLINE=1` with an
+  empty cache raises `ModelNotFoundError`.
+- **Windows arm64** — the wheel builds, but it is not part of the install test yet, so it stays 🚧. Supporting evidence
+  only: the downstream project uMecari built the same C ABI from pymecari commit `b481dc9` on `windows-11-arm` and its
+  `prons_pitch` output matched golden outputs byte for byte ([uMecari run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)); that is not a test of this wheel.
+- **Source-tree CI** — [CI run 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) also passed:
+  ruff + mypy, unit tests on Python 3.11–3.14, native build + gtest on Linux x86_64, integration tests with models,
+  and offline mode without models.
+- **Matches official CLI** — [Compatibility run 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754) (PR #2, commit `9c15783`, Linux x86_64 in the
+  manylinux_2_28 container): for all four models, pymecari and the official `mecari_analyze_main` built from the same
+  upstream commit produced byte-identical `mcorpus` and `ltsv` output for all 379 test units of
+  `tests/data/test_sentences.tsv`, and tokenization, pronunciations, accent nuclei, phrase boundaries and normalized text
+  matched in every unit (the only reported difference, `info:tokenization_exact=2`, is the documented merge of
+  `㈱`-style tokens in the JSON API). The official CLI can only be built on Linux (it uses gloop fibers), so the other
+  rows stay 🚧.
+- **Same output on every platform** — the benchmark run showed one JSUT sentence where Windows x64 differed from
+  Linux / macOS. The cause was a Windows-only bug in the upstream dependency subako_nlp (dictionary entries decoded from
+  the wrong offset because of the unspecified evaluation order of function arguments; clang-cl evaluates right to left),
+  fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`. With the fix, Windows x64, Linux x86_64 and macOS arm64
+  produced identical output for 5,359 sentences × 3 models ([probe run 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)). The benchmark numbers below
+  were measured before the fix (the accuracy figures are the same on all three platforms either way).
+  A golden-output test (`tests/integration/test_golden_outputs.py`, 4 models × 391 sentences) now runs in the install
+  test; with the fix it passed on Linux x86_64 / aarch64, macOS arm64 / x86_64 and Windows x64 × Python 3.11–3.14
+  ([Build wheels run 49519496060](https://github.com/ayutaz/pymecari/actions/runs/49519496060), PR #2, commit `668b6c2`).
+
+<!-- TODO(verify): official CLI comparison on Linux aarch64; macOS / Windows can only be compared indirectly (the CLI does not build there). -->
+<!-- TODO(verify): install test on Windows arm64. -->
+<!-- TODO(verify): the Linux wheels carry manylinux_2_27 / 2_28 tags, but the install tests ran only on Ubuntu 26.04 (x86_64) and 24.04 (aarch64) runners; test on an older glibc distribution. -->
+<!-- TODO(verify): the macOS wheels target macOS 11.0, but the install tests ran only on macOS 15 runners. -->
 
 ## Benchmarks
 
-Speed, memory and accuracy comparisons (including OpenJTalk) are tracked in
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md). No numbers are quoted here until they are measured.
-<!-- TODO(verify): add a one-line summary with a link to the measured results. -->
+Measured once on GitHub-hosted runners in
+[Benchmark run 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)
+(2026-12-15, commit `879bfaf`, the wheel built by the same run, CPython 3.12, models `models-20261212`).
+Shared runners are noisy, so treat the speed numbers as rough ratios, not as guarantees.
+Runner hardware, all tables and a separate local measurement are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+Per-sentence latency (p50) and initialization time. (a) = text → katakana pronunciation
+(`pyopenjtalk.g2p(kana=True)` / pymecari `prons`), (b) = text → pronunciation with accent
+(`pyopenjtalk.extract_fullcontext` / pymecari `prons_pitch` `analyze`).
+
+| | Linux x86_64 (`ubuntu-24.04`, AMD EPYC 7763, 4 vCPU) | macOS arm64 (`macos-15`, Apple M1 VM, 3 vCPU) | Windows x64 (`windows-2025`, 4 vCPU) |
+|---|---|---|---|
+| pymecari p50, (a) / (b) | 0.421 / 0.837 ms | 0.564 / 1.389 ms | 0.272 / 0.516 ms |
+| pyopenjtalk 0.4.1 p50, (a) / (b) | 0.049 / 0.129 ms | 0.034 / 0.141 ms | 0.026 / 0.100 ms |
+| pyopenjtalk-plus 0.4.1.post10 p50, (a) / (b) | 0.495 / 0.622 ms | 0.262 / 0.375 ms | 0.240 / 0.306 ms |
+| pymecari init, (a) / (b) | 656 / 1020 ms | 698 / 1004 ms | 517 / 817 ms |
+| pyopenjtalk init, (a) / (b) | 88 / 88 ms | 62 / 98 ms | 61 / 61 ms |
+| pyopenjtalk-plus init, (a) / (b) | 250 / 250 ms | 154 / 181 ms | 205 / 195 ms |
+
+- **pyopenjtalk is faster**: 5–17× lower per-sentence p50 than pymecari on every runner, and 7–13× faster to load.
+  pyopenjtalk-plus ranges from 1.2× slower than pymecari (Linux, (a)) to 3.7× faster (macOS, (b)).
+- Memory after loading: pymecari 51–133 MiB (`prons`) / 63–176 MiB (`prons_pitch`) depending on the OS,
+  pyopenjtalk 35–45 MiB, pyopenjtalk-plus 80–115 MiB.
+
+Accuracy (strict normalization; the values were identical on all three runners):
+
+| System | JSUT basic5000: sentence exact match | JSUT: mora error rate | hard_readings: sentence exact match | JSUT: accent phrase boundary F1 | JSUT: accent nucleus F1 (phrase-final = flat) |
+|---|---|---|---|---|---|
+| pymecari `prons` | 91.72 % | 0.41 % | 86.06 % | – | – |
+| pymecari `prons_pitch` | 90.98 % | 0.45 % | 87.27 % | 98.74 % | 96.58 % |
+| pyopenjtalk | 71.54 % | 1.83 % | 89.09 % | 86.55 % | 72.42 % |
+| pyopenjtalk-plus | 75.64 % | 1.42 % | 92.12 % | 91.29 % | 79.56 % |
+
+- **JSUT basic5000**: 5,000 sentences with labels from
+  [sarulab-speech/jsut-label](https://github.com/sarulab-speech/jsut-label) (CC-BY-SA 4.0 etc.; downloaded at
+  benchmark time and not included in this repository). Mecari's training data is not public, so overlap with these
+  sentences (taken from Wikipedia and the Tanaka corpus) cannot be ruled out, and the JSUT numbers may overstate
+  pymecari's accuracy on unseen text.
+- **hard_readings**: 165 difficult sentences written for this project (Apache-2.0). Here pymecari is the **lowest**
+  of the four systems.
 
 ## piper-plus integration
 

@@ -104,11 +104,27 @@ src/pymecari/
 | フェーズ | 内容 | 状態 |
 |---|---|---|
 | 0 調査・設計 | 競合調査、方式決定、本ファイル | 完了 |
-| 1 最小動作版 | C ABI、Bazel overlay、macOS/Linux でのビルド、単文推論 | 進行中 |
+| 1 最小動作版 | C ABI、Bazel overlay、macOS/Linux でのビルド、単文推論 | 完了 |
 | 2 Python API | Analyzer、構造化出力、モデル管理、バッチ、型、例外 | 進行中 |
-| 3 クロスプラットフォーム | Linux x86_64/arm64、macOS arm64/x86_64、Windows x86_64 の wheel | 進行中 |
-| 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 未着手 |
+| 3 クロスプラットフォーム | Linux x86_64/arm64、macOS arm64/x86_64、Windows x86_64 の wheel | 完了（Windows arm64 は wheel のビルドのみ） |
+| 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 進行中（公式 CLI との一致は Linux x86_64 で達成。プラットフォーム間の差を調査中） |
 | 5 公開準備 | ドキュメント、リリースワークフロー、TestPyPI | 未着手 |
 | 6 将来 | ユーザー辞書、強制指定、量子化、piper-plus 統合、Unity | 範囲外 |
 
 各フェーズの結果（CI の URL、実測値、未解決の課題）はこの下に追記していく。
+
+### 2026-12-15（commit `879bfaf`、PR #1 で `main` にマージ）
+
+- フェーズ 1・3: [Build wheels の実行 49481571125](https://github.com/ayutaz/pymecari/actions/runs/49481571125) で 6 環境
+  （linux-x86_64、linux-aarch64、macos-arm64、macos-x86_64、windows-x64、windows-arm64）の wheel のビルドが成功。
+  windows-arm64 を除く 5 環境 × Python 3.11〜3.14 の 20 件で、コンパイラの無い環境に wheel だけを入れるインストールテスト
+  （integration 495 件 passed、skip 0）が成功。
+  [CI の実行 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287)（lint、mypy、unit 3.11〜3.14、Linux ネイティブ + gtest、integration、オフライン）も成功。
+- フェーズ 4: [Benchmark の実行 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197) で、
+  Linux x86_64 / macOS arm64 / Windows x64 の速度・メモリ・精度（OpenJTalk 系との比較を含む）を実測し、[BENCHMARKS.md](BENCHMARKS.md) に載せた。
+- フェーズ 4（PR #2、commit `9c15783`）: [Compatibility の実行 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754) で、Linux x86_64 の公式 CLI と
+  4 モデル × 379 件の `mcorpus` / `ltsv` がバイト単位で一致。以前の失敗は、比較用にコピーした CLI に ICU データを探す
+  runfiles が無く、毎回 SIGSEGV で落ちていたため。
+- Windows x64 の `prons` で JSUT の 1 文だけ Linux / macOS と違う結果になった件は、上流 subako_nlp の関数引数の評価順への依存
+  （Windows でだけ辞書エントリを誤読）が原因。patches/0005 で修正し、[probe の実行 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925) で 3 環境の一致を確認。
+- 未解決:windows-arm64 はインストールテストをしていない。free-threaded 版の Python は未テスト。
