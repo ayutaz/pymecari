@@ -26,7 +26,7 @@ without re-implementing the model and without spawning subprocesses.
   character offsets **and** UTF-8 byte offsets into both the original and the normalized text.
 - ICU data is embedded in the native library (same approach as the upstream web demo),
   so results do not depend on the ICU version installed on your OS.
-  <!-- TODO(verify): confirm the native build embeds ICU data and never reads the OS ICU (docs/ARCHITECTURE.md). -->
+  <!-- TODO(verify): build_info()["icu_data"] == "embedded" on the local macOS arm64 build; confirm on every CI platform. -->
 - `ctypes` releases the GIL during native calls, so analysis can run in parallel from threads (`Analyzer.analyze_batch`).
 - G2P helpers that turn results into phonemes / prosody symbols for TTS front-ends such as piper-plus.
 
@@ -55,18 +55,22 @@ Supported Python versions: 3.11 – 3.14 (including free-threaded builds) — �
 ## Quick start
 
 ```python
-import pymecari
+>>> import pymecari
+>>> pymecari.reading("今日はいい天気です。")        # reading (model "readings")
+'きょうはいいてんきです'
+>>> pymecari.pronunciation("今日はいい天気です。")  # pronunciation (model "prons")
+'きょーわいーてんきです'
+>>> for p in pymecari.accent("東京都に行きました。"):  # accent phrases (model "prons_pitch")
+...     print(p.text, p.pron, p.accent_type)
+東京都に とーきょーとに 3
+行きました いきました 3
+>>> pymecari.g2p("今日はいい天気です。")             # phonemes (model "prons_pitch")
+['ky', 'o', 'o', 'w', 'a', 'i', 'i', 't', 'e', 'N', 'k', 'i', 'd', 'e', 's', 'u']
+>>> pymecari.g2p("今日はいい天気です。", kana=True)  # katakana moras
+['キョ', 'ー', 'ワ', 'イ', 'ー', 'テ', 'ン', 'キ', 'デ', 'ス']
+```
 
-# Module-level helpers lazily create one shared Analyzer per model.
-print(pymecari.reading("東京に行きます"))        # reading (model "readings")
-print(pymecari.pronunciation("東京に行きます"))  # pronunciation (model "prons")
-
-for phrase in pymecari.accent("東京に行きます"):  # accent phrases (model "prons_pitch")
-    print(phrase.text, phrase.pron, phrase.accent_type)
-
-print(pymecari.g2p("東京に行きます"))             # phonemes (model "prons_pitch")
-print(pymecari.g2p("東京に行きます", kana=True))  # katakana moras
-
+```python
 # Reuse an Analyzer explicitly (recommended for applications).
 with pymecari.Analyzer("prons_pitch") as analyzer:
     result = analyzer.analyze("今日は良い天気です。")
@@ -76,9 +80,10 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
-The first call downloads the model (about 15–26 MB compressed) into the cache.
-Exact output strings are not reproduced here until they are verified against the official CLI.
-<!-- TODO(verify): add real example outputs captured from a verified build. -->
+The outputs above were produced with the `models-20261212` models by a local macOS arm64 build.
+Module-level helpers lazily create one shared `Analyzer` per model
+(`pymecari.close_shared_analyzers()` frees them). The first call downloads the model
+(about 15–26 MB compressed) into the cache.
 
 Full API reference: [docs/API.md](docs/API.md).
 
@@ -95,9 +100,9 @@ pymecari uses the models published by Google in the Mecari release
 | `prons` | Pronunciation (e.g. 東京 → とーきょー, は → わ) | No | TTS front-end |
 | `prons_pitch` (default) | Same as `prons` | Yes | TTS front-end with accent |
 
-The reading/pronunciation examples above are taken from the upstream README.
-Whether `prons` output is returned as hiragana or katakana in pymecari is 🚧 being verified.
-<!-- TODO(verify): character type of prons output (upstream README says hiragana; mecari_capi.h comment says katakana). -->
+The examples in the table are taken from the upstream README. All four models return **hiragana**;
+`prons` models write long vowels with `ー` and particles as spoken (は → わ, を → お).
+Use `g2p(text, kana=True)` if you need katakana moras.
 
 The upstream `tenji` model (Braille-compatible readings) is **not supported** by pymecari (❌, at most experimental).
 See [docs/MODELS.md](docs/MODELS.md) for sizes, hashes and the cache layout.
@@ -111,8 +116,12 @@ See [docs/MODELS.md](docs/MODELS.md) for sizes, hashes and the cache layout.
   `pymecari.download_model("prons_pitch")`.
 - Every download is checked against a pinned SHA256 (the official list is
   [SHA256SUMS.txt](https://github.com/google/mecari/releases/download/models-20261212/SHA256SUMS.txt)).
-- Set `PYMECARI_OFFLINE=1` to forbid downloads; a missing model then raises `ModelNotFoundError`.
-  You can also pass a local file: `pymecari.Analyzer("prons_pitch", model_path="/path/to/mecari_prons_pitch.bin.xz")`.
+- Set `PYMECARI_OFFLINE=1` (or pass `offline=True` to `Analyzer` / `ensure_model` / `download_model`)
+  to forbid downloads; a missing model then raises `ModelNotFoundError` (also a `FileNotFoundError`).
+- Set `PYMECARI_MODEL_BASE_URL` to download from a mirror (`<base>/<filename>`; `https`, `http` or `file`).
+  The pinned SHA256 is still checked, so the mirror must serve identical files.
+- You can also load a local file directly (no download, no SHA256 check):
+  `pymecari.Analyzer(model_path="/path/to/mecari_prons_pitch.bin.xz")`.
 
 ```bash
 # Pre-fetch on a machine with network access, then copy the cache directory.
@@ -129,18 +138,20 @@ PYMECARI_CACHE_DIR=./mecari-cache PYMECARI_OFFLINE=1 python your_app.py
 result = pymecari.analyze("2026年12月15日、東京へ。", model="prons_pitch")
 result.text                # original input
 result.normalized_text     # text after Mecari's input normalization
-result.pron                # whole-sentence reading / pronunciation
+result.pron                # 'にせんにじゅーろくねんじゅーにがつじゅーごにちとーきょーえ'
+result.moras               # moras of the whole text
 for t in result.tokens:
-    t.surface              # slice of the ORIGINAL text
+    t.surface              # slice of the ORIGINAL text, e.g. '2026'
     t.start, t.end         # Python str (code point) offsets into the original text
     t.byte_start, t.byte_end          # UTF-8 byte offsets into the original text
     t.norm_start, t.norm_end          # code point offsets into normalized_text
     t.norm_byte_start, t.norm_byte_end
-    t.is_semiotic, t.semiotic_type    # numbers, dates, ... (e.g. "CARDINAL" when available)
+    t.is_semiotic, t.semiotic_type    # numbers, dates, ... ('2026' -> True, 'INTEGER')
+    t.pron, t.moras
     for p in t.pron_parts:
         p.pron, p.moras, p.is_special, p.has_accent, p.phrase_start, p.accent_type
 for ph in result.accent_phrases:      # () for models without pitch accent
-    ph.text, ph.pron, ph.moras, ph.accent_type, ph.start, ph.end, ph.token_indices
+    ph.text, ph.pron, ph.moras, ph.mora_count, ph.accent_type, ph.start, ph.end, ph.token_indices
 ```
 
 Things that are easy to get wrong:
@@ -150,11 +161,18 @@ Things that are easy to get wrong:
   `byte_start`/`byte_end` are UTF-8 byte offsets (`text.encode()[t.byte_start:t.byte_end]`).
   Neither is a UTF-16 offset, so convert before handing them to JavaScript / C# / Java.
   The `norm_*` fields refer to `normalized_text`, not to the original text.
-- **`accent_type`: `0` vs. `None`.** `0` means *heiban* (flat, no downstep).
-  `None` means *no accent information* — the model has no pitch accent (`has_accent` is `False`)
-  or the value is unknown. Never treat `None` as `0`.
-  For `AccentPhrase`, a positive value is the 1-based mora index of the accent nucleus.
-- Special pronunciations such as `∅`, `*`, `sil*` are flagged with `is_special` and are left out of `Token.pron`.
+- **`accent_type`: `0` vs. `None`, part vs. phrase.**
+  - `AccentPhrase.accent_type`: the accent nucleus as a 1-based mora index **within the phrase**;
+    `0` = *heiban* (flat, no fall); `None` = unknown. `AccentPhrase.moras` contains kana moras only,
+    which is what `accent_type` counts.
+  - `PronPart.accent_type`: the nucleus position **within that part** (1-based);
+    `0` = the pitch does not fall inside this part; `None` = no accent information
+    (`has_accent` is `False`, e.g. models without pitch accent or pauses).
+  - Never treat `None` as `0`, and do not use `PronPart.accent_type` as the phrase's accent type.
+- Special pronunciations such as `∅`, `*`, `sil-*` (punctuation is a pause) are flagged with
+  `is_special` and are left out of `pron`, `moras` and accent phrases.
+- See [docs/API.md](docs/API.md) for every field, the models API (`resolve_model`, `ensure_model(offline=...)`),
+  errors (`PymecariError.status`) and environment variables (including `PYMECARI_MODEL_BASE_URL`).
 
 ## Supported platforms
 

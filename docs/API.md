@@ -1,15 +1,17 @@
 # API reference
 
-This page describes the public Python API of pymecari. It follows the internal contract in
-[design/python_api_contract.md](design/python_api_contract.md). pymecari has not been
-released yet; the API may still change before 1.0.
+This page describes the public Python API of pymecari, as implemented in `src/pymecari/` and
+agreed in [design/python_api_contract.md](design/python_api_contract.md). The accent fields
+follow [design/accent_semantics.md](design/accent_semantics.md). pymecari has not been released
+yet; the API may still change before 1.0.
 
-Status legend: ✅ Verified / 🚧 Being verified / ❌ Not supported. Everything on this page is
-🚧 until the first release.
-<!-- TODO(verify): re-check every signature on this page against the implemented src/pymecari/ before the first release -->
+Status legend: ✅ Verified / 🚧 Being verified / ❌ Not supported. The behavior described here was
+checked against a local macOS arm64 build; per-platform support is tracked in the
+[README](../README.md#supported-platforms) and is still 🚧.
 
 - [Module-level functions](#module-level-functions)
 - [`Analyzer`](#analyzer)
+- [Shared analyzers](#shared-analyzers)
 - [Result types](#result-types-pymecaritypes)
 - [Offsets](#offsets)
 - [Accent information](#accent-information)
@@ -31,30 +33,53 @@ pymecari.accent(text: str) -> list[AccentPhrase]
 pymecari.g2p(text: str, *, kana: bool = False) -> list[str]
 pymecari.analyze(text: str, *, model: str = "prons_pitch") -> AnalysisResult
 
-pymecari.normalize(text: str) -> str
+pymecari.normalize(text: str, *, for_braille: bool = False) -> str
 pymecari.split_moras(pron: str) -> list[str]
 pymecari.count_moras(pron: str) -> int
 
-pymecari.download_model(name: str = "prons_pitch", *, force: bool = False, progress: bool = False) -> Path
-pymecari.model_path(name: str) -> Path
+pymecari.get_shared_analyzer(model: str) -> Analyzer
+pymecari.close_shared_analyzers() -> None
+
+pymecari.download_model(name: str | ModelSpec = "prons_pitch", *, force: bool = False,
+                        progress: bool = False, offline: bool | None = None) -> Path
+pymecari.model_path(name: str | ModelSpec = "prons_pitch") -> Path
 pymecari.cache_dir() -> Path
+pymecari.MODELS, pymecari.MODEL_RELEASE
 pymecari.__version__: str
 ```
 
 | Function | Model used | Returns |
 |---|---|---|
-| `reading(text)` | `readings` | Reading of the whole text (furigana style). |
-| `pronunciation(text)` | `prons` | Pronunciation of the whole text (TTS style). |
-| `accent(text)` | `prons_pitch` | Accent phrases (`AccentPhrase`). |
-| `g2p(text, kana=False)` | `prons_pitch` | Phonemes (see [`pymecari.phonemes`](#phonemes-pymecariphonemes)); with `kana=True`, katakana moras instead. |
+| `reading(text)` | `readings` | Hiragana reading of the whole text (furigana style). |
+| `pronunciation(text)` | `prons` | Hiragana pronunciation of the whole text (`ー` for long vowels, particles as spoken). |
+| `accent(text)` | `prons_pitch` | Accent phrases (`list[AccentPhrase]`). |
+| `g2p(text, kana=False)` | `prons_pitch` | Phonemes from [`pymecari.phonemes.to_phonemes`](#phonemes-pymecariphonemes); with `kana=True`, katakana moras instead. |
 | `analyze(text, model=...)` | `model` (default `prons_pitch`) | Full structured result (`AnalysisResult`). |
-| `normalize(text)` | none | Mecari input normalization (`NormalizeAndRewrite`). |
+| `normalize(text, for_braille=False)` | none | Mecari input normalization (`NormalizeAndRewrite`). |
 | `split_moras(pron)` | none | Moras of a pronunciation; characters that are not part of a mora become individual code points. |
-| `count_moras(pron)` | none | Number of moras (`LengthInMora`). |
+| `count_moras(pron)` | none | Number of moras (`LengthInMora`; only kana and `ー` count). |
 
-The module-level functions reuse one lazily created, process-wide `Analyzer` per model.
-Creating it is thread-safe. The first call for a model may download it (see
-[MODELS.md](MODELS.md)) and takes longer than later calls.
+Example (real output of the `models-20261212` models):
+
+```python
+>>> pymecari.reading("今日はいい天気です。")
+'きょうはいいてんきです'
+>>> pymecari.pronunciation("今日はいい天気です。")
+'きょーわいーてんきです'
+>>> for p in pymecari.accent("東京都に行きました。"):
+...     print(p.text, p.pron, p.accent_type)
+東京都に とーきょーとに 3
+行きました いきました 3
+>>> pymecari.g2p("今日はいい天気です。")
+['ky', 'o', 'o', 'w', 'a', 'i', 'i', 't', 'e', 'N', 'k', 'i', 'd', 'e', 's', 'u']
+>>> pymecari.g2p("今日はいい天気です。", kana=True)
+['キョ', 'ー', 'ワ', 'イ', 'ー', 'テ', 'ン', 'キ', 'デ', 'ス']
+```
+
+Punctuation (`。`, `、`) is a special pause pronunciation (`sil-*`) and is left out of `pron` and of the moras.
+
+The module-level functions use the [shared analyzers](#shared-analyzers). The first call for a
+model may download it (see [MODELS.md](MODELS.md)) and takes longer than later calls.
 
 ## `Analyzer`
 
@@ -64,43 +89,50 @@ class Analyzer:
         self,
         model: str = "prons_pitch",
         *,
-        model_path: str | os.PathLike | None = None,
+        model_path: str | os.PathLike[str] | None = None,
         offline: bool | None = None,
         max_decompressed_bytes: int = 0,
     ) -> None: ...
 
     def analyze(self, text: str) -> AnalysisResult: ...
-    def analyze_batch(self, texts, *, num_threads: int | None = None) -> list[AnalysisResult]: ...
+    def analyze_batch(self, texts: Iterable[str], *, num_threads: int | None = None) -> list[AnalysisResult]: ...
 
     def reading(self, text: str) -> str: ...
     def pronunciation(self, text: str) -> str: ...
     def accent(self, text: str) -> list[AccentPhrase]: ...
     def g2p(self, text: str, *, kana: bool = False) -> list[str]: ...
 
-    model_info: ModelInfo
+    @property
+    def model_info(self) -> ModelInfo: ...
+    @property
+    def closed(self) -> bool: ...
     def close(self) -> None: ...
-    def __enter__(self) -> "Analyzer": ...
+    def __enter__(self) -> Analyzer: ...
     def __exit__(self, *exc) -> None: ...
 ```
-<!-- TODO(verify): exact signatures of the Analyzer shortcut methods and whether model_info is a property -->
 
 | Parameter | Meaning |
 |---|---|
-| `model` | Model key: `"readings"`, `"readings_pitch"`, `"prons"`, `"prons_pitch"`. Aliases such as `"mecari_prons_pitch"` or `"mecari_prons_pitch.bin.xz"` are accepted. |
-| `model_path` | Load this file instead of the cached model (`.bin.xz` or raw `.bin`). |
-| `offline` | `True` forbids downloading; `None` follows `PYMECARI_OFFLINE`. |
+| `model` | Model key: `"readings"`, `"readings_pitch"`, `"prons"`, `"prons_pitch"`. The file stem (`"mecari_prons_pitch"`) and file name (`"mecari_prons_pitch.bin.xz"`) are accepted too. Unknown names raise `ValueError`. `"tenji"` is accepted but not supported (see [MODELS.md](MODELS.md#tenji-not-supported)). |
+| `model_path` | Load this local file instead of the cache (`.bin.xz` or raw `.bin`). No download and **no SHA256 check**; `model` is ignored and `model_info.name` is derived from the file name. A missing file raises `ModelNotFoundError`. |
+| `offline` | `True` forbids downloading, `False` allows it, `None` follows `PYMECARI_OFFLINE`. |
 | `max_decompressed_bytes` | Upper bound on XZ output when loading the model. `0` means the library default (512 MiB). |
 
-- One `Analyzer` holds one native engine. It is immutable after creation and can be shared
-  between threads.
-- `analyze_batch(texts, num_threads=...)` analyzes many texts and returns results in input
-  order. `num_threads=None` picks a default. <!-- TODO(verify): default value of num_threads -->
-- `close()` releases the native engine. It is idempotent and waits for in-flight calls to
-  finish. Calling `analyze()` after `close()` raises `PymecariError`.
+- One `Analyzer` holds one native engine (the whole model in memory). The engine is immutable
+  after creation, so one `Analyzer` can be shared between threads.
+- `analyze(text)` accepts any `str` (any length; newlines are fine). Non-`str` input raises `TypeError`.
+- `analyze_batch(texts, num_threads=...)` analyzes many texts with a thread pool and returns
+  results in input order. `num_threads=None` uses the number of usable CPUs (at most 32, and
+  never more than the number of texts); `1` runs sequentially in the calling thread; other
+  values must be positive integers (`ValueError` otherwise).
+- `reading()` and `pronunciation()` both return `analyze(text).pron`; which one you get depends
+  on the analyzer's model, not on the method name.
+- `accent()` returns `[]` for models without pitch accent. `g2p()` works with any model, but only
+  `prons` models give pronunciations (`readings` models give spellings such as `とうきょう`).
+- `close()` releases the native engine. It is idempotent and lets in-flight calls finish first.
+  Calling `analyze()` after `close()` raises `PymecariError`. The analyzer is also closed when it
+  is garbage-collected.
 - Use `with Analyzer(...) as a:` to close automatically.
-
-The shortcut methods apply to the analyzer's own model. For example, `Analyzer("readings").g2p()`
-would not have accent information. <!-- TODO(verify): behavior of accent()/g2p() on models without pitch accent (empty list vs. error) -->
 
 ```python
 from pymecari import Analyzer
@@ -112,6 +144,19 @@ with Analyzer("prons_pitch") as a:
     for phrase in result.accent_phrases:
         print(phrase.text, phrase.pron, phrase.accent_type)
 ```
+
+## Shared analyzers
+
+```python
+pymecari.get_shared_analyzer(model: str) -> Analyzer
+pymecari.close_shared_analyzers() -> None
+```
+
+- `get_shared_analyzer(model)` returns one process-wide `Analyzer` per model, created lazily on
+  first use (thread-safe). Aliases resolve to the same analyzer. A closed shared analyzer is
+  re-created on the next call.
+- The module-level functions (`reading`, `pronunciation`, `accent`, `g2p`, `analyze`) use it.
+- `close_shared_analyzers()` closes all of them and frees their model memory.
 
 ## Result types (`pymecari.types`)
 
@@ -127,13 +172,28 @@ All result types are frozen, slotted dataclasses with a `to_dict()` method.
 | `trailing_whitespace` | `str` | Original text after the last token. |
 | `has_pitch_accent` | `bool` | Whether the model predicts pitch accent. |
 | `model` | `ModelInfo` | The model that produced this result. |
-| `pron` (property) | `str` | Reading of the whole text for `readings` models, pronunciation for `prons` models. |
-| `accent_phrases` (property) | `tuple[AccentPhrase, ...]` | Accent phrases; `()` when the model has no pitch accent. |
-| `to_dict()` / `to_json()` | | Plain dict / JSON string. |
+| `accent_phrases` | `tuple[AccentPhrase, ...]` | Accent phrases, built at analysis time; `()` when the model has no pitch accent. |
+| `pron` (property) | `str` | Hiragana reading (`readings` models) or pronunciation (`prons` models) of the whole text; the concatenation of `Token.pron`. |
+| `moras` (property) | `tuple[str, ...]` | Moras of all tokens (concatenation of `Token.moras`). |
 
-`to_dict()` uses the field names above as keys. The exact JSON shape (for example, whether
-properties such as `pron` and `accent_phrases` are included) is 🚧 being verified.
-<!-- TODO(verify): exact to_dict()/to_json() output shape, including properties and nested ModelInfo -->
+Methods: `to_dict()` and `to_json(**kwargs)`. `to_json` is `json.dumps(to_dict(), ...)` with
+`ensure_ascii=False` by default; other keyword arguments are passed to `json.dumps`.
+
+`to_dict()` shape:
+
+```text
+AnalysisResult -> {text, normalized_text, pron, has_pitch_accent, trailing_whitespace,
+                   model: {ModelInfo}, tokens: [Token], accent_phrases: [AccentPhrase]}
+Token          -> {surface, normalized_surface, leading_whitespace, start, end, byte_start, byte_end,
+                   norm_start, norm_end, norm_byte_start, norm_byte_end, is_semiotic, semiotic_type,
+                   pron, pron_parts: [PronPart]}
+PronPart       -> {pron, moras, is_special, is_foreign_script, has_accent, phrase_start, accent_type}
+AccentPhrase   -> {text, pron, moras, accent_type, start, end, token_indices}
+ModelInfo      -> {name, release, sha256, path, pron_type, has_pitch_accent}
+```
+
+The `pron` properties are included; the `moras` properties of `Token` / `AnalysisResult` and
+`AccentPhrase.mora_count` are not. Tuples become lists.
 
 ### `Token`
 
@@ -147,46 +207,54 @@ properties such as `pron` and `accent_phrases` are included) is 🚧 being verif
 | `norm_start`, `norm_end` | `int` | Code-point offsets in `normalized_text`. |
 | `norm_byte_start`, `norm_byte_end` | `int` | UTF-8 byte offsets in `normalized_text`. |
 | `is_semiotic` | `bool` | Numbers, dates, times, amounts, ... (semiotic class). |
-| `semiotic_type` | `str \| None` | Semiotic class name (e.g. `"CARDINAL"`) when available. |
-| `pron_parts` | `tuple[PronPart, ...]` | Pronunciation parts of this token. |
+| `semiotic_type` | `str \| None` | Semiotic class name when available (e.g. `"INTEGER"` for `2026`), else `None`. |
+| `pron_parts` | `tuple[PronPart, ...]` | Pronunciation parts of this token (one token can have several). |
 | `pron` (property) | `str` | Concatenation of the `pron` of all non-special parts. |
+| `moras` (property) | `tuple[str, ...]` | Concatenation of the `moras` of all non-special parts. |
 
 ### `PronPart`
 
 | Field | Type | Meaning |
 |---|---|---|
-| `pron` | `str` | Reading or pronunciation of this part, depending on the model. |
-| `moras` | `tuple[str, ...]` | `pron` split into moras. |
-| `is_special` | `bool` | `True` for the special pronunciations `"∅"`, `"*"` and `"sil*"`. |
-| `is_foreign_script` | `bool` | The part comes from foreign-script (e.g. Latin) to kana conversion. |
-| `has_accent` | `bool` | `False` for models without pitch accent. |
+| `pron` | `str` | Reading or pronunciation of this part in **hiragana**, for every model. Special parts keep their marker (`"∅"`, `"*"`, `"sil-…"`). |
+| `moras` | `tuple[str, ...]` | `pron` split into moras (`split_moras`); `()` for special parts. Characters that are not kana stay as individual code points. |
+| `is_special` | `bool` | `True` for the special pronunciations `"∅"` (silent), `"*"` (unknown) and `"sil*"` (pause, e.g. punctuation). |
+| `is_foreign_script` | `bool` | The token's surface is in a foreign script (e.g. Latin) converted to kana. |
+| `has_accent` | `bool` | Whether this part carries accent information. Always `False` for models without pitch accent and for special parts. |
 | `phrase_start` | `bool` | An accent phrase starts at this part. |
-| `accent_type` | `int \| None` | Accent nucleus in moras; `0` = heiban (flat); `None` when `has_accent` is `False`. |
+| `accent_type` | `int \| None` | Accent nucleus position **within this part** (1-based mora index from the start of the part); `0` = the pitch does not fall inside this part; `None` = no accent information (`has_accent` is `False`). |
 
-The script of `pron` (hiragana vs. katakana) for `prons` models is 🚧 being verified.
-<!-- TODO(verify): hiragana or katakana in PronPart.pron for prons / prons_pitch -->
+`PronPart.accent_type` is *not* the phrase-level accent type: a phrase spanning several parts has
+its nucleus in at most one of them. Use [`AccentPhrase.accent_type`](#accentphrase) for the
+phrase-level value.
 
 ### `AccentPhrase`
 
 | Field | Type | Meaning |
 |---|---|---|
-| `text` | `str` | Surface text of the phrase. |
-| `pron` | `str` | Pronunciation of the phrase. |
-| `moras` | `tuple[str, ...]` | Moras of the phrase. |
-| `accent_type` | `int \| None` | 1-based index of the accent nucleus mora; `0` = heiban (flat); `None` = unknown. |
+| `text` | `str` | Original text of the tokens in the phrase (`text[start:end]` of the input). |
+| `pron` | `str` | Hiragana pronunciation of the phrase (non-special parts joined). |
+| `moras` | `tuple[str, ...]` | **Kana moras only** (kana and `ー`); this is what `accent_type` counts. |
+| `accent_type` | `int \| None` | Accent nucleus as a 1-based mora index **within the phrase** (the last high mora before the fall); `0` = heiban (flat, no fall); `None` = unknown (no part of the phrase carries accent information). |
 | `start`, `end` | `int` | Code-point offsets of the phrase in the original text. |
-| `token_indices` | `tuple[int, ...]` | Indices into `AnalysisResult.tokens`. |
+| `token_indices` | `tuple[int, ...]` | Contiguous indices into `AnalysisResult.tokens`. |
+| `mora_count` (property) | `int` | `len(moras)`. |
+
+Pauses (`sil*`, `*`) end a phrase and belong to no phrase; `∅` parts belong to no phrase but do not
+end it. If a phrase boundary falls inside a token, that token appears in both phrases'
+`token_indices` and their `[start, end)` ranges overlap. See
+[design/accent_semantics.md](design/accent_semantics.md) for the full algorithm.
 
 ### `ModelInfo`
 
 | Field | Type | Meaning |
 |---|---|---|
-| `name` | `str` | Model key, e.g. `"prons_pitch"`. |
-| `release` | `str` | Upstream model release, e.g. `"models-20261212"`. |
-| `sha256` | `str \| None` | SHA256 of the model file, when known. |
-| `path` | `str \| None` | Path of the loaded file, when loaded from a file. |
-| `pron_type` | `str` | `"readings"`, `"prons"` or `"tenji"`. |
-| `has_pitch_accent` | `bool` | Whether the model predicts pitch accent. |
+| `name` | `str` | Model key, e.g. `"prons_pitch"` (derived from the file name when loaded with `model_path`). |
+| `release` | `str` | Upstream model release, `"models-20261212"`. |
+| `sha256` | `str \| None` | Expected SHA256 of the cached model; `None` when loaded with `model_path`. |
+| `path` | `str \| None` | Path of the loaded file. |
+| `pron_type` | `str` | Reported by the engine: `"readings"`, `"prons"`, `"tenji"` or `"unknown"`. |
+| `has_pitch_accent` | `bool` | Reported by the engine: whether the model predicts pitch accent. |
 
 ## Offsets
 
@@ -204,84 +272,132 @@ pymecari reports two kinds of offsets. Do not mix them.
   two. Convert before passing offsets to those languages.
 - Code-point offsets are not grapheme-cluster offsets: a base character plus a combining
   mark is two code points.
-- Normalization can change the text (for example full-width/half-width forms). Use the
-  `start`/`end` offsets to map back to the original text, and `norm_*` for
-  `normalized_text`.
+- Normalization can change the text, e.g. `"ＡＢＣ　１２３"` → `"ABC 123"`, `"㈱"` → `"(株)"`,
+  half-width `"ﾃｽﾄ"` → `"テスト"`. Use `start`/`end` to map back to the original text and
+  `norm_*` for `normalized_text`.
 - Whitespace that is not part of any token is kept in `Token.leading_whitespace` and
   `AnalysisResult.trailing_whitespace`, so the original text can be reconstructed as
   `"".join(t.leading_whitespace + t.surface for t in tokens) + trailing_whitespace`.
-  <!-- TODO(verify): this reconstruction identity holds for all inputs (normalization edge cases) -->
 
 ## Accent information
 
 - Only the `*_pitch` models predict accent. With `readings` or `prons`,
   `PronPart.has_accent` is `False`, `PronPart.accent_type` is `None`, and
   `AnalysisResult.accent_phrases` is `()`.
-- `accent_type == 0` means **heiban** (flat, no down-step). It is a real prediction.
-- `accent_type is None` means **no information**. Never treat `None` as `0`.
-- For `AccentPhrase`, a positive `accent_type` *n* means the pitch falls after the *n*-th
-  mora (1-based) of the phrase.
+- **`0` vs. `None`.** `0` is a real prediction: for a `PronPart`, "the pitch does not fall in this
+  part"; for an `AccentPhrase`, heiban (flat). `None` means **no information**. Never treat `None` as `0`.
+- **Part vs. phrase.** `PronPart.accent_type` counts moras from the start of the *part*;
+  `AccentPhrase.accent_type` counts from the start of the *phrase*. For a phrase, the nucleus is
+  (moras of the earlier parts in the phrase) + (the part's `accent_type`).
+- Example: `accent("東京都に行きました。")` gives `東京都に` / `とーきょーとに` / `accent_type=3`
+  (moras `と ー きょ ー と に`, the fall comes after `きょ`) and `行きました` / `いきました` / `accent_type=3`.
 
 ## Models (`pymecari.models`)
 
 ```python
 MODEL_RELEASE = "models-20261212"
-MODELS: dict[str, ModelSpec]      # "readings", "readings_pitch", "prons", "prons_pitch" (+ optional "tenji")
+MODELS: dict[str, ModelSpec]   # "readings", "readings_pitch", "prons", "prons_pitch", "tenji" (tenji: not supported)
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ModelSpec:
     name: str
-    filename: str
+    filename: str                # "mecari_<name>.bin.xz"
     sha256: str
-    size: int
+    size: int                    # compressed size in bytes
     url: str
-    pron_type: str                # "readings" | "prons" | "tenji"
+    pron_type: str               # "readings" | "prons" | "tenji"
     has_pitch_accent: bool
 
-def cache_dir() -> Path
-def model_path(name) -> Path      # where the model is (or would be) cached
-def is_cached(name) -> bool
-def download_model(name="prons_pitch", *, force=False, progress=False) -> Path
-def ensure_model(name) -> Path    # cached -> verify -> path; else download unless PYMECARI_OFFLINE=1
-def verify_model(path, sha256) -> None   # raises ModelIntegrityError
+def resolve_model(name: str | ModelSpec) -> ModelSpec          # key, "mecari_<name>", "mecari_<name>.bin[.xz]"; ValueError if unknown
+def cache_dir() -> Path                                        # not created
+def model_path(name: str | ModelSpec = "prons_pitch") -> Path  # where the model is (or would be) cached
+def is_cached(name: str | ModelSpec = "prons_pitch") -> bool   # cheap check: file exists with the expected size (no hashing)
+def ensure_model(name: str | ModelSpec = "prons_pitch", *, offline: bool | None = None,
+                 progress: bool = False) -> Path
+def download_model(name: str | ModelSpec = "prons_pitch", *, force: bool = False,
+                   progress: bool = False, offline: bool | None = None) -> Path
+def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None = None) -> None
 ```
 
-See [MODELS.md](MODELS.md) for model differences, cache layout and offline use.
+- `ensure_model` returns the path of a verified cached model, downloading it if needed. The cached
+  file is checked for size and SHA256 (the hash is skipped when the `.verified` marker next to it
+  matches the file's size and mtime). A corrupted file is deleted and downloaded again.
+  When offline, a missing model raises `ModelNotFoundError` and a corrupted one `ModelIntegrityError`.
+- `download_model` without `force` behaves like `ensure_model`. With `force=True` it always
+  downloads again; in offline mode that raises `ModelDownloadError`.
+- `offline=None` follows `PYMECARI_OFFLINE`.
+- `verify_model` raises `ModelNotFoundError` if the file does not exist and `ModelIntegrityError`
+  on a size or SHA256 mismatch.
+- `progress=True` writes download progress to stderr.
+
+See [MODELS.md](MODELS.md) for model differences, the cache layout and offline use.
 
 ## Phonemes (`pymecari.phonemes`)
 
 ```python
-def kana_to_phonemes(kana: str) -> list[str]               # katakana/hiragana -> phonemes (OpenJTalk-like inventory)
-def to_phonemes(result: AnalysisResult) -> list[str]        # flat phonemes, pau between phrases where appropriate
-def to_prosody_symbols(result: AnalysisResult) -> list[str] # piper-plus style: ^ ... $ / ?, # phrase boundary, [ rise, ] fall
+def kana_to_phonemes(kana: str, *, extended: bool = False) -> list[str]
+def to_phonemes(result: AnalysisResult, *, n_variants: bool = False, devoice: bool = False,
+                extended: bool = False) -> list[str]
+def to_prosody_symbols(result: AnalysisResult, *, n_variants: bool = True, devoice: bool = False,
+                       extended: bool = False,
+                       style: Literal["piper-plus", "espnet"] = "piper-plus") -> list[str]
+def mora_prosody(result: AnalysisResult, *, extended: bool = False) -> tuple[MoraProsody, ...]
+def split_moras(pron: str, *, keep_non_kana: bool = False) -> list[str]
+def apply_n_variants(tokens: Sequence[str]) -> list[str]
+def devoice_vowels(tokens: Sequence[str]) -> list[str]
+def question_marker(text: str) -> str
+PROSODY_SYMBOLS: frozenset[str]   # "^", "$", "?", "?!", "?.", "?~", "_", "#", "[", "]"
 ```
 
-See [PIPER_PLUS.md](PIPER_PLUS.md) for the phoneme inventory and prosody symbols.
+- `to_phonemes` gives flat OpenJTalk-style phonemes (pauses become `pau`; no leading/trailing `sil`).
+- `to_prosody_symbols` adds piper-plus prosody symbols: `^` sentence start, `$` end (`?`, `?!`,
+  `?.`, `?~` for questions), `_` pause, `#` accent phrase boundary, `[` rise, `]` fall.
+
+```python
+>>> from pymecari.phonemes import to_prosody_symbols
+>>> to_prosody_symbols(pymecari.analyze("東京都に行きました。"))
+['^', 't', 'o', '[', 'o', 'ky', 'o', ']', 'o', 't', 'o', 'n', 'i', 'i', '[', 'k', 'i', 'm', 'a', ']', 'sh', 'i', 't', 'a', '$']
+```
+
+See [PIPER_PLUS.md](PIPER_PLUS.md) for the phoneme inventory, the options and the prosody symbols.
 
 ## Errors (`pymecari.errors`)
 
 ```
-PymecariError
-├── NativeLibraryError        # native library missing, failed to load, or ABI mismatch
+PymecariError                 # .status: native status code (absl::StatusCode numbering) or None
+├── NativeLibraryError        # native library missing, failed to load, missing symbol, or ABI mismatch
 ├── ModelError
-│   ├── ModelNotFoundError    # model not cached and downloading is disabled
-│   ├── ModelDownloadError    # network / HTTP failure
-│   ├── ModelIntegrityError   # SHA256 mismatch
+│   ├── ModelNotFoundError    # model file missing / not cached while offline (also a FileNotFoundError)
+│   ├── ModelDownloadError    # network / HTTP failure, unsupported URL scheme, forced download while offline
+│   ├── ModelIntegrityError   # size or SHA256 mismatch
 │   └── ModelLoadError        # model rejected by the native loader (corrupt, unsupported, too large)
-└── AnalysisError             # analysis failed (e.g. invalid input)
+└── AnalysisError             # analysis failed (e.g. text that cannot be encoded as UTF-8)
 ```
 
-Native status codes (`MECARI_INVALID_ARGUMENT`, `MECARI_INTERNAL`, ...) are mapped to these
-exceptions, and the native error message is kept in the exception message.
-<!-- TODO(verify): exact status-code -> exception mapping in the implementation -->
+All exceptions are importable from `pymecari` and `pymecari.errors`. `ModelNotFoundError` also
+subclasses the built-in `FileNotFoundError`, so `except FileNotFoundError` catches it too.
+
+How native failures are mapped:
+
+| Where | Exception | `status` |
+|---|---|---|
+| Loading the shared library, missing symbols, ABI version ≠ 1 | `NativeLibraryError` | `None` |
+| `mecari_engine_create` (loading model bytes) | `ModelLoadError` | native code, e.g. `3` (`INVALID_ARGUMENT`) for an unsupported/corrupted FlatBuffer |
+| `mecari_engine_analyze_json`, `normalize`, `split_moras` | `AnalysisError` | native code |
+| `str` with lone surrogates (cannot be encoded as UTF-8; checked in Python) | `AnalysisError` | `None` |
+
+The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"`.
+Unknown model names raise `ValueError`, and non-`str` text raises `TypeError` (not `PymecariError`).
+Embedded NUL characters in text are allowed.
 
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
-| `PYMECARI_CACHE_DIR` | Cache directory (overrides `$XDG_CACHE_HOME/pymecari`, `~/.cache/pymecari`, `%LOCALAPPDATA%\pymecari\Cache`). |
-| `PYMECARI_OFFLINE` | `1` disables downloads; a missing model raises `ModelNotFoundError`. |
-| `PYMECARI_NATIVE_LIB` | Path of the native library to load instead of the one in the wheel (for development and custom builds). |
+| `PYMECARI_CACHE_DIR` | Cache root (takes precedence over `$XDG_CACHE_HOME/pymecari`, then `%LOCALAPPDATA%\pymecari\Cache` on Windows or `~/.cache/pymecari` elsewhere). `XDG_CACHE_HOME` is used only if it is an absolute path. |
+| `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables downloads; a missing model raises `ModelNotFoundError`. |
+| `PYMECARI_MODEL_BASE_URL` | Download models from this base URL instead of the official GitHub release (`<base>/<filename>`). `http`, `https` and `file` URLs are allowed. The pinned SHA256 is still verified, so a mirror must serve identical files. |
+| `PYMECARI_NATIVE_LIB` | Path of the native library to load instead of the one in the package (for development and custom builds). |
 
 ## Thread safety
 
@@ -289,10 +405,11 @@ exceptions, and the native error message is kept in the exception message.
   many threads at once.
 - ctypes releases the GIL during native calls, so threads analyze in parallel.
   `analyze_batch(num_threads=...)` uses this.
-- `close()` must not be relied on to interrupt work: it waits for in-flight calls and then
-  frees the engine.
+- `close()` does not interrupt work: it lets in-flight calls finish, then frees the engine.
+- Creating shared analyzers and downloading models are thread-safe; downloads also take an
+  inter-process file lock, so several processes can share one cache.
 - Free-threaded CPython (3.13t / 3.14t) is targeted but 🚧 being verified.
-  <!-- TODO(verify): free-threaded CPython support -->
+  <!-- TODO(verify): free-threaded CPython support (CI). -->
 
 ## Low-level native layer (internal)
 

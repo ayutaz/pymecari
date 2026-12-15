@@ -119,8 +119,8 @@ Functions (ABI v1):
 `MECARI_CAPI_ABI_VERSION` (currently `1`) is bumped on **any** incompatible
 change of the header **or** of the JSON schema. The Python binding checks
 `mecari_capi_abi_version()` after loading the library and refuses a library
-with a different ABI version (raised as `NativeLibraryError`).
-<!-- TODO(verify): confirm _native.load_library() checks the ABI version and which exception/message it raises on mismatch. -->
+with a different ABI version: `_native.load_library()` raises `NativeLibraryError`
+("`<path>` has ABI version N, but this pymecari expects 1; reinstall pymecari or rebuild the native library").
 
 Compatible additions (a new optional JSON field, a new function) do not bump
 the ABI version; bindings must ignore unknown JSON fields.
@@ -185,8 +185,8 @@ with pymecari.Analyzer("prons_pitch") as a:   # resolve model -> read bytes -> m
 3. **Analyze.** Any number of concurrent `analyze()` calls.
 4. **Close.** `close()` is idempotent. Calls after `close()` raise
    `PymecariError`. If the user never calls `close()`, the engine is released
-   when the object is garbage-collected.
-   <!-- TODO(verify): confirm NativeEngine has a finalizer (__del__ or weakref.finalize) and that it is safe at interpreter shutdown. -->
+   when the object is garbage-collected (`Analyzer` and `NativeEngine` both
+   close in `__del__`, ignoring errors during interpreter shutdown).
 
 The process-wide analyzers used by module-level functions live until the
 process exits.
@@ -219,17 +219,20 @@ Python exception hierarchy (`pymecari.errors`):
 PymecariError
 ├── NativeLibraryError        library not found / failed to load / ABI mismatch
 ├── ModelError
-│   ├── ModelNotFoundError    unknown model name, or not cached while offline (also a FileNotFoundError)
+│   ├── ModelNotFoundError    model file missing / not cached while offline (also a FileNotFoundError)
 │   ├── ModelDownloadError    network / HTTP failure
-│   ├── ModelIntegrityError   SHA256 mismatch
+│   ├── ModelIntegrityError   size or SHA256 mismatch
 │   └── ModelLoadError        mecari_engine_create failed (corrupt / unsupported model)
-└── AnalysisError             mecari_engine_analyze_json failed
+└── AnalysisError             mecari_engine_analyze_json / normalize / split_moras failed
 ```
 
-Each exception carries the native message. The exact mapping of status codes to
-exception classes (for example whether `MECARI_INVALID_ARGUMENT` from
-`analyze` becomes `AnalysisError` or `ValueError`) is 🚧 Being verified.
-<!-- TODO(verify): document the final status-code -> exception mapping from src/pymecari/_native.py / errors.py. -->
+The mapping is decided by the call site, not by the status code: every non-OK
+status from `mecari_engine_create` becomes `ModelLoadError`, and every non-OK
+status from the analysis / normalization / mora functions becomes
+`AnalysisError`. The native status code is kept in `PymecariError.status`
+(absl::StatusCode numbering, `None` for errors raised in Python) and the message
+reads `"<operation> failed [<STATUS_NAME>]: <native message>"`. Unknown model
+names raise `ValueError`; non-`str` text raises `TypeError`.
 
 ## 7. Text, UTF-8 and offsets
 
@@ -246,8 +249,9 @@ exception classes (for example whether `MECARI_INVALID_ARGUMENT` from
   as two units, so these offsets differ there. Future bindings should expose
   byte offsets and convert in the host language.
 - Text that is not valid UTF-8 cannot come from a Python `str` except via lone
-  surrogates; such input is rejected (`MECARI_INVALID_ARGUMENT`).
-  <!-- TODO(verify): confirm how _native encodes lone surrogates (strict UTF-8 -> UnicodeEncodeError vs. passing through to the native check). -->
+  surrogates. `_native` encodes strictly, so such input is rejected in Python
+  with `AnalysisError` (`status` `None`) before reaching the native check.
+  Embedded NUL is passed through (inputs carry an explicit length).
 
 ## 8. Model loading safety
 

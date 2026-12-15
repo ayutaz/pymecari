@@ -47,9 +47,9 @@ From the upstream README:
   accent nucleus (down-step position) of each phrase. Without `pitch`, `PronPart.accent_type`
   is `None` and `AnalysisResult.accent_phrases` is empty.
 
-The upstream README states that the output of all models is hiragana. Whether pymecari
-returns `prons` output as hiragana or converts it to katakana is 🚧 being verified.
-<!-- TODO(verify): check the script (hiragana/katakana) of pron strings returned by pymecari for prons and prons_pitch; mecari_capi.h comments say "pronunciation (katakana)" while upstream README says all models output hiragana -->
+All four models return **hiragana** in pymecari, as the upstream README states (for example
+`pronunciation("今日はいい天気です。")` → `きょーわいーてんきです`). Use `g2p(text, kana=True)`
+for katakana moras.
 
 ### `tenji` (not supported)
 
@@ -156,21 +156,26 @@ To prepare an offline machine, either:
    ```
 
    Both `.bin.xz` and raw `.bin` (FlatBuffer) files are accepted by the native layer.
-   <!-- TODO(verify): whether model_path files are SHA256-verified, and whether the model key must match the file's model type -->
+   A file given with `model_path` is **not** SHA256-checked and nothing is downloaded. The
+   `model` argument is ignored: `model_info.name` comes from the file name, and
+   `pron_type` / `has_pitch_accent` come from the model itself.
 
 ## Download and loading safety
 
 - Downloads use HTTPS from `github.com/google/mecari/releases`.
 - Every file is verified against the pinned SHA256 before use.
-- A download is written to a temporary file and moved into place atomically, and a file lock
-  prevents concurrent processes from downloading the same model twice. 🚧 Being verified
-  <!-- TODO(verify): atomic rename + file lock behavior in pymecari.models (not specified in the API contract) -->
+- A download is written to a temporary file, checked (size and SHA256), and moved into place
+  with `os.replace`. An inter-process file lock (`<file>.lock`) prevents concurrent processes
+  from downloading the same model twice. A `<file>.verified` marker (size + mtime) lets later
+  runs skip re-hashing; a corrupted cached file is deleted and downloaded again.
+- `PYMECARI_MODEL_BASE_URL` switches the download source to a mirror (`http`, `https` or
+  `file` URLs); the pinned SHA256 is still verified.
 - No network access at import time.
 - The native loader bounds XZ decompression (default 512 MiB output, configurable with
   `max_decompressed_bytes`; decoder memory limit fixed at 256 MiB) and verifies the
   FlatBuffer with `flatbuffers::Verifier` before use. Corrupted or unsupported models are
-  rejected with `ModelLoadError` instead of crashing.
-  <!-- TODO(verify): which exception (ModelLoadError) a corrupted model actually raises -->
+  rejected with `ModelLoadError` instead of crashing (e.g. a non-model file gives
+  `ModelLoadError` with `status == 3`, `INVALID_ARGUMENT`).
 - Model bytes are loaded into memory and verified; upstream's
   `japanese_analyzer_file_loader.h` (documented upstream as not recommended for production)
   is not used. See [ARCHITECTURE.md](ARCHITECTURE.md).

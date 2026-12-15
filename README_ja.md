@@ -27,7 +27,7 @@ Mecari は Google で開発された、C++20 製の日本語の読み・発音�
   元テキストと正規化後テキストそれぞれに対する文字位置**と** UTF-8 バイト位置。
 - ICU データをネイティブライブラリに埋め込みます（上流 web demo と同じ方式）。
   OS に入っている ICU の版によって結果が変わりません。
-  <!-- TODO(verify): ネイティブビルドで ICU データが埋め込まれ、OS の ICU を読まないことを確認する（docs/ARCHITECTURE.md）。 -->
+  <!-- TODO(verify): 手元の macOS arm64 ビルドでは build_info()["icu_data"] == "embedded"。CI の全プラットフォームで確認する。 -->
 - `ctypes` はネイティブ呼び出し中に GIL を解放するので、スレッドから並列に解析できます（`Analyzer.analyze_batch`）。
 - 解析結果を音素や韻律記号に変換する G2P 補助関数（piper-plus などの TTS フロントエンド向け）。
 
@@ -56,18 +56,22 @@ pymecari は**まだ PyPI に公開していません**。最初のリリース�
 ## クイックスタート
 
 ```python
-import pymecari
+>>> import pymecari
+>>> pymecari.reading("今日はいい天気です。")        # 読み（モデル "readings"）
+'きょうはいいてんきです'
+>>> pymecari.pronunciation("今日はいい天気です。")  # 発音（モデル "prons"）
+'きょーわいーてんきです'
+>>> for p in pymecari.accent("東京都に行きました。"):  # アクセント句（モデル "prons_pitch"）
+...     print(p.text, p.pron, p.accent_type)
+東京都に とーきょーとに 3
+行きました いきました 3
+>>> pymecari.g2p("今日はいい天気です。")             # 音素（モデル "prons_pitch"）
+['ky', 'o', 'o', 'w', 'a', 'i', 'i', 't', 'e', 'N', 'k', 'i', 'd', 'e', 's', 'u']
+>>> pymecari.g2p("今日はいい天気です。", kana=True)  # カタカナのモーラ
+['キョ', 'ー', 'ワ', 'イ', 'ー', 'テ', 'ン', 'キ', 'デ', 'ス']
+```
 
-# モジュール関数は、モデルごとに共有の Analyzer を初回に 1 つだけ作って使い回します。
-print(pymecari.reading("東京に行きます"))        # 読み（モデル "readings"）
-print(pymecari.pronunciation("東京に行きます"))  # 発音（モデル "prons"）
-
-for phrase in pymecari.accent("東京に行きます"):  # アクセント句（モデル "prons_pitch"）
-    print(phrase.text, phrase.pron, phrase.accent_type)
-
-print(pymecari.g2p("東京に行きます"))             # 音素（モデル "prons_pitch"）
-print(pymecari.g2p("東京に行きます", kana=True))  # カタカナのモーラ
-
+```python
 # アプリケーションでは Analyzer を明示的に作って使い回すことを勧めます。
 with pymecari.Analyzer("prons_pitch") as analyzer:
     result = analyzer.analyze("今日は良い天気です。")
@@ -77,9 +81,9 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
-初回の呼び出しでモデル（圧縮時で約 15〜26 MB）をキャッシュへダウンロードします。
-具体的な出力文字列は、公式 CLI との一致を確認するまでここには載せません。
-<!-- TODO(verify): 検証済みビルドで取った実際の出力例を載せる。 -->
+上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
+モジュール関数は、モデルごとに共有の `Analyzer` を初回に 1 つだけ作って使い回します
+（`pymecari.close_shared_analyzers()` で解放できます）。初回の呼び出しでモデル（圧縮時で約 15〜26 MB）をキャッシュへダウンロードします。
 
 API の詳細: [docs/API.md](docs/API.md)（英語）。
 
@@ -96,9 +100,9 @@ pymecari は Google が Mecari のリリース
 | `prons` | 発音（例: 東京 → とーきょー、は → わ） | なし | 音声合成のフロントエンド |
 | `prons_pitch`（既定） | `prons` と同じ | あり | アクセント付きの音声合成フロントエンド |
 
-上の読み・発音の例は上流 README から引用しています。
-pymecari で `prons` の出力がひらがなかカタカナかは 🚧 検証中です。
-<!-- TODO(verify): prons 出力の文字種（上流 README はひらがな、mecari_capi.h のコメントはカタカナとしている）。 -->
+表の例は上流 README から引用しています。4 モデルとも出力は**ひらがな**です。
+`prons` 系のモデルは、長音を「ー」で書き、助詞は発音どおり（は → わ、を → お）に書きます。
+カタカナのモーラが必要なら `g2p(text, kana=True)` を使ってください。
 
 上流の `tenji` モデル（点字向けの読み）は pymecari では**サポート対象外**です（❌。扱うとしても実験的）。
 サイズ、ハッシュ、キャッシュの構造は [docs/MODELS.md](docs/MODELS.md)（英語）を参照してください。
@@ -112,8 +116,12 @@ pymecari で `prons` の出力がひらがなかカタカナかは 🚧 検証�
   `pymecari.download_model("prons_pitch")` の呼び出し時に行います。
 - ダウンロードしたファイルは、固定した SHA256 で必ず検証します（公式の一覧は
   [SHA256SUMS.txt](https://github.com/google/mecari/releases/download/models-20261212/SHA256SUMS.txt)）。
-- `PYMECARI_OFFLINE=1` を設定するとダウンロードしません。モデルが無ければ `ModelNotFoundError` になります。
-  手元のファイルを直接渡すこともできます: `pymecari.Analyzer("prons_pitch", model_path="/path/to/mecari_prons_pitch.bin.xz")`。
+- `PYMECARI_OFFLINE=1` を設定する（または `Analyzer` / `ensure_model` / `download_model` に `offline=True` を渡す）と
+  ダウンロードしません。モデルが無ければ `ModelNotFoundError`（`FileNotFoundError` でもある）になります。
+- `PYMECARI_MODEL_BASE_URL` を設定すると、ミラーからダウンロードします（`<base>/<file>`。`https`・`http`・`file` が使えます）。
+  固定した SHA256 は変わらず検証するので、ミラーには同一のファイルを置く必要があります。
+- 手元のファイルを直接読み込むこともできます（ダウンロードも SHA256 検証もしません）:
+  `pymecari.Analyzer(model_path="/path/to/mecari_prons_pitch.bin.xz")`。
 
 ```bash
 # ネットワークにつながる環境で先に取得し、キャッシュのディレクトリごと持ち込む。
@@ -130,18 +138,20 @@ PYMECARI_CACHE_DIR=./mecari-cache PYMECARI_OFFLINE=1 python your_app.py
 result = pymecari.analyze("2026年12月15日、東京へ。", model="prons_pitch")
 result.text                # 入力した元のテキスト
 result.normalized_text     # Mecari の入力正規化を通した後のテキスト
-result.pron                # 文全体の読み / 発音
+result.pron                # 'にせんにじゅーろくねんじゅーにがつじゅーごにちとーきょーえ'
+result.moras               # 文全体のモーラ
 for t in result.tokens:
-    t.surface              # 元のテキストの部分文字列
+    t.surface              # 元のテキストの部分文字列（例: '2026'）
     t.start, t.end         # 元のテキストに対する Python str の位置（コードポイント単位）
     t.byte_start, t.byte_end          # 元のテキストに対する UTF-8 のバイト位置
     t.norm_start, t.norm_end          # normalized_text に対するコードポイント位置
     t.norm_byte_start, t.norm_byte_end
-    t.is_semiotic, t.semiotic_type    # 数・日付など（分かる場合は "CARDINAL" など）
+    t.is_semiotic, t.semiotic_type    # 数・日付など（'2026' なら True, 'INTEGER'）
+    t.pron, t.moras
     for p in t.pron_parts:
         p.pron, p.moras, p.is_special, p.has_accent, p.phrase_start, p.accent_type
 for ph in result.accent_phrases:      # ピッチアクセントの無いモデルでは ()
-    ph.text, ph.pron, ph.moras, ph.accent_type, ph.start, ph.end, ph.token_indices
+    ph.text, ph.pron, ph.moras, ph.mora_count, ph.accent_type, ph.start, ph.end, ph.token_indices
 ```
 
 間違えやすい点:
@@ -151,11 +161,18 @@ for ph in result.accent_phrases:      # ピッチアクセントの無いモデ�
   `byte_start`/`byte_end` は UTF-8 のバイト位置です（`text.encode()[t.byte_start:t.byte_end]`）。
   どちらも UTF-16 の位置ではないので、JavaScript / C# / Java に渡すときは変換してください。
   `norm_*` は元のテキストではなく `normalized_text` に対する位置です。
-- **`accent_type` の `0` と `None` は意味が違います。** `0` は平板型（下がり目なし）です。
-  `None` は「アクセント情報なし」で、ピッチアクセントの無いモデル（`has_accent` が `False`）や、
-  値が分からない場合です。`None` を `0` として扱わないでください。
-  `AccentPhrase` の正の値は、アクセント核のモーラ位置（1 始まり）です。
-- `∅`・`*`・`sil*` のような特殊な発音は `is_special` で示され、`Token.pron` には含まれません。
+- **`accent_type` は `0` と `None` で意味が違い、句とパートでも基準が違います。**
+  - `AccentPhrase.accent_type`: **句の中での**アクセント核のモーラ位置（1 始まり）。
+    `0` は平板型（下がり目なし）、`None` は不明です。`AccentPhrase.moras` はかなのモーラだけで、
+    `accent_type` はこれを数えています。
+  - `PronPart.accent_type`: **そのパートの中での**核の位置（1 始まり）。
+    `0` は「このパートの中では下がらない」、`None` は「アクセント情報なし」
+    （`has_accent` が `False`。ピッチアクセントの無いモデルやポーズなど）です。
+  - `None` を `0` として扱わないでください。`PronPart.accent_type` を句のアクセント型として使わないでください。
+- `∅`・`*`・`sil-*`（句読点はポーズになります）のような特殊な発音は `is_special` で示され、
+  `pron`・`moras`・アクセント句には含まれません。
+- 全フィールド、モデル API（`resolve_model`、`ensure_model(offline=...)`）、例外（`PymecariError.status`）、
+  環境変数（`PYMECARI_MODEL_BASE_URL` を含む）は [docs/API.md](docs/API.md)（英語）を参照してください。
 
 ## 対応プラットフォーム
 

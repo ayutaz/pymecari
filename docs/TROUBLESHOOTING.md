@@ -39,7 +39,8 @@ The native library reports `mecari_capi_abi_version()`, and the Python package e
 specific version. A mismatch usually means `PYMECARI_NATIVE_LIB` points to a library built
 from a different pymecari version, or a stale library was left in `src/pymecari/_lib/`.
 Rebuild the library from the same checkout, or unset `PYMECARI_NATIVE_LIB`.
-<!-- TODO(verify): which exception and message the ABI check raises -->
+pymecari raises `NativeLibraryError` with a message such as
+`... has ABI version 2, but this pymecari expects 1; reinstall pymecari or rebuild the native library`.
 
 ### Windows: DLL load failed
 
@@ -151,17 +152,19 @@ what is pronounced (東京 → とーきょー, particle は → わ). See [MODE
 
 ### `accent_type` is `None`
 
-The model has no pitch accent (`readings` or `prons`), or no accent information is available
-for that part. `0` means heiban (flat), not "unknown". Use `prons_pitch` or
-`readings_pitch` for accents.
+The model has no pitch accent (`readings` or `prons`), or the part carries no accent
+information (pauses such as punctuation). `0` is not "unknown": for an `AccentPhrase` it means
+heiban (flat), for a `PronPart` it means the pitch does not fall inside that part.
+`PronPart.accent_type` counts from the start of the part; use `AccentPhrase.accent_type` for
+the phrase. Use `prons_pitch` or `readings_pitch` for accents.
 
 ### Strings with lone surrogates or invalid UTF-8
 
 The native layer rejects invalid UTF-8 (`MECARI_INVALID_ARGUMENT`). A Python `str` that
-contains lone surrogates (e.g. from `surrogateescape` decoding) cannot be encoded as UTF-8.
-How pymecari reports this (`AnalysisError`, `UnicodeEncodeError`, or replacement) is
-🚧 being verified.
-<!-- TODO(verify): Python-side behavior for str with lone surrogates and NUL characters -->
+contains lone surrogates (e.g. from `surrogateescape` decoding) cannot be encoded as UTF-8;
+pymecari raises `AnalysisError` (with `status` `None`) before calling the native code.
+Clean the text first, e.g. `text.encode("utf-8", "replace").decode("utf-8")`.
+Embedded NUL characters are accepted.
 
 ## Building from source
 
