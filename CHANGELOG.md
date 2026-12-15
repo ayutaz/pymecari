@@ -54,5 +54,11 @@ release and are still being implemented and verified (🚧).
 - `phonemes.to_prosody_symbols`: the marks of a mora without phonemes (`ー` at the start or right
   after a pause), e.g. the `]` of a nucleus on it, were dropped; they are now placed right after
   the previous token. Proposed by uMecari.
+- Windows: dictionary entries after the first one of a word were decoded from the wrong offset,
+  because subako_nlp's `EntryDecoder` relied on the (unspecified) evaluation order of function
+  arguments and clang-cl evaluates them right to left. Pronunciations and tags of such entries were
+  wrong or dropped (e.g. `-` in `212-836-1725` or `-5度`), so Windows results differed from
+  Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
+  output is unchanged.
 
 [Unreleased]: https://github.com/ayutaz/pymecari/commits/develop
