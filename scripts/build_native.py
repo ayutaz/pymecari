@@ -267,29 +267,152 @@ def apply_patch(patch: Path, ws: Path) -> None:
         apply_unified_diff(patch.read_bytes().decode("utf-8"), ws)
 
 
-def package_version() -> str:
+UNKNOWN_VERSION = "0.0.0+unknown"
+
+# A tag (leading "v" stripped) that is a plain release such as 0.1.0, or a
+# release with a pre-release suffix such as 0.1.0rc1.
+_TAG_VERSION_RE = re.compile(r"v?(?P<release>[0-9]+(?:\.[0-9]+)*)(?P<pre>(?:a|b|rc)[0-9]+)?")
+# `git describe --tags --long --dirty --always`: <tag>-<distance>-g<hash>[-dirty],
+# or only <hash>[-dirty] when there is no tag.
+_DESCRIBE_RE = re.compile(r"(?:(?P<tag>.+)-(?P<distance>[0-9]+)-g)?(?P<node>[0-9a-f]{4,64})(?P<dirty>-dirty)?")
+
+
+def _version_from_version_file(vf: Path) -> str | None:
+    """__version__ from the setuptools-scm generated _version.py."""
+    if not vf.is_file():
+        return None
+    text = vf.read_text(encoding="utf-8")
+    m = re.search(r"^__version__\s*=\s*version\s*=\s*['\"]([^'\"]+)['\"]", text, re.M)
+    if not m:
+        m = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", text, re.M)
+    return m.group(1) if m else None
+
+
+def _version_from_setuptools_scm(root: Path) -> str | None:
+    """setuptools_scm's version for root, if setuptools_scm is importable and
+    finds a version (git checkout of root itself, or PKG-INFO of an sdist).
+    setuptools_scm ignores repositories that only enclose root."""
+    try:
+        from setuptools_scm import get_version
+    except ImportError:
+        return None
+    try:
+        # No fallback_version: an undetectable version must fall through.
+        return str(get_version(root=str(root)))
+    except Exception as exc:  # noqa: BLE001 - LookupError, missing git, ...
+        log(f"setuptools_scm: no version ({type(exc).__name__})")
+        return None
+
+
+def _version_from_pkg_info(root: Path) -> str | None:
+    """Version: from PKG-INFO at the root of an unpacked sdist."""
+    pkg_info = root / "PKG-INFO"
+    if not pkg_info.is_file():
+        return None
+    m = re.search(r"^Version:\s*(\S+)\s*$", pkg_info.read_text(encoding="utf-8", errors="replace"), re.M)
+    return m.group(1) if m else None
+
+
+def version_from_git_describe(describe: str, count: int | None = None) -> str | None:
+    """PEP 440 version from `git describe --tags --long --dirty --always`,
+    following setuptools_scm's default scheme (guess-next-dev) closely:
+
+    - ``v0.1.0-0-gabc1234``         -> ``0.1.0``
+    - ``v0.1.0-3-gabc1234``         -> ``0.1.1.dev3+gabc1234``
+    - ``v0.1.0-0-gabc1234-dirty``   -> ``0.1.1.dev0+gabc1234.dirty``
+    - ``v0.1.0rc1-2-gabc1234``      -> ``0.1.0rc2.dev2+gabc1234``
+    - ``abc1234`` (no tag, ``count`` commits) -> ``0.1.dev<count>+gabc1234``
+
+    None when the output cannot be parsed (e.g. a tag that is not a version).
+    """
+    m = _DESCRIBE_RE.fullmatch(describe.strip())
+    if not m:
+        return None
+    node, dirty = m.group("node"), bool(m.group("dirty"))
+    local = f"+g{node}" + (".dirty" if dirty else "")
+    if m.group("tag") is None:
+        if count is None:
+            return None
+        return f"0.1.dev{count}{local}"
+    tag = _TAG_VERSION_RE.fullmatch(m.group("tag"))
+    if not tag:
+        return None
+    distance = int(m.group("distance"))
+    release, pre = tag.group("release"), tag.group("pre")
+    if distance == 0 and not dirty:
+        return release + (pre or "")
+    if pre:
+        pm = re.fullmatch(r"([a-z]+)([0-9]+)", pre)
+        assert pm is not None
+        nxt = release + pm.group(1) + str(int(pm.group(2)) + 1)
+    else:
+        parts = release.split(".")
+        parts[-1] = str(int(parts[-1]) + 1)
+        nxt = ".".join(parts)
+    return f"{nxt}.dev{distance}{local}"
+
+
+def _version_from_git(root: Path) -> str | None:
+    """Version from `git describe` when root itself is a git checkout (a
+    ceiling keeps git from using a repository that only encloses root, e.g.
+    an sdist unpacked inside another checkout)."""
+    git = _git()
+    if git is None or not (root / ".git").exists():
+        return None
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(root.parent))
+
+    def git_out(*args: str) -> str | None:
+        try:
+            res = subprocess.run([git, "-C", str(root), *args], check=False,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+        except OSError:
+            return None
+        return res.stdout.decode("utf-8", "replace").strip() if res.returncode == 0 else None
+
+    toplevel = git_out("rev-parse", "--show-toplevel")
+    if toplevel is None or Path(toplevel).resolve() != root.resolve():
+        return None
+    describe = git_out("describe", "--tags", "--long", "--dirty", "--always",
+                       "--match", "v[0-9]*", "--match", "[0-9]*")
+    if describe is None:
+        return None
+    count = git_out("rev-list", "--count", "HEAD")
+    return version_from_git_describe(describe, int(count) if count and count.isdigit() else None)
+
+
+def package_version(root: Path | None = None) -> str:
+    """The pymecari version compiled into the library (mecari_build_info's
+    pymecari_native_version). In order: $PYMECARI_NATIVE_VERSION; the
+    setuptools-scm generated src/pymecari/_version.py (wheel builds);
+    setuptools_scm itself; PKG-INFO (unpacked sdist); `git describe`;
+    else "0.0.0+unknown"."""
     env = os.environ.get("PYMECARI_NATIVE_VERSION")
     if env:
         return env
-    vf = REPO_ROOT / "src" / "pymecari" / "_version.py"
-    if vf.exists():
-        m = re.search(r"^__version__\s*=\s*version\s*=\s*['\"]([^'\"]+)['\"]", vf.read_text(encoding="utf-8"), re.M)
-        if not m:
-            m = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", vf.read_text(encoding="utf-8"), re.M)
-        if m:
-            return m.group(1)
-    return "0.0.0+unknown"
+    root = REPO_ROOT if root is None else root
+    for source in (
+        lambda: _version_from_version_file(root / "src" / "pymecari" / "_version.py"),
+        lambda: _version_from_setuptools_scm(root),
+        lambda: _version_from_pkg_info(root),
+        lambda: _version_from_git(root),
+    ):
+        version = source()
+        if version:
+            return version
+    return UNKNOWN_VERSION
 
 
 def write_build_info(dst: Path, commit: str) -> None:
     def q(v: str) -> str:
         return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
+    version = package_version()
+    log(f"pymecari_native_version: {version}")
     (dst / "src" / "build_info.h").write_text(
         "// Generated by scripts/build_native.py. Do not edit.\n"
         "#ifndef PYMECARI_NATIVE_SRC_BUILD_INFO_H_\n"
         "#define PYMECARI_NATIVE_SRC_BUILD_INFO_H_\n"
-        f"#define PYMECARI_NATIVE_VERSION {q(package_version())}\n"
+        f"#define PYMECARI_NATIVE_VERSION {q(version)}\n"
         f"#define PYMECARI_UPSTREAM_COMMIT {q(commit)}\n"
         "#endif  // PYMECARI_NATIVE_SRC_BUILD_INFO_H_\n",
         encoding="utf-8",

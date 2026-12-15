@@ -74,6 +74,7 @@ Environment variables:
 |---|---|
 | `PYMECARI_BAZEL_DISK_CACHE` | Passed to Bazel as `--disk_cache` (used by CI caching; also speeds up local rebuilds). |
 | `PYMECARI_NATIVE_LIB` | At **run time**, load this library file instead of `pymecari/_lib/...`. Useful to test a library built elsewhere. |
+| `PYMECARI_NATIVE_VERSION` | Version string compiled into the library (`pymecari_native_version` in `mecari_build_info()`). Without it, `build_native.py` uses, in order: `src/pymecari/_version.py` (written by setuptools-scm in wheel builds), `setuptools_scm` if importable, `PKG-INFO` of an unpacked sdist, `git describe --tags` of the pymecari checkout itself (never an enclosing repository), else `0.0.0+unknown`. |
 
 ## 4. Install the Python package
 
