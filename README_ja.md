@@ -4,31 +4,23 @@
 
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml)
 [![Build wheels](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)
+[![PyPI](https://img.shields.io/pypi/v/pymecari)](https://pypi.org/project/pymecari/)
 
 日本語の読み・発音・ピッチアクセント推定器 [Google Mecari](https://github.com/google/mecari) を Python から使うためのバインディングです。
 
 > **非公式です。** pymecari はコミュニティが保守するプロジェクトです。Google の公式プロダクトではなく、
 > Google とは提携・承認の関係にありません。Mecari 本体は Copyright Google LLC（Apache License 2.0）です。
 
-> **状態: 公開前・開発中です。** PyPI にはまだ何も公開していません。
-> 🚧 が付いている項目は検証中であり、対応済みという意味ではありません。
-> <!-- TODO(verify): 最初のリリースを公開したらこの注意書きを外す。 -->
-
 ## インストール
 
 ```bash
-pip install pymecari   # 公開予定。まだ PyPI にはありません
+pip install pymecari
 ```
-<!-- TODO(verify): PyPI に初回公開したら「公開済み」に書き換える。 -->
 
-最初のリリースまでは、次のどちらかで入手してください。
-
-- **GitHub Actions がビルドした wheel:**
-  [*Build wheels* ワークフロー](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)の成功した実行を開き、
-  お使いのプラットフォーム向けの成果物（`wheel-linux-x86_64`、`wheel-linux-aarch64`、`wheel-macos-arm64`、
-  `wheel-macos-x86_64`、`wheel-windows-x64`、`wheel-windows-arm64`。GitHub へのサインインが必要で、14 日で消えます）を
-  ダウンロードして展開し、`pip install ./pymecari-*.whl` を実行します。
-- **ソースからビルド:** [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください（bazelisk 経由の Bazel と clang が必要です）。
+[PyPI](https://pypi.org/project/pymecari/) に、Linux（x86_64、aarch64）、macOS（arm64、x86_64）、
+Windows（x64、arm64）向けのビルド済み wheel があるので、コンパイラは要りません。
+[GitHub の Release](https://github.com/ayutaz/pymecari/releases) にも、同じファイルと `SHA256SUMS.txt` を添付しています。
+ソースからビルドする場合は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください（bazelisk 経由の Bazel と clang が必要です）。
 
 Python: CPython 3.11〜3.14 ✅（インストールテストで検証済み。通常の GIL あり版）。
 free-threaded 版（`3.13t` / `3.14t`）は 🚧 まだテストしていません。
@@ -105,7 +97,7 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 | プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.14） | 公式 CLI との一致 |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
-| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
+| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
