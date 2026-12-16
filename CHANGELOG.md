@@ -16,6 +16,9 @@ release and are still being implemented and verified (🚧).
 
 ### Added
 
+- 🚧 `pymecari` command line (feat/cli-preprocess): `preprocess` (TXT / JSONL / CSV / TSV,
+  order-preserving, checkpoints and `--resume`, `--on-error`), `analyze`, `download`, `info`;
+  also `python -m pymecari`.
 - C ABI `mecari_capi` (ABI version 1, `native/include/pymecari/mecari_capi.h`) over the
   official Mecari C++ core, built from upstream commit
   `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` as an overlay Bazel workspace.

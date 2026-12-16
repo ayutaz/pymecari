@@ -56,6 +56,14 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
+From the command line (large files, in order, resumable):
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
+pymecari preprocess corpus.txt -o out.jsonl --resume   # continue after an interruption
+pymecari analyze "今日はいい天気です。"
+```
+
 The outputs above were produced with the `models-20261212` models by a local macOS arm64 build.
 The first call downloads the model (about 15–26 MB compressed) into the cache.
 Easy to get wrong: `start`/`end` are Python `str` (code point) offsets and `byte_start`/`byte_end` are UTF-8 byte
@@ -70,7 +78,7 @@ Every field is described in [docs/API.md](docs/API.md).
   with character **and** UTF-8 byte offsets into both the original and the normalized text.
 - Automatic model download with SHA256 verification, a local cache and an offline mode.
 - ICU data is embedded in the native library, so results do not depend on the ICU version of your OS.
-- The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads ([large datasets](docs/DATASET_PREPROCESSING.md)).
+- The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads, and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
 
 ## Models and offline use

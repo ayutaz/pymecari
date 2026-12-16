@@ -56,6 +56,14 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
+コマンドラインからも使えます（大きなファイルを順序どおりに処理し、中断しても再開できます）。
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
+pymecari preprocess corpus.txt -o out.jsonl --resume   # 中断したところから再開
+pymecari analyze "今日はいい天気です。"
+```
+
 上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
 初回の呼び出しで、モデル（圧縮時で約 15〜26 MB）をキャッシュへダウンロードします。
 間違えやすい点: `start`/`end` は Python の `str` の位置（コードポイント単位）、`byte_start`/`byte_end` は UTF-8 のバイト位置です
@@ -70,7 +78,7 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
   元のテキストと正規化後のテキストのそれぞれについて、文字位置**と** UTF-8 バイト位置が付きます。
 - モデルを自動でダウンロードし、SHA256 で検証します。ローカルキャッシュとオフライン動作にも対応します。
 - ICU データをネイティブライブラリに埋め込んでいます。OS の ICU の版によって結果が変わりません。
-- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
+- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
 
 ## モデルとオフライン利用
