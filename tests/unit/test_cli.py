@@ -21,12 +21,14 @@ def use_fake(
 ) -> Callable[..., None]:
     """Make cli.Analyzer return a fake analyzer; `fail` / `interrupt` texts raise."""
 
-    def install(*, interrupt_at: str | None = None) -> None:
+    def install(
+        *, interrupt_at: str | None = None, interrupt: type[BaseException] = KeyboardInterrupt
+    ) -> None:
         def delay(text: str) -> None:
             if text == "BAD":
                 raise AnalysisError("bad text", status=3)
             if interrupt_at is not None and text == interrupt_at:
-                raise KeyboardInterrupt
+                raise interrupt
 
         def factory(model: str = "prons_pitch", **_: Any) -> Any:
             return make_analyzer(model, delay=delay)
@@ -200,3 +202,31 @@ def test_analyze_command(use_fake: Callable[..., None], capsys: pytest.CaptureFi
     full = json.loads(capsys.readouterr().out)
     assert full["text"] == "う"
     assert "tokens" in full
+
+
+def test_sigterm_checkpoints_and_resumes(tmp_path: Path, use_fake: Callable[..., None]) -> None:
+    texts = [f"文{i}" for i in range(40)]
+    src = tmp_path / "in.txt"
+    src.write_text("\n".join(texts) + "\n", encoding="utf-8")
+    clean = tmp_path / "clean.jsonl"
+    use_fake()
+    assert cli.main(["preprocess", str(src), "-o", str(clean)]) == 0
+    out = tmp_path / "out.jsonl"
+    args = ["preprocess", str(src), "-o", str(out), "--batch-size", "4", "--checkpoint-every", "5"]
+    use_fake(interrupt_at="文23", interrupt=cli._Terminated)
+    assert cli.main(args) == 143
+    assert (tmp_path / "out.jsonl.ckpt.json").exists()
+    use_fake()
+    assert cli.main([*args, "--resume"]) == 0
+    assert out.read_bytes() == clean.read_bytes()
+
+
+def test_sigterm_handler_is_installed_and_restored() -> None:
+    import signal
+
+    before = signal.getsignal(signal.SIGTERM)
+    with cli._sigterm_as_interrupt():
+        assert signal.getsignal(signal.SIGTERM) is cli._raise_terminated
+        with pytest.raises(cli._Terminated):
+            signal.raise_signal(signal.SIGTERM)
+    assert signal.getsignal(signal.SIGTERM) == before

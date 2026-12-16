@@ -22,7 +22,9 @@ import hashlib
 import io
 import json
 import os
+import signal
 import sys
+import threading
 import time
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
@@ -406,13 +408,13 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                         rate = (done - skip) / (now - t0)
                         _info(f"{done:,} records ({rate:,.0f}/s, {errors} errors)")
                         last_report = now
-        except KeyboardInterrupt:
+        except KeyboardInterrupt as exc:
             close = getattr(stream, "close", None)
             if close is not None:
                 close()
             checkpoint()
             _info(f"interrupted after {done:,} records; rerun with --resume to continue")
-            return 130
+            return 143 if isinstance(exc, _Terminated) else 130
         checkpoint(complete=True)
         if is_file:
             f_out.close()
@@ -566,6 +568,32 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+class _Terminated(KeyboardInterrupt):
+    """SIGTERM (e.g. a batch scheduler's time limit), handled like Ctrl+C."""
+
+
+def _raise_terminated(signum: int, frame: object) -> None:
+    raise _Terminated
+
+
+@contextlib.contextmanager
+def _sigterm_as_interrupt() -> Iterator[None]:
+    """Turn SIGTERM into ``_Terminated`` while preprocess runs (main thread only)."""
+    old: Any = None
+    installed = False
+    if threading.current_thread() is threading.main_thread():
+        try:
+            old = signal.signal(signal.SIGTERM, _raise_terminated)
+            installed = True
+        except (ValueError, OSError, AttributeError):
+            installed = False
+    try:
+        yield
+    finally:
+        if installed:
+            signal.signal(signal.SIGTERM, old)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     for name in ("threads", "batch_size", "checkpoint_every"):
@@ -575,10 +603,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
     func: Callable[[argparse.Namespace], int] = args.func
     try:
+        if func is _cmd_preprocess:
+            with _sigterm_as_interrupt():
+                return func(args)
         return func(args)
     except PymecariError as exc:
         _err(str(exc))
         return 1
+    except KeyboardInterrupt as exc:  # before any output (e.g. while loading the model)
+        _err("interrupted")
+        return 143 if isinstance(exc, _Terminated) else 130
     except BrokenPipeError:  # e.g. `pymecari analyze ... | head`
         with contextlib.suppress(OSError):
             sys.stdout.close()

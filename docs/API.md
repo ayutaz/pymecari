@@ -20,6 +20,7 @@ platforms is tracked in [PLATFORMS.md](PLATFORMS.md) (status legend: ✅ Verifie
 - [Offsets](#offsets)
 - [Accent information](#accent-information)
 - [Errors](#errors-pymecarierrors)
+- [Command line](#command-line): `pymecari preprocess`, `analyze`, `download`, `info`
 - [Environment variables](#environment-variables)
 - [Thread safety](#thread-safety)
 - [Low-level native layer (internal)](#low-level-native-layer-internal)
@@ -469,6 +470,41 @@ How native failures are mapped:
 | `str` with lone surrogates (cannot be encoded as UTF-8; checked in Python) | `AnalysisError` | `None` |
 
 The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"`.
+
+## Command line
+
+Installing the package adds a `pymecari` command (also `python -m pymecari`). It is a thin layer
+over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as the Python API.
+
+| Command | What it does |
+|---|---|
+| `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV or TSV file (or `-` for stdin) in order, writing JSONL / CSV / TSV with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
+| `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
+| `pymecari download [MODEL ...]` | Download models into the cache (default: the four supported models). |
+| `pymecari info` | Print JSON with the package and native library versions, the ABI minor version, usable CPUs, the cache location and which models are cached. |
+
+Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads`.
+
+`preprocess` options:
+
+| Option | Meaning |
+|---|---|
+| `--format auto\|txt\|jsonl\|csv\|tsv` | Input format; `auto` uses the extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`; anything else is text). |
+| `--output-format jsonl\|csv\|tsv` | Output format; defaults to the input format for CSV / TSV, JSONL otherwise. |
+| `--text-field NAME` | JSONL key or CSV / TSV column with the text (default `text`). Other keys / columns are kept. |
+| `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`. `pron` alone uses the light `reading_batch` path. |
+| `--checkpoint-every N` | Every N records, fsync the output and write `<output>.ckpt.json` (records done, output bytes). Default 10,000. |
+| `--resume` | Continue from the checkpoint. Refused if the input file (path, size, mtime) or the settings changed. Output written after the checkpoint is truncated. |
+| `--overwrite` / `--keep-checkpoint` | Replace an existing output / keep the checkpoint when done. |
+| `--on-error fail\|skip\|record` | A text that cannot be analyzed stops the run (default), is dropped, or is written with an `error` field. |
+| `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N records; report progress to stderr every SEC seconds; texts per native batch. |
+
+- Output order equals input order; an empty text line is still one record.
+- Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) writes a checkpoint and exits with status
+  130 / 143; run again with `--resume`. A SIGKILL leaves the last checkpoint, which `--resume` also uses.
+- Exit status: 0 success, 1 analysis or model error, 2 usage or input error, 130 / 143 interrupted.
+
+Examples and throughput: [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) (Japanese).
 
 ## Environment variables
 
