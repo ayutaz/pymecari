@@ -594,7 +594,11 @@ class NativeEngine:
                 raise AnalysisError(f"native batch returned {count} items for {n} texts")
             statuses = st_p[:n] if n else []
             offsets = off_p[: n + 1] if n else [0]
-            blob = ctypes.string_at(data_p.value, data_len.value) if data_len.value else b""
+            blob = (
+                ctypes.string_at(data_p.value, data_len.value)
+                if data_p.value and data_len.value
+                else b""
+            )
         finally:
             self._lib.mecari_batch_destroy(out)
         items = [blob[offsets[i] : offsets[i + 1]] for i in range(n)]

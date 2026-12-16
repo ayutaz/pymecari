@@ -13,7 +13,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as _FutureTimeout
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, cast
 
 from . import _native, models
 from ._convert import build_result, build_result_compact
@@ -29,6 +29,20 @@ class _Engine(Protocol):
     def info(self) -> dict[str, Any]: ...
     def analyze(self, text: str) -> dict[str, Any]: ...
     def close(self) -> None: ...
+
+
+class _BatchEngine(_Engine, Protocol):
+    """An engine with the ABI minor >= 1 functions (NativeEngine with a new library)."""
+
+    def analyze_raw(self, text: str, output_format: int) -> bytes: ...
+    def analyze_many(
+        self,
+        texts: Sequence[str],
+        output_format: int,
+        *,
+        num_threads: int,
+        cancel: ctypes.c_int32 | None = None,
+    ) -> tuple[list[int], list[bytes]]: ...
 
 
 @lru_cache(maxsize=65536)
@@ -227,7 +241,7 @@ class Analyzer:
         if engine is None:
             raise PymecariError("the analyzer is closed")
         if self._fast:
-            raw_bytes = engine.analyze_raw(text, _native.OUTPUT_COMPACT_JSON)  # type: ignore[attr-defined]
+            raw_bytes = cast(_BatchEngine, engine).analyze_raw(text, _native.OUTPUT_COMPACT_JSON)
             return build_result_compact(json.loads(raw_bytes), text, self._model_info)
         raw = engine.analyze(text)
         return build_result(raw, text, self._model_info, self._split_moras)
@@ -341,7 +355,9 @@ class Analyzer:
             return chunk
 
         def run(chunk: list[str]) -> tuple[list[int], list[bytes]]:
-            return engine.analyze_many(chunk, fmt, num_threads=num_threads, cancel=cancel)  # type: ignore[attr-defined]
+            return cast(_BatchEngine, engine).analyze_many(
+                chunk, fmt, num_threads=num_threads, cancel=cancel
+            )
 
         # One Python worker thread calls the library (the GIL is released for the
         # whole native batch); this thread builds results of the previous batch.
@@ -413,7 +429,7 @@ class Analyzer:
             engine = self._engine
             if engine is None:
                 raise PymecariError("the analyzer is closed")
-            return engine.analyze_raw(text, _native.OUTPUT_PRON).decode("utf-8")  # type: ignore[attr-defined]
+            return cast(_BatchEngine, engine).analyze_raw(text, _native.OUTPUT_PRON).decode("utf-8")
         return self.analyze(text).pron
 
     def pronunciation(self, text: str) -> str:
