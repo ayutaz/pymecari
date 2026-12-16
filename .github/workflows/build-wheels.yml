@@ -149,8 +149,8 @@ jobs:
             bazelrc: ${{ vars.PYMECARI_MACOS_BAZELRC }}
             macos-target: ${{ vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0' }}
             experimental: false
-          # TODO(platform-probe): clang-cl flags come from the workspace .bazelrc
-          # (build:windows in probe/platforms patches/0002 via --enable_platform_specific_config).
+          # clang-cl flags come from `build:windows` in the workspace .bazelrc
+          # (patches/0002 and native/pymecari.bazelrc, via --enable_platform_specific_config).
           - name: windows-x64
             family: windows
             runner: windows-2025
