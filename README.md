@@ -139,6 +139,9 @@ All tables, runner hardware, memory and caveats: [docs/BENCHMARKS.md](docs/BENCH
 | [docs/MODELS.md](docs/MODELS.md) | Models, sizes, hashes, cache and offline use |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Supported platforms and the evidence behind each mark |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy (Japanese) |
+| [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
+| [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | Memory-mapped model loading and its measurements (Japanese) |
+| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |

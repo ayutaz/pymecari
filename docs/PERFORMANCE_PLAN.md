@@ -84,18 +84,18 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | ID | 内容 | 状態 | 依存 |
 |---|---|---|---|
 | S01 | プロファイリング（段階別の内訳、perf） | 🚧 Python 側の内訳とスレッドスケーリングを実測（PERFORMANCE_PROFILE.md §2）。C++ の段階別は未計測 | — |
-| S02 | C++ 推論の高速化（O3 / LTO / PGO / 確保の削減 / バッファ再利用） | ⏸ | S01 |
-| S03 | ネイティブバッチ API（C++ 側のスレッドプール） | 🚧 `mecari_engine_analyze_batch` を実装、gtest とローカル WSL の pytest は pass（PR #19） | S01, S08 |
-| S04 | マルチスレッド性能の最大化（1〜32 スレッド、既定値の設計） | ⏸ | S03 |
-| S05 | mmap によるモデルロード | 🚧 `.bin` を `ACCESS_COPY` で mmap、`MECARI_CREATE_NO_COPY` で直接使用。WSL で 4 モデルの出力一致を確認（perf/mmap-init） | S06 |
-| S06 | 初期化の高速化（展開済み .bin のキャッシュ、コピー削減） | 🚧 `prons_pitch` の初期化 813 / 835 ms → 66 / 71 ms（WSL、[MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)） | S01 |
-| S07 | モデルメモリの共有（同一プロセス・複数プロセス） | 🚧 8 プロセスの PSS 合計 −62%、単一プロセスのピーク RSS −51%（WSL） | S05 |
-| S08 | JSON 処理の高速化（最小 JSON / バイナリ / 構造体） | 🚧 compact JSON を実装。従来の JSON は変更前とバイト単位で一致（PR #19） | S01 |
-| S09 | 用途別の軽量 API（reading / pronunciation / accent / g2p と各 batch） | 🚧 pron 出力と `*_batch` を実装（PR #19） | S08 |
-| S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | 🚧 実装、遅延読み・取り消しのテストあり（PR #19） | S03 |
-| S11 | マルチプロセスの最適化（fork / spawn / forkserver、モデル共有） | ⏸ | S05, S07 |
-| S12 | 大規模データセットのベンチマーク（10^3〜10^7 文） | 🚧 合成コーパス生成（`benchmarks/gen_corpus.py`）を追加 | S01 |
-| S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | ⏸ | S03, S10 |
+| S02 | C++ 推論の高速化（O3 / LTO / PGO / 確保の削減 / バッファ再利用） | 🚧 `-O3` / `-march=x86-64-v3` / ThinLTO を同条件でビルドして A/B。出力は 4 通りとも一致、速度は `-O3`・v3 で差なし、ThinLTO は中央値 +3.9%（WSL、6 往復）で採用見送り（[PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §5）。PGO と確保の削減は未着手 | S01 |
+| S03 | ネイティブバッチ API（C++ 側のスレッドプール） | ✅ `mecari_engine_analyze_batch`（PR #19 で develop に統合、gtest・6 プラットフォームの wheel テスト） | S01, S08 |
+| S04 | マルチスレッド性能の最大化（1〜32 スレッド、既定値の設計） | 🚧 1〜32 スレッドを実測（PERFORMANCE_PROFILE.md）。既定は使える CPU 数（affinity・cgroup・`PYMECARI_NUM_THREADS`） | S03 |
+| S05 | mmap によるモデルロード | ✅ PR #20 で develop に統合。WSL・Windows で 4 モデルの出力一致（CI の Windows x64 / arm64 でも mmap のテストが通過） | S06 |
+| S06 | 初期化の高速化（展開済み .bin のキャッシュ、コピー削減） | ✅ `prons_pitch` の初期化 813 / 835 ms → 66 / 71 ms（WSL）、910 / 1,410 → 224 / 192 ms（Windows）（[MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)） | S01 |
+| S07 | モデルメモリの共有（同一プロセス・複数プロセス） | ✅ 8 プロセスの PSS 合計 −62%（WSL）、USS 合計 −59%（Windows）、単一プロセスのピーク −51% / −44% | S05 |
+| S08 | JSON 処理の高速化（最小 JSON / バイナリ / 構造体） | ✅ compact JSON（PR #19）。従来の JSON は変更前とバイト単位で一致 | S01 |
+| S09 | 用途別の軽量 API（reading / pronunciation / accent / g2p と各 batch） | ✅ pron 出力と `*_batch`（PR #19） | S08 |
+| S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | ✅ `analyze_iter`（PR #19） | S03 |
+| S11 | マルチプロセスの最適化（fork / spawn / forkserver、モデル共有） | 🚧 K プロセス × T スレッドを実測（[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4、`benchmarks/bench_multiprocess.py`）。全結果は 4×6 で 3,161 件/秒（1×24 の +36%）。分け方の手順を文書化 | S05, S07 |
+| S12 | 大規模データセットのベンチマーク（10^3〜10^7 文） | 🚧 100 万文（1 プロセス、366.5 s、最大 RSS 144 MiB）と 1,000 万文（4 プロセス、3,866 s、各プロセスの最大 RSS 約 100 MiB）を `pymecari preprocess` で処理し、エラー 0（WSL、[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4.0）。他の CPU・OS は未計測 | S01 |
+| S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | 🚧 gtest（バッチ API・NO_COPY・4 モデルを含む 26 件）が ASan / UBSan / TSan で通過、警告 0（WSL、clang 18）。24 時間試験は未実施 | S03, S10 |
 
 ### 優先度 A（機能・品質）
 
@@ -105,13 +105,13 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | A02 | 読み・アクセントの強制指定 | ⏸（同上） |
 | A03 | `mecari_pron_aligner.bin` 対応 | ⏸ |
 | A04 | 不正入力・長文・特殊文字への対応強化 | ⏸ |
-| A05 | 処理中断・エラーからの復旧 | ⏸ |
-| A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | 🚧 実装中（ブランチ `feat/cli-preprocess`） |
+| A05 | 処理中断・エラーからの復旧 | 🚧 CLI のチェックポイントと `--resume`、SIGINT / SIGTERM / SIGKILL からの再開を実測（出力はバイト単位で一致） |
+| A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | ✅ `pymecari preprocess` / `analyze` / `download` / `info`（PR #21） |
 | A07 | Hugging Face Datasets 連携サンプル | ⏸ |
 | A08 | 処理済みデータのキャッシュ | ⏸ |
 | A09 | 未知文に対する精度評価の拡充 | ⏸ |
 | A10 | CI による性能退行検知 | ⏸ |
-| A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | ⏸（§4 の P02） |
+| A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | 🚧 3.13t / 3.14t / 3.15t で、インストールと推論を手動で確認（Linux x86_64、[PLATFORMS.md](PLATFORMS.md)）。CI には未追加 |
 | A12 | 既存ライブラリ・他実装との比較 | ⏸ |
 
 ### 優先度 B / C

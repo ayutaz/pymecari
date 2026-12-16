@@ -19,6 +19,8 @@ release and are still being implemented and verified (🚧).
 - 🚧 `pymecari` command line (feat/cli-preprocess): `preprocess` (TXT / JSONL / CSV / TSV,
   order-preserving, checkpoints and `--resume`, `--on-error`), `analyze`, `download`, `info`;
   also `python -m pymecari`.
+- 🚧 Examples: `examples/hf_datasets.py` (Hugging Face `Dataset.map`, several processes) and
+  `examples/gradio_demo.py` (a local web demo); checked by hand on Linux, not in CI.
 - C ABI `mecari_capi` (ABI version 1, `native/include/pymecari/mecari_capi.h`) over the
   official Mecari C++ core, built from upstream commit
   `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` as an overlay Bazel workspace.
