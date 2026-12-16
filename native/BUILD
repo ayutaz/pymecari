@@ -107,6 +107,20 @@ cc_library(
 )
 
 cc_library(
+    name = "batch",
+    srcs = ["src/batch.cc"],
+    hdrs = ["src/batch.h"],
+    copts = PYMECARI_COPTS,
+    deps = [
+        ":engine",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_library(
     name = "capi_impl",
     srcs = [
         "src/build_info.h",
@@ -115,6 +129,7 @@ cc_library(
     copts = PYMECARI_COPTS,
     local_defines = ["MECARI_CAPI_BUILD"],
     deps = [
+        ":batch",
         ":capi_header",
         ":engine",
         "//mecari:japanese_moras",

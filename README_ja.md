@@ -4,31 +4,23 @@
 
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml)
 [![Build wheels](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)
+[![PyPI](https://img.shields.io/pypi/v/pymecari)](https://pypi.org/project/pymecari/)
 
 日本語の読み・発音・ピッチアクセント推定器 [Google Mecari](https://github.com/google/mecari) を Python から使うためのバインディングです。
 
 > **非公式です。** pymecari はコミュニティが保守するプロジェクトです。Google の公式プロダクトではなく、
 > Google とは提携・承認の関係にありません。Mecari 本体は Copyright Google LLC（Apache License 2.0）です。
 
-> **状態: 公開前・開発中です。** PyPI にはまだ何も公開していません。
-> 🚧 が付いている項目は検証中であり、対応済みという意味ではありません。
-> <!-- TODO(verify): 最初のリリースを公開したらこの注意書きを外す。 -->
-
 ## インストール
 
 ```bash
-pip install pymecari   # 公開予定。まだ PyPI にはありません
+pip install pymecari
 ```
-<!-- TODO(verify): PyPI に初回公開したら「公開済み」に書き換える。 -->
 
-最初のリリースまでは、次のどちらかで入手してください。
-
-- **GitHub Actions がビルドした wheel:**
-  [*Build wheels* ワークフロー](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)の成功した実行を開き、
-  お使いのプラットフォーム向けの成果物（`wheel-linux-x86_64`、`wheel-linux-aarch64`、`wheel-macos-arm64`、
-  `wheel-macos-x86_64`、`wheel-windows-x64`、`wheel-windows-arm64`。GitHub へのサインインが必要で、14 日で消えます）を
-  ダウンロードして展開し、`pip install ./pymecari-*.whl` を実行します。
-- **ソースからビルド:** [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください（bazelisk 経由の Bazel と clang が必要です）。
+[PyPI](https://pypi.org/project/pymecari/) に、Linux（x86_64、aarch64）、macOS（arm64、x86_64）、
+Windows（x64、arm64）向けのビルド済み wheel があるので、コンパイラは要りません。
+[GitHub の Release](https://github.com/ayutaz/pymecari/releases) にも、同じファイルと `SHA256SUMS.txt` を添付しています。
+ソースからビルドする場合は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください（bazelisk 経由の Bazel と clang が必要です）。
 
 Python: CPython 3.11〜3.14 ✅（インストールテストで検証済み。通常の GIL あり版）。
 free-threaded 版（`3.13t` / `3.14t`）は 🚧 まだテストしていません。
@@ -64,6 +56,14 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
+コマンドラインからも使えます（大きなファイルを順序どおりに処理し、中断しても再開できます）。
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
+pymecari preprocess corpus.txt -o out.jsonl --resume   # 中断したところから再開
+pymecari analyze "今日はいい天気です。"
+```
+
 上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
 初回の呼び出しで、モデル（圧縮時で約 15〜26 MB）をキャッシュへダウンロードします。
 間違えやすい点: `start`/`end` は Python の `str` の位置（コードポイント単位）、`byte_start`/`byte_end` は UTF-8 のバイト位置です
@@ -78,7 +78,7 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
   元のテキストと正規化後のテキストのそれぞれについて、文字位置**と** UTF-8 バイト位置が付きます。
 - モデルを自動でダウンロードし、SHA256 で検証します。ローカルキャッシュとオフライン動作にも対応します。
 - ICU データをネイティブライブラリに埋め込んでいます。OS の ICU の版によって結果が変わりません。
-- ネイティブ呼び出し中は GIL を解放するので、`Analyzer.analyze_batch` はスレッドを使えます。
+- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
 
 ## モデルとオフライン利用
@@ -96,6 +96,9 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 - `import pymecari` ではネットワーク通信をしません。ダウンロードは初回の解析時か `pymecari.download_model()` のときです。
 - `PYMECARI_CACHE_DIR` でキャッシュの場所を、`PYMECARI_OFFLINE=1` でダウンロードの禁止を指定できます。
   `pymecari.Analyzer(model_path=...)` で手元のファイルも読み込めます。
+- 初回の読み込み時に、展開済みのモデルを `.bin.xz` の隣に保存し、以後はメモリマップで読み込みます。
+  読み込みが速くなり、複数のプロセスでモデルのメモリを共有できます（`PYMECARI_MMAP=0` で無効）。
+  詳細は [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md)。
 - キャッシュの構造、ハッシュ、ミラー、ネットワークの無い環境での使い方: [docs/MODELS.md](docs/MODELS.md)（英語）。
 
 ## 対応プラットフォーム
@@ -105,7 +108,7 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 | プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.14） | 公式 CLI との一致 |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
-| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
+| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
@@ -136,6 +139,9 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 | [docs/MODELS.md](docs/MODELS.md) | モデル、サイズ、ハッシュ、キャッシュ、オフライン利用（英語） |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | 対応プラットフォームと、各マークの根拠（英語） |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度 |
+| [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | 数百万件の前処理。CLI、ストリーミング、複数プロセス、HPC |
+| [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | モデルの mmap 読み込みと、その実測 |
+| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`） |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | piper-plus 向けの音素と韻律記号 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | よくある問題（英語） |
 | [docs/BUILDING.md](docs/BUILDING.md) | ソースからのビルド（英語） |

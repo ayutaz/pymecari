@@ -21,6 +21,7 @@
 #include "pymecari_native/src/engine.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -159,6 +160,39 @@ LibraryInitState InitLibraryOnce() {
 }
 
 // ---------------------------------------------------------------------------
+// Stage timing (profiling tools only).
+// ---------------------------------------------------------------------------
+
+// Adds the elapsed wall time to `*slot` when stopped or destroyed. With a null
+// slot (the normal, non-profiling path) it never reads the clock.
+class ScopedStageTimer {
+ public:
+  explicit ScopedStageTimer(int64_t* slot) : slot_(slot) {
+    if (slot_ != nullptr) start_ = std::chrono::steady_clock::now();
+  }
+  ~ScopedStageTimer() { Stop(); }
+  ScopedStageTimer(const ScopedStageTimer&) = delete;
+  ScopedStageTimer& operator=(const ScopedStageTimer&) = delete;
+
+  void Stop() {
+    if (slot_ == nullptr) return;
+    *slot_ += std::chrono::duration_cast<std::chrono::nanoseconds>(
+                  std::chrono::steady_clock::now() - start_)
+                  .count();
+    slot_ = nullptr;
+  }
+
+ private:
+  int64_t* slot_;
+  std::chrono::steady_clock::time_point start_;
+};
+
+template <typename P>
+int64_t* Slot(P* profile, int64_t P::* member) {
+  return profile != nullptr ? &(profile->*member) : nullptr;
+}
+
+// ---------------------------------------------------------------------------
 // Buffers / XZ / FlatBuffer validation.
 // ---------------------------------------------------------------------------
 
@@ -166,14 +200,24 @@ LibraryInitState InitLibraryOnce() {
 // `(force_align: 8)` stay aligned.
 class AlignedByteBuffer {
  public:
+  // Owning copy of `bytes`, 8-byte aligned.
   explicit AlignedByteBuffer(absl::string_view bytes) : size_(bytes.size()) {
     data_ = static_cast<uint8_t*>(
         ::operator new(size_ == 0 ? 8 : size_, std::align_val_t{8}));
     if (size_ > 0) std::memcpy(data_, bytes.data(), size_);
   }
-  ~AlignedByteBuffer() {
-    if (data_ != nullptr) ::operator delete(data_, std::align_val_t{8});
+  // Non-owning view of `bytes` (already 8-byte aligned; kept alive by the
+  // caller of Engine::Create).
+  static std::unique_ptr<AlignedByteBuffer> Borrow(absl::string_view bytes) {
+    return std::unique_ptr<AlignedByteBuffer>(new AlignedByteBuffer(
+        reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()));
   }
+  ~AlignedByteBuffer() {
+    if (owned_ && data_ != nullptr) {
+      ::operator delete(data_, std::align_val_t{8});
+    }
+  }
+  bool owned() const { return owned_; }
   AlignedByteBuffer(const AlignedByteBuffer&) = delete;
   AlignedByteBuffer& operator=(const AlignedByteBuffer&) = delete;
 
@@ -181,8 +225,12 @@ class AlignedByteBuffer {
   size_t size() const { return size_; }
 
  private:
+  AlignedByteBuffer(const uint8_t* borrowed, size_t size)
+      : data_(const_cast<uint8_t*>(borrowed)), size_(size), owned_(false) {}
+
   uint8_t* data_ = nullptr;
   size_t size_ = 0;
+  bool owned_ = true;
 };
 
 flatbuffers::Verifier MakeModelVerifier(const AlignedByteBuffer& buf) {
@@ -427,6 +475,177 @@ absl::Status ExtractTokens(absl::string_view raw_input,
 
 void AppendBool(std::string* out, bool v) { out->append(v ? "true" : "false"); }
 
+// UTF-8 byte offset -> code point offset table for `s` (entry i is valid when
+// i is a code point boundary; entry s.size() is the code point count).
+// Empty when `s` is ASCII-only (offsets are equal).
+std::vector<uint32_t> CharIndexTable(absl::string_view s) {
+  bool ascii = true;
+  for (unsigned char c : s) {
+    if (c >= 0x80) {
+      ascii = false;
+      break;
+    }
+  }
+  std::vector<uint32_t> table;
+  if (ascii) return table;
+  table.resize(s.size() + 1);
+  // table[i] = number of code points in s[0, i).
+  uint32_t chars = 0;
+  for (size_t i = 0; i < s.size(); ++i) {
+    table[i] = chars;
+    if ((static_cast<unsigned char>(s[i]) & 0xC0) != 0x80) ++chars;
+  }
+  table[s.size()] = chars;
+  return table;
+}
+
+uint32_t CharAt(const std::vector<uint32_t>& table, size_t byte_offset) {
+  return table.empty() ? static_cast<uint32_t>(byte_offset)
+                       : table[std::min(byte_offset, table.size() - 1)];
+}
+
+// Everything the serializers need from one analysis.
+struct AnalysisOut {
+  std::string normalized_text;
+  bool has_normalization_changes = false;
+  std::string trailing_whitespace;
+  std::vector<TokenOut> tokens;
+};
+
+std::string SerializeJson(const AnalysisOut& a, bool has_pitch_accent,
+                          size_t input_size) {
+  std::string out;
+  out.reserve(256 + input_size * 8);
+  out.append("{\"normalized_text\":");
+  AppendJsonString(&out, a.normalized_text);
+  out.append(",\"has_normalization_changes\":");
+  AppendBool(&out, a.has_normalization_changes);
+  out.append(",\"has_pitch_accent\":");
+  AppendBool(&out, has_pitch_accent);
+  out.append(",\"trailing_whitespace\":");
+  AppendJsonString(&out, a.trailing_whitespace);
+  out.append(",\"tokens\":[");
+  for (size_t i = 0; i < a.tokens.size(); ++i) {
+    const TokenOut& t = a.tokens[i];
+    if (i > 0) out.push_back(',');
+    out.append("{\"surface\":");
+    AppendJsonString(&out, t.surface);
+    out.append(",\"normalized_surface\":");
+    AppendJsonString(&out, t.normalized_surface);
+    out.append(",\"leading_whitespace\":");
+    AppendJsonString(&out, t.leading_whitespace);
+    absl::StrAppend(&out, ",\"orig_byte_begin\":", t.orig_byte_begin,
+                    ",\"orig_byte_end\":", t.orig_byte_end,
+                    ",\"norm_byte_begin\":", t.norm_byte_begin,
+                    ",\"norm_byte_end\":", t.norm_byte_end);
+    out.append(",\"is_semiotic\":");
+    AppendBool(&out, t.is_semiotic);
+    out.append(",\"semiotic_type\":");
+    if (t.semiotic_type.empty()) {
+      out.append("null");
+    } else {
+      AppendJsonString(&out, t.semiotic_type);
+    }
+    out.append(",\"pron_parts\":[");
+    for (size_t j = 0; j < t.pron_parts.size(); ++j) {
+      const PronPart& p = t.pron_parts[j];
+      if (j > 0) out.push_back(',');
+      out.append("{\"pron\":");
+      AppendJsonString(&out, p.pron);
+      out.append(",\"is_special\":");
+      AppendBool(&out, mecari::IsSpecialPron(p.pron));
+      out.append(",\"is_foreign_script\":");
+      AppendBool(&out, p.is_foreign_script);
+      out.append(",\"has_accent\":");
+      AppendBool(&out, p.has_accent);
+      out.append(",\"phrase_start\":");
+      AppendBool(&out, p.phrase_start);
+      absl::StrAppend(&out, ",\"accent_type\":", p.accent_type, "}");
+    }
+    out.append("]}");
+  }
+  out.append("]}");
+  return out;
+}
+
+// Compact JSON (mecari_capi.h, MECARI_OUTPUT_COMPACT_JSON): arrays instead of
+// objects, code point offsets and moras precomputed.
+std::string SerializeCompactJson(const AnalysisOut& a, bool has_pitch_accent,
+                                 absl::string_view raw_input) {
+  const std::vector<uint32_t> orig_chars = CharIndexTable(raw_input);
+  const std::vector<uint32_t> norm_chars = CharIndexTable(a.normalized_text);
+  std::string out;
+  out.reserve(128 + raw_input.size() * 4);
+  out.push_back('[');
+  AppendJsonString(&out, a.normalized_text);
+  absl::StrAppend(&out, ",",
+                  (a.has_normalization_changes ? 1 : 0) |
+                      (has_pitch_accent ? 2 : 0),
+                  ",");
+  AppendJsonString(&out, a.trailing_whitespace);
+  out.append(",[");
+  for (size_t i = 0; i < a.tokens.size(); ++i) {
+    const TokenOut& t = a.tokens[i];
+    if (i > 0) out.push_back(',');
+    out.push_back('[');
+    AppendJsonString(&out, t.surface);
+    out.push_back(',');
+    AppendJsonString(&out, t.normalized_surface);
+    out.push_back(',');
+    AppendJsonString(&out, t.leading_whitespace);
+    absl::StrAppend(&out, ",", t.orig_byte_begin, ",", t.orig_byte_end, ",",
+                    t.norm_byte_begin, ",", t.norm_byte_end, ",",
+                    CharAt(orig_chars, t.orig_byte_begin), ",",
+                    CharAt(orig_chars, t.orig_byte_end), ",",
+                    CharAt(norm_chars, t.norm_byte_begin), ",",
+                    CharAt(norm_chars, t.norm_byte_end), ",",
+                    t.is_semiotic ? 1 : 0, ",");
+    if (t.semiotic_type.empty()) {
+      out.append("null");
+    } else {
+      AppendJsonString(&out, t.semiotic_type);
+    }
+    out.append(",[");
+    for (size_t j = 0; j < t.pron_parts.size(); ++j) {
+      const PronPart& p = t.pron_parts[j];
+      const bool special = mecari::IsSpecialPron(p.pron);
+      if (j > 0) out.push_back(',');
+      out.push_back('[');
+      AppendJsonString(&out, p.pron);
+      absl::StrAppend(&out, ",",
+                      (special ? 1 : 0) | (p.is_foreign_script ? 2 : 0) |
+                          (p.has_accent ? 4 : 0) | (p.phrase_start ? 8 : 0),
+                      ",", p.accent_type, ",[");
+      if (!special && !p.pron.empty()) {
+        bool first = true;
+        for (mecari::MoraIterator it(
+                 p.pron,
+                 mecari::MoraIterator::kYieldNonMoraAsIndividualCodePoints);
+             !it.AtEnd(); ++it) {
+          if (!first) out.push_back(',');
+          first = false;
+          AppendJsonString(&out, *it);
+        }
+      }
+      out.append("]]");
+    }
+    out.append("]]");
+  }
+  out.append("]]");
+  return out;
+}
+
+// Concatenation of the non-special part prons (AnalysisResult.pron).
+std::string SerializePron(const AnalysisOut& a) {
+  std::string out;
+  for (const TokenOut& t : a.tokens) {
+    for (const PronPart& p : t.pron_parts) {
+      if (!mecari::IsSpecialPron(p.pron)) out.append(p.pron);
+    }
+  }
+  return out;
+}
+
 absl::string_view PronTypeName(PronType t) {
   switch (t) {
     case PronType::kProns:
@@ -625,6 +844,11 @@ struct Engine::Impl {
 Engine::Engine(Kind kind, PronType pron_type, std::unique_ptr<Impl> impl)
     : kind_(kind), pron_type_(pron_type), impl_(std::move(impl)) {}
 
+bool Engine::borrows_model_bytes() const {
+  return impl_ != nullptr && impl_->buffer != nullptr &&
+         !impl_->buffer->owned();
+}
+
 Engine::~Engine() {
   if (impl_ != nullptr) {
     impl_->analyzer.emplace<std::monostate>();
@@ -633,7 +857,8 @@ Engine::~Engine() {
 }
 
 absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
-    absl::string_view model_bytes, uint64_t max_decompressed_bytes) {
+    absl::string_view model_bytes, uint64_t max_decompressed_bytes,
+    CreateProfile* profile, bool borrow) {
   ABSL_RETURN_IF_ERROR(EnsureLibraryInitialized());
   if (max_decompressed_bytes == 0) {
     max_decompressed_bytes = kDefaultMaxDecompressedBytes;
@@ -645,6 +870,7 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
   std::string decompressed;
   absl::string_view raw = model_bytes;
   if (absl::StartsWith(model_bytes, kXzMagicHeader)) {
+    ScopedStageTimer timer(Slot(profile, &CreateProfile::xz_ns));
     ABSL_ASSIGN_OR_RETURN(decompressed,
                           XzDecompress(model_bytes, max_decompressed_bytes));
     raw = decompressed;
@@ -656,10 +882,19 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
     return absl::InvalidArgumentError("Model FlatBuffer is too small.");
   }
 
+  if (profile != nullptr) profile->raw_bytes = raw.size();
   auto impl = std::make_unique<Impl>();
-  impl->buffer = std::make_unique<AlignedByteBuffer>(raw);
-  decompressed.clear();
-  decompressed.shrink_to_fit();
+  {
+    ScopedStageTimer timer(Slot(profile, &CreateProfile::copy_ns));
+    if (borrow && decompressed.empty() &&
+        reinterpret_cast<uintptr_t>(raw.data()) % 8 == 0) {
+      impl->buffer = AlignedByteBuffer::Borrow(raw);
+    } else {
+      impl->buffer = std::make_unique<AlignedByteBuffer>(raw);
+    }
+    decompressed.clear();
+    decompressed.shrink_to_fit();
+  }
   const AlignedByteBuffer& buf = *impl->buffer;
   const absl::string_view identifier(
       flatbuffers::GetBufferIdentifier(buf.data()),
@@ -667,6 +902,7 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
 
   if (identifier ==
       mecari::JapaneseAnalyzerWithLinearNodeAndAccentScorerDataIdentifier()) {
+    ScopedStageTimer verify_timer(Slot(profile, &CreateProfile::verify_ns));
     flatbuffers::Verifier verifier = MakeModelVerifier(buf);
     if (!mecari::VerifyJapaneseAnalyzerWithLinearNodeAndAccentScorerDataBuffer(
             verifier)) {
@@ -685,13 +921,19 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
     ABSL_RETURN_IF_ERROR(ValidateAccentScorerData(
         model_data != nullptr ? model_data->accent_scorer_nested_root()
                               : nullptr));
+    verify_timer.Stop();
+    ScopedStageTimer resources_timer(
+        Slot(profile, &CreateProfile::resources_ns));
     absl::StatusOr<mecari::OwnedJapaneseAnalyzerLinearResources> resources =
         mecari::OwnedJapaneseAnalyzerLinearResources::BuildFromRoot(
             static_cast<const void*>(buf.data()));
     ABSL_RETURN_IF_ERROR(AsModelError(resources.status()));
+    resources_timer.Stop();
+    ScopedStageTimer analyzer_timer(Slot(profile, &CreateProfile::analyzer_ns));
     LinearAnalyzer& analyzer =
         impl->analyzer.emplace<LinearAnalyzer>(*std::move(resources));
     ABSL_RETURN_IF_ERROR(AsModelError(analyzer.status()));
+    analyzer_timer.Stop();
     const PronType pron_type = analyzer.pron_type();
     return std::unique_ptr<Engine>(
         new Engine(Kind::kLinearAccent, pron_type, std::move(impl)));
@@ -699,6 +941,7 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
 
   if (identifier ==
       mecari::JapaneseAnalyzerWithLinearNodeScorerDataIdentifier()) {
+    ScopedStageTimer verify_timer(Slot(profile, &CreateProfile::verify_ns));
     flatbuffers::Verifier verifier = MakeModelVerifier(buf);
     if (!mecari::VerifyJapaneseAnalyzerWithLinearNodeScorerDataBuffer(
             verifier)) {
@@ -713,14 +956,20 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
     ABSL_RETURN_IF_ERROR(ValidateNodeScorerData(
         model_data != nullptr ? model_data->node_scorer_nested_root()
                               : nullptr));
+    verify_timer.Stop();
+    ScopedStageTimer resources_timer(
+        Slot(profile, &CreateProfile::resources_ns));
     absl::StatusOr<mecari::OwnedJapaneseAnalyzerLinearPronOnlyResources>
         resources =
             mecari::OwnedJapaneseAnalyzerLinearPronOnlyResources::BuildFromRoot(
                 static_cast<const void*>(buf.data()));
     ABSL_RETURN_IF_ERROR(AsModelError(resources.status()));
+    resources_timer.Stop();
+    ScopedStageTimer analyzer_timer(Slot(profile, &CreateProfile::analyzer_ns));
     PronOnlyAnalyzer& analyzer =
         impl->analyzer.emplace<PronOnlyAnalyzer>(*std::move(resources));
     ABSL_RETURN_IF_ERROR(AsModelError(analyzer.status()));
+    analyzer_timer.Stop();
     const PronType pron_type = analyzer.pron_type();
     return std::unique_ptr<Engine>(
         new Engine(Kind::kLinearPronOnly, pron_type, std::move(impl)));
@@ -744,19 +993,38 @@ std::string Engine::InfoJson() const {
 }
 
 absl::StatusOr<std::string> Engine::AnalyzeJson(
-    absl::string_view raw_input) const {
-  ABSL_RETURN_IF_ERROR(ValidateUtf8(raw_input));
+    absl::string_view raw_input, AnalyzeProfile* profile) const {
+  return Analyze(raw_input, OutputKind::kJson, profile);
+}
 
+absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
+                                            OutputKind kind,
+                                            AnalyzeProfile* profile) const {
+  if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
+      kind != OutputKind::kPron) {
+    return absl::InvalidArgumentError("Unknown output kind.");
+  }
+  if (profile != nullptr) ++profile->calls;
+  {
+    ScopedStageTimer timer(Slot(profile, &AnalyzeProfile::validate_ns));
+    ABSL_RETURN_IF_ERROR(ValidateUtf8(raw_input));
+  }
+
+  AnalysisOut a;
   icu::Edits edits;
+  ScopedStageTimer normalize_timer(
+      Slot(profile, &AnalyzeProfile::normalize_ns));
   ABSL_ASSIGN_OR_RETURN(
-      std::string normalized_text,
+      a.normalized_text,
       mecari::NormalizeAndRewrite(
           mecari::NormalizeTextOptions{.for_braille =
                                            (pron_type_ == PronType::kTenji)},
           raw_input, &edits));
+  normalize_timer.Stop();
 
-  std::vector<TokenOut> tokens;
-  std::string trailing_whitespace;
+  const std::string& normalized_text = a.normalized_text;
+  std::vector<TokenOut>& tokens = a.tokens;
+  std::string& trailing_whitespace = a.trailing_whitespace;
   // NormalizeAndRewrite keeps trailing whitespace when for_braille is true,
   // whereas the lattice requires it to be stripped.
   const absl::string_view lattice_input =
@@ -771,12 +1039,20 @@ absl::StatusOr<std::string> Engine::AnalyzeJson(
             },
             [&](const LinearAnalyzer& analyzer) -> absl::Status {
               JapaneseLatticeMecari lattice;
+              ScopedStageTimer analyze_timer(
+                  Slot(profile, &AnalyzeProfile::analyze_ns));
               ABSL_ASSIGN_OR_RETURN(
                   std::vector<JapaneseNodeMecari*> best_path,
                   analyzer.Analyze(lattice_input, &lattice,
                                    /*diagnostics=*/nullptr));
+              analyze_timer.Stop();
+              ScopedStageTimer accent_timer(
+                  Slot(profile, &AnalyzeProfile::accent_ns));
               ABSL_RETURN_IF_ERROR(analyzer.PredictAccents(
                   &lattice, best_path, /*diagnostics=*/nullptr));
+              accent_timer.Stop();
+              ScopedStageTimer extract_timer(
+                  Slot(profile, &AnalyzeProfile::extract_ns));
               return ExtractTokens<JapaneseNodeMecari,
                                    /*kIncludeAccents=*/true>(
                   raw_input, normalized_text, edits, lattice,
@@ -785,10 +1061,15 @@ absl::StatusOr<std::string> Engine::AnalyzeJson(
             },
             [&](const PronOnlyAnalyzer& analyzer) -> absl::Status {
               JapaneseLatticeMecariPronOnly lattice;
+              ScopedStageTimer analyze_timer(
+                  Slot(profile, &AnalyzeProfile::analyze_ns));
               ABSL_ASSIGN_OR_RETURN(
                   std::vector<JapaneseNodeMecariPronOnly*> best_path,
                   analyzer.Analyze(lattice_input, &lattice,
                                    /*diagnostics=*/nullptr));
+              analyze_timer.Stop();
+              ScopedStageTimer extract_timer(
+                  Slot(profile, &AnalyzeProfile::extract_ns));
               return ExtractTokens<JapaneseNodeMecariPronOnly,
                                    /*kIncludeAccents=*/false>(
                   raw_input, normalized_text, edits, lattice,
@@ -799,58 +1080,18 @@ absl::StatusOr<std::string> Engine::AnalyzeJson(
         impl_->analyzer));
   }
 
-  std::string out;
-  out.reserve(256 + raw_input.size() * 8);
-  out.append("{\"normalized_text\":");
-  AppendJsonString(&out, normalized_text);
-  out.append(",\"has_normalization_changes\":");
-  AppendBool(&out, static_cast<bool>(edits.hasChanges()));
-  out.append(",\"has_pitch_accent\":");
-  AppendBool(&out, has_pitch_accent());
-  out.append(",\"trailing_whitespace\":");
-  AppendJsonString(&out, trailing_whitespace);
-  out.append(",\"tokens\":[");
-  for (size_t i = 0; i < tokens.size(); ++i) {
-    const TokenOut& t = tokens[i];
-    if (i > 0) out.push_back(',');
-    out.append("{\"surface\":");
-    AppendJsonString(&out, t.surface);
-    out.append(",\"normalized_surface\":");
-    AppendJsonString(&out, t.normalized_surface);
-    out.append(",\"leading_whitespace\":");
-    AppendJsonString(&out, t.leading_whitespace);
-    absl::StrAppend(&out, ",\"orig_byte_begin\":", t.orig_byte_begin,
-                    ",\"orig_byte_end\":", t.orig_byte_end,
-                    ",\"norm_byte_begin\":", t.norm_byte_begin,
-                    ",\"norm_byte_end\":", t.norm_byte_end);
-    out.append(",\"is_semiotic\":");
-    AppendBool(&out, t.is_semiotic);
-    out.append(",\"semiotic_type\":");
-    if (t.semiotic_type.empty()) {
-      out.append("null");
-    } else {
-      AppendJsonString(&out, t.semiotic_type);
-    }
-    out.append(",\"pron_parts\":[");
-    for (size_t j = 0; j < t.pron_parts.size(); ++j) {
-      const PronPart& p = t.pron_parts[j];
-      if (j > 0) out.push_back(',');
-      out.append("{\"pron\":");
-      AppendJsonString(&out, p.pron);
-      out.append(",\"is_special\":");
-      AppendBool(&out, mecari::IsSpecialPron(p.pron));
-      out.append(",\"is_foreign_script\":");
-      AppendBool(&out, p.is_foreign_script);
-      out.append(",\"has_accent\":");
-      AppendBool(&out, p.has_accent);
-      out.append(",\"phrase_start\":");
-      AppendBool(&out, p.phrase_start);
-      absl::StrAppend(&out, ",\"accent_type\":", p.accent_type, "}");
-    }
-    out.append("]}");
+  a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
+  ScopedStageTimer serialize_timer(
+      Slot(profile, &AnalyzeProfile::serialize_ns));
+  switch (kind) {
+    case OutputKind::kCompactJson:
+      return SerializeCompactJson(a, has_pitch_accent(), raw_input);
+    case OutputKind::kPron:
+      return SerializePron(a);
+    case OutputKind::kJson:
+      break;
   }
-  out.append("]}");
-  return out;
+  return SerializeJson(a, has_pitch_accent(), raw_input.size());
 }
 
 absl::StatusOr<std::string> Engine::AnalyzeCorpus(

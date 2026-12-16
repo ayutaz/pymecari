@@ -16,6 +16,11 @@ release and are still being implemented and verified (🚧).
 
 ### Added
 
+- 🚧 `pymecari` command line (feat/cli-preprocess): `preprocess` (TXT / JSONL / CSV / TSV,
+  order-preserving, checkpoints and `--resume`, `--on-error`), `analyze`, `download`, `info`;
+  also `python -m pymecari`.
+- 🚧 Examples: `examples/hf_datasets.py` (Hugging Face `Dataset.map`, several processes) and
+  `examples/gradio_demo.py` (a local web demo); checked by hand on Linux, not in CI.
 - C ABI `mecari_capi` (ABI version 1, `native/include/pymecari/mecari_capi.h`) over the
   official Mecari C++ core, built from upstream commit
   `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` as an overlay Bazel workspace.
@@ -36,6 +41,17 @@ release and are still being implemented and verified (🚧).
   (see [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md)).
 - Byte-exact compatibility tests against the official `mecari_analyze_main` CLI.
 - Wheel builds (`py3-none-<platform>`) for Linux, macOS and Windows on GitHub Actions.
+
+- 🚧 Throughput work (perf/phase0-1-baseline): C ABI v1 minor 1 adds `mecari_capi_abi_minor_version`,
+  `mecari_engine_analyze` (JSON / compact JSON / pron output) and `mecari_engine_analyze_batch`
+  (native threads, per-item status, cancel flag); `Analyzer.analyze_iter` (streaming),
+  `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch`, `PYMECARI_NUM_THREADS`.
+  The existing JSON output is unchanged. See `docs/PERFORMANCE_PLAN.md`.
+- 🚧 Faster model loading and shared model memory (perf/mmap-init): C ABI v1 minor 2 adds
+  `mecari_engine_create_ex` with `MECARI_CREATE_NO_COPY`. `Analyzer` keeps an uncompressed,
+  SHA256-pinned `mecari_<name>.bin` next to the `.bin.xz` and memory-maps it (`PYMECARI_MMAP=0`
+  disables); `pymecari.models.bin_path` / `ensure_model_bin`; `ModelSpec.bin_size` / `bin_sha256`.
+  See `docs/MEMORY_OPTIMIZATION.md`.
 
 ### Changed
 

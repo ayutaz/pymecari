@@ -9,7 +9,7 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 | Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
-| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
+| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
@@ -70,8 +70,73 @@ wheel jobs.
 ### Python versions
 
 CPython 3.11, 3.12, 3.13 and 3.14 — ✅ verified by the install tests above (standard GIL builds from
-`actions/setup-python`). Free-threaded builds (`3.13t` / `3.14t`) — 🚧 not tested yet.
-<!-- TODO(verify): add free-threaded CPython to the install-test matrix. -->
+`actions/setup-python`) on all six platforms.
+
+Python 3.15 and the free-threaded builds were checked by hand on Linux x86_64 only (see
+[Linux distributions and Python versions](#linux-distributions-and-python-versions-manual-checks)):
+
+| Python | Linux x86_64 (manual) | Other platforms | CI |
+|---|---|---|---|
+| 3.15 | ✅ install + inference | 🚧 | 🚧 not in the install-test matrix |
+| 3.13t / 3.14t / 3.15t (free-threaded) | ✅ install + inference, GIL stays disabled | 🚧 | 🚧 not in the install-test matrix |
+| 3.16 (pre-release) | works on 3.16.0a3 / 3.16.0a3t | — | not supported until 3.16 is released |
+
+The wheel is `py3-none` and the native library is loaded with `ctypes`, so it does not depend on the CPython ABI;
+on a free-threaded interpreter importing pymecari does not re-enable the GIL (`sys._is_gil_enabled()` stayed
+`False` in the checks).
+<!-- TODO(verify): add 3.15 and free-threaded CPython to the install-test matrix (after the open CI PRs are settled). -->
+
+## Linux distributions and Python versions (manual checks)
+
+Checked on 2026-12-17 with the Linux wheels of PR #19 at commit `66ec55a`
+([Build wheels run 49852886408](https://github.com/ayutaz/pymecari/actions/runs/49852886408); both Linux wheel
+jobs passed, the run was cancelled later), version `0.0.1.dev74`, using
+[`scripts/platform_check/`](../scripts/platform_check/run_matrix.sh) in Docker on a Windows 11 PC
+(AMD Ryzen 9 5900X) with WSL2 (Ubuntu 24.04, kernel 6.18.58.1). aarch64 images ran under QEMU user-mode
+emulation, not on arm64 hardware.
+
+Each check creates a fresh venv, installs only the wheel (`pip install --no-index` for system Pythons,
+`uv pip install` for uv-managed ones), and runs `smoke.py` offline (`PYMECARI_OFFLINE=1`) against a model cache
+mounted **read-only** (the committed script is a tidied copy of the one used; the checks are the same). With `prons_pitch` and `readings` it checks:
+
+- a known pronunciation,
+- that `analyze_batch` / `analyze_iter` / `reading_batch` equal per-text `analyze()`,
+- that the fast path equals the original JSON path,
+- that 8 Python threads sharing one `Analyzer` get identical results.
+
+Build = the CI wheel build for that architecture (manylinux_2_28 container), so it is the same for every row.
+
+| Environment | Arch | glibc | Python | Install | Inference |
+|---|---|---|---|---|---|
+| Ubuntu 22.04 | x86_64 | 2.35 | 3.11.15 (uv) | ✅ | ✅ |
+| Ubuntu 24.04 | x86_64 | 2.39 | 3.12.13 (uv) | ✅ | ✅ |
+| Ubuntu 26.04 | x86_64 | 2.43 | 3.14.7 (uv) | ✅ | ✅ |
+| Debian 12 | x86_64 | 2.36 | 3.12.13 (uv) | ✅ | ✅ |
+| Debian 13 | x86_64 | 2.41 | 3.13.15 (uv) | ✅ | ✅ |
+| Rocky Linux 8 | x86_64 | 2.28 | 3.12.13 (uv) | ✅ | ✅ |
+| Rocky Linux 9 | x86_64 | 2.34 | 3.12.13 (uv) | ✅ | ✅ |
+| AlmaLinux 8 | x86_64 | 2.28 | 3.12.13 (uv) | ✅ | ✅ |
+| AlmaLinux 9 | x86_64 | 2.34 | 3.12.13 (uv) | ✅ | ✅ |
+| `python:3.11-slim` (Debian 13) | x86_64 | 2.41 | 3.11.18 | ✅ | ✅ |
+| `python:3.15-slim` (Debian 13) | x86_64 | 2.41 | 3.15.3 | ✅ | ✅ |
+| Ubuntu 24.04 | aarch64 (QEMU) | 2.39 | 3.12.3 (system) | ✅ | ✅ |
+| Debian 12 | aarch64 (QEMU) | 2.36 | 3.11.2 (system) | ✅ | ✅ |
+| Rocky Linux 8 | aarch64 (QEMU) | 2.28 | 3.12.16 (`python3.12` package) | ✅ | ✅ |
+| `python:3.13-slim` (Debian 13) | aarch64 (QEMU) | 2.41 | 3.13.18 | ✅ | ✅ |
+| WSL2, Ubuntu 24.04 (no container) | x86_64 | 2.39 | 3.11.15, 3.12.16, 3.13.14, 3.14.7, 3.15.3 (uv) | ✅ | ✅ |
+| WSL2, Ubuntu 24.04 (no container) | x86_64 | 2.39 | 3.13.18t, 3.14.11t, 3.15.3t (uv, free-threaded) | ✅ | ✅ |
+| Alpine 3.22 (musl) | x86_64 | — | system `python3` | ❌ no musllinux wheel | — |
+
+Not checked yet (🚧): Raspberry Pi OS 64-bit and other arm64 hardware (only QEMU so far), Apptainer /
+Singularity, Slurm, and a real shared file system across machines.
+<!-- TODO(verify): Raspberry Pi OS 64-bit on hardware, Apptainer, Slurm. -->
+
+What these checks show for HPC-style use:
+
+- **Offline install:** `pip install --no-index <wheel>` works with no network or compiler.
+- **Models prepared in advance:** the models can be downloaded beforehand and used offline from a read-only
+  cache (`PYMECARI_CACHE_DIR` + `PYMECARI_OFFLINE=1`).
+- **Docker:** every row above ran in a container.
 
 ## Embedded ICU data
 
@@ -100,9 +165,18 @@ and offline mode without models.
 - The only reported difference, `info:tokenization_exact=2`, is the documented merge of `㈱`-style tokens in the
   JSON API.
 
+[Compatibility run 49804702188](https://github.com/ayutaz/pymecari/actions/runs/49804702188)
+(PR #12, commit `e27bb63`) ran the same comparison on Linux x86_64 (`ubuntu-24.04`) and Linux aarch64
+(`ubuntu-24.04-arm`), each in its manylinux_2_28 container, with the CLI built for that architecture:
+
+- On both architectures, for all four models, `mcorpus` and `ltsv` output was byte-identical for all 411 test units
+  of `tests/data/test_sentences.tsv`, and every compared field matched in 411/411 units. (14 sentences that are
+  empty or contain LF have no single CLI line; they are only checked for pymecari errors.)
+- The only reported difference was again `info:tokenization_exact=2` (the `㈱`-style merge above).
+
 The official CLI can only be built on Linux (it uses gloop fibers), so the other rows stay 🚧.
 
-<!-- TODO(verify): official CLI comparison on Linux aarch64; macOS / Windows can only be compared indirectly (the CLI does not build there). -->
+<!-- TODO(verify): macOS / Windows can only be compared indirectly (the CLI does not build there). -->
 
 ## Same output on every platform
 

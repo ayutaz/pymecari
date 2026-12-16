@@ -442,4 +442,216 @@ TEST(CapiModelTest, CreateDestroyRepeatedlyDoesNotGrow) {
   EXPECT_LT(growth_mb, 40.0);
 }
 
+// ---------------------------------------------------------------------------
+// ABI v1 minor 1: mecari_engine_analyze / mecari_engine_analyze_batch.
+// ---------------------------------------------------------------------------
+
+CallResult AnalyzeAs(const MecariEngine* engine, const std::string& text,
+                     int format) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_analyze(engine, text.data(), text.size(),
+                                       format, &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
+TEST(CapiTest, MinorVersionAndBatchArguments) {
+  EXPECT_EQ(mecari_capi_abi_minor_version(), MECARI_CAPI_ABI_MINOR_VERSION);
+  EXPECT_GE(mecari_capi_abi_minor_version(), 1u);
+  MecariBatch* batch = nullptr;
+  char* err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_batch(nullptr, nullptr, nullptr, 0,
+                                        MECARI_OUTPUT_JSON, 1, nullptr, &batch,
+                                        &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(batch, nullptr);
+  mecari_free(err);
+  EXPECT_EQ(mecari_batch_view(nullptr, nullptr, nullptr, nullptr, nullptr), 0u);
+  mecari_batch_destroy(nullptr);  // no-op
+}
+
+TEST_P(PerModelTest, AnalyzeFormatsAndBatchMatchJson) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+  const auto& sentences = Sentences();
+
+  // MECARI_OUTPUT_JSON is byte-identical to mecari_engine_analyze_json.
+  std::vector<std::string> json, compact, pron;
+  for (const auto& s : sentences) {
+    const CallResult a = Analyze(engine, s);
+    const CallResult b = AnalyzeAs(engine, s, MECARI_OUTPUT_JSON);
+    const CallResult c = AnalyzeAs(engine, s, MECARI_OUTPUT_COMPACT_JSON);
+    const CallResult d = AnalyzeAs(engine, s, MECARI_OUTPUT_PRON);
+    ASSERT_EQ(a.rc, MECARI_OK);
+    ASSERT_EQ(b.rc, MECARI_OK);
+    ASSERT_EQ(c.rc, MECARI_OK);
+    ASSERT_EQ(d.rc, MECARI_OK);
+    EXPECT_EQ(a.out, b.out);
+    ASSERT_FALSE(c.out.empty());
+    EXPECT_EQ(c.out.front(), '[');
+    json.push_back(a.out);
+    compact.push_back(c.out);
+    pron.push_back(d.out);
+  }
+  EXPECT_EQ(AnalyzeAs(engine, "x", 99).rc, MECARI_INVALID_ARGUMENT);
+
+  // Batch: same bytes as the single calls, in input order, for any thread
+  // count; one invalid UTF-8 item fails alone.
+  std::vector<std::string> inputs = sentences;
+  inputs.insert(inputs.begin() + inputs.size() / 2, std::string("\xFF\xFE"));
+  std::vector<const char*> ptrs;
+  std::vector<size_t> lens;
+  for (const auto& s : inputs) {
+    ptrs.push_back(s.data());
+    lens.push_back(s.size());
+  }
+  const size_t bad = inputs.size() / 2;
+  for (int format : {MECARI_OUTPUT_JSON, MECARI_OUTPUT_COMPACT_JSON,
+                     MECARI_OUTPUT_PRON}) {
+    const std::vector<std::string>& want =
+        format == MECARI_OUTPUT_JSON
+            ? json
+            : (format == MECARI_OUTPUT_COMPACT_JSON ? compact : pron);
+    for (uint32_t threads : {1u, 3u, 16u}) {
+      MecariBatch* batch = nullptr;
+      char* err = nullptr;
+      ASSERT_EQ(mecari_engine_analyze_batch(engine, ptrs.data(), lens.data(),
+                                            inputs.size(), format, threads,
+                                            nullptr, &batch, &err),
+                MECARI_OK);
+      EXPECT_EQ(err, nullptr);
+      const int32_t* st = nullptr;
+      const uint64_t* off = nullptr;
+      const char* data = nullptr;
+      size_t data_len = 0;
+      ASSERT_EQ(mecari_batch_view(batch, &st, &off, &data, &data_len),
+                inputs.size());
+      EXPECT_EQ(off[inputs.size()], data_len);
+      for (size_t i = 0, k = 0; i < inputs.size(); ++i) {
+        const std::string item(data + off[i], off[i + 1] - off[i]);
+        if (i == bad) {
+          EXPECT_EQ(st[i], MECARI_INVALID_ARGUMENT);
+          EXPECT_FALSE(item.empty());
+          continue;
+        }
+        EXPECT_EQ(st[i], MECARI_OK) << i;
+        EXPECT_EQ(item, want[k]) << "format " << format << " item " << i;
+        ++k;
+      }
+      mecari_batch_destroy(batch);
+    }
+  }
+
+  // A pre-set cancel flag cancels every item.
+  int32_t cancel = 1;
+  MecariBatch* batch = nullptr;
+  ASSERT_EQ(mecari_engine_analyze_batch(engine, ptrs.data(), lens.data(),
+                                        inputs.size(), MECARI_OUTPUT_PRON, 4,
+                                        &cancel, &batch, nullptr),
+            MECARI_OK);
+  const int32_t* st = nullptr;
+  ASSERT_EQ(mecari_batch_view(batch, &st, nullptr, nullptr, nullptr),
+            inputs.size());
+  for (size_t i = 0; i < inputs.size(); ++i) EXPECT_EQ(st[i], MECARI_CANCELLED);
+  mecari_batch_destroy(batch);
+
+  // Empty batch.
+  batch = nullptr;
+  ASSERT_EQ(mecari_engine_analyze_batch(engine, nullptr, nullptr, 0,
+                                        MECARI_OUTPUT_PRON, 0, nullptr, &batch,
+                                        nullptr),
+            MECARI_OK);
+  EXPECT_EQ(mecari_batch_view(batch, nullptr, nullptr, nullptr, nullptr), 0u);
+  mecari_batch_destroy(batch);
+  mecari_engine_destroy(engine);
+}
+
+// ---------------------------------------------------------------------------
+// ABI v1 minor 2: mecari_engine_create_ex(MECARI_CREATE_NO_COPY).
+// ---------------------------------------------------------------------------
+
+std::string XzDecompressForTest(const std::string& in) {
+  std::string out(256u << 20, '\0');
+  uint64_t memlimit = UINT64_MAX;
+  size_t in_pos = 0, out_pos = 0;
+  const lzma_ret rc = lzma_stream_buffer_decode(
+      &memlimit, 0, nullptr, reinterpret_cast<const uint8_t*>(in.data()),
+      &in_pos, in.size(), reinterpret_cast<uint8_t*>(out.data()), &out_pos,
+      out.size());
+  EXPECT_EQ(rc, LZMA_OK);
+  out.resize(out_pos);
+  return out;
+}
+
+TEST(CapiTest, CreateExRejectsUnknownFlags) {
+  MecariEngine* engine = nullptr;
+  char* err = nullptr;
+  const uint8_t junk[16] = {1};
+  EXPECT_EQ(mecari_engine_create_ex(junk, sizeof(junk), 0, 0x80u, &engine, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(engine, nullptr);
+  mecari_free(err);
+  EXPECT_GE(mecari_capi_abi_minor_version(), 2u);
+}
+
+TEST_P(PerModelTest, CreateNoCopyMatchesXz) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* from_xz = nullptr;
+  ASSERT_EQ(Create(*xz, &from_xz).rc, MECARI_OK);
+  const std::string raw = XzDecompressForTest(*xz);
+  ASSERT_FALSE(raw.empty());
+
+  // 8-byte aligned copy of the raw FlatBuffer, plus a misaligned one.
+  std::vector<uint64_t> aligned((raw.size() + 7) / 8 + 1);
+  std::memcpy(aligned.data(), raw.data(), raw.size());
+  const auto* aligned_bytes = reinterpret_cast<const uint8_t*>(aligned.data());
+  std::vector<uint8_t> misaligned_store(raw.size() + 1);
+  std::memcpy(misaligned_store.data() + 1, raw.data(), raw.size());
+
+  // Engine level: borrowed only when aligned.
+  {
+    auto borrowed = pymecari::Engine::Create(
+        absl::string_view(reinterpret_cast<const char*>(aligned_bytes),
+                          raw.size()),
+        0, nullptr, /*borrow=*/true);
+    ASSERT_TRUE(borrowed.ok()) << borrowed.status();
+    EXPECT_TRUE((*borrowed)->borrows_model_bytes());
+    auto copied = pymecari::Engine::Create(
+        absl::string_view(
+            reinterpret_cast<const char*>(misaligned_store.data() + 1),
+            raw.size()),
+        0, nullptr, /*borrow=*/true);
+    ASSERT_TRUE(copied.ok()) << copied.status();
+    EXPECT_FALSE((*copied)->borrows_model_bytes());
+    auto xz_engine = pymecari::Engine::Create(*xz, 0, nullptr, true);
+    ASSERT_TRUE(xz_engine.ok());
+    EXPECT_FALSE((*xz_engine)->borrows_model_bytes());
+  }
+
+  MecariEngine* no_copy = nullptr;
+  char* err = nullptr;
+  ASSERT_EQ(mecari_engine_create_ex(aligned_bytes, raw.size(), 0,
+                                    MECARI_CREATE_NO_COPY, &no_copy, &err),
+            MECARI_OK);
+  mecari_free(err);
+  MecariEngine* misaligned = nullptr;
+  ASSERT_EQ(mecari_engine_create_ex(misaligned_store.data() + 1, raw.size(), 0,
+                                    MECARI_CREATE_NO_COPY, &misaligned,
+                                    nullptr),
+            MECARI_OK);
+  for (const auto& s : Sentences()) {
+    const CallResult want = Analyze(from_xz, s);
+    ASSERT_EQ(want.rc, MECARI_OK);
+    EXPECT_EQ(Analyze(no_copy, s).out, want.out);
+    EXPECT_EQ(Analyze(misaligned, s).out, want.out);
+  }
+  mecari_engine_destroy(misaligned);
+  mecari_engine_destroy(no_copy);
+  mecari_engine_destroy(from_xz);
+}
+
 }  // namespace
+
+
