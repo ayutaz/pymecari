@@ -568,5 +568,90 @@ TEST_P(PerModelTest, AnalyzeFormatsAndBatchMatchJson) {
   mecari_engine_destroy(engine);
 }
 
+// ---------------------------------------------------------------------------
+// ABI v1 minor 2: mecari_engine_create_ex(MECARI_CREATE_NO_COPY).
+// ---------------------------------------------------------------------------
+
+std::string XzDecompressForTest(const std::string& in) {
+  std::string out(256u << 20, '\0');
+  uint64_t memlimit = UINT64_MAX;
+  size_t in_pos = 0, out_pos = 0;
+  const lzma_ret rc = lzma_stream_buffer_decode(
+      &memlimit, 0, nullptr, reinterpret_cast<const uint8_t*>(in.data()),
+      &in_pos, in.size(), reinterpret_cast<uint8_t*>(out.data()), &out_pos,
+      out.size());
+  EXPECT_EQ(rc, LZMA_OK);
+  out.resize(out_pos);
+  return out;
+}
+
+TEST(CapiTest, CreateExRejectsUnknownFlags) {
+  MecariEngine* engine = nullptr;
+  char* err = nullptr;
+  const uint8_t junk[16] = {1};
+  EXPECT_EQ(mecari_engine_create_ex(junk, sizeof(junk), 0, 0x80u, &engine, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(engine, nullptr);
+  mecari_free(err);
+  EXPECT_GE(mecari_capi_abi_minor_version(), 2u);
+}
+
+TEST_P(PerModelTest, CreateNoCopyMatchesXz) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* from_xz = nullptr;
+  ASSERT_EQ(Create(*xz, &from_xz).rc, MECARI_OK);
+  const std::string raw = XzDecompressForTest(*xz);
+  ASSERT_FALSE(raw.empty());
+
+  // 8-byte aligned copy of the raw FlatBuffer, plus a misaligned one.
+  std::vector<uint64_t> aligned((raw.size() + 7) / 8 + 1);
+  std::memcpy(aligned.data(), raw.data(), raw.size());
+  const auto* aligned_bytes = reinterpret_cast<const uint8_t*>(aligned.data());
+  std::vector<uint8_t> misaligned_store(raw.size() + 1);
+  std::memcpy(misaligned_store.data() + 1, raw.data(), raw.size());
+
+  // Engine level: borrowed only when aligned.
+  {
+    auto borrowed = pymecari::Engine::Create(
+        absl::string_view(reinterpret_cast<const char*>(aligned_bytes),
+                          raw.size()),
+        0, nullptr, /*borrow=*/true);
+    ASSERT_TRUE(borrowed.ok()) << borrowed.status();
+    EXPECT_TRUE((*borrowed)->borrows_model_bytes());
+    auto copied = pymecari::Engine::Create(
+        absl::string_view(
+            reinterpret_cast<const char*>(misaligned_store.data() + 1),
+            raw.size()),
+        0, nullptr, /*borrow=*/true);
+    ASSERT_TRUE(copied.ok()) << copied.status();
+    EXPECT_FALSE((*copied)->borrows_model_bytes());
+    auto xz_engine = pymecari::Engine::Create(*xz, 0, nullptr, true);
+    ASSERT_TRUE(xz_engine.ok());
+    EXPECT_FALSE((*xz_engine)->borrows_model_bytes());
+  }
+
+  MecariEngine* no_copy = nullptr;
+  char* err = nullptr;
+  ASSERT_EQ(mecari_engine_create_ex(aligned_bytes, raw.size(), 0,
+                                    MECARI_CREATE_NO_COPY, &no_copy, &err),
+            MECARI_OK);
+  mecari_free(err);
+  MecariEngine* misaligned = nullptr;
+  ASSERT_EQ(mecari_engine_create_ex(misaligned_store.data() + 1, raw.size(), 0,
+                                    MECARI_CREATE_NO_COPY, &misaligned,
+                                    nullptr),
+            MECARI_OK);
+  for (const auto& s : Sentences()) {
+    const CallResult want = Analyze(from_xz, s);
+    ASSERT_EQ(want.rc, MECARI_OK);
+    EXPECT_EQ(Analyze(no_copy, s).out, want.out);
+    EXPECT_EQ(Analyze(misaligned, s).out, want.out);
+  }
+  mecari_engine_destroy(misaligned);
+  mecari_engine_destroy(no_copy);
+  mecari_engine_destroy(from_xz);
+}
+
 }  // namespace
+
 

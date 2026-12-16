@@ -99,9 +99,16 @@ class Engine {
   // Creates an engine from XZ-compressed or raw FlatBuffer model bytes.
   // `max_decompressed_bytes == 0` means kDefaultMaxDecompressedBytes.
   // `profile` (optional) receives stage timings.
+  // `borrow`: for a raw (not XZ) FlatBuffer whose address is 8-byte aligned,
+  // keep pointers into `model_bytes` instead of copying it. The caller must
+  // then keep the bytes alive and unchanged until the engine is destroyed.
+  // Ignored (the bytes are copied) for XZ input or a misaligned address.
   static absl::StatusOr<std::unique_ptr<Engine>> Create(
       absl::string_view model_bytes, uint64_t max_decompressed_bytes,
-      CreateProfile* profile = nullptr);
+      CreateProfile* profile = nullptr, bool borrow = false);
+
+  // Whether the model bytes passed to Create() are used in place (borrowed).
+  bool borrows_model_bytes() const;
 
   ~Engine();
   Engine(const Engine&) = delete;
