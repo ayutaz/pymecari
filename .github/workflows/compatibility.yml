@@ -39,14 +39,31 @@ defaults:
 
 jobs:
   compare:
-    name: pymecari vs mecari_analyze_main (4 models, Linux x86_64)
-    runs-on: ubuntu-24.04
+    name: pymecari vs mecari_analyze_main (4 models, Linux ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
-    # Same image / toolchain variables as build-wheels.yml (linux-x86_64): the CLI build has
-    # its own Bazel disk-cache entry (-with-cli, saved on pushes to main) and falls back to
-    # the wheel's entry. PYMECARI_LINUX_X86_64_IMAGE='none' runs on the host runner.
-    # The default is pinned by digest; an override must be pinned by digest too.
-    container: ${{ (vars.PYMECARI_LINUX_X86_64_IMAGE != 'none' && (vars.PYMECARI_LINUX_X86_64_IMAGE || 'quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e')) || '' }} # zizmor: ignore[unpinned-images]
+    # Same images / toolchain variables as build-wheels.yml (linux-x86_64 / linux-aarch64):
+    # the CLI build has its own Bazel disk-cache entry (-with-cli, saved on pushes to main)
+    # and falls back to the wheel's entry of the same arch. PYMECARI_LINUX_<ARCH>_IMAGE='none'
+    # runs on the host runner. The defaults are pinned by digest; an override must be pinned
+    # by digest too.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            container: ${{ (vars.PYMECARI_LINUX_X86_64_IMAGE != 'none' && (vars.PYMECARI_LINUX_X86_64_IMAGE || 'quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e')) || '' }}
+            host: ${{ vars.PYMECARI_LINUX_X86_64_IMAGE == 'none' && 'true' || 'false' }}
+            llvm-url: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_URL }}
+            llvm-sha256: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_SHA256 }}
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            container: ${{ (vars.PYMECARI_LINUX_AARCH64_IMAGE != 'none' && (vars.PYMECARI_LINUX_AARCH64_IMAGE || 'quay.io/pypa/manylinux_2_28_aarch64@sha256:daedec8eee37001857cff8e048a301ccb6b70ac8e3c7200b6c431a8748028e96')) || '' }}
+            host: ${{ vars.PYMECARI_LINUX_AARCH64_IMAGE == 'none' && 'true' || 'false' }}
+            llvm-url: ${{ vars.PYMECARI_LINUX_AARCH64_LLVM_URL }}
+            llvm-sha256: ${{ vars.PYMECARI_LINUX_AARCH64_LLVM_SHA256 }}
+    container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,7 +71,7 @@ jobs:
           submodules: true
 
       - name: Set up Python (host runner)
-        if: vars.PYMECARI_LINUX_X86_64_IMAGE == 'none'
+        if: matrix.host == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -66,13 +83,13 @@ jobs:
         uses: ./.github/actions/build-native
         with:
           with-cli: "true"
-          # Same flavor and toolchain inputs as build-wheels.yml (linux-x86_64), so that the
-          # library-only entry is a valid fallback for the -with-cli disk cache.
+          # Same flavor and toolchain inputs as build-wheels.yml (linux-x86_64 / linux-aarch64),
+          # so that the library-only entry is a valid fallback for the -with-cli disk cache.
           cache-flavor: linux
           toolchain: ${{ vars.PYMECARI_LINUX_TOOLCHAIN || 'auto' }}
           llvm-version: ${{ vars.PYMECARI_LINUX_LLVM_VERSION }}
-          llvm-url: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_URL }}
-          llvm-sha256: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_SHA256 }}
+          llvm-url: ${{ matrix.llvm-url }}
+          llvm-sha256: ${{ matrix.llvm-sha256 }}
           cc: ${{ vars.PYMECARI_LINUX_CC }}
           cxx: ${{ vars.PYMECARI_LINUX_CXX }}
           extra-env: ${{ vars.PYMECARI_LINUX_EXTRA_ENV }}
@@ -94,11 +111,13 @@ jobs:
         run: python scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch
 
       - name: Compare
+        env:
+          MATRIX_ARCH: ${{ matrix.arch }}
         run: |
           mkdir -p out
           status=0
           {
-            echo "# Compatibility: pymecari vs official CLI"
+            echo "# Compatibility: pymecari vs official CLI (Linux ${MATRIX_ARCH})"
             echo
             echo "upstream: \`$(git rev-parse HEAD:third_party/mecari)\`, input: \`tests/data/test_sentences.tsv\`"
             echo
@@ -118,7 +137,7 @@ jobs:
             else
               result="FAILED"
               status=1
-              echo "::error title=compatibility::$m: pymecari output differs from the official CLI (see out/compat-$m.md)"
+              echo "::error title=compatibility::$m ($MATRIX_ARCH): pymecari output differs from the official CLI (see out/compat-$m.md)"
             fi
             echo "::endgroup::"
             {
@@ -134,7 +153,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: compatibility-report
+          name: compatibility-report-${{ matrix.arch }}
           path: out/
           if-no-files-found: warn
           retention-days: 30

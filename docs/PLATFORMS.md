@@ -9,7 +9,7 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 | Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
-| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
+| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
@@ -100,9 +100,18 @@ and offline mode without models.
 - The only reported difference, `info:tokenization_exact=2`, is the documented merge of `㈱`-style tokens in the
   JSON API.
 
+[Compatibility run 49804702188](https://github.com/ayutaz/pymecari/actions/runs/49804702188)
+(PR #12, commit `e27bb63`) ran the same comparison on Linux x86_64 (`ubuntu-24.04`) and Linux aarch64
+(`ubuntu-24.04-arm`), each in its manylinux_2_28 container, with the CLI built for that architecture:
+
+- On both architectures, for all four models, `mcorpus` and `ltsv` output was byte-identical for all 411 test units
+  of `tests/data/test_sentences.tsv`, and every compared field matched in 411/411 units. (14 sentences that are
+  empty or contain LF have no single CLI line; they are only checked for pymecari errors.)
+- The only reported difference was again `info:tokenization_exact=2` (the `㈱`-style merge above).
+
 The official CLI can only be built on Linux (it uses gloop fibers), so the other rows stay 🚧.
 
-<!-- TODO(verify): official CLI comparison on Linux aarch64; macOS / Windows can only be compared indirectly (the CLI does not build there). -->
+<!-- TODO(verify): macOS / Windows can only be compared indirectly (the CLI does not build there). -->
 
 ## Same output on every platform
 
