@@ -8,7 +8,7 @@ pymecari is an unofficial, community-maintained binding for Google Mecari.
 * init: ``Analyzer(model)`` in a fresh process, ``--init-runs`` times per mode
   (the page cache is warm after the first run; the first run is reported apart).
 * memory: K worker processes each create an Analyzer, analyze a few texts and
-  report RSS and, on Linux, PSS (``/proc/self/smaps_rollup``: shared pages are
+  report RSS, USS (private memory, psutil) and, on Linux, PSS (``/proc/self/smaps_rollup``: shared pages are
   divided between the processes that map them). Total PSS is the memory the K
   processes really use together.
 
@@ -67,7 +67,9 @@ try:
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
 except ImportError:
     peak = psutil.Process().memory_info().peak_wset  # Windows
-print(json.dumps({"rss": psutil.Process().memory_info().rss, "pss": pss(), "peak_rss": peak}), flush=True)
+proc = psutil.Process()
+print(json.dumps({"rss": proc.memory_info().rss, "pss": pss(), "peak_rss": peak,
+                  "uss": proc.memory_full_info().uss}), flush=True)
 sys.stdin.readline()  # stay alive until every worker has reported
 """
 
@@ -130,6 +132,7 @@ def bench_memory(model: str, mode: str, procs: int) -> dict[str, Any]:
         "rss_mib_per_proc_median": statistics.median(r["rss"] for r in reports) / MiB,
         "peak_rss_mib_per_proc_median": statistics.median(r["peak_rss"] for r in reports) / MiB,
         "rss_mib_total": sum(r["rss"] for r in reports) / MiB,
+        "uss_mib_total": sum(r["uss"] for r in reports) / MiB,
         "pss_mib_total": sum(pss) / MiB if len(pss) == procs else None,
         "pss_mib_per_proc": sum(pss) / MiB / procs if len(pss) == procs else None,
     }
@@ -145,7 +148,7 @@ def main() -> None:
     args = ap.parse_args()
     modes = args.modes.split(",")
     res: dict[str, Any] = {"model": args.model, "env": C.environment_info(), "init": [], "memory": []}
-    for _round in range(2):  # alternate modes (A/B/A/B) to spread drift
+    for _round in range(2 if args.init_runs > 0 else 0):  # alternate modes (A/B/A/B)
         for mode in modes:
             r = bench_init(args.model, mode, args.init_runs)
             r["round"] = _round

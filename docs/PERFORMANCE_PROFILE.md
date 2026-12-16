@@ -145,3 +145,46 @@ cProfile は計測のオーバーヘッドで実時間より遅くなる。割�
 | `benchmarks/profile_python.py` | Python から見た 1 文あたりの内訳 |
 | `benchmarks/bench_scale.py` | 大きな入力での文/秒・文字/秒・CPU 使用率・RSS（初期化後、定常、最大、ピーク、閉じた後）・RSS の傾き・スレッド数 |
 | `benchmarks/gen_corpus.py` | 決定的な合成コーパス |
+
+## 5. コンパイラ最適化の比較（S02、`local-wsl`）
+
+依存ライブラリと上流の C++ を含めて、すべて同じフラグでビルドしました（`bazelisk build --config=opt <フラグ> //pymecari_native/tools:mecari_profile`、
+clang 18.1.3、`CC=clang CXX=clang++`）。
+
+| 名前 | 追加したフラグ |
+|---|---|
+| 基準 | なし（`-c opt`。clang では `-O2 -DNDEBUG`） |
+| `-O3` | `--copt=-O3` |
+| ThinLTO | `--copt=-flto=thin --linkopt=-flto=thin --linkopt=-fuse-ld=lld` |
+| v3 | `--copt=-march=x86-64-v3`（AVX2 必須。配布する wheel には使えないので、上限の目安として測っただけ） |
+
+- **出力:** 合成コーパスの先頭 2,000 文の JSON 出力は、4 通りとも同じでした（SHA256 `8576284fbfa9634c…`）。
+- **速度:** `mecari_profile --threads=1 --repeat=3 --warmup=1 --no-stages`、`prons_pitch`、2,000 文。1 秒あたりの呼び出し数を、
+  基準 → ThinLTO → `-O3` の順に交互に 6 往復で測りました。
+
+| 名前 | 6 回の値（件/秒） | 中央値 |
+|---|---|---:|
+| 基準 | 321.3, 320.3, 326.8, 327.6, 316.2, 321.1 | 321.2 |
+| ThinLTO | 339.0, 312.5, 321.1, 336.3, 331.5, 335.9 | 333.7（+3.9%） |
+| `-O3` | 208.1, 320.2, 232.1, 321.2, 307.9, 321.0 | 314.1 |
+
+- 別の 3 往復の計測では、v3 は 314.5〜328.5 件/秒で、基準（317.0〜320.8）と差がありませんでした。
+- `-O3` の 208 / 232 は、ほかの値から大きく外れています。同じ PC の別の負荷によるものと考えられ、`-O3` で遅くなったとは判断していません。
+- **結論:** `-O3` と v3 には効果が見られませんでした。ThinLTO は 6 回中 5 回で基準を上回りましたが、差は約 4% で、
+  共有の PC での計測のゆらぎと同じくらいです。6 プラットフォームのリンク設定を変える価値はないと判断し、採用していません。
+  次の候補は PGO と、確保の削減です。
+  <!-- TODO(verify): PGO（clang の -fprofile-instr-generate / -fprofile-instr-use）と、専用マシンでの再計測。 -->
+
+## 6. サニタイザ（S13、`local-wsl`）
+
+上流の `.bazelrc` にある `--config=asan` / `--config=ubsan` / `--config=tsan` で、`//pymecari_native/tests:capi_test` を実行しました
+（`MECARI_TEST_MODEL_DIR` で 4 モデルを使用）。
+
+| 構成 | 結果 | 時間 |
+|---|---|---:|
+| ASan（Linux の既定で LeakSanitizer も有効） | 26 件すべて通過 | 186 s |
+| UBSan（`halt_on_error=1`） | 26 件すべて通過 | 109 s |
+| TSan | 26 件すべて通過。ThreadSanitizer の警告 0 件 | 672 s |
+
+- 対象には、バッチ API（1 / 3 / 16 スレッド、不正な UTF-8 の文、取り消し）と、`MECARI_CREATE_NO_COPY` のテスト（4 モデル）を含みます。
+- 24 時間の連続稼働試験はまだ行っていません。
