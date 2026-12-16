@@ -138,6 +138,21 @@ class Engine {
   absl::StatusOr<std::string> AnalyzeCorpus(absl::string_view text,
                                             absl::string_view format) const;
 
+  // See mecari_engine_analyze_markup() in mecari_capi.h: one mcorpus line
+  // (pronunciation / accent annotations) analyzed with the annotations as
+  // path constraints, serialized as `kind`. Offsets refer to the text of the
+  // markup (annotations removed). Thread-safe (const).
+  absl::StatusOr<std::string> AnalyzeMarkup(absl::string_view markup,
+                                            OutputKind kind,
+                                            bool ignore_markup_accent) const;
+
+  // See mecari_engine_analyze_markup_corpus() in mecari_capi.h: the pipeline
+  // of `mecari_analyze_main --input_format=corpus --apply_markup_constraints`
+  // for one line, serialized as "mcorpus" or "ltsv" like the CLI.
+  absl::StatusOr<std::string> AnalyzeMarkupCorpus(
+      absl::string_view markup, absl::string_view format,
+      bool ignore_markup_accent) const;
+
  private:
   struct Impl;
   Engine(Kind kind, mecari::PronType pron_type, std::unique_ptr<Impl> impl);
