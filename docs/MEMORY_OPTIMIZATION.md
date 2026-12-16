@@ -124,7 +124,32 @@ XZ の展開とコピーがなくなり、モデルの中身はページキャ�
 | ピークメモリ −50% | 単一プロセスのピーク RSS が −51%（125.5 → 61.9 MiB） |
 | 複数プロセスでのモデル共有 | 8 プロセスで PSS 合計 −62%、16 プロセスで −66% |
 
-<!-- TODO(verify): macOS / Windows での初期化時間とメモリ（Windows は PSS がないため、別の指標が必要） -->
+### 3.4 Windows
+
+環境:
+
+- Windows 11 Education（10.0.22631）。§3 と同じ PC（AMD Ryzen 9 5900X）。
+- Python 3.12.13。
+- PR #20 の CI で作った `win_amd64` の wheel（`0.0.1.dev80`、[Build wheels run 49866929268](https://github.com/ayutaz/pymecari/actions/runs/49866929268)）の DLL。
+- `prons_pitch`。
+
+Windows には PSS がないため、プロセスごとの専有メモリ（USS、psutil の `memory_full_info().uss`）の合計で比べます。
+working set（RSS）は、共有しているページも数えるので比較に使えません。
+
+| 項目 | xz | mmap |
+|---|---:|---:|
+| 初期化（中央値、2 巡） | 910 / 1,410 ms | 224 / 192 ms |
+| 単一プロセスのピーク working set | 109.5 MiB | 61.3 MiB（−44%） |
+| USS 合計: 1 プロセス | 47.7 MiB | 19.6 MiB |
+| USS 合計: 4 プロセス | 190.8 MiB | 79.0 MiB（−59%） |
+| USS 合計: 8 プロセス | 381.5 MiB | 157.2 MiB（−59%） |
+
+- 初回の `.bin` の作成（`ensure_model_bin`）には 1.03 s かかりました。
+- xz の初期化時間は、2 巡の間で大きく揺れました（910 / 1,410 ms）。同じ PC で別の作業が動いていた可能性があります。
+- Windows の x64 / arm64 の CI では、`tests/integration/test_model_mmap.py`（4 件）が skip されずに通っています。
+  これには、マップを閉じた後にファイルを削除できることの確認も含まれます。
+
+<!-- TODO(verify): macOS での初期化時間とメモリ。 -->
 
 ## 4. 使い方の注意
 

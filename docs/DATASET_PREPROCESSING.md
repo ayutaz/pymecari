@@ -95,11 +95,94 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
 
 ## 4. 複数プロセス
 
-<!-- TODO(verify): S11（マルチプロセス）と S07（モデルのメモリ共有）の実装後に書く。 -->
+**まず 1 プロセスで `analyze_iter`（または `pymecari preprocess`）を試す。** この節の計測では、1 プロセス × 24 スレッドでも、
+ネイティブの解析が CPU の上限に近かった。プロセスを分けて伸びるのは、残りの 1〜3 割程度。
+
+実測（WSL2 / Ubuntu 24.04、AMD Ryzen 9 5900X 12 コア 24 スレッド、Python 3.12.3、`prons_pitch`、合成コーパス 10 万文）。
+各プロセスは、10 万文を連続した K 個の区間に分けた 1 区間を担当する。`analyze_iter(num_threads=T)` で解析し、
+`pymecari preprocess` と同じように 1 件ずつ JSON にして書く。測定は `benchmarks/bench_multiprocess.py` を使い、
+時間にはモデルの読み込みも含む。PSS は、実行中に測った全プロセスの合計の最大値。
+
+| プロセス × スレッド | 全結果（`output="result"`）件数/秒 | PSS 合計 | 読みだけ（`output="pron"`）件数/秒 | PSS 合計 |
+|---|---:|---:|---:|---:|
+| 1 × 24 | 2,324 | 169 MiB | 3,104 | 158 MiB |
+| 2 × 12 | 2,967 | 233 MiB | 3,337 | 212 MiB |
+| 4 × 6 | **3,161** | 359 MiB | 3,237 | 322 MiB |
+| 6 × 4 | 3,144 | 483 MiB | — | — |
+| 8 × 3 | 3,015 | 606 MiB | **3,532** | 530 MiB |
+| 12 × 2 | 2,903 | 860 MiB | 3,254 | 745 MiB |
+| 24 × 1 | 2,737 | 1,600 MiB | 3,085 | 1,371 MiB |
+
+- 読みだけ（Python 側の処理がほとんどない）でも 3,100〜3,500 件/秒で頭打ちになる。この CPU では、ネイティブの解析
+  （`prons_pitch` は 1 スレッドで 1 文あたり約 3 ms。物理コアは 12）が上限を決めている。全結果を作る場合は、1 プロセスだと
+  Python 側（GIL を持つ処理）の分だけ遅れ、2〜6 プロセスに分けるとその差がほぼ埋まる。
+- プロセスを増やすと、メモリはプロセスの数にほぼ比例して増える（1 プロセスあたり 50〜60 MiB。Python 本体、
+  各プロセスが持つ入力の文のリスト、ネイティブのスレッドごとの作業領域）。モデル本体（`prons_pitch` で 28 MiB）は、
+  mmap で全プロセスが共有する（[MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)）。
+- mmap を無効にした場合（`PYMECARI_MMAP=0`、各プロセスが XZ を展開する）との比較:
+
+  | プロセス × スレッド | mmap: 件数/秒 | mmap: PSS 合計 | XZ: 件数/秒 | XZ: PSS 合計 |
+  |---|---:|---:|---:|---:|
+  | 8 × 3 | 3,015 | 606 MiB | 2,541 | 1,060 MiB |
+  | 24 × 1 | 2,737 | 1,600 MiB | 1,268 | 3,012 MiB |
+
+  XZ の展開（1 プロセスあたり 0.8 s 前後の CPU）が同時に起きるため、プロセスが多いほど差が大きい。
+- **目安:** 全結果が要るなら「物理コア数 ÷ 3〜6」程度のプロセスに分け、スレッドの合計を論理 CPU 数に合わせる。
+  読みだけなら 1 プロセス（`reading_batch` / `--fields pron`）で十分なことが多い。
+  <!-- TODO(verify): 他の CPU（コア数の多いサーバー、Apple Silicon）では未計測。 -->
+
+### 4.1 コマンドラインで分ける
+
+```bash
+split -n l/4 -d corpus.txt shard_      # 行の途中で切らずに 4 つに分ける（GNU coreutils）
+for i in 0 1 2 3; do
+  pymecari preprocess shard_0$i -o out_0$i.jsonl --fields pron,accent -t 6 &
+done
+wait
+cat out_00.jsonl out_01.jsonl out_02.jsonl out_03.jsonl > out.jsonl   # 入力の順序に戻る
+```
+
+それぞれのプロセスが自分のチェックポイントを持つので、止まったものだけ `--resume` で再開できる。
+上の手順で 4,000 文を 4 つに分けた出力は、分けずに処理した出力とバイト単位で一致した（WSL、上と同じ環境）。
+
+### 4.2 Python で分ける
+
+```python
+import itertools
+import json
+from concurrent.futures import ProcessPoolExecutor
+
+import pymecari
+
+def work(args):
+    shard_path, out_path, threads = args
+    with pymecari.Analyzer("prons_pitch") as a, open(shard_path, encoding="utf-8") as f, \
+            open(out_path, "w", encoding="utf-8") as out:
+        texts = (line.rstrip("\n") for line in f)
+        texts, again = itertools.tee(texts)
+        for text, r in zip(again, a.analyze_iter(texts, num_threads=threads)):
+            out.write(json.dumps({"text": text, "pron": r.pron}, ensure_ascii=False) + "\n")
+    return out_path
+
+if __name__ == "__main__":
+    jobs = [(f"shard_0{i}", f"out_0{i}.jsonl", 6) for i in range(4)]
+    with ProcessPoolExecutor(max_workers=4) as ex:
+        print(list(ex.map(work, jobs)))   # 入力の順に結果のファイル名が返る
+```
+
+- `Analyzer` はプロセスごとに作る（fork の前に作ったものを子で使わない）。mmap のおかげで、作るのは速く（`prons_pitch` で約 70 ms）、
+  モデルのメモリは共有される。
+- 結果のオブジェクトを親プロセスへ送ると、pickle の分だけ親が遅くなる。結果は各プロセスでファイルに書き、親はファイル名だけを受け取る。
+- この例を 4,000 文で動かし、`pron` が分けずに処理した場合と全件一致することを確かめた。
 
 ## 5. HPC / オフライン
 
-- モデルを先に取得しておく: `python -c "import pymecari; pymecari.download_model('prons_pitch')"`。
+- モデルを先に取得し、展開済みの `.bin` まで作っておく（共有ストレージが計算ノードから読み取り専用でも、mmap で読める）:
+  `python -c "import pymecari.models as m; m.ensure_model_bin('prons_pitch')"`。
 - 計算ノードでは `PYMECARI_OFFLINE=1` と `PYMECARI_CACHE_DIR=<共有ストレージ>` を設定する。
+  読み取り専用のキャッシュからオフラインで推論できることは、Docker で確かめた（[PLATFORMS.md](PLATFORMS.md)）。
+- 同じノードの複数プロセスは、同じ `.bin` をマップするだけでモデルのメモリを共有する（§4、[MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)）。
 - Slurm では `--cpus-per-task` が CPU affinity に反映されるので、`num_threads=None` で割り当て分だけを使う。
-  <!-- TODO(verify): 実際の Slurm 環境では未検証。 -->
+  時間切れのときに Slurm が送る SIGTERM を受けると、`pymecari preprocess` はチェックポイントを書いて終わる（終了コード 143）ので、
+  次のジョブで `--resume` すれば続きから処理できる。
+  <!-- TODO(verify): 実際の Slurm 環境と、マシンをまたぐ共有ファイルシステムでは未検証。 -->
