@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check that the native library inside a pymecari wheel only depends on system libraries.
 
-  Linux   : ``readelf -d`` NEEDED entries must be in the manylinux system set
+  Linux   : ``readelf -d`` NEEDED entries must be in the manylinux system set, minus
+            libstdc++.so.6 and libgcc_s.so.1: the wheels link the C++ runtime statically
+            (--config=pymecari_static_cxx); ``--allow-dynamic-cxx`` accepts them again
   macOS   : ``otool -L`` dependencies must live in /usr/lib or /System/Library,
             and LC_BUILD_VERSION minos must be <= --macos-min (if given)
   Windows : ``dumpbin /dependents`` (dumpbin located through vswhere) must only list
@@ -28,9 +30,11 @@ import zipfile
 from pathlib import Path
 
 LINUX_ALLOWED = re.compile(
-    r"^(libc\.so\.6|libm\.so\.6|libpthread\.so\.0|libdl\.so\.2|librt\.so\.1|libgcc_s\.so\.1"
-    r"|ld-linux[-\w.]*\.so\.\d|libstdc\+\+\.so\.6)$"
+    r"^(libc\.so\.6|libm\.so\.6|libpthread\.so\.0|libdl\.so\.2|librt\.so\.1"
+    r"|ld-linux[-\w.]*\.so\.\d)$"
 )
+# The C++ runtime: in the manylinux policy, but the wheels link it statically.
+LINUX_CXX_RUNTIME = re.compile(r"^(libstdc\+\+\.so\.6|libgcc_s\.so\.1)$")
 MACOS_ALLOWED_PREFIXES = ("/usr/lib/", "/System/Library/")
 WINDOWS_ALLOWED = re.compile(
     r"^(kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|ws2_32|shell32|ole32|oleaut32|dbghelp"
@@ -117,20 +121,29 @@ def find_dumpbin() -> str:
     return pool[-1]
 
 
-def check_linux(lib: Path) -> tuple[list[str], list[str]]:
+def check_linux(lib: Path, allow_dynamic_cxx: bool) -> tuple[list[str], list[str]]:
     out = run(["readelf", "-d", "-W", str(lib)])
     deps = re.findall(r"\(NEEDED\)\s+Shared library: \[([^\]]+)\]", out)
     syms_out = run(["nm", "-D", "--defined-only", str(lib)])
     exports = [
         line.split()[-1] for line in syms_out.splitlines() if re.match(r"^\S+\s+[TDBRVWiu]\s", line)
     ]
-    bad = [d for d in deps if not LINUX_ALLOWED.match(d)]
     print(f"NEEDED: {deps}")
-    if "libstdc++.so.6" in deps:
-        print(
-            "::warning title=check_native_deps::libstdc++.so.6 is NEEDED; "
-            "Linux wheels are expected to link the C++ runtime statically (pymecari_static_cxx)"
-        )
+    bad = []
+    for d in deps:
+        if LINUX_ALLOWED.match(d):
+            continue
+        if LINUX_CXX_RUNTIME.match(d):
+            if allow_dynamic_cxx:
+                continue
+            d += " (the C++ runtime must be linked statically: --config=pymecari_static_cxx)"
+        bad.append(d)
+    # A statically linked libstdc++ references no GLIBCXX_/CXXABI_ symbol versions.
+    vers = sorted(set(re.findall(r"\b((?:GLIBCXX|CXXABI)_[0-9.]+)", run(["objdump", "-T", str(lib)]))))
+    if vers:
+        print(f"C++ runtime symbol versions: {vers}")
+        if not allow_dynamic_cxx:
+            bad.append(f"<references {', '.join(vers)}: the C++ runtime is not linked statically>")
     return bad, exports
 
 
@@ -193,6 +206,11 @@ def main() -> int:
         action="store_true",
         help="fail if symbols other than mecari_* are exported",
     )
+    ap.add_argument(
+        "--allow-dynamic-cxx",
+        action="store_true",
+        help="Linux: accept libstdc++.so.6 / libgcc_s.so.1 (a build without pymecari_static_cxx)",
+    )
     args = ap.parse_args()
 
     wheel = args.wheel
@@ -206,7 +224,7 @@ def main() -> int:
         lib = extract_lib(wheel, Path(tmp))
         print(f"checking {lib.name} from {wheel.name}")
         if sys.platform.startswith("linux"):
-            bad, exports = check_linux(lib)
+            bad, exports = check_linux(lib, args.allow_dynamic_cxx)
         elif sys.platform == "darwin":
             bad, exports = check_macos(lib, args.macos_min)
         elif sys.platform == "win32":
