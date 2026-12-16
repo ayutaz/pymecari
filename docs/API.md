@@ -133,11 +133,13 @@ with Analyzer("prons_pitch") as a:
 | Member | Purpose |
 |---|---|
 | `analyze(text) -> AnalysisResult` | Analyze one text. Any length; newlines are fine. Non-`str` input raises `TypeError`. |
-| `analyze_batch(texts, *, num_threads=None) -> list[AnalysisResult]` | Analyze many texts with a thread pool. Results are in input order. |
+| `analyze_batch(texts, *, num_threads=None) -> list[AnalysisResult]` | Analyze many texts in parallel. Results are in input order. |
+| `analyze_iter(texts, *, num_threads=None, batch_size=None, output="result", on_error="raise")` | Stream: yields results lazily in input order with bounded memory. `output="pron"` yields only the reading string. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 | `reading(text) -> str` | `analyze(text).pron`. |
 | `pronunciation(text) -> str` | Same as `reading()`. |
 | `accent(text) -> list[AccentPhrase]` | Accent phrases; `[]` for models without pitch accent. |
 | `g2p(text, *, kana=False) -> list[str]` | Phonemes (`to_phonemes`), or katakana moras with `kana=True`. |
+| `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch` | The shortcuts above for many texts (same keyword arguments plus `num_threads`). Results are in input order. |
 | `model_info -> ModelInfo` (property) | The loaded model. |
 | `closed -> bool` (property) | Whether `close()` was called. |
 | `close() -> None` | Release the native engine. |
@@ -147,9 +149,18 @@ Notes:
 
 - One `Analyzer` holds one native engine (the whole model in memory). The engine is immutable
   after creation, so one `Analyzer` can be shared between threads.
-- `analyze_batch`: `num_threads=None` uses the number of usable CPUs (at most 32, and never more
-  than the number of texts). `1` runs sequentially in the calling thread. Other values must be
-  positive integers (`ValueError` otherwise). A non-`str` item raises `TypeError`.
+- `analyze_batch` / `analyze_iter`: `num_threads=None` uses the number of usable CPUs (at most 32,
+  and never more than the number of texts): `PYMECARI_NUM_THREADS` if set, otherwise the CPU
+  affinity mask capped by a cgroup v2 CPU quota. `1` runs in the calling thread. Other values must
+  be positive integers (`ValueError` otherwise). A non-`str` item raises `TypeError`.
+- With a native library that has the batch API (C ABI v1, minor version 1 or later, from this
+  version on), `analyze_batch`, `analyze_iter` and the `*_batch` shortcuts analyze each batch on
+  native threads without holding the GIL, and `reading()` skips building the full result. Results
+  are identical to the original path, which is still used with older libraries.
+- `analyze_iter` keeps at most two batches (`batch_size`, default 1024) in memory. With
+  `on_error="raise"` the first failing text raises after the results before it; with
+  `on_error="return"` an `AnalysisError` is yielded in its place. Closing the generator cancels
+  work that has not started.
 - `reading()` and `pronunciation()` return the same thing. Which one you get depends on the
   analyzer's model, not on the method name.
 - `g2p()` works with any model, but only `prons` models give pronunciations (`readings` models
@@ -466,6 +477,7 @@ The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"
 | `PYMECARI_CACHE_DIR` | Cache root (takes precedence over `$XDG_CACHE_HOME/pymecari`, then `%LOCALAPPDATA%\pymecari\Cache` on Windows or `~/.cache/pymecari` elsewhere). `XDG_CACHE_HOME` is used only if it is an absolute path. |
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables downloads; a missing model raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download models from this base URL instead of the official GitHub release (`<base>/<filename>`). `http`, `https` and `file` URLs are allowed. The pinned SHA256 is still verified, so a mirror must serve identical files. |
+| `PYMECARI_NUM_THREADS` | Default thread count for `num_threads=None` (a positive integer). |
 | `PYMECARI_NATIVE_LIB` | Path of the native library to load instead of the one in the package (for development and custom builds). |
 
 ## Thread safety
@@ -473,7 +485,7 @@ The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"
 - The native engine is immutable after creation, so `analyze()` on one `Analyzer` is safe from
   many threads at once.
 - ctypes releases the GIL during native calls, so threads analyze in parallel.
-  `analyze_batch(num_threads=...)` uses this.
+  `analyze_batch` / `analyze_iter` run each batch on native threads inside one call.
 - `close()` does not interrupt work: it lets in-flight calls finish, then frees the engine.
 - Creating shared analyzers and downloading models are thread-safe. Downloads also take an
   inter-process file lock, so several processes can share one cache.
