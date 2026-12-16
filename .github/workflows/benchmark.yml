@@ -1,18 +1,23 @@
 name: Benchmark
 
-# Not on pull requests: this workflow rebuilds all six wheels (build-wheels.yml) and
-# took macOS runners away from the PR's own checks. Run it by hand (workflow_dispatch)
-# on a PR branch when a change needs numbers.
+# Benchmarks measure the three wheels that cover the common platforms (linux-x86_64,
+# macos-arm64, windows-x64) and never build wheels that are already built:
+#   - after "Build wheels" succeeds for a push to main (workflow_run), the wheels of that
+#     run are downloaded, so main's macOS wheels are not built a second time;
+#   - a manual or scheduled run reuses the wheels of an earlier run for the same commit
+#     (a push / manual "Build wheels" run, or an earlier Benchmark run) while they last
+#     (14 days), and otherwise builds only those three wheels (build-wheels.yml
+#     inputs.wheels), not the six of a release.
+# Not on pull requests: their wheels are built from the merge ref, not from the commit
+# that a manual run measures. Run it by hand (workflow_dispatch) on a branch instead.
 on:
-  push:
+  # Only from the default branch (GitHub runs workflow_run workflows from there). The
+  # source run is checked again in the `source` job: a push to main of this repository
+  # (a pull request from a fork whose branch is called main also matches `branches`).
+  workflow_run: # zizmor: ignore[dangerous-triggers] trusted source only (see `source`), read-only token, no secrets
+    workflows: ["Build wheels"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "benchmarks/**"
-      - ".github/workflows/benchmark.yml"
-      - "native/**"
-      - "patches/**"
-      - "third_party/**"
-      - "src/**"
   workflow_dispatch:
   schedule:
     - cron: "41 4 * * 0" # weekly, Sunday 04:41 UTC
@@ -33,19 +38,118 @@ defaults:
     shell: bash
 
 jobs:
+  source:
+    name: Find wheels
+    # workflow_run: only a successful push to main of this repository.
+    if: >-
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # list runs and their artifacts
+    outputs:
+      run: ${{ steps.paths.outputs.run || steps.find.outputs.run }}
+      run-id: ${{ steps.paths.outputs.run-id || steps.find.outputs.run-id }}
+      head-sha: ${{ steps.sha.outputs.head-sha }}
+    steps:
+      - name: Commit to measure
+        id: sha
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: echo "head-sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      # Trusted code only: the source run was a push to main of this repository.
+      - name: Check out the pushed commit and its parent (workflow_run)
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ steps.sha.outputs.head-sha }}
+          fetch-depth: 2
+          sparse-checkout: .github
+
+      # The paths filter of the former push trigger. Main moves by merge commits, so the
+      # first-parent diff covers the whole merged pull request.
+      - name: Check changed paths (workflow_run)
+        id: paths
+        if: github.event_name == 'workflow_run'
+        env:
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          printf '%s\n' "$changed"
+          if grep -qE '^(benchmarks/|native/|patches/|third_party/|src/|\.github/actions/build-native/|\.github/workflows/(benchmark|build-wheels)\.yml$)' <<<"$changed"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "run-id=$SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "Benchmarking the wheels of run $SOURCE_RUN_ID"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No benchmark-relevant change; skipping"
+          fi
+
+      # Reuse wheels of an earlier run for the same commit. Pull request runs are left
+      # out (built from the merge ref, not from this commit), so are runs from forks.
+      # Benchmark runs with wheels are those that built them (the fallback below).
+      - name: Find wheels of an earlier run (manual / scheduled)
+        id: find
+        if: github.event_name != 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.sha.outputs.head-sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          candidates=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&status=completed&per_page=100" --jq '
+            .workflow_runs[]
+            | select(.head_repository.full_name == env.REPO and .id != (env.RUN_ID | tonumber))
+            | select(
+                (.path == ".github/workflows/build-wheels.yml" and .conclusion == "success"
+                  and (.event == "push" or .event == "workflow_dispatch"))
+                or .path == ".github/workflows/benchmark.yml")
+            | "\(.id) \(.path) \(.event) \(.conclusion)"')
+          printf 'Candidate runs for %s:\n%s\n' "$HEAD_SHA" "${candidates:-(none)}"
+          while read -r id _; do
+            [[ -n "$id" ]] || continue
+            names=$(gh api "repos/$REPO/actions/runs/$id/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired | not) | .name')
+            if grep -qx wheel-linux-x86_64 <<<"$names" && grep -qx wheel-macos-arm64 <<<"$names" \
+                && grep -qx wheel-windows-x64 <<<"$names"; then
+              echo "run-id=$id" >> "$GITHUB_OUTPUT"
+              echo "Reusing the wheels of run $id"
+              exit 0
+            fi
+          done <<<"$candidates"
+          echo "No earlier wheels for $HEAD_SHA; building linux-x86_64, macos-arm64 and windows-x64"
+
   wheels:
     name: Build wheels
+    needs: source
+    if: needs.source.outputs.run == 'true' && needs.source.outputs.run-id == ''
     permissions:
       contents: read
     uses: ./.github/workflows/build-wheels.yml
     with:
       caller: benchmark
       skip-install-tests: true
+      wheels: linux-x86_64 macos-arm64 windows-x64
 
   bench:
     name: Benchmark (${{ matrix.wheel }})
-    needs: wheels
+    needs: [source, wheels]
+    # `wheels` is skipped when the wheels come from another run.
+    if: >-
+      !cancelled() && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
+      (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      actions: read # download artifacts of another run
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -60,15 +164,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # workflow_run: github.sha is the tip of main, not necessarily the measured commit.
+          ref: ${{ needs.source.outputs.head-sha }}
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download wheel (built by this run)
+        if: needs.source.outputs.run-id == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: wheel-${{ matrix.wheel }}
           path: _wheel
+
+      - name: Download wheel (from run ${{ needs.source.outputs.run-id }})
+        if: needs.source.outputs.run-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-${{ matrix.wheel }}
+          path: _wheel
+          run-id: ${{ needs.source.outputs.run-id }}
+          github-token: ${{ github.token }}
 
       - name: Install wheel and benchmark dependencies
         run: |
@@ -93,9 +210,13 @@ jobs:
         if: always()
         env:
           RUNNER_LABEL: ${{ matrix.runner }}
+          HEAD_SHA: ${{ needs.source.outputs.head-sha }}
+          WHEEL_RUN: ${{ needs.source.outputs.run-id || github.run_id }}
         run: |
           {
             echo "# Benchmark: ${RUNNER_LABEL} (${RUNNER_OS} ${RUNNER_ARCH})"
+            echo
+            echo "Commit \`${HEAD_SHA}\`, wheel from run ${WHEEL_RUN}."
             echo
             echo "> These numbers come from a shared GitHub-hosted runner. They are for reference only:"
             echo "> CPU model, neighbour load and turbo state vary between runs, so compare trends, not single values."
