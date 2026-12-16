@@ -28,7 +28,7 @@ without re-implementing the model and without spawning subprocesses.
   so results do not depend on the ICU version installed on your OS.
   `build_info()["icu_data"]` was `"embedded"` in all 20 install-test jobs (5 platforms × Python 3.11–3.14) of
   [Build wheels run 49481571125](https://github.com/ayutaz/pymecari/actions/runs/49481571125).
-  <!-- TODO(verify): Windows arm64 is not install-tested yet, so icu_data is unconfirmed there. -->
+  On Windows arm64 it was `"embedded"` too (Python 3.11–3.14, [Build wheels run 49697610921](https://github.com/ayutaz/pymecari/actions/runs/49697610921)).
 - `ctypes` releases the GIL during native calls, so analysis can run in parallel from threads (`Analyzer.analyze_batch`).
 - G2P helpers that turn results into phonemes / prosody symbols for TTS front-ends such as piper-plus.
 
@@ -190,7 +190,7 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
-| Windows arm64 | `win_arm64` | ✅ | 🚧 (not run yet) | 🚧 |
+| Windows arm64 | `win_arm64` | ✅ | ✅ | 🚧 |
 
 musllinux (Alpine etc.) and 32-bit platforms: ❌ no wheels.
 
@@ -210,9 +210,10 @@ Evidence (commit `879bfaf`, merged to `main` in PR #1, 2026-12-15):
   library to load from site-packages, (2) runs `tests/integration` (495 passed in every job; any skip counts as a failure),
   (3) repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache, and (4) checks that `PYMECARI_OFFLINE=1` with an
   empty cache raises `ModelNotFoundError`.
-- **Windows arm64** — the wheel builds, but it is not part of the install test yet, so it stays 🚧. Supporting evidence
-  only: the downstream project uMecari built the same C ABI from pymecari commit `b481dc9` on `windows-11-arm` and its
-  `prons_pitch` output matched golden outputs byte for byte ([uMecari run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)); that is not a test of this wheel.
+- **Windows arm64** — install-tested since PR #6 (commit `23163a7`), which runs the install test at the end of the
+  macOS and Windows wheel jobs: [Build wheels run 49697610921](https://github.com/ayutaz/pymecari/actions/runs/49697610921) passed on Python 3.11 / 3.12 / 3.13 / 3.14 (arm64 CPython, runner
+  image `windows-11-vs2026-arm64`) with the same `install_test.py` steps, 504 passed in each version, including the
+  golden-output test. The job is still marked experimental in the workflow (a failure there does not fail the run).
 - **Source-tree CI** — [CI run 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) also passed:
   ruff + mypy, unit tests on Python 3.11–3.14, native build + gtest on Linux x86_64, integration tests with models,
   and offline mode without models.
@@ -234,7 +235,6 @@ Evidence (commit `879bfaf`, merged to `main` in PR #1, 2026-12-15):
   ([Build wheels run 49519496060](https://github.com/ayutaz/pymecari/actions/runs/49519496060), PR #2, commit `668b6c2`).
 
 <!-- TODO(verify): official CLI comparison on Linux aarch64; macOS / Windows can only be compared indirectly (the CLI does not build there). -->
-<!-- TODO(verify): install test on Windows arm64. -->
 <!-- TODO(verify): the Linux wheels carry manylinux_2_27 / 2_28 tags, but the install tests ran only on Ubuntu 26.04 (x86_64) and 24.04 (aarch64) runners; test on an older glibc distribution. -->
 <!-- TODO(verify): the macOS wheels target macOS 11.0, but the install tests ran only on macOS 15 runners. -->
 

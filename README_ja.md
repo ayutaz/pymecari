@@ -29,7 +29,7 @@ Mecari は Google で開発された、C++20 製の日本語の読み・発音�
   OS に入っている ICU の版によって結果が変わりません。
   [Build wheels の実行 49481571125](https://github.com/ayutaz/pymecari/actions/runs/49481571125) のインストールテスト
   20 件（5 環境 × Python 3.11〜3.14）すべてで、`build_info()["icu_data"]` は `"embedded"` でした。
-  <!-- TODO(verify): Windows arm64 はインストールテストをしていないので、icu_data は未確認。 -->
+  Windows arm64 でも `"embedded"` でした（Python 3.11〜3.14、[Build wheels の実行 49697610921](https://github.com/ayutaz/pymecari/actions/runs/49697610921)）。
 - `ctypes` はネイティブ呼び出し中に GIL を解放するので、スレッドから並列に解析できます（`Analyzer.analyze_batch`）。
 - 解析結果を音素や韻律記号に変換する G2P 補助関数（piper-plus などの TTS フロントエンド向け）。
 
@@ -190,7 +190,7 @@ for ph in result.accent_phrases:      # ピッチアクセントの無いモデ�
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
-| Windows arm64 | `win_arm64` | ✅ | 🚧（未実施） | 🚧 |
+| Windows arm64 | `win_arm64` | ✅ | ✅ | 🚧 |
 
 musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。
 
@@ -210,9 +210,10 @@ musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません
   確かめる smoke test を実行し、(2) `tests/integration` を実行し（全ジョブで 495 passed。skip が 1 件でもあれば失敗）、
   (3) `PYMECARI_OFFLINE=1` でキャッシュから smoke test をもう一度実行し、(4) 空のキャッシュで `PYMECARI_OFFLINE=1` にすると
   `ModelNotFoundError` になることを確かめます。
-- **Windows arm64** — wheel はビルドできていますが、まだインストールテストの対象に入っていないので 🚧 です。参考情報として、
-  下流のプロジェクト uMecari が pymecari の commit `b481dc9` から同じ C ABI を `windows-11-arm` でビルドし、`prons_pitch` の出力が
-  期待値とバイト単位で一致しています（[uMecari の実行 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)）。ただし、これはこの wheel のテストではありません。
+- **Windows arm64** — PR #6（commit `23163a7`）から、macOS と Windows の wheel ジョブの最後でインストールテストを流しています。
+  [Build wheels の実行 49697610921](https://github.com/ayutaz/pymecari/actions/runs/49697610921) で、Python 3.11 / 3.12 / 3.13 / 3.14（arm64 版の CPython、runner のイメージは
+  `windows-11-vs2026-arm64`）のどれも同じ `install_test.py` の手順で通り、各版 504 passed でした（ゴールデンテストを含む）。
+  ワークフロー上は、このジョブはまだ試験扱いです（失敗しても実行全体は失敗になりません）。
 - **ソースツリーの CI** — [CI の実行 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) も成功しています:
   ruff と mypy、Python 3.11〜3.14 の unit テスト、Linux x86_64 のネイティブビルドと gtest、モデルを使う integration テスト、
   モデルの無いオフライン動作。
@@ -231,7 +232,6 @@ musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません
   macOS arm64 / x86_64・Windows x64 × Python 3.11〜3.14 で通りました（[Build wheels の実行 49519496060](https://github.com/ayutaz/pymecari/actions/runs/49519496060)、PR #2、commit `668b6c2`）。
 
 <!-- TODO(verify): Linux aarch64 での公式 CLI との比較。macOS / Windows は CLI がビルドできないので間接的にしか比べられない。 -->
-<!-- TODO(verify): Windows arm64 のインストールテスト。 -->
 <!-- TODO(verify): Linux の wheel には manylinux_2_27 / 2_28 のタグが付くが、インストールテストは Ubuntu 26.04（x86_64）と 24.04（aarch64）の runner でしかしていない。古い glibc のディストリビューションで試す。 -->
 <!-- TODO(verify): macOS の wheel は macOS 11.0 向けだが、インストールテストは macOS 15 の runner でしかしていない。 -->
 
