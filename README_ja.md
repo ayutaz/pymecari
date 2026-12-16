@@ -80,6 +80,7 @@ pymecari analyze "今日はいい天気です。"
 - ICU データをネイティブライブラリに埋め込んでいます。OS の ICU の版によって結果が変わりません。
 - ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
+- テキストの一部に読みとアクセントを指定でき、ユーザー辞書も使えます（`Analyzer.analyze_with`、`UserDictionary`、`--user-dict`）。上流の制約付き解析を使います（[API](docs/API.md#forced-readings-and-user-dictionaries)）。
 
 ## モデルとオフライン利用
 

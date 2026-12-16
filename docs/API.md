@@ -20,6 +20,7 @@ platforms is tracked in [PLATFORMS.md](PLATFORMS.md) (status legend: ✅ Verifie
 - [Offsets](#offsets)
 - [Accent information](#accent-information)
 - [Errors](#errors-pymecarierrors)
+- [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
 - [Command line](#command-line): `pymecari preprocess`, `analyze`, `download`, `info`
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
@@ -43,6 +44,11 @@ pymecari.Analyzer(model: str = "prons_pitch", *, model_path=None, offline=None,
                   max_decompressed_bytes=0)
 pymecari.get_shared_analyzer(model: str) -> Analyzer
 pymecari.close_shared_analyzers() -> None
+
+# Forced readings and user dictionaries (C ABI v1 minor 3)
+Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
+pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
+pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 
 # Text utilities (no model needed)
 pymecari.normalize(text: str, *, for_braille: bool = False) -> str
@@ -142,6 +148,9 @@ with Analyzer("prons_pitch") as a:
 | `accent(text) -> list[AccentPhrase]` | Accent phrases; `[]` for models without pitch accent. |
 | `g2p(text, *, kana=False) -> list[str]` | Phonemes (`to_phonemes`), or katakana moras with `kana=True`. |
 | `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch` | The shortcuts above for many texts (same keyword arguments plus `num_threads`). Results are in input order. |
+| `analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult` | Analyze with pronunciations (and accents) forced on spans. See [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries). |
+| `to_markup(text, overrides=(), *, dictionary=None) -> str` | The mcorpus markup line `analyze_with` analyzes (every token annotated). |
+| `analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult` | Low level: analyze one line of upstream's mcorpus markup with its annotations as constraints. |
 | `model_info -> ModelInfo` (property) | The loaded model. |
 | `closed -> bool` (property) | Whether `close()` was called. |
 | `close() -> None` | Release the native engine. |
@@ -478,6 +487,64 @@ How native failures are mapped:
 
 The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"`.
 
+## Forced readings and user dictionaries
+
+`Analyzer.analyze_with()` forces the pronunciation of parts of a text, for names, technical terms
+or words the model reads differently than you want. It needs a native library with C ABI v1
+minor version 3 (this version on); with an older library it raises `PymecariError`.
+
+```python
+from pymecari import Analyzer, ReadingOverride, UserDictionary
+
+a = Analyzer("prons_pitch")
+r = a.analyze_with("今日は良い天気です。", [ReadingOverride(0, 2, "こんにち")])
+r.pron                       # 'こんにちわよいてんきです'
+
+# accent_type (pitch models): 1-based mora of the accent nucleus, 0 = heiban, None = predict
+r = a.analyze_with("端を歩く。", [ReadingOverride(0, 1, "はし", 2)])
+r.tokens[0].pron_parts[0].accent_type   # 2
+
+d = UserDictionary({"鬼滅の刃": "きめつのやいば", "刃": ("じん", 1)})
+a.analyze_with("鬼滅の刃の刃は鋭い", dictionary=d).pron   # 'きめつのやいばのじんわするどい'
+d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] per line
+```
+
+- `ReadingOverride(start, end, pron, accent_type=None)`: `start` / `end` are `str` offsets into
+  `text` (as `Token.start` / `Token.end`). `pron` is hiragana in the model's style: a reading for
+  `readings*` models, a pronunciation for `prons*` models (`わ` for the particle は, `ー` for long
+  vowels). It must not contain whitespace, the markup characters `{}()[]<>#\`, or `^ ! * ∅`.
+  `accent_type` is used by pitch models only; a value larger than the number of moras raises
+  `ValueError`. Tuples `(start, end, pron[, accent_type])` also work.
+- How it works: the text is analyzed as usual, then every token is annotated in upstream's
+  mcorpus markup (the overridden spans with the given pronunciation, every other token with the
+  pronunciation it already had) and analyzed again with the annotations as path constraints
+  (upstream `--apply_markup_constraints`). So other tokens keep their pronunciation, and accents
+  (pitch models) are predicted again around the forced spans. A span inside a token splits it:
+  the rest of that token is analyzed on its own.
+- Normalization rewrites some character sequences as a whole (e.g. `ー` between digits in a
+  phone number). Where a token boundary splits such a sequence, the tokens are merged into one
+  token with several pronunciation parts; the pronunciation string is unchanged. An override
+  with `accent_type` that would have to be merged raises `ValueError` (use a larger span).
+- Offsets, `surface`, whitespace and `text` of the result refer to the original text, like
+  `analyze()`. `normalized_text` equals that of `analyze()`.
+- A text with overrides must be one line (`ValueError` otherwise); split it first.
+- Invalid or overlapping spans, and spans that cover only characters normalization deletes
+  (e.g. U+00AD), raise `ValueError`. Without any override (or dictionary match) `analyze_with`
+  returns `analyze(text)`.
+- `UserDictionary` matches surfaces as plain substrings, leftmost first and then longest, without
+  overlaps; it does not look at word boundaries (`京都` also matches inside `東京都`). Where an
+  explicit override and a dictionary match cover the same characters, the override wins.
+- Cost: about two analyses per text plus Python work, so only texts that need it should go
+  through `analyze_with` (the CLI's `--user-dict` re-analyzes only texts with a dictionary match).
+- Compatibility: for the markup `to_markup()` builds, the constrained analysis equals the
+  official CLI (`--input_format=corpus --apply_markup_constraints`, with and without
+  `--ignore_markup_pitch_accent`) byte for byte; `scripts/compare_markup_with_cli.py` checks it
+  in the compatibility workflow.
+- `analyze_markup()` takes upstream's markup directly (`今日{こんにち}は{わ}`, accents as
+  `今日(^こ!んにち)`, see `third_party/mecari/mecari/mcorpus/README.md`). Unannotated text is
+  analyzed around the annotated spans. `result.text` is the text of the markup (annotations and
+  escapes removed, whitespace before an annotated span reduced to one space).
+
 ## Command line
 
 Installing the package adds a `pymecari` command (also `python -m pymecari`). It is a thin layer
@@ -490,7 +557,11 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari download [MODEL ...]` | Download models into the cache (default: the four supported models). |
 | `pymecari info` | Print JSON with the package and native library versions, the ABI minor version, usable CPUs, the cache location and which models are cached. |
 
-Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads`.
+Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads`,
+`--user-dict TSV` (a [user dictionary](#forced-readings-and-user-dictionaries) file,
+`surface<TAB>pron[<TAB>accent_type]` per line: texts with a match are analyzed again with
+`analyze_with`, the others take the normal batch path; for `preprocess`, the dictionary's SHA-256
+is part of the checkpoint settings).
 
 `preprocess` options:
 

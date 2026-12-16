@@ -150,3 +150,35 @@ pymecari.analyzer.usable_cpu_count() -> int  # PYMECARI_NUM_THREADS, affinity, c
 - `analyze_iter()` keeps at most two batches in memory, raises (or yields, with `on_error="return"`)
   per-text errors, and cancels pending work when closed or interrupted.
 - `num_threads=None` now follows `usable_cpu_count()` (still capped at 32); before it ignored cgroup quotas.
+
+## Additions for forced readings (2026-12-17, ABI v1 minor 3)
+
+Native (`pymecari._native`), available when `abi_minor_version() >= 3`:
+
+```python
+def has_markup_api() -> bool
+class NativeEngine:
+    def analyze_markup_raw(self, markup: str, output_format: int, *,
+                           ignore_accent: bool = False) -> bytes   # mecari_engine_analyze_markup
+    def analyze_markup_corpus(self, markup: str, output_format: str = "mcorpus", *,
+                              ignore_accent: bool = False) -> str  # mecari_engine_analyze_markup_corpus
+```
+
+Public:
+
+```python
+pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)  # types
+pymecari.UserDictionary(entries=())            # pymecari._markup; .add(), .load(path), .find(text)
+Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
+Analyzer.to_markup(text, overrides=(), *, dictionary=None) -> str
+Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
+```
+
+- `analyze_with` annotates every token of `analyze(text)` (overrides with the given pron, the rest
+  with their own prons) and runs the constrained analysis; offsets, surfaces and whitespace of the
+  result refer to `text`, `normalized_text` equals `analyze(text).normalized_text`.
+- Without overrides or dictionary matches it returns `analyze(text)`. Invalid spans, overlapping
+  spans, a text with CR/LF and accent overrides that normalization would merge raise `ValueError`;
+  an older native library raises `PymecariError`.
+- `analyze_markup_corpus` is byte-identical to the official CLI with
+  `--input_format=corpus --apply_markup_constraints` (`scripts/compare_markup_with_cli.py`).
