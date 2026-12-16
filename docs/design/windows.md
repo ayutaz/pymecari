@@ -61,7 +61,7 @@ genrule の exec ツール（`build_time_zone_data_main`、`build_japanese_monet
 
 ## 6. 実証結果（platform-probe、2026-12-15）
 
-検証用ブランチ `probe/platforms` の run [49451171140](https://github.com/ayutaz/pymecari/actions/runs/49451171140)（commit 6d5ecda）で、
+検証用ブランチ `probe/platforms`（整理のため削除済み。成果は patches/0001〜0003 に取り込み、run のログは残っている）の run [49451171140](https://github.com/ayutaz/pymecari/actions/runs/49451171140)（commit 6d5ecda）で、
 6 環境すべてにおいて推論コアのビルドと、公式モデル `mecari_prons_pitch.bin.xz` を使った推論の smoke test が成功した。
 
 | 環境 | コンパイラ | 初回ビルド | キャッシュ復元後 | モデル読込 |
