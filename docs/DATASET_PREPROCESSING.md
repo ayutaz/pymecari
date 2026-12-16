@@ -76,6 +76,21 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
   SIGKILL などで強制終了した場合も、最後のチェックポイントが残る。どちらも `--resume` で続きから処理できる。
 - 完了したらチェックポイントを消す（残すには `--keep-checkpoint`）。
 
+実測（WSL2 / Ubuntu 24.04、AMD Ryzen 9 5900X 12 コア 24 スレッド、Python 3.12.3、`prons_pitch`、`-t 24`、合成コーパス `benchmarks/data/generated/synth-*.txt`）:
+
+| 入力 | `--fields` | 時間 | 件数/秒 | 最大 RSS |
+|---|---|---:|---:|---:|
+| 10 万文 | `pron,accent` | 43.1 s | 2,318 | 147 MiB |
+| 100 万文 | `pron` | 366.5 s | 2,728 | 144 MiB |
+
+- 最大 RSS は件数によらずほぼ一定（ストリーミング処理のため）。
+- 10 万文の出力の `pron` は、Python API の `reading_batch` の結果と全件一致した。
+- 再開した場合の出力は、中断しなかった場合の出力とバイト単位で一致した（10 万文）。中断は 3 通りで確かめた。
+  - SIGTERM（終了コード 143）。
+  - SIGKILL（チェックポイントは 5,000 件ごと）。
+  - ユニットテストで、Ctrl+C に相当する `KeyboardInterrupt`。
+- 速度は Python 側の出力処理（JSON の組み立てと書き込み）で頭打ちになる。これより速くするには、入力を分けて複数プロセスで処理する（§4）。
+
 `pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所を表示する。
 
 ## 4. 複数プロセス
