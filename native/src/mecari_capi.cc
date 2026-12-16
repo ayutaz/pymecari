@@ -14,6 +14,8 @@
 
 #include "pymecari/mecari_capi.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -21,6 +23,7 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <vector>
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -28,11 +31,16 @@
 #include "absl/strings/string_view.h"
 #include "mecari/japanese_moras.h"
 #include "mecari/special_prons.h"
+#include "pymecari_native/src/batch.h"
 #include "pymecari_native/src/build_info.h"
 #include "pymecari_native/src/engine.h"
 
 struct MecariEngine {
   std::unique_ptr<pymecari::Engine> engine;
+};
+
+struct MecariBatch {
+  pymecari::BatchResult result;
 };
 
 namespace {
@@ -81,6 +89,22 @@ absl::string_view View(const char* text, size_t len) {
 
 bool BadText(const char* text, size_t len) {
   return text == nullptr && len != 0;
+}
+
+bool ParseOutputKind(int output_format, pymecari::Engine::OutputKind* kind) {
+  switch (output_format) {
+    case MECARI_OUTPUT_JSON:
+      *kind = pymecari::Engine::OutputKind::kJson;
+      return true;
+    case MECARI_OUTPUT_COMPACT_JSON:
+      *kind = pymecari::Engine::OutputKind::kCompactJson;
+      return true;
+    case MECARI_OUTPUT_PRON:
+      *kind = pymecari::Engine::OutputKind::kPron;
+      return true;
+    default:
+      return false;
+  }
 }
 
 std::string MakeBuildInfo() {
@@ -186,6 +210,99 @@ int mecari_engine_analyze_json(const MecariEngine* engine, const char* text,
   if (!json.ok()) return Fail(json.status(), err_msg);
   return Emit(*json, out_json, out_len, err_msg);
 }
+
+uint32_t mecari_capi_abi_minor_version(void) {
+  return MECARI_CAPI_ABI_MINOR_VERSION;
+}
+
+int mecari_engine_analyze(const MecariEngine* engine, const char* text,
+                          size_t text_len, int output_format, char** out,
+                          size_t* out_len, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(text, text_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "text is NULL.", err_msg);
+  }
+  pymecari::Engine::OutputKind kind;
+  if (!ParseOutputKind(output_format, &kind)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown output_format.", err_msg);
+  }
+  absl::StatusOr<std::string> result =
+      engine->engine->Analyze(View(text, text_len), kind);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
+int mecari_engine_analyze_batch(const MecariEngine* engine,
+                                const char* const* texts,
+                                const size_t* text_lens, size_t n,
+                                int output_format, uint32_t num_threads,
+                                const int32_t* cancel_flag,
+                                MecariBatch** out_batch, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out_batch == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out_batch must not be NULL.",
+                err_msg);
+  }
+  *out_batch = nullptr;
+  if (n > 0 && (texts == nullptr || text_lens == nullptr)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "texts/text_lens must not be NULL.",
+                err_msg);
+  }
+  pymecari::Engine::OutputKind kind;
+  if (!ParseOutputKind(output_format, &kind)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown output_format.", err_msg);
+  }
+  std::vector<absl::string_view> views(n);
+  for (size_t i = 0; i < n; ++i) {
+    if (BadText(texts[i], text_lens[i])) {
+      return Fail(MECARI_INVALID_ARGUMENT,
+                  absl::StrCat("texts[", i, "] is NULL."), err_msg);
+    }
+    views[i] = View(texts[i], text_lens[i]);
+  }
+  auto* batch = new (std::nothrow) MecariBatch;
+  if (batch == nullptr) {
+    return Fail(MECARI_RESOURCE_EXHAUSTED, "Out of memory.", err_msg);
+  }
+  // The flag is a plain int32_t in the C ABI; it is only read here, through
+  // an atomic view (int32_t and std::atomic<int32_t> share size/alignment on
+  // every supported platform).
+  static_assert(sizeof(std::atomic<int32_t>) == sizeof(int32_t));
+  static_assert(std::atomic<int32_t>::is_always_lock_free);
+  const auto* cancel =
+      reinterpret_cast<const std::atomic<int32_t>*>(cancel_flag);
+  pymecari::AnalyzeBatch(*engine->engine, views, kind,
+                         static_cast<int>(std::min<uint32_t>(
+                             num_threads, pymecari::kMaxBatchThreads)),
+                         cancel, &batch->result);
+  *out_batch = batch;
+  return MECARI_OK;
+}
+
+size_t mecari_batch_view(const MecariBatch* batch, const int32_t** statuses,
+                         const uint64_t** offsets, const char** data,
+                         size_t* data_len) {
+  if (batch == nullptr) {
+    if (statuses != nullptr) *statuses = nullptr;
+    if (offsets != nullptr) *offsets = nullptr;
+    if (data != nullptr) *data = nullptr;
+    if (data_len != nullptr) *data_len = 0;
+    return 0;
+  }
+  const pymecari::BatchResult& r = batch->result;
+  if (statuses != nullptr) *statuses = r.status.data();
+  if (offsets != nullptr) *offsets = r.offsets.data();
+  if (data != nullptr) *data = r.data.data();
+  if (data_len != nullptr) *data_len = r.data.size();
+  return r.status.size();
+}
+
+void mecari_batch_destroy(MecariBatch* batch) { delete batch; }
 
 int mecari_engine_analyze_corpus(const MecariEngine* engine, const char* text,
                                  size_t text_len, const char* output_format,

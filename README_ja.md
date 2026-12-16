@@ -70,7 +70,7 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
   元のテキストと正規化後のテキストのそれぞれについて、文字位置**と** UTF-8 バイト位置が付きます。
 - モデルを自動でダウンロードし、SHA256 で検証します。ローカルキャッシュとオフライン動作にも対応します。
 - ICU データをネイティブライブラリに埋め込んでいます。OS の ICU の版によって結果が変わりません。
-- ネイティブ呼び出し中は GIL を解放するので、`Analyzer.analyze_batch` はスレッドを使えます。
+- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
 
 ## モデルとオフライン利用

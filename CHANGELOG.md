@@ -37,6 +37,12 @@ release and are still being implemented and verified (🚧).
 - Byte-exact compatibility tests against the official `mecari_analyze_main` CLI.
 - Wheel builds (`py3-none-<platform>`) for Linux, macOS and Windows on GitHub Actions.
 
+- 🚧 Throughput work (perf/phase0-1-baseline): C ABI v1 minor 1 adds `mecari_capi_abi_minor_version`,
+  `mecari_engine_analyze` (JSON / compact JSON / pron output) and `mecari_engine_analyze_batch`
+  (native threads, per-item status, cancel flag); `Analyzer.analyze_iter` (streaming),
+  `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch`, `PYMECARI_NUM_THREADS`.
+  The existing JSON output is unchanged. See `docs/PERFORMANCE_PLAN.md`.
+
 ### Changed
 
 - Accent phrases with parts that carry no accent information in a pitch result (e.g. a word

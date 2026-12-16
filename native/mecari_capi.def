@@ -2,9 +2,14 @@
 ; include/pymecari/mecari_capi.h (kept in sync; checked by scripts/build_native.py).
 LIBRARY mecari_capi
 EXPORTS
+    mecari_batch_destroy
+    mecari_batch_view
     mecari_build_info
+    mecari_capi_abi_minor_version
     mecari_capi_abi_version
     mecari_count_moras
+    mecari_engine_analyze
+    mecari_engine_analyze_batch
     mecari_engine_analyze_corpus
     mecari_engine_analyze_json
     mecari_engine_create

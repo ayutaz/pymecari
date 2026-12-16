@@ -217,3 +217,71 @@ def test_public_api_surface() -> None:
     err = pymecari.ModelLoadError("bad", status=3)
     assert err.status == 3
     assert str(err) == "bad"
+
+
+# ------------------------------------------------- analyze_iter / batch shortcuts
+# (fake engine: no native batch API, so the fallback path is used)
+
+
+def test_analyze_iter_fallback_order_and_outputs(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    texts = [f"東京に行きました。{i}" for i in range(23)]
+    want = [a.analyze(t) for t in texts]
+    got = list(a.analyze_iter(iter(texts), num_threads=3, batch_size=5))
+    assert got == want
+    assert list(a.analyze_iter(texts, batch_size=4, output="pron")) == [r.pron for r in want]
+    assert a.reading_batch(texts, num_threads=2) == [r.pron for r in want]
+    assert a.pronunciation_batch(texts) == [r.pron for r in want]
+    assert a.accent_batch(texts[:3]) == [a.accent(t) for t in texts[:3]]
+    assert a.g2p_batch(texts[:3], kana=True) == [a.g2p(t, kana=True) for t in texts[:3]]
+
+
+def test_analyze_iter_validates_arguments(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    for bad in (0, -2, True, "4"):
+        with pytest.raises(ValueError, match="batch_size"):
+            a.analyze_iter(["a"], batch_size=bad)
+        with pytest.raises(ValueError, match="num_threads"):
+            a.analyze_iter(["a"], num_threads=bad)
+    with pytest.raises(ValueError, match="output"):
+        a.analyze_iter(["a"], output="dict")
+    with pytest.raises(ValueError, match="on_error"):
+        a.analyze_iter(["a"], on_error="skip")
+    assert list(a.analyze_iter([])) == []
+    with pytest.raises(TypeError):
+        list(a.analyze_iter(["ok", 3]))
+
+
+def test_usable_cpu_count_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PYMECARI_NUM_THREADS", "3")
+    assert analyzer_mod.usable_cpu_count() == 3
+    assert analyzer_mod._default_num_threads(100) == 3
+    assert analyzer_mod._default_num_threads(2) == 2
+    for bad in ("0", "-1", "x", ""):
+        monkeypatch.setenv("PYMECARI_NUM_THREADS", bad)
+        assert analyzer_mod.usable_cpu_count() >= 1
+
+
+def test_cgroup_cpu_limit_parsing(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    import builtins
+
+    real_open = builtins.open
+
+    def fake(content: str) -> Callable[..., Any]:
+        def _open(path: Any, *args: Any, **kwargs: Any) -> Any:
+            if str(path) == "/sys/fs/cgroup/cpu.max":
+                f = tmp_path / "cpu.max"
+                f.write_text(content, encoding="ascii")
+                return real_open(f, *args, **kwargs)
+            return real_open(path, *args, **kwargs)
+
+        return _open
+
+    monkeypatch.setattr(builtins, "open", fake("max 100000\n"))
+    assert analyzer_mod._cgroup_cpu_limit() is None
+    monkeypatch.setattr(builtins, "open", fake("250000 100000\n"))
+    assert analyzer_mod._cgroup_cpu_limit() == 3
+    monkeypatch.setattr(builtins, "open", fake("50000 100000\n"))
+    assert analyzer_mod._cgroup_cpu_limit() == 1
+    monkeypatch.setattr(builtins, "open", fake("garbage"))
+    assert analyzer_mod._cgroup_cpu_limit() is None

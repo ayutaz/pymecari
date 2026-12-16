@@ -70,7 +70,7 @@ Every field is described in [docs/API.md](docs/API.md).
   with character **and** UTF-8 byte offsets into both the original and the normalized text.
 - Automatic model download with SHA256 verification, a local cache and an offline mode.
 - ICU data is embedded in the native library, so results do not depend on the ICU version of your OS.
-- The GIL is released during native calls, so `Analyzer.analyze_batch` can use threads.
+- The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
 
 ## Models and offline use

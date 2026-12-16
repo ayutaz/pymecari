@@ -184,6 +184,102 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
                                                     size_t* out_len,
                                                     char** err_msg);
 
+/* ------------------------------------------------------------------------
+ * Additions in ABI v1, minor version 1 (functions only; nothing above
+ * changed). A binding must check mecari_capi_abi_minor_version() >= 1 (the
+ * symbol is missing in older libraries) before calling them.
+ * ------------------------------------------------------------------------ */
+
+/* Minor version of the C ABI: bumped when functions are added compatibly. */
+#define MECARI_CAPI_ABI_MINOR_VERSION 1
+
+/* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
+MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
+
+/*
+ * Output formats of mecari_engine_analyze() / mecari_engine_analyze_batch().
+ *
+ * MECARI_OUTPUT_JSON: exactly the mecari_engine_analyze_json() JSON above.
+ *
+ * MECARI_OUTPUT_COMPACT_JSON: the same analysis as nested JSON arrays (no
+ * keys), with code point offsets and moras precomputed:
+ *   [normalized_text, flags, trailing_whitespace, [token, ...]]
+ *     flags: bit 0 has_normalization_changes, bit 1 has_pitch_accent
+ *   token = [surface, normalized_surface, leading_whitespace,
+ *            orig_byte_begin, orig_byte_end, norm_byte_begin, norm_byte_end,
+ *            orig_char_begin, orig_char_end, norm_char_begin, norm_char_end,
+ *            is_semiotic (0|1), semiotic_type (str|null), [part, ...]]
+ *     *_char_* are code point (not UTF-16, not byte) offsets.
+ *   part = [pron, flags, accent_type, [mora, ...]]
+ *     flags: bit 0 is_special, bit 1 is_foreign_script, bit 2 has_accent,
+ *            bit 3 phrase_start
+ *     moras: mecari_split_moras_json(pron), or [] when the part is special or
+ *            pron is empty.
+ *
+ * MECARI_OUTPUT_PRON: plain UTF-8 text (not JSON): the concatenation of the
+ * `pron` of every non-special part of every token, i.e. the reading
+ * (readings models) or pronunciation (prons models) of the whole text.
+ */
+#define MECARI_OUTPUT_JSON 0
+#define MECARI_OUTPUT_COMPACT_JSON 1
+#define MECARI_OUTPUT_PRON 2
+
+/*
+ * Same as mecari_engine_analyze_json() with a selectable output format. The
+ * analysis is identical for every format; only the serialization differs.
+ * Unknown `output_format` returns MECARI_INVALID_ARGUMENT.
+ */
+MECARI_CAPI_EXPORT int mecari_engine_analyze(const MecariEngine* engine,
+                                             const char* text, size_t text_len,
+                                             int output_format, char** out,
+                                             size_t* out_len, char** err_msg);
+
+/* Result of mecari_engine_analyze_batch(); owned by the caller. */
+typedef struct MecariBatch MecariBatch;
+
+/*
+ * Analyzes `n` texts (texts[i] has text_lens[i] bytes; texts[i] may be NULL
+ * only when text_lens[i] == 0) on up to `num_threads` native threads of
+ * this call (0 = number of hardware threads; never more than `n`; 1 = only
+ * the calling thread). The threads are created and joined inside the call;
+ * nothing keeps running after it returns. Results are in input order.
+ *
+ * Per-item failures (e.g. invalid UTF-8) do not fail the call: they are
+ * reported per item (see mecari_batch_view). The call itself fails only for
+ * bad arguments or when out of memory.
+ *
+ * `cancel_flag` (optional): another thread may set *cancel_flag to non-zero
+ * (with an atomic store, e.g. a 32-bit aligned int written once) to stop
+ * early; items that have not started then get MECARI_CANCELLED. Items
+ * already running finish normally.
+ *
+ * Thread-safety: like every `const MecariEngine*` function, it may run
+ * concurrently with other calls on the same engine, but not with
+ * mecari_engine_destroy().
+ */
+MECARI_CAPI_EXPORT int mecari_engine_analyze_batch(
+    const MecariEngine* engine, const char* const* texts,
+    const size_t* text_lens, size_t n, int output_format, uint32_t num_threads,
+    const int32_t* cancel_flag, MecariBatch** out_batch, char** err_msg);
+
+/*
+ * Views into a batch result, valid until mecari_batch_destroy(batch):
+ * statuses[i] is the status code of item i (MECARI_OK or an error code);
+ * item i is the byte range data[offsets[i], offsets[i + 1]) (offsets has
+ * n + 1 entries): the output in the requested format when statuses[i] is
+ * MECARI_OK, otherwise the UTF-8 error message. `data` is not NUL-terminated
+ * per item. Any output pointer may be NULL. Returns the number of items
+ * (0 for a NULL batch).
+ */
+MECARI_CAPI_EXPORT size_t mecari_batch_view(const MecariBatch* batch,
+                                            const int32_t** statuses,
+                                            const uint64_t** offsets,
+                                            const char** data,
+                                            size_t* data_len);
+
+/* Releases a batch result. NULL is a no-op. Not mecari_free(). */
+MECARI_CAPI_EXPORT void mecari_batch_destroy(MecariBatch* batch);
+
 /* Mecari input normalization (NormalizeAndRewrite). */
 MECARI_CAPI_EXPORT int mecari_normalize(const char* text, size_t text_len,
                                         int for_braille, char** out,
