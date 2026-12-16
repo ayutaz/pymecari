@@ -17,9 +17,12 @@ Two I/O modes, so inference-only and end-to-end numbers stay separate:
   --io stream   read lines lazily and write one JSON line per text
                 (pron + accent phrases) to --output; everything is timed
 
-The current API has no streaming batch call, so texts are fed with
-``Analyzer.analyze_batch(chunk, num_threads=T)`` in chunks of --chunk texts
-(``--api analyze`` with T=1 calls ``analyze`` in a loop). Requires psutil.
+--api batch      ``Analyzer.analyze_batch(chunk, num_threads=T)`` per --chunk texts
+--api analyze    with T=1, ``analyze`` in a loop
+--api reading    ``Analyzer.reading_batch(chunk, num_threads=T)`` per chunk
+--api iter       one ``Analyzer.analyze_iter(stream, batch_size=--chunk)`` over the input
+--api iter-pron  the same with ``output="pron"``
+(reading / iter* need a pymecari with those APIs). Requires psutil.
 
   PYTHONPATH=src python benchmarks/bench_scale.py --input synth-100000.txt \
       --model prons_pitch --threads 8 --chunk 1024 --io none --out r.json
@@ -87,6 +90,22 @@ def _record(r: Any) -> str:
     )
 
 
+class _Counted:
+    """Iterator wrapper that counts the characters it hands out."""
+
+    def __init__(self, it: Iterator[str]) -> None:
+        self._it = it
+        self.chars = 0
+
+    def __iter__(self) -> _Counted:
+        return self
+
+    def __next__(self) -> str:
+        t = next(self._it)
+        self.chars += len(t)
+        return t
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     import psutil  # type: ignore[import-not-found]
 
@@ -110,13 +129,27 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     sampler.start()
     w0 = time.perf_counter()
     n = chars = 0
-    for chunk in _chunks(texts, args.chunk):
+    if args.api in ("iter", "iter-pron"):
+        counted = _Counted(texts)
+        output = "pron" if args.api == "iter-pron" else "result"
+        for r in analyzer.analyze_iter(counted, num_threads=args.threads, batch_size=args.chunk, output=output):
+            if out is not None:
+                out.write(r if isinstance(r, str) else _record(r))
+                out.write("\n")
+            n += 1
+            if n % 1024 == 0:
+                sampler.done = n
+        chars = counted.chars
+        sampler.done = n
+    for chunk in _chunks(texts, args.chunk) if args.api not in ("iter", "iter-pron") else ():
         if args.threads == 1 and args.api == "analyze":
-            results = [analyzer.analyze(t) for t in chunk]
+            results: list[Any] = [analyzer.analyze(t) for t in chunk]
+        elif args.api == "reading":
+            results = analyzer.reading_batch(chunk, num_threads=args.threads)
         else:
             results = analyzer.analyze_batch(chunk, num_threads=args.threads)
         if out is not None:
-            out.write("\n".join(_record(r) for r in results))
+            out.write("\n".join(r if isinstance(r, str) else _record(r) for r in results))
             out.write("\n")
         n += len(chunk)
         chars += sum(len(t) for t in chunk)
@@ -152,6 +185,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "threads": args.threads,
         "chunk": args.chunk,
         "api": args.api,
+        "native_batch_api": bool(getattr(analyzer, "_fast", False)),
         "io": args.io,
         "init_s": init_s,
         "wall_s": wall,
@@ -183,7 +217,7 @@ def main() -> None:
     ap.add_argument("--model-path", default=None)
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--chunk", type=int, default=1024)
-    ap.add_argument("--api", choices=["analyze", "batch"], default="batch")
+    ap.add_argument("--api", choices=["analyze", "batch", "reading", "iter", "iter-pron"], default="batch")
     ap.add_argument("--io", choices=["none", "stream"], default="none")
     ap.add_argument("--output", type=Path, default=None)
     ap.add_argument("--limit", type=int, default=None)
