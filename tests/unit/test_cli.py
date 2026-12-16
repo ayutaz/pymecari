@@ -230,3 +230,20 @@ def test_sigterm_handler_is_installed_and_restored() -> None:
         with pytest.raises(cli._Terminated):
             signal.raise_signal(signal.SIGTERM)
     assert signal.getsignal(signal.SIGTERM) == before
+
+
+def test_bad_user_dict_is_a_usage_error(
+    tmp_path: Path, use_fake: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    use_fake()
+    src = tmp_path / "in.txt"
+    src.write_text("あい\n", encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+    missing = str(tmp_path / "missing.tsv")
+    assert cli.main(["preprocess", str(src), "-o", str(out), "--user-dict", missing]) == 2
+    bad = tmp_path / "bad.tsv"
+    bad.write_text("a\tb\tc\td\n", encoding="utf-8")
+    assert cli.main(["preprocess", str(src), "-o", str(out), "--user-dict", str(bad)]) == 2
+    assert cli.main(["analyze", "あい", "--user-dict", str(bad)]) == 2
+    assert "--user-dict" in capsys.readouterr().err
+    assert not out.exists()
