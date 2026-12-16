@@ -260,9 +260,13 @@ different versions of abseil / gloop / subako_nlp than upstream tests against.
    (package version, upstream commit).
 4. **Configure Bazel**: write `build/ws/.bazelversion` (`9.x`) and append a
    `try-import` of `pymecari_native/pymecari.bazelrc` to the upstream
-   `.bazelrc`. It defines `--config=pymecari_static_cxx` (static C++ runtime
-   on Linux; the Linux wheels use it) and links the MSVC runtime statically on
-   Windows.
+   `.bazelrc`. It defines `--config=pymecari_static_cxx` (meant to link the C++
+   runtime statically on Linux; the Linux wheels are built with it) and links the
+   MSVC runtime statically on Windows. Known issue: with clang the Linux wheels
+   still need `libstdc++.so.6` (clang reports `-static-libstdc++` as unused);
+   auditwheel accepts them because the GLIBCXX versions used (up to 3.4.21) are
+   within the manylinux_2_27 / 2_28 policy.
+   <!-- TODO(verify): make pymecari_static_cxx effective with clang (link-time flag), then check that libstdc++.so.6 is no longer NEEDED. -->
 5. **Build** `bazelisk build --config=opt //pymecari_native:mecari_capi` in
    `build/ws` (the alias picks the `.so` / `.dylib` / `.dll` target for the OS).
    Upstream's `.bazelrc` and `MODULE.bazel` overrides apply unchanged.

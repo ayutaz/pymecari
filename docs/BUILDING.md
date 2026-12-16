@@ -129,8 +129,10 @@ can override these defaults; see the comments in `build-wheels.yml`.
   `CC="$(command -v clang)" python scripts/build_native.py`.
 - For a distributable wheel, build inside a `manylinux_2_28` container. The
   image ships GCC only; CI installs clang with `dnf install -y clang lld llvm`,
-  sets `CC=/usr/bin/clang`, and adds `--extra-config pymecari_static_cxx` (links
-  the C++ runtime statically).
+  sets `CC=/usr/bin/clang`, and adds `--extra-config pymecari_static_cxx` (meant to
+  link the C++ runtime statically; with clang the wheels currently still need
+  `libstdc++.so.6`, within the manylinux policy, see
+  [ARCHITECTURE.md](ARCHITECTURE.md#5-overlay-build)).
 
 ### macOS 🚧
 
