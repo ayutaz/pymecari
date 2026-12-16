@@ -5,7 +5,7 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 
 ## 要約
 
-測った場所は 2 か所です。GitHub Actions の 3 環境（[Benchmark run 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)、2026-12-15、wheel `0.0.1.dev29`）と、開発機 1 台（2026-12-15、`src/` から `0.0.1.dev3`）。
+測った場所は 2 か所です。GitHub Actions の 3 環境（[Benchmark run 49734974940](https://github.com/ayutaz/pymecari/actions/runs/49734974940)、2026-12-16、commit `353bfc5`、wheel `0.0.1.dev58`）と、開発機 1 台（2026-12-15、`src/` から `0.0.1.dev3`）。
 どれも 1 回だけ実行した値で、傾向を見るためのものです（「結果を読むときの注意」）。
 
 ### 測定環境
@@ -13,30 +13,30 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 | | CI: Linux x86_64 | CI: macOS arm64 | CI: Windows x64 | ローカル: macOS arm64 |
 |---|---|---|---|---|
 | runner / マシン | `ubuntu-24.04` | `macos-15` | `windows-2025` | 開発機 |
-| CPU（論理 CPU 数） | AMD EPYC 7763 64-Core Processor（4） | Apple M1 (Virtual)（3） | AMD64 Family 26 Model 2 Stepping 1, AuthenticAMD（4） | Apple M4 Max（16） |
+| CPU（論理 CPU 数） | Intel(R) Xeon(R) 6975P-C（4） | Apple M1 (Virtual)（3） | AMD64 Family 25 Model 17 Stepping 1, AuthenticAMD（4） | Apple M4 Max（16） |
 | OS | Ubuntu 24.04 | macOS 15.8.3 | Windows Server 2025 | macOS（Darwin 25.2.0） |
 | 計測側 Python | CPython 3.12.16 | CPython 3.12.10 | CPython 3.12.10 | 3.12.12 |
-| pymecari | wheel `0.0.1.dev29` | wheel `0.0.1.dev29` | wheel `0.0.1.dev29` | `src/` から `0.0.1.dev3` |
+| pymecari | wheel `0.0.1.dev58` | wheel `0.0.1.dev58` | wheel `0.0.1.dev58` | `src/` から `0.0.1.dev3` |
 
 ### 速度（1 文あたりの p50、ms。小さいほど速い）
 
 | タスク | 実装 | Linux | macOS | Windows | ローカル |
 |---|---|---|---|---|---|
-| (a) テキスト → カタカナ発音 | pymecari `prons` | 0.421 | 0.564 | 0.272 | 0.233 |
-| | pyopenjtalk `g2p(kana=True)` | 0.049 | 0.034 | 0.026 | 0.019 |
-| | pyopenjtalk-plus | 0.495 | 0.262 | 0.240 | 0.155 |
-| (b) テキスト → アクセント付き情報 | pymecari `prons_pitch` | 0.837 | 1.389 | 0.516 | 0.446 |
-| | pyopenjtalk `extract_fullcontext` | 0.129 | 0.141 | 0.100 | 0.064 |
-| | pyopenjtalk-plus | 0.622 | 0.375 | 0.306 | 0.195 |
+| (a) テキスト → カタカナ発音 | pymecari `prons` | 0.315 | 0.569 | 0.496 | 0.233 |
+| | pyopenjtalk `g2p(kana=True)` | 0.039 | 0.061 | 0.041 | 0.019 |
+| | pyopenjtalk-plus | 0.277 | 0.304 | 0.383 | 0.155 |
+| (b) テキスト → アクセント付き情報 | pymecari `prons_pitch` | 0.767 | 1.582 | 1.381 | 0.446 |
+| | pyopenjtalk `extract_fullcontext` | 0.093 | 0.147 | 0.136 | 0.064 |
+| | pyopenjtalk-plus | 0.360 | 0.514 | 0.485 | 0.195 |
 
 ### 初期化とメモリ
 
 | 項目 | Linux | macOS | Windows | ローカル |
 |---|---|---|---|---|
-| pymecari の初期化 ms（`prons` / `prons_pitch`） | 656 / 1020 | 698 / 1004 | 517 / 817 | 401 / 620 |
-| pymecari の初期化後 RSS MiB（`prons` / `prons_pitch`） | 66.4 / 77.8 | 133.0 / 176.2 | 51.4 / 63.0 | 131.2 / 175.8 |
-| pyopenjtalk の初期化後 RSS MiB（(a)） | 45.2 | 34.5 | 36.0 | 38.0 |
-| pyopenjtalk-plus の初期化後 RSS MiB（(a)） | 115.2 | 80.7 | 80.8 | 88.0 |
+| pymecari の初期化 ms（`prons` / `prons_pitch`） | 556 / 874 | 742 / 1037 | 573 / 886 | 401 / 620 |
+| pymecari の初期化後 RSS MiB（`prons` / `prons_pitch`） | 66.2 / 77.7 | 133.6 / 176.4 | 51.2 / 62.9 | 131.2 / 175.8 |
+| pyopenjtalk の初期化後 RSS MiB（(a)） | 45.1 | 35.2 | 36.1 | 38.0 |
+| pyopenjtalk-plus の初期化後 RSS MiB（(a)） | 115.1 | 80.6 | 80.8 | 88.0 |
 
 速度・初期化・メモリの値は、どれも下の「OpenJTalk 系との比較」の表から取った。初期化はモデルの xz 展開を含む。
 
@@ -49,26 +49,27 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 | JSUT basic5000: アクセント句単位の一致率 %（句末核を平板と同一視） | — | 94.27 | 59.60 | 67.60 |
 
 - JSUT の値は、Mecari の学習データと重なっていて高く出ている可能性がある（「結果を読むときの注意」）。
-- CI の値はすべて commit `879bfaf` で測った。これは Windows でだけ辞書を誤って読む上流の不具合を直す `patches/0005` を入れる前で、
-  **Windows x64 の値は修正前の測定**。この不具合で、Windows x64 の `prons` の予測は 5,000 文中 1 文だけ Linux / macOS と違ったが、表の値は変わらない（「精度評価」の注記）。
+- CI の値はすべて commit `353bfc5` で測った。Windows でだけ辞書を誤って読む上流の不具合を直す `patches/0005` を含む。
+  この run では、3 環境の予測が文ごとにすべて一致した（「精度評価」の注記）。
 
 ## 要点
 
 ### CI（GitHub Actions の 3 環境）
 
-- **単文推論は pyopenjtalk が速い。** 3 環境とも、1 文あたりの p50 で pyopenjtalk は pymecari より 5〜17 倍速い。
-  (a) カタカナ発音（pymecari `prons`）: Linux 0.421 ms 対 0.049 ms（8.6 倍）、macOS 0.564 対 0.034 ms（16.6 倍）、Windows 0.272 対 0.026 ms（10.5 倍）。
-  (b) アクセント付き情報（pymecari `prons_pitch`）: Linux 0.837 対 0.129 ms（6.5 倍）、macOS 1.389 対 0.141 ms（9.9 倍）、Windows 0.516 対 0.100 ms（5.2 倍）。
-- **pyopenjtalk-plus との比較は環境で変わる。** (a) は Linux で pymecari が 1.2 倍速く（0.421 対 0.495 ms）、macOS で 2.2 倍遅く（0.564 対 0.262 ms）、Windows で 1.1 倍遅い（0.272 対 0.240 ms）。
-  (b) は 3 環境とも pymecari が遅い（Linux 1.3 倍、macOS 3.7 倍、Windows 1.7 倍）。
-- **初期化は pymecari が一桁遅い。** モデルの xz 展開を含めて `prons` 0.52〜0.70 秒、`prons_pitch` 0.82〜1.02 秒。pyopenjtalk は 0.06〜0.10 秒、pyopenjtalk-plus は 0.15〜0.25 秒。
-- **メモリ**: 初期化後の RSS は pymecari `prons` が 51〜133 MiB、`prons_pitch` が 63〜176 MiB で、OS による差が大きい（macOS が Linux の約 2 倍）。
-  pyopenjtalk は 35〜45 MiB、pyopenjtalk-plus は 80〜115 MiB（Peak は 179〜373 MiB）。
+- **単文推論は pyopenjtalk が速い。** 3 環境とも、1 文あたりの p50 で pyopenjtalk は pymecari より 8〜12 倍速い。
+  (a) カタカナ発音（pymecari `prons`）: Linux 0.315 ms 対 0.039 ms（8.1 倍）、macOS 0.569 対 0.061 ms（9.3 倍）、Windows 0.496 対 0.041 ms（12.1 倍）。
+  (b) アクセント付き情報（pymecari `prons_pitch`）: Linux 0.767 対 0.093 ms（8.2 倍）、macOS 1.582 対 0.147 ms（10.8 倍）、Windows 1.381 対 0.136 ms（10.2 倍）。
+- **pyopenjtalk-plus と比べても、3 環境とも pymecari が遅い。** (a) は Linux 1.1 倍（0.315 対 0.277 ms）、macOS 1.9 倍（0.569 対 0.304 ms）、Windows 1.3 倍（0.496 対 0.383 ms）。
+  Linux の差は小さく、実行ごとのぶれの範囲かもしれない（「結果を読むときの注意」）。
+  (b) は Linux 2.1 倍、macOS 3.1 倍、Windows 2.8 倍遅い。
+- **初期化は pymecari が一桁遅い。** モデルの xz 展開を含めて `prons` 556〜742 ms、`prons_pitch` 874〜1037 ms。pyopenjtalk は 58〜112 ms、pyopenjtalk-plus は 163〜285 ms。
+- **メモリ**: 初期化後の RSS は pymecari `prons` が 51.2〜133.6 MiB、`prons_pitch` が 62.9〜176.4 MiB で、OS による差が大きい（macOS が Linux の約 2 倍）。
+  pyopenjtalk は 35.2〜45.1 MiB、pyopenjtalk-plus は 80.6〜115.1 MiB（Peak は 179.1〜372.9 MiB）。
   <!-- TODO(verify): macOS の RSS が Linux / Windows の約 2 倍になる理由（測り方、アロケータ、ページの数え方）は調べていない。 -->
-- **並列**: runner の論理 CPU は 3〜4 個しかない。`analyze_batch` の `prons` は 1 → 4 スレッドで Linux 1,323 → 2,360 文/秒（1.8 倍）、macOS 782 → 2,598 文/秒（3.3 倍）、Windows 2,329 → 4,251 文/秒（1.8 倍）。
-  4 → 8 スレッドは、4 モデル・3 環境で −15 %〜+7 % とほぼ伸びない。
+- **並列**: runner の論理 CPU は 3〜4 個しかない。`analyze_batch` の `prons` は 1 → 4 スレッドで Linux 1,643 → 3,521 文/秒（2.1 倍）、macOS 878 → 2,443 文/秒（2.8 倍）、Windows 1,126 → 2,904 文/秒（2.6 倍）。
+  4 → 8 スレッドは、4 モデル・3 環境で −15 %〜+30 % とばらつき、安定しては伸びない。
 - **精度**: 表の値は 3 環境で同じ（下の「精度評価」）。JSUT basic5000 では pymecari が OpenJTalk 系を上回り、自作の hard_readings では pymecari が最も低い。
-- **環境による出力の差**: 予測を文ごとに比べると、Windows x64 の `prons` で 5,000 文中 1 文だけ Linux / macOS と違う読みになった。Windows でだけ起きる上流の不具合が原因で、patches/0005 で修正済み（下の「精度評価」の注記）。
+- **環境による出力の差**: この run では、予測を文ごとに比べても 3 環境で違いは無かった。patches/0005 を入れる前の前回の run では、Windows x64 の `prons` で 5,000 文中 1 文だけ違う読みになっていた（下の「精度評価」の注記）。
 
 ### ローカル（開発機の Apple M4 Max）
 
@@ -90,13 +91,17 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 - **速度の比較範囲**: (b) の pymecari は結果を Python の dataclass に変換する時間まで含む。pyopenjtalk はラベル文字列のリストを返すところまで。どちらも、利用者がそのまま使える形にするまでの時間。
 - **CI の値のぶれ**: GitHub-hosted runner は共有の仮想マシンで、同じラベルでも実行ごとに CPU やほかの負荷が変わりうる。この文書の CI の値は 1 回の実行の値で、繰り返して測ったばらつきは出していない。速度は「どちらが何倍くらい速いか」の目安として使い、小さな差（1.2 倍程度）で優劣を判断しない。
   <!-- TODO(verify): 同じ runner で複数回実行し、ばらつきの幅を載せる。 -->
+  実際に、前回の run（[49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)、2026-12-15、commit `879bfaf`）と今回の run では、同じラベルでも CPU が違った。
+  Linux は AMD EPYC 7763 から Intel(R) Xeon(R) 6975P-C に、Windows は AMD64 Family 26 Model 2 から Family 25 Model 17 に変わった（macOS はどちらも Apple M1 (Virtual)）。
+  そのため、run どうしの速度の差を、コードの変更によるものとは言えない。
+  <!-- TODO(verify): Windows x64 の pymecari の単文 p50 は前回から大きく遅くなった（(a) 0.272 → 0.496 ms、(b) 0.516 → 1.381 ms）。pyopenjtalk の遅くなり方（(a) 0.026 → 0.041 ms、(b) 0.100 → 0.136 ms）より大きいが、CPU が変わったため、patches/0005 の影響があるかどうかは切り分けていない。同じ runner で 0005 の前後を測って確かめる。 -->
 
 ## 測定条件
 
 この文書には、測った場所が違う 2 組の実測値があります。
 
-1. **CI（GitHub Actions の GitHub-hosted runner）**: [Benchmark run 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)。
-   2026-12-15 08:14〜08:53 UTC、commit `879bfaf`（PR #1 で `main` にマージ済み）。同じ run がビルドした wheel（`0.0.1.dev29`）を入れて測った。
+1. **CI（GitHub Actions の GitHub-hosted runner）**: [Benchmark run 49734974940](https://github.com/ayutaz/pymecari/actions/runs/49734974940)。
+   2026-12-16 06:27〜07:22 UTC、commit `353bfc5`（PR #9 のマージで `main` に push）。同じ run がビルドした wheel（`0.0.1.dev58`）を入れて測った。
    Linux x86_64 / macOS arm64 / Windows x64 の 3 環境。
 2. **ローカル（開発機の macOS arm64、Apple M4 Max）**: 2026-12-15。`src/` から測った（`0.0.1.dev3`）。
 
@@ -111,9 +116,11 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 - 初期化 = import + 辞書/モデル読み込み（pyopenjtalk は辞書のダウンロードを計測前に済ませる。pymecari はキャッシュ済み .bin.xz の展開を含む）。
 - 測り方の詳細は「何を測っているか」。
 
-### CI（GitHub Actions、2026-12-15）
+### CI（GitHub Actions、2026-12-16）
 
-- 実行: <https://github.com/ayutaz/pymecari/actions/runs/49481571197>（ワークフロー `benchmark.yml`、commit `879bfafc3b80102f39a85eba9aa408ae3b161588`）
+- 実行: <https://github.com/ayutaz/pymecari/actions/runs/49734974940>（ワークフロー `benchmark.yml`、commit `353bfc52c22f167fed10a0243a37a6044af6f5c9`）
+- 前回の実行: <https://github.com/ayutaz/pymecari/actions/runs/49481571197>（2026-12-15、commit `879bfaf`、wheel `0.0.1.dev29`、`patches/0005` を入れる前）。
+  この文書の CI の値はすべて今回の実行のもので、前回の値は「結果を読むときの注意」と「精度評価」の注記で比べるときだけ使う。
 - 測ったもの: 同じ run の `Build wheels` ジョブがビルドした wheel を、runner の Python に `pip install` したもの（`src/` は使わない）。
   モデルは models-20261212。SHA256 を確かめて先に取得し、計測中はダウンロードしない。
 - コマンド: `python benchmarks/run_all.py --out benchmarks/results`（`--quick` なし。コーパス 318 文 / 7,722 文字、ウォームアップはコーパス 1 周、繰り返し 3、初期化は 5 回の中央値）
@@ -123,12 +130,12 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 | 項目 | Linux x86_64 | macOS arm64 | Windows x64 |
 |---|---|---|---|
 | runner のラベル | `ubuntu-24.04` | `macos-15` | `windows-2025` |
-| OS（記録値） | Linux 7.0.0-1020-azure（Ubuntu 24.04、glibc 2.39） | macOS 15.8.3（Darwin 24.6.0、仮想マシン） | Windows Server 2025（10.0.26100） |
-| CPU（記録値） | AMD EPYC 7763 64-Core Processor | Apple M1 (Virtual) | AMD64 Family 26 Model 2 Stepping 1, AuthenticAMD |
+| OS（記録値） | Linux 7.0.0-1018-aws（Ubuntu 24.04、glibc 2.39） | macOS 15.8.3（Darwin 24.6.0、仮想マシン） | Windows Server 2025（10.0.26100） |
+| CPU（記録値） | Intel(R) Xeon(R) 6975P-C | Apple M1 (Virtual) | AMD64 Family 25 Model 17 Stepping 1, AuthenticAMD |
 | 論理 CPU 数 | 4 | 3 | 4 |
-| メモリ | 15.6 GiB | 7.0 GiB | 記録なし |
+| メモリ | 15.3 GiB | 7.0 GiB | 記録なし |
 | 計測側 Python | CPython 3.12.16（GIL あり） | CPython 3.12.10（GIL あり） | CPython 3.12.10（GIL あり） |
-| wheel | `pymecari-0.0.1.dev29-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl`（2.3 MiB） | `pymecari-0.0.1.dev29-py3-none-macosx_11_0_arm64.whl`（2.0 MiB） | `pymecari-0.0.1.dev29-py3-none-win_amd64.whl`（2.2 MiB） |
+| wheel | `pymecari-0.0.1.dev58-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl`（2.3 MiB） | `pymecari-0.0.1.dev58-py3-none-macosx_11_0_arm64.whl`（2.0 MiB） | `pymecari-0.0.1.dev58-py3-none-win_amd64.whl`（2.2 MiB） |
 | Peak RSS の取り方 | `getrusage` の `ru_maxrss`（KiB） | `getrusage` の `ru_maxrss`（バイト） | psutil の `peak_wset` |
 
 ### ローカル（開発機の macOS arm64、Apple M4 Max、2026-12-15）
@@ -156,44 +163,44 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 
 | モデル | ファイル MiB | 展開後 MiB | 初期化 ms（中央値） | 平均 ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（初期化前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| readings | 14.3 | 16.5 | 656 | 0.728 | 0.405 | 2.414 | 4.609 | 1374 | 17.2 → 66.2 | 112.1 |
-| readings_pitch | 24.7 | 28.1 | 1025 | 1.500 | 0.868 | 4.649 | 8.752 | 667 | 17.3 → 77.9 | 130.3 |
-| prons | 14.3 | 16.5 | 658 | 0.739 | 0.414 | 2.354 | 4.779 | 1352 | 17.2 → 66.2 | 112.1 |
-| prons_pitch | 24.7 | 28.0 | 1028 | 1.555 | 0.904 | 4.849 | 9.119 | 643 | 17.2 → 77.7 | 129.8 |
+| readings | 14.3 | 16.5 | 556 | 0.581 | 0.307 | 2.000 | 3.848 | 1721 | 17.3 → 66.3 | 112.1 |
+| readings_pitch | 24.7 | 28.1 | 877 | 1.404 | 0.804 | 4.388 | 8.059 | 712 | 17.2 → 77.7 | 130.1 |
+| prons | 14.3 | 16.5 | 558 | 0.593 | 0.321 | 2.005 | 3.878 | 1687 | 17.2 → 66.1 | 112.0 |
+| prons_pitch | 24.7 | 28.0 | 872 | 1.389 | 0.797 | 4.346 | 8.109 | 720 | 17.4 → 77.8 | 130.1 |
 
 #### 文長別（単文、p50 / p95 ms）
 
 | モデル | 1-20 文字 | 21-60 文字 | 61-150 文字 | 151-400 文字 |
 |---|---|---|---|---|
-| readings | 0.307 / 0.619 (n=684) | 1.005 / 1.538 (n=183) | 2.404 / 4.510 (n=75) | 5.126 / 6.232 (n=12) |
-| readings_pitch | 0.667 / 1.275 (n=684) | 2.148 / 3.217 (n=183) | 4.590 / 8.611 (n=75) | 9.596 / 12.018 (n=12) |
-| prons | 0.319 / 0.620 (n=684) | 1.031 / 1.461 (n=183) | 2.284 / 4.585 (n=75) | 5.082 / 6.128 (n=12) |
-| prons_pitch | 0.695 / 1.285 (n=684) | 2.219 / 3.209 (n=183) | 4.783 / 8.849 (n=75) | 10.338 / 12.675 (n=12) |
+| readings | 0.227 / 0.487 (n=684) | 0.843 / 1.196 (n=183) | 1.925 / 3.810 (n=75) | 4.121 / 4.863 (n=12) |
+| readings_pitch | 0.608 / 1.199 (n=684) | 2.078 / 2.970 (n=183) | 4.357 / 7.873 (n=75) | 8.907 / 11.087 (n=12) |
+| prons | 0.230 / 0.490 (n=684) | 0.858 / 1.303 (n=183) | 1.947 / 3.786 (n=75) | 4.215 / 5.027 (n=12) |
+| prons_pitch | 0.599 / 1.199 (n=684) | 2.041 / 2.925 (n=183) | 4.320 / 7.962 (n=75) | 8.761 / 11.017 (n=12) |
 
 #### analyze_batch スループット（文/秒、中央値）
 
 | モデル | threads=1 | threads=2 | threads=4 | threads=8 |
 |---|---|---|---|---|
-| readings | 1369 | 2321 | 2398 | 2339 |
-| readings_pitch | 667 | 1257 | 1558 | 1439 |
-| prons | 1323 | 2204 | 2360 | 2317 |
-| prons_pitch | 652 | 1250 | 1596 | 1413 |
+| readings | 1640 | 2998 | 3652 | 3389 |
+| readings_pitch | 689 | 1348 | 2078 | 1868 |
+| prons | 1643 | 2815 | 3521 | 3360 |
+| prons_pitch | 697 | 1381 | 2132 | 1872 |
 
 #### OpenJTalk 系との比較 (a) テキスト → カタカナ発音: `pyopenjtalk.g2p(kana=True)` / pymecari `prons`
 
 | 実装 | 初期化 ms | 初回呼び出し ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|
-| pymecari | 656 | 0.6 | 0.421 | 2.437 | 4.753 | 1336 | 17.4 → 66.4 | 112.3 |
-| pyopenjtalk | 88 | 0.2 | 0.049 | 0.226 | 0.471 | 12877 | 17.4 → 45.2 | 94.0 |
-| pyopenjtalk-plus | 250 | 0.6 | 0.495 | 2.848 | 4.988 | 1212 | 17.4 → 115.2 | 372.4 |
+| pymecari | 556 | 0.6 | 0.315 | 1.971 | 3.834 | 1704 | 17.2 → 66.2 | 112.0 |
+| pyopenjtalk | 58 | 0.1 | 0.039 | 0.196 | 0.386 | 15798 | 17.3 → 45.1 | 93.8 |
+| pyopenjtalk-plus | 163 | 0.3 | 0.277 | 1.526 | 3.390 | 2057 | 17.4 → 115.1 | 372.3 |
 
 #### OpenJTalk 系との比較 (b) テキスト → アクセント付き情報: `pyopenjtalk.extract_fullcontext` / pymecari `prons_pitch` の `analyze`
 
 | 実装 | 初期化 ms | 初回呼び出し ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|
-| pymecari | 1020 | 1.2 | 0.837 | 4.712 | 9.038 | 681 | 17.3 → 77.8 | 130.1 |
-| pyopenjtalk | 88 | 0.2 | 0.129 | 0.784 | 1.648 | 4095 | 17.4 → 45.3 | 94.4 |
-| pyopenjtalk-plus | 250 | 0.7 | 0.622 | 3.991 | 6.431 | 915 | 17.2 → 115.1 | 372.7 |
+| pymecari | 874 | 1.2 | 0.767 | 4.322 | 8.007 | 749 | 17.3 → 77.7 | 130.0 |
+| pyopenjtalk | 58 | 0.2 | 0.093 | 0.621 | 1.340 | 5389 | 17.4 → 45.2 | 94.4 |
+| pyopenjtalk-plus | 163 | 0.4 | 0.360 | 1.980 | 4.393 | 1572 | 17.3 → 115.0 | 372.9 |
 
 ### macOS arm64（`macos-15`）
 
@@ -201,44 +208,44 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 
 | モデル | ファイル MiB | 展開後 MiB | 初期化 ms（中央値） | 平均 ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（初期化前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| readings | 14.3 | 16.5 | 741 | 1.778 | 0.787 | 4.888 | 13.019 | 562 | 18.4 → 131.0 | 140.2 |
-| readings_pitch | 24.7 | 28.1 | 1246 | 3.494 | 1.962 | 11.998 | 24.328 | 286 | 18.1 → 177.2 | 191.4 |
-| prons | 14.3 | 16.5 | 720 | 1.278 | 0.619 | 5.320 | 8.849 | 782 | 17.8 → 130.9 | 141.4 |
-| prons_pitch | 24.7 | 28.0 | 1105 | 2.898 | 1.584 | 11.015 | 18.323 | 345 | 17.7 → 177.6 | 189.1 |
+| readings | 14.3 | 16.5 | 779 | 1.391 | 0.588 | 5.374 | 10.704 | 719 | 18.0 → 132.7 | 143.2 |
+| readings_pitch | 24.7 | 28.1 | 1087 | 3.005 | 1.736 | 9.916 | 19.042 | 333 | 17.8 → 176.4 | 188.2 |
+| prons | 14.3 | 16.5 | 702 | 1.222 | 0.668 | 4.707 | 8.321 | 818 | 18.3 → 132.6 | 142.6 |
+| prons_pitch | 24.7 | 28.0 | 959 | 2.689 | 1.627 | 8.884 | 16.708 | 372 | 18.4 → 177.5 | 189.7 |
 
 #### 文長別（単文、p50 / p95 ms）
 
 | モデル | 1-20 文字 | 21-60 文字 | 61-150 文字 | 151-400 文字 |
 |---|---|---|---|---|
-| readings | 0.524 / 1.707 (n=684) | 1.693 / 4.022 (n=183) | 4.352 / 17.471 (n=75) | 9.932 / 22.445 (n=12) |
-| readings_pitch | 1.442 / 4.428 (n=684) | 4.104 / 8.377 (n=183) | 10.630 / 19.542 (n=75) | 23.281 / 28.333 (n=12) |
-| prons | 0.420 / 1.184 (n=684) | 1.471 / 3.752 (n=183) | 4.923 / 8.647 (n=75) | 7.674 / 11.984 (n=12) |
-| prons_pitch | 1.048 / 3.206 (n=684) | 3.821 / 7.739 (n=183) | 9.010 / 17.740 (n=75) | 17.299 / 21.856 (n=12) |
+| readings | 0.357 / 1.744 (n=684) | 1.627 / 4.130 (n=183) | 4.808 / 10.508 (n=75) | 10.903 / 17.629 (n=12) |
+| readings_pitch | 1.287 / 3.275 (n=684) | 3.592 / 7.310 (n=183) | 9.360 / 19.568 (n=75) | 16.998 / 24.654 (n=12) |
+| prons | 0.466 / 1.388 (n=684) | 1.511 / 3.284 (n=183) | 4.194 / 8.341 (n=75) | 7.022 / 10.531 (n=12) |
+| prons_pitch | 1.129 / 2.852 (n=684) | 3.640 / 6.675 (n=183) | 8.665 / 16.238 (n=75) | 16.904 / 20.988 (n=12) |
 
 #### analyze_batch スループット（文/秒、中央値）
 
 | モデル | threads=1 | threads=2 | threads=4 | threads=8 |
 |---|---|---|---|---|
-| readings | 673 | 1362 | 1709 | 1451 |
-| readings_pitch | 264 | 633 | 1141 | 1069 |
-| prons | 782 | 1528 | 2598 | 2381 |
-| prons_pitch | 369 | 761 | 1146 | 1191 |
+| readings | 698 | 1684 | 2352 | 2009 |
+| readings_pitch | 352 | 796 | 1146 | 1404 |
+| prons | 878 | 1683 | 2443 | 2609 |
+| prons_pitch | 357 | 701 | 1250 | 1364 |
 
 #### OpenJTalk 系との比較 (a) テキスト → カタカナ発音: `pyopenjtalk.g2p(kana=True)` / pymecari `prons`
 
 | 実装 | 初期化 ms | 初回呼び出し ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|
-| pymecari | 698 | 2.4 | 0.564 | 4.499 | 7.967 | 886 | 18.4 → 133.0 | 136.4 |
-| pyopenjtalk | 62 | 0.1 | 0.034 | 0.162 | 0.318 | 18325 | 17.8 → 34.5 | 60.3 |
-| pyopenjtalk-plus | 154 | 0.2 | 0.262 | 1.776 | 3.416 | 1928 | 18.4 → 80.7 | 206.5 |
+| pymecari | 742 | 0.8 | 0.569 | 3.536 | 9.309 | 912 | 18.0 → 133.6 | 136.6 |
+| pyopenjtalk | 112 | 0.1 | 0.061 | 0.394 | 0.870 | 8436 | 17.5 → 35.2 | 60.7 |
+| pyopenjtalk-plus | 176 | 0.2 | 0.304 | 1.639 | 3.508 | 1836 | 18.2 → 80.6 | 205.9 |
 
 #### OpenJTalk 系との比較 (b) テキスト → アクセント付き情報: `pyopenjtalk.extract_fullcontext` / pymecari `prons_pitch` の `analyze`
 
 | 実装 | 初期化 ms | 初回呼び出し ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|
-| pymecari | 1004 | 2.0 | 1.389 | 7.313 | 15.756 | 419 | 17.9 → 176.2 | 179.5 |
-| pyopenjtalk | 98 | 0.3 | 0.141 | 1.296 | 2.730 | 3310 | 18.1 → 35.5 | 61.9 |
-| pyopenjtalk-plus | 181 | 0.5 | 0.375 | 3.563 | 6.594 | 1114 | 18.2 → 80.3 | 207.5 |
+| pymecari | 1037 | 1.4 | 1.582 | 9.080 | 17.880 | 360 | 18.0 → 176.4 | 180.1 |
+| pyopenjtalk | 110 | 0.1 | 0.147 | 1.013 | 2.158 | 3479 | 17.9 → 35.8 | 61.7 |
+| pyopenjtalk-plus | 246 | 0.3 | 0.514 | 3.703 | 6.137 | 1018 | 17.4 → 79.6 | 205.9 |
 
 ### Windows x64（`windows-2025`）
 
@@ -246,44 +253,44 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 
 | モデル | ファイル MiB | 展開後 MiB | 初期化 ms（中央値） | 平均 ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（初期化前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| readings | 14.3 | 16.5 | 517 | 0.528 | 0.283 | 1.713 | 3.618 | 1896 | 20.6 → 51.4 | 85.4 |
-| readings_pitch | 24.7 | 28.1 | 816 | 1.178 | 0.639 | 3.742 | 7.753 | 849 | 20.6 → 63.0 | 114.2 |
-| prons | 14.3 | 16.5 | 517 | 0.415 | 0.229 | 1.402 | 2.732 | 2411 | 20.7 → 51.1 | 84.9 |
-| prons_pitch | 24.7 | 28.0 | 809 | 1.067 | 0.605 | 3.513 | 6.732 | 938 | 20.4 → 62.9 | 114.0 |
+| readings | 14.3 | 16.5 | 564 | 0.844 | 0.473 | 2.836 | 5.490 | 1185 | 20.6 → 51.2 | 84.9 |
+| readings_pitch | 24.7 | 28.1 | 875 | 1.826 | 1.030 | 6.320 | 12.020 | 548 | 20.6 → 63.0 | 114.1 |
+| prons | 14.3 | 16.5 | 566 | 0.940 | 0.536 | 3.363 | 5.880 | 1064 | 20.6 → 51.3 | 85.3 |
+| prons_pitch | 24.7 | 28.0 | 875 | 2.265 | 1.258 | 7.547 | 14.618 | 441 | 20.7 → 63.1 | 114.5 |
 
 #### 文長別（単文、p50 / p95 ms）
 
 | モデル | 1-20 文字 | 21-60 文字 | 61-150 文字 | 151-400 文字 |
 |---|---|---|---|---|
-| readings | 0.208 / 0.445 (n=684) | 0.755 / 1.171 (n=183) | 1.690 / 3.482 (n=75) | 3.667 / 4.629 (n=12) |
-| readings_pitch | 0.493 / 0.993 (n=684) | 1.685 / 2.754 (n=183) | 3.671 / 7.335 (n=75) | 7.808 / 10.008 (n=12) |
-| prons | 0.169 / 0.346 (n=684) | 0.581 / 0.845 (n=183) | 1.350 / 2.644 (n=75) | 2.964 / 3.592 (n=12) |
-| prons_pitch | 0.439 / 0.883 (n=684) | 1.490 / 2.199 (n=183) | 3.490 / 6.633 (n=75) | 7.342 / 9.864 (n=12) |
+| readings | 0.340 / 0.734 (n=684) | 1.220 / 1.850 (n=183) | 2.772 / 5.279 (n=75) | 5.671 / 7.603 (n=12) |
+| readings_pitch | 0.773 / 1.617 (n=684) | 2.384 / 3.714 (n=183) | 6.256 / 11.368 (n=75) | 12.797 / 15.538 (n=12) |
+| prons | 0.394 / 0.817 (n=684) | 1.314 / 1.859 (n=183) | 3.265 / 5.785 (n=75) | 6.055 / 7.205 (n=12) |
+| prons_pitch | 0.948 / 2.137 (n=684) | 3.092 / 4.487 (n=183) | 7.337 / 13.708 (n=75) | 15.744 / 19.442 (n=12) |
 
 #### analyze_batch スループット（文/秒、中央値）
 
 | モデル | threads=1 | threads=2 | threads=4 | threads=8 |
 |---|---|---|---|---|
-| readings | 1909 | 3489 | 4293 | 4062 |
-| readings_pitch | 753 | 1780 | 2662 | 2658 |
-| prons | 2329 | 3550 | 4251 | 4546 |
-| prons_pitch | 953 | 1803 | 2592 | 2583 |
+| readings | 917 | 1631 | 2345 | 3041 |
+| readings_pitch | 493 | 959 | 1741 | 1640 |
+| prons | 1126 | 2025 | 2904 | 2805 |
+| prons_pitch | 495 | 844 | 1508 | 1625 |
 
 #### OpenJTalk 系との比較 (a) テキスト → カタカナ発音: `pyopenjtalk.g2p(kana=True)` / pymecari `prons`
 
 | 実装 | 初期化 ms | 初回呼び出し ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|
-| pymecari | 517 | 0.8 | 0.272 | 1.696 | 3.377 | 2045 | 20.6 → 51.4 | 85.3 |
-| pyopenjtalk | 61 | 0.1 | 0.026 | 0.138 | 0.275 | 22810 | 20.7 → 36.0 | 47.8 |
-| pyopenjtalk-plus | 205 | 0.3 | 0.240 | 1.573 | 3.015 | 2218 | 20.7 → 80.8 | 179.0 |
+| pymecari | 573 | 0.9 | 0.496 | 2.771 | 5.941 | 1141 | 20.6 → 51.2 | 84.9 |
+| pyopenjtalk | 95 | 0.2 | 0.041 | 0.218 | 0.419 | 14332 | 20.6 → 36.1 | 48.0 |
+| pyopenjtalk-plus | 281 | 0.4 | 0.383 | 2.262 | 5.254 | 1454 | 20.7 → 80.8 | 179.1 |
 
 #### OpenJTalk 系との比較 (b) テキスト → アクセント付き情報: `pyopenjtalk.extract_fullcontext` / pymecari `prons_pitch` の `analyze`
 
 | 実装 | 初期化 ms | 初回呼び出し ms | p50 ms | p95 ms | p99 ms | 文/秒 | RSS MiB（前→後） | Peak RSS MiB |
 |---|---|---|---|---|---|---|---|---|
-| pymecari | 817 | 1.3 | 0.516 | 2.692 | 5.185 | 1166 | 20.7 → 63.0 | 114.2 |
-| pyopenjtalk | 61 | 0.3 | 0.100 | 0.597 | 1.294 | 5399 | 20.6 → 36.2 | 48.2 |
-| pyopenjtalk-plus | 195 | 0.5 | 0.306 | 2.043 | 4.539 | 1718 | 20.6 → 80.8 | 179.2 |
+| pymecari | 886 | 1.6 | 1.381 | 7.626 | 14.663 | 415 | 20.6 → 62.9 | 113.8 |
+| pyopenjtalk | 94 | 0.2 | 0.136 | 0.786 | 1.683 | 3996 | 20.5 → 36.0 | 48.0 |
+| pyopenjtalk-plus | 285 | 0.5 | 0.485 | 2.692 | 5.875 | 1162 | 20.7 → 81.3 | 179.6 |
 
 ## 詳細: ローカルでの実測値（Apple M4 Max）
 
@@ -332,20 +339,22 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 
 ## 精度評価（全環境で同じ値）
 
-3 環境（Linux x86_64 / macOS arm64 / Windows x64）で、下の表の値はすべて同じでした。OpenJTalk 系の予測も 3 環境で文ごとに同じでした。
+3 環境（Linux x86_64 / macOS arm64 / Windows x64）で、下の表の値はすべて同じでした（[Benchmark run 49734974940](https://github.com/ayutaz/pymecari/actions/runs/49734974940)、commit `353bfc5`）。
+予測ファイル（`predictions/*.jsonl`。hard_readings 165 文と JSUT 5,000 文、それぞれ 4 システム）も、3 環境で文ごとにすべて同じでした
+（各行の JSON を読んで比べた。Windows のファイルは改行が CRLF なので、バイト単位では一致しない）。
 
-pymecari の予測を文ごとに比べると、違いは 1 文だけでした。
+`patches/0005` を入れる前の前回の run（[49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)、commit `879bfaf`）では、pymecari の予測が 1 文だけ違っていました。表の値は前回と今回で同じです。
 
-- Windows x64 の `pymecari:prons` は、JSUT の `BASIC5000_2258`（入力 `２１２ー８３６ー１７２５に、指名電話をかけたいんだけど。`）で
+- 前回、Windows x64 の `pymecari:prons` は、JSUT の `BASIC5000_2258`（入力 `２１２ー８３６ー１７２５に、指名電話をかけたいんだけど。`）で
   `ニーイチニハチサンロクノイチナナ…` を返しました。Linux x86_64 と macOS arm64 は `ニーイチニノハチサンロクノイチナナ…` でした。
-  参照（`ニーイチニハチサンロクイチナナ…`）とはどちらも一致しないので、表の値は変わりません。
-- 同じ文の `prons_pitch` の結果は 3 環境で同じでした。ほかの予測ファイル（hard_readings の全システム、JSUT の `prons_pitch`）は 3 環境で文ごとに同じでした。
+  参照（`ニーイチニハチサンロクイチナナ…`）とはどちらも一致しないので、表の値は変わりませんでした。
+  今回は Windows x64 も `ニーイチニノハチサンロクノイチナナ…` を返し、3 環境で同じになりました。
 - 原因: 上流の依存ライブラリ subako_nlp の `EntryDecoder` が関数引数の評価順（仕様では未規定）に依存しており、
   clang-cl（右から左に評価）でビルドした Windows 版だけ、1 語に複数ある辞書エントリの 2 番目以降をずれた位置から読んでいた。
   表に出たのは 1 文だが、生の発音（`sil-s` などを含む）で比べると JSUT と tests/data の 5,359 文中 6〜7 文、数字とダッシュを
   組み合わせた 760 文では 515〜569 文が違っていた。`patches/0005-subako-nlp-entry-decoder-eval-order.patch` で直し、
   修正後は Windows x64・Linux x86_64・macOS arm64 で 5,359 文 × 3 モデルの出力が一致した（[probe の実行 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)）。
-  この表の Windows の値は修正前の測定。Linux / macOS の出力は修正で変わらない。
+  Linux / macOS の出力は修正で変わらない。
 
 データセットと利用条件は下の「データセットと利用条件」を参照してください。
 JSUT basic5000 のラベル（sarulab-speech/jsut-label、CC-BY-SA 4.0 ほか）は実行時にダウンロードし、このリポジトリには含めません。

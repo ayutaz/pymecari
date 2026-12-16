@@ -117,11 +117,11 @@ musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません
 ## ベンチマーク
 
 GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12、モデル `models-20261212`）で 1 回測った値です
-（[Benchmark の実行 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)、2026-12-15）。
+（[Benchmark の実行 49734974940](https://github.com/ayutaz/pymecari/actions/runs/49734974940)、2026-12-16、commit `353bfc5`）。
 
-- **速度:** pyopenjtalk のほうが速いです。1 文あたりの p50 は pymecari の 5〜17 分の 1、読み込みは 7〜13 倍速いです。
-  Linux x86_64（`ubuntu-24.04`、AMD EPYC 7763、4 vCPU）での pymecari の p50 は、0.421 ms（テキスト → カタカナ発音）と
-  0.837 ms（テキスト → アクセント付きの発音）でした。
+- **速度:** pyopenjtalk のほうが速いです。1 文あたりの p50 は pymecari の 8〜12 分の 1、読み込みは 6〜15 倍速いです。
+  Linux x86_64（`ubuntu-24.04`、Intel Xeon 6975P-C、4 vCPU）での pymecari の p50 は、0.315 ms（テキスト → カタカナ発音）と
+  0.767 ms（テキスト → アクセント付きの発音）でした。
 - **精度（JSUT basic5000 の文完全一致）:** pymecari `prons_pitch` 90.98 %、pyopenjtalk 71.54 %、
   pyopenjtalk-plus 75.64 %。一方、このプロジェクトで作った難読文 165 文（hard_readings）では、pymecari が 4 つの中で**最も低い**です。
   Mecari の学習データは公開されていないため、JSUT の値は未知の文での精度より高く出ているかもしれません。

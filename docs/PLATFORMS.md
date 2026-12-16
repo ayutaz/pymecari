@@ -114,9 +114,11 @@ The benchmark run showed one JSUT sentence where Windows x64 differed from Linux
 - **Fix:** `patches/0005-subako-nlp-entry-decoder-eval-order.patch`. With the fix, Windows x64, Linux x86_64 and
   macOS arm64 produced identical output for 5,359 sentences × 3 models
   ([probe run 49516968925](https://github.com/ayutaz/pymecari/actions/runs/49516968925)).
-- The benchmark numbers quoted in the README
-  ([Benchmark run 49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)) were measured
-  before the fix (the accuracy figures are the same on all three platforms either way).
+- The benchmark numbers quoted in the README come from
+  [Benchmark run 49734974940](https://github.com/ayutaz/pymecari/actions/runs/49734974940) (commit `353bfc5`,
+  with the fix): all predictions were identical on Linux x86_64, macOS arm64 and Windows x64. The previous run
+  ([49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197), before the fix) differed in one
+  sentence on Windows; the accuracy figures were the same on all three platforms in both runs.
   See also [BENCHMARKS.md](BENCHMARKS.md) (Japanese).
 
 ### Golden-output test
