@@ -32,6 +32,9 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.scripts]
+pymecari = "pymecari.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 

@@ -20,6 +20,8 @@ platforms is tracked in [PLATFORMS.md](PLATFORMS.md) (status legend: ✅ Verifie
 - [Offsets](#offsets)
 - [Accent information](#accent-information)
 - [Errors](#errors-pymecarierrors)
+- [Command line](#command-line): `pymecari preprocess`, `analyze`, `download`, `info`
+- [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
 - [Thread safety](#thread-safety)
 - [Low-level native layer (internal)](#low-level-native-layer-internal)
@@ -133,11 +135,13 @@ with Analyzer("prons_pitch") as a:
 | Member | Purpose |
 |---|---|
 | `analyze(text) -> AnalysisResult` | Analyze one text. Any length; newlines are fine. Non-`str` input raises `TypeError`. |
-| `analyze_batch(texts, *, num_threads=None) -> list[AnalysisResult]` | Analyze many texts with a thread pool. Results are in input order. |
+| `analyze_batch(texts, *, num_threads=None) -> list[AnalysisResult]` | Analyze many texts in parallel. Results are in input order. |
+| `analyze_iter(texts, *, num_threads=None, batch_size=None, output="result", on_error="raise")` | Stream: yields results lazily in input order with bounded memory. `output="pron"` yields only the reading string. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 | `reading(text) -> str` | `analyze(text).pron`. |
 | `pronunciation(text) -> str` | Same as `reading()`. |
 | `accent(text) -> list[AccentPhrase]` | Accent phrases; `[]` for models without pitch accent. |
 | `g2p(text, *, kana=False) -> list[str]` | Phonemes (`to_phonemes`), or katakana moras with `kana=True`. |
+| `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch` | The shortcuts above for many texts (same keyword arguments plus `num_threads`). Results are in input order. |
 | `model_info -> ModelInfo` (property) | The loaded model. |
 | `closed -> bool` (property) | Whether `close()` was called. |
 | `close() -> None` | Release the native engine. |
@@ -147,9 +151,18 @@ Notes:
 
 - One `Analyzer` holds one native engine (the whole model in memory). The engine is immutable
   after creation, so one `Analyzer` can be shared between threads.
-- `analyze_batch`: `num_threads=None` uses the number of usable CPUs (at most 32, and never more
-  than the number of texts). `1` runs sequentially in the calling thread. Other values must be
-  positive integers (`ValueError` otherwise). A non-`str` item raises `TypeError`.
+- `analyze_batch` / `analyze_iter`: `num_threads=None` uses the number of usable CPUs (at most 32,
+  and never more than the number of texts): `PYMECARI_NUM_THREADS` if set, otherwise the CPU
+  affinity mask capped by a cgroup v2 CPU quota. `1` runs in the calling thread. Other values must
+  be positive integers (`ValueError` otherwise). A non-`str` item raises `TypeError`.
+- With a native library that has the batch API (C ABI v1, minor version 1 or later, from this
+  version on), `analyze_batch`, `analyze_iter` and the `*_batch` shortcuts analyze each batch on
+  native threads without holding the GIL, and `reading()` skips building the full result. Results
+  are identical to the original path, which is still used with older libraries.
+- `analyze_iter` keeps at most two batches (`batch_size`, default 1024) in memory. With
+  `on_error="raise"` the first failing text raises after the results before it; with
+  `on_error="return"` an `AnalysisError` is yielded in its place. Closing the generator cancels
+  work that has not started.
 - `reading()` and `pronunciation()` return the same thing. Which one you get depends on the
   analyzer's model, not on the method name.
 - `g2p()` works with any model, but only `prons` models give pronunciations (`readings` models
@@ -221,6 +234,9 @@ def ensure_model(name: str | ModelSpec = "prons_pitch", *, offline: bool | None 
 def download_model(name: str | ModelSpec = "prons_pitch", *, force: bool = False,
                    progress: bool = False, offline: bool | None = None) -> Path
 def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None = None) -> None
+def bin_path(name: str | ModelSpec = "prons_pitch") -> Path
+def ensure_model_bin(name: str | ModelSpec = "prons_pitch", *, offline: bool | None = None,
+                     progress: bool = False) -> Path | None
 ```
 
 | Function | Behavior |
@@ -232,6 +248,8 @@ def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None 
 | `ensure_model` | Returns the path of a verified cached model, downloading it if needed. See below. |
 | `download_model` | Without `force`, same as `ensure_model`. With `force=True`, always downloads again; in offline mode that raises `ModelDownloadError`. |
 | `verify_model` | Raises `ModelNotFoundError` if the file does not exist and `ModelIntegrityError` on a size or SHA256 mismatch. |
+| `bin_path` | Where the uncompressed copy (`mecari_<name>.bin`) is (or would be) cached. |
+| `ensure_model_bin` | Creates the uncompressed copy once from the verified `.bin.xz` (checked against the pinned `ModelSpec.bin_size` / `bin_sha256`, written atomically) and returns its path. Returns `None` when the model has no pinned uncompressed hash (`tenji`), the `lzma` module is missing, the cache is not writable or the hash does not match. `Analyzer` calls it; you rarely need to. |
 
 - `ensure_model` checks the cached file's size and SHA256. The hash is skipped when the
   `.verified` marker next to it matches the file's size and mtime. A corrupted file is deleted
@@ -239,6 +257,7 @@ def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None 
   one `ModelIntegrityError`.
 - `offline=None` follows `PYMECARI_OFFLINE`.
 - `progress=True` writes download progress to stderr.
+- `bin_path` / `ensure_model_bin` live in `pymecari.models` (not re-exported at the top level).
 
 See [MODELS.md](MODELS.md) for model differences, the cache layout and offline use.
 
@@ -459,6 +478,64 @@ How native failures are mapped:
 
 The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"`.
 
+## Command line
+
+Installing the package adds a `pymecari` command (also `python -m pymecari`). It is a thin layer
+over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as the Python API.
+
+| Command | What it does |
+|---|---|
+| `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV or TSV file (or `-` for stdin) in order, writing JSONL / CSV / TSV with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
+| `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
+| `pymecari download [MODEL ...]` | Download models into the cache (default: the four supported models). |
+| `pymecari info` | Print JSON with the package and native library versions, the ABI minor version, usable CPUs, the cache location and which models are cached. |
+
+Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads`.
+
+`preprocess` options:
+
+| Option | Meaning |
+|---|---|
+| `--format auto\|txt\|jsonl\|csv\|tsv` | Input format; `auto` uses the extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`; anything else is text). |
+| `--output-format jsonl\|csv\|tsv` | Output format; defaults to the input format for CSV / TSV, JSONL otherwise. |
+| `--text-field NAME` | JSONL key or CSV / TSV column with the text (default `text`). Other keys / columns are kept. |
+| `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`. `pron` alone uses the light `reading_batch` path. |
+| `--checkpoint-every N` | Every N records, fsync the output and write `<output>.ckpt.json` (records done, output bytes). Default 10,000. |
+| `--resume` | Continue from the checkpoint. Refused if the input file (path, size, mtime) or the settings changed. Output written after the checkpoint is truncated. |
+| `--overwrite` / `--keep-checkpoint` | Replace an existing output / keep the checkpoint when done. |
+| `--on-error fail\|skip\|record` | A text that cannot be analyzed stops the run (default), is dropped, or is written with an `error` field. |
+| `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N records; report progress to stderr every SEC seconds; texts per native batch. |
+
+- Output order equals input order; an empty text line is still one record.
+- Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) writes a checkpoint and exits with status
+  130 / 143; run again with `--resume`. A SIGKILL leaves the last checkpoint, which `--resume` also uses.
+- Exit status: 0 success, 1 analysis or model error, 2 usage or input error, 130 / 143 interrupted.
+
+Examples and throughput: [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) (Japanese).
+
+## Model loading
+
+With a native library of ABI minor version 2 or later (`mecari_engine_create_ex`), `Analyzer`
+loads a model by name like this:
+
+1. `pymecari.models.ensure_model_bin()` makes sure the uncompressed `mecari_<name>.bin` exists
+   next to the `.bin.xz` (created once, from the SHA256-verified `.bin.xz`).
+2. The `.bin` is memory-mapped (copy-on-write, never written), its SHA256 is checked against the
+   pinned `ModelSpec.bin_sha256` on every load, and the native engine uses the mapped bytes in
+   place (`MECARI_CREATE_NO_COPY`) after the usual FlatBuffers Verifier checks.
+3. If any step is not possible (no pinned hash, read-only cache, hash mismatch, old library,
+   `PYMECARI_MMAP=0`), it falls back to reading and decompressing the `.bin.xz` as before. A `.bin`
+   whose hash does not match is deleted and made again next time.
+
+The analysis output is the same either way. What changes is load time and memory: no XZ
+decompression, and processes that load the same model share one copy of it in the page cache.
+`model_info.path` names the file that was loaded (the `.bin` or the `.bin.xz`); `model_info.sha256`
+is always the `.bin.xz` hash of the release. Measurements: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
+
+A raw `.bin` given with `model_path=` is memory-mapped too (with no SHA256 check, as before).
+Do not modify a model file in place while an `Analyzer` uses it: replace it with a new file
+(rename) instead. The cache does this.
+
 ## Environment variables
 
 | Variable | Effect |
@@ -466,6 +543,8 @@ The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"
 | `PYMECARI_CACHE_DIR` | Cache root (takes precedence over `$XDG_CACHE_HOME/pymecari`, then `%LOCALAPPDATA%\pymecari\Cache` on Windows or `~/.cache/pymecari` elsewhere). `XDG_CACHE_HOME` is used only if it is an absolute path. |
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables downloads; a missing model raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download models from this base URL instead of the official GitHub release (`<base>/<filename>`). `http`, `https` and `file` URLs are allowed. The pinned SHA256 is still verified, so a mirror must serve identical files. |
+| `PYMECARI_NUM_THREADS` | Default thread count for `num_threads=None` (a positive integer). |
+| `PYMECARI_MMAP` | `0` / `false` / `no` / `off` turns off memory-mapped model loading (see [Model loading](#model-loading)). |
 | `PYMECARI_NATIVE_LIB` | Path of the native library to load instead of the one in the package (for development and custom builds). |
 
 ## Thread safety
@@ -473,7 +552,7 @@ The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"
 - The native engine is immutable after creation, so `analyze()` on one `Analyzer` is safe from
   many threads at once.
 - ctypes releases the GIL during native calls, so threads analyze in parallel.
-  `analyze_batch(num_threads=...)` uses this.
+  `analyze_batch` / `analyze_iter` run each batch on native threads inside one call.
 - `close()` does not interrupt work: it lets in-flight calls finish, then frees the engine.
 - Creating shared analyzers and downloading models are thread-safe. Downloads also take an
   inter-process file lock, so several processes can share one cache.

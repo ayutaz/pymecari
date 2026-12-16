@@ -56,6 +56,14 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
+From the command line (large files, in order, resumable):
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
+pymecari preprocess corpus.txt -o out.jsonl --resume   # continue after an interruption
+pymecari analyze "今日はいい天気です。"
+```
+
 The outputs above were produced with the `models-20261212` models by a local macOS arm64 build.
 The first call downloads the model (about 15–26 MB compressed) into the cache.
 Easy to get wrong: `start`/`end` are Python `str` (code point) offsets and `byte_start`/`byte_end` are UTF-8 byte
@@ -70,7 +78,7 @@ Every field is described in [docs/API.md](docs/API.md).
   with character **and** UTF-8 byte offsets into both the original and the normalized text.
 - Automatic model download with SHA256 verification, a local cache and an offline mode.
 - ICU data is embedded in the native library, so results do not depend on the ICU version of your OS.
-- The GIL is released during native calls, so `Analyzer.analyze_batch` can use threads.
+- The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads, and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
 
 ## Models and offline use
@@ -88,6 +96,9 @@ Every field is described in [docs/API.md](docs/API.md).
 - `import pymecari` never touches the network. Downloads happen on first analysis or via `pymecari.download_model()`.
 - `PYMECARI_CACHE_DIR` sets the cache, `PYMECARI_OFFLINE=1` forbids downloads, and
   `pymecari.Analyzer(model_path=...)` loads a local file.
+- On first load, an uncompressed copy of the model is kept next to the `.bin.xz` and memory-mapped
+  afterwards: faster loading, and processes share the model's memory (`PYMECARI_MMAP=0` turns
+  this off). See [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md).
 - Cache layout, hashes, mirrors and air-gapped setups: [docs/MODELS.md](docs/MODELS.md).
 
 ## Supported platforms
@@ -128,6 +139,9 @@ All tables, runner hardware, memory and caveats: [docs/BENCHMARKS.md](docs/BENCH
 | [docs/MODELS.md](docs/MODELS.md) | Models, sizes, hashes, cache and offline use |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Supported platforms and the evidence behind each mark |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy (Japanese) |
+| [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
+| [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | Memory-mapped model loading and its measurements (Japanese) |
+| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |
