@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
+import hashlib
 import itertools
 import json
+import mmap
 import os
 import threading
 from collections import deque
@@ -145,18 +148,29 @@ class Analyzer:
         max_decompressed_bytes: int = 0,
     ) -> None:
         self._engine: _Engine | None = None
+        engine: _native.NativeEngine | None = None
         if model_path is None:
             spec = models.resolve_model(model)
-            path = models.ensure_model(spec, offline=offline)
             name, sha256 = spec.name, spec.sha256
+            if _use_mmap():
+                loaded = _engine_from_bin(spec, offline, max_decompressed_bytes)
+                if loaded is not None:
+                    engine, path = loaded
+            if engine is None:
+                path = models.ensure_model(spec, offline=offline)
         else:
             path = Path(model_path)
             if not path.is_file():
                 raise ModelNotFoundError(f"model file not found: {path}")
             name, sha256 = _model_name_from_path(path), None
-        data = path.read_bytes()
-        engine = _native.NativeEngine(data, max_decompressed_bytes=max_decompressed_bytes)
-        del data
+            if _use_mmap() and path.stat().st_size > 0 and not _is_xz_file(path):
+                engine = _native.NativeEngine(
+                    _map_file(path), max_decompressed_bytes=max_decompressed_bytes, no_copy=True
+                )
+        if engine is None:
+            data = path.read_bytes()
+            engine = _native.NativeEngine(data, max_decompressed_bytes=max_decompressed_bytes)
+            del data
         self._init_from_engine(engine, name=name, sha256=sha256, path=str(path))
 
     @classmethod
@@ -451,6 +465,57 @@ class Analyzer:
         from .phonemes import to_phonemes  # noqa: PLC0415 - optional, keeps import light
 
         return list(to_phonemes(result))
+
+
+_XZ_MAGIC = b"\xfd7zXZ\x00"
+
+
+def _mmap_enabled() -> bool:
+    """Memory-mapped model loading, unless ``PYMECARI_MMAP`` is 0/false/no/off."""
+    value = os.environ.get("PYMECARI_MMAP", "").strip().lower()
+    return value not in ("0", "false", "no", "off")
+
+
+def _use_mmap() -> bool:
+    if not _mmap_enabled():
+        return False
+    try:
+        return _native.has_no_copy_create()
+    except PymecariError:  # library missing: the normal path reports it
+        return False
+
+
+def _is_xz_file(path: Path) -> bool:
+    with open(path, "rb") as f:
+        return f.read(len(_XZ_MAGIC)) == _XZ_MAGIC
+
+
+def _map_file(path: Path) -> mmap.mmap:
+    """Copy-on-write mapping of a whole file (never written; pages stay shared)."""
+    with open(path, "rb") as f:
+        return mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY)
+
+
+def _engine_from_bin(
+    spec: models.ModelSpec, offline: bool | None, max_decompressed_bytes: int
+) -> tuple[_native.NativeEngine, Path] | None:
+    """Engine over a memory-mapped, SHA-256-checked uncompressed model; None to fall back."""
+    path = models.ensure_model_bin(spec, offline=offline)
+    if path is None:
+        return None
+    try:
+        mapped = _map_file(path)
+    except (OSError, ValueError):
+        return None
+    if hashlib.sha256(mapped).hexdigest() != spec.bin_sha256:
+        mapped.close()
+        with contextlib.suppress(OSError):
+            path.unlink()  # recreated from the .bin.xz next time
+        return None
+    engine = _native.NativeEngine(
+        mapped, max_decompressed_bytes=max_decompressed_bytes, no_copy=True
+    )
+    return engine, path
 
 
 def _pipeline_batch_size(n_items: int) -> int:
