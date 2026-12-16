@@ -87,9 +87,9 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | S02 | C++ 推論の高速化（O3 / LTO / PGO / 確保の削減 / バッファ再利用） | ⏸ | S01 |
 | S03 | ネイティブバッチ API（C++ 側のスレッドプール） | 🚧 `mecari_engine_analyze_batch` を実装、gtest とローカル WSL の pytest は pass（PR #19） | S01, S08 |
 | S04 | マルチスレッド性能の最大化（1〜32 スレッド、既定値の設計） | ⏸ | S03 |
-| S05 | mmap によるモデルロード | ⏸ | S06 |
-| S06 | 初期化の高速化（展開済み .bin のキャッシュ、コピー削減） | ⏸ | S01 |
-| S07 | モデルメモリの共有（同一プロセス・複数プロセス） | ⏸ | S05 |
+| S05 | mmap によるモデルロード | 🚧 `.bin` を `ACCESS_COPY` で mmap、`MECARI_CREATE_NO_COPY` で直接使用。WSL で 4 モデルの出力一致を確認（perf/mmap-init） | S06 |
+| S06 | 初期化の高速化（展開済み .bin のキャッシュ、コピー削減） | 🚧 `prons_pitch` の初期化 813 / 835 ms → 66 / 71 ms（WSL、[MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)） | S01 |
+| S07 | モデルメモリの共有（同一プロセス・複数プロセス） | 🚧 8 プロセスの PSS 合計 −62%、単一プロセスのピーク RSS −51%（WSL） | S05 |
 | S08 | JSON 処理の高速化（最小 JSON / バイナリ / 構造体） | 🚧 compact JSON を実装。従来の JSON は変更前とバイト単位で一致（PR #19） | S01 |
 | S09 | 用途別の軽量 API（reading / pronunciation / accent / g2p と各 batch） | 🚧 pron 出力と `*_batch` を実装（PR #19） | S08 |
 | S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | 🚧 実装、遅延読み・取り消しのテストあり（PR #19） | S03 |
@@ -254,7 +254,7 @@ C ABI の追加方針:
 - WebAssembly ではスレッドと mmap を前提にしない（フォールバックを用意する）。
 - uMecari 側で必要になる変更は §6 にまとめる。uMecari リポジトリ自体は変更しない。
 
-## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1）
+## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1・2）
 
 uMecari のリポジトリは変更しない。以下は、uMecari 側で取り込むときに必要な作業の覚え書き。
 
@@ -276,3 +276,14 @@ uMecari のリポジトリは変更しない。以下は、uMecari 側で取り�
 - **変わらないもの**
   - 既存の 12 関数と JSON スキーマは変えていない。
   - 既存の uMecari は、何も変えずにそのまま動く（ABI v1 のまま）。
+- **マイナー 2: `mecari_engine_create_ex(data, len, max, flags, &engine, &err)`**
+  - `flags = 0` は `mecari_engine_create` と同じ。
+  - `MECARI_CREATE_NO_COPY` を渡すと、生の `.bin`（XZ でない FlatBuffer）で 8 バイト境界なら、バイト列をコピーせずに使う。
+    呼び出し側は `mecari_engine_destroy` までそのバイト列を生かし、変更しない。
+  - Unity では、`.bin` を `MemoryMappedFile` で開いて `SafeMemoryMappedViewHandle` のポインタを渡すか、
+    `NativeArray<byte>`（Persistent）に読み込んで渡せば、マネージドの `byte[]` とネイティブ側の二重持ちがなくなる。
+    `GCHandle` でピン留めした `byte[]` を渡す場合も、エンジンを破棄するまでピンを外さない。
+  - `.bin` の SHA256 は呼び出し側で確かめる（ネイティブ側は FlatBuffers Verifier だけで、CRC がない）。
+    固定値は `src/pymecari/models.py` の `bin_sha256` と [MODELS.md](MODELS.md#sizes)。
+  - Android の `StreamingAssets` のように圧縮された APK 内のファイルは mmap できないので、
+    一度展開して永続領域に置いてからマップする。<!-- TODO(verify): uMecari 側での実装と計測 -->

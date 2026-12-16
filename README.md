@@ -96,6 +96,9 @@ Every field is described in [docs/API.md](docs/API.md).
 - `import pymecari` never touches the network. Downloads happen on first analysis or via `pymecari.download_model()`.
 - `PYMECARI_CACHE_DIR` sets the cache, `PYMECARI_OFFLINE=1` forbids downloads, and
   `pymecari.Analyzer(model_path=...)` loads a local file.
+- On first load, an uncompressed copy of the model is kept next to the `.bin.xz` and memory-mapped
+  afterwards: faster loading, and processes share the model's memory (`PYMECARI_MMAP=0` turns
+  this off). See [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md).
 - Cache layout, hashes, mirrors and air-gapped setups: [docs/MODELS.md](docs/MODELS.md).
 
 ## Supported platforms

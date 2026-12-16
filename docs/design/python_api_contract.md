@@ -31,13 +31,16 @@ defers destruction until in-flight calls finish.
 MODEL_RELEASE = "models-20261212"
 MODELS: dict[str, ModelSpec]   # keys: "readings", "readings_pitch", "prons", "prons_pitch" (+ "tenji" optional)
 # aliases accepted: "mecari_prons_pitch", "mecari_prons_pitch.bin.xz"
-@dataclass(frozen=True) class ModelSpec: name, filename, sha256, size, url, pron_type ("readings"|"prons"|"tenji"), has_pitch_accent
+@dataclass(frozen=True) class ModelSpec: name, filename, sha256, size, url, pron_type ("readings"|"prons"|"tenji"), has_pitch_accent,
+                                          bin_size: int | None = None, bin_sha256: str | None = None  # uncompressed .bin (pinned)
 def cache_dir() -> Path                       # PYMECARI_CACHE_DIR > XDG_CACHE_HOME/pymecari > ~/.cache/pymecari ; Windows %LOCALAPPDATA%\pymecari\Cache
 def model_path(name) -> Path                  # path where the model is (or would be) cached
 def is_cached(name) -> bool
 def download_model(name="prons_pitch", *, force=False, progress=False) -> Path
 def ensure_model(name) -> Path                # cached -> verify -> path ; else download unless PYMECARI_OFFLINE=1
 def verify_model(path, sha256) -> None        # raises ModelIntegrityError
+def bin_path(name) -> Path                    # <cache>/models/<release>/mecari_<name>.bin
+def ensure_model_bin(name, *, offline=None, progress=False) -> Path | None  # create the .bin once from the verified .xz; None = use the .xz
 ```
 
 ## Types: `pymecari.types` (frozen, slotted dataclasses; all have `to_dict()`)

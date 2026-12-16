@@ -200,14 +200,24 @@ int64_t* Slot(P* profile, int64_t P::* member) {
 // `(force_align: 8)` stay aligned.
 class AlignedByteBuffer {
  public:
+  // Owning copy of `bytes`, 8-byte aligned.
   explicit AlignedByteBuffer(absl::string_view bytes) : size_(bytes.size()) {
     data_ = static_cast<uint8_t*>(
         ::operator new(size_ == 0 ? 8 : size_, std::align_val_t{8}));
     if (size_ > 0) std::memcpy(data_, bytes.data(), size_);
   }
-  ~AlignedByteBuffer() {
-    if (data_ != nullptr) ::operator delete(data_, std::align_val_t{8});
+  // Non-owning view of `bytes` (already 8-byte aligned; kept alive by the
+  // caller of Engine::Create).
+  static std::unique_ptr<AlignedByteBuffer> Borrow(absl::string_view bytes) {
+    return std::unique_ptr<AlignedByteBuffer>(new AlignedByteBuffer(
+        reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()));
   }
+  ~AlignedByteBuffer() {
+    if (owned_ && data_ != nullptr) {
+      ::operator delete(data_, std::align_val_t{8});
+    }
+  }
+  bool owned() const { return owned_; }
   AlignedByteBuffer(const AlignedByteBuffer&) = delete;
   AlignedByteBuffer& operator=(const AlignedByteBuffer&) = delete;
 
@@ -215,8 +225,12 @@ class AlignedByteBuffer {
   size_t size() const { return size_; }
 
  private:
+  AlignedByteBuffer(const uint8_t* borrowed, size_t size)
+      : data_(const_cast<uint8_t*>(borrowed)), size_(size), owned_(false) {}
+
   uint8_t* data_ = nullptr;
   size_t size_ = 0;
+  bool owned_ = true;
 };
 
 flatbuffers::Verifier MakeModelVerifier(const AlignedByteBuffer& buf) {
@@ -830,6 +844,11 @@ struct Engine::Impl {
 Engine::Engine(Kind kind, PronType pron_type, std::unique_ptr<Impl> impl)
     : kind_(kind), pron_type_(pron_type), impl_(std::move(impl)) {}
 
+bool Engine::borrows_model_bytes() const {
+  return impl_ != nullptr && impl_->buffer != nullptr &&
+         !impl_->buffer->owned();
+}
+
 Engine::~Engine() {
   if (impl_ != nullptr) {
     impl_->analyzer.emplace<std::monostate>();
@@ -839,7 +858,7 @@ Engine::~Engine() {
 
 absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
     absl::string_view model_bytes, uint64_t max_decompressed_bytes,
-    CreateProfile* profile) {
+    CreateProfile* profile, bool borrow) {
   ABSL_RETURN_IF_ERROR(EnsureLibraryInitialized());
   if (max_decompressed_bytes == 0) {
     max_decompressed_bytes = kDefaultMaxDecompressedBytes;
@@ -867,7 +886,12 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
   auto impl = std::make_unique<Impl>();
   {
     ScopedStageTimer timer(Slot(profile, &CreateProfile::copy_ns));
-    impl->buffer = std::make_unique<AlignedByteBuffer>(raw);
+    if (borrow && decompressed.empty() &&
+        reinterpret_cast<uintptr_t>(raw.data()) % 8 == 0) {
+      impl->buffer = AlignedByteBuffer::Borrow(raw);
+    } else {
+      impl->buffer = std::make_unique<AlignedByteBuffer>(raw);
+    }
     decompressed.clear();
     decompressed.shrink_to_fit();
   }

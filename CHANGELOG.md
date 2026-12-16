@@ -45,6 +45,11 @@ release and are still being implemented and verified (🚧).
   (native threads, per-item status, cancel flag); `Analyzer.analyze_iter` (streaming),
   `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch`, `PYMECARI_NUM_THREADS`.
   The existing JSON output is unchanged. See `docs/PERFORMANCE_PLAN.md`.
+- 🚧 Faster model loading and shared model memory (perf/mmap-init): C ABI v1 minor 2 adds
+  `mecari_engine_create_ex` with `MECARI_CREATE_NO_COPY`. `Analyzer` keeps an uncompressed,
+  SHA256-pinned `mecari_<name>.bin` next to the `.bin.xz` and memory-maps it (`PYMECARI_MMAP=0`
+  disables); `pymecari.models.bin_path` / `ensure_model_bin`; `ModelSpec.bin_size` / `bin_sha256`.
+  See `docs/MEMORY_OPTIMIZATION.md`.
 
 ### Changed
 
