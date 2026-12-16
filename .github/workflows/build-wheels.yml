@@ -27,7 +27,13 @@ on:
         type: boolean
         default: false
       no-cache:
-        description: Build without restoring/saving Bazel caches (release builds)
+        description: Build without restoring/saving Bazel caches (from scratch)
+        type: boolean
+        default: false
+      read-only-cache:
+        description: >-
+          Restore the Bazel and model caches but never save them (release builds: a tag
+          run can only read caches of its own ref and of main, which only pushes to main write)
         type: boolean
         default: false
 
@@ -206,7 +212,7 @@ jobs:
       - name: Build native library
         uses: ./.github/actions/build-native
         with:
-          cache: ${{ inputs.no-cache && 'false' || 'true' }}
+          cache: ${{ inputs.no-cache && 'false' || (inputs.read-only-cache && 'read-only' || 'true') }}
           cache-flavor: ${{ matrix.family }}
           toolchain: ${{ matrix.toolchain }}
           llvm-version: ${{ matrix.llvm-version }}
@@ -282,7 +288,7 @@ jobs:
         with:
           wheel-dir: dist/final
           name: ${{ matrix.name }}
-          model-cache: ${{ !inputs.no-cache }}
+          model-cache: ${{ inputs.no-cache && 'false' || (inputs.read-only-cache && 'read-only' || 'true') }}
 
   # Linux wheels (built in manylinux containers) are tested on plain Ubuntu runners, one
   # job per wheel testing every supported Python in turn. macOS and Windows wheels are
@@ -319,7 +325,7 @@ jobs:
         with:
           wheel-dir: _wheel
           name: ${{ matrix.wheel }}
-          model-cache: ${{ !inputs.no-cache }}
+          model-cache: ${{ inputs.no-cache && 'false' || (inputs.read-only-cache && 'read-only' || 'true') }}
 
   build-wheels-ok:
     name: Build wheels OK

@@ -56,8 +56,11 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
 | Manual run (`workflow_dispatch`) on a branch, `publish-testpypi` off | yes | no | no | no |
 | Manual run on a branch, `publish-testpypi` on | yes | no | yes (`skip-existing`) | no |
 
-- **Build + verify**: every wheel is built from scratch (no Bazel cache) by
-  `build-wheels.yml`, including its install tests, plus the sdist; then
+- **Build + verify**: every wheel is built by `build-wheels.yml`, including its install
+  tests, plus the sdist. The build restores the Bazel and model caches **read-only**: a tag
+  run can only read the caches of its own ref and of `main`, which only pushes to `main`
+  write, so nothing from a pull request reaches a release build (set `no-cache: true` in
+  `release.yml` for a build from scratch). Then
   `twine check --strict`, `scripts/ci/check_dist.py` (metadata, platform set, version vs.
   tag) and `SHA256SUMS.txt`.
 - Pre-release tags are **not** routed to TestPyPI: a pushed `v0.1.0rc1` goes to PyPI (as a
