@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import mmap
 import os
 import sys
 import threading
@@ -45,6 +46,9 @@ EXPECTED_ABI_VERSION: Final = 1
 
 #: Minor ABI version that added mecari_engine_analyze / mecari_engine_analyze_batch.
 _MINOR_BATCH: Final = 1
+#: Minor ABI version that added mecari_engine_create_ex (MECARI_CREATE_NO_COPY).
+_MINOR_CREATE_EX: Final = 2
+_CREATE_NO_COPY: Final = 1
 
 # Output formats (MECARI_OUTPUT_* in mecari_capi.h).
 OUTPUT_JSON: Final = 0
@@ -201,6 +205,17 @@ def _configure(lib: ctypes.CDLL) -> None:
     lib.mecari_batch_view.restype = ctypes.c_size_t
     lib.mecari_batch_destroy.argtypes = [vp]
     lib.mecari_batch_destroy.restype = None
+    if int(minor_fn()) < _MINOR_CREATE_EX:
+        return
+    lib.mecari_engine_create_ex.argtypes = [
+        vp,  # const uint8_t* data (address)
+        ctypes.c_size_t,
+        ctypes.c_uint64,
+        ctypes.c_uint32,
+        ctypes.POINTER(vp),
+        _c_char_pp,
+    ]
+    lib.mecari_engine_create_ex.restype = ctypes.c_int
 
 
 _lib: ctypes.CDLL | None = None
@@ -340,6 +355,11 @@ def has_batch_api() -> bool:
     return abi_minor_version() >= _MINOR_BATCH
 
 
+def has_no_copy_create() -> bool:
+    """True when the library can use model bytes in place (mecari_engine_create_ex)."""
+    return abi_minor_version() >= _MINOR_CREATE_EX
+
+
 def build_info() -> dict[str, Any]:
     """Build information of the native library (compiler, upstream commit, ...)."""
     raw = load_library().mecari_build_info()
@@ -398,35 +418,85 @@ class NativeEngine:
     destroys the native handle.
     """
 
-    def __init__(self, data: bytes, *, max_decompressed_bytes: int = 0) -> None:
+    def __init__(
+        self,
+        data: bytes | bytearray | memoryview | mmap.mmap,
+        *,
+        max_decompressed_bytes: int = 0,
+        no_copy: bool = False,
+    ) -> None:
+        """Create the engine from model bytes (``.bin.xz`` or raw ``.bin``).
+
+        ``no_copy=True`` (needs :func:`has_no_copy_create`): ``data`` must be a
+        writable buffer, typically an ``mmap.ACCESS_COPY`` mapping of a raw ``.bin``.
+        The library may then use it in place; this engine keeps a reference and
+        releases it (closing an ``mmap``) only after the native engine is destroyed.
+        The caller must not modify the buffer.
+        """
         self._handle: int | None = None
         self._closed = True
         self._inflight = 0
         self._lock = threading.Lock()
-        if not isinstance(data, bytes | bytearray | memoryview):
+        self._keepalive: tuple[Any, ...] = ()
+        if not isinstance(data, bytes | bytearray | memoryview | mmap.mmap):
             raise TypeError(f"data must be bytes, not {type(data).__name__}")
         if max_decompressed_bytes < 0:
             raise ValueError("max_decompressed_bytes must be >= 0")
         self._lib = load_library()
-        payload = bytes(data)
         engine = ctypes.c_void_p()
         err = ctypes.c_void_p()
-        status = int(
-            self._lib.mecari_engine_create(
-                payload,
-                len(payload),
-                max_decompressed_bytes,
-                ctypes.byref(engine),
-                ctypes.byref(err),
+        if no_copy:
+            if not has_no_copy_create():
+                raise PymecariError("this native library cannot use model bytes in place")
+            size = len(data)
+            if size == 0:
+                raise ModelLoadError("Model buffer is empty.")
+            view = (ctypes.c_char * size).from_buffer(data)
+            status = int(
+                self._lib.mecari_engine_create_ex(
+                    ctypes.addressof(view),
+                    size,
+                    max_decompressed_bytes,
+                    _CREATE_NO_COPY,
+                    ctypes.byref(engine),
+                    ctypes.byref(err),
+                )
             )
-        )
+            keep: tuple[Any, ...] = (view, data)
+        else:
+            payload = bytes(data)
+            status = int(
+                self._lib.mecari_engine_create(
+                    payload,
+                    len(payload),
+                    max_decompressed_bytes,
+                    ctypes.byref(engine),
+                    ctypes.byref(err),
+                )
+            )
+            keep = ()
         message = _take_string(self._lib, err)
         if status != MECARI_OK or not engine.value:
             if engine.value:
                 self._lib.mecari_engine_destroy(engine)
+            del keep
             _raise_status(status or 2, message, ModelLoadError, "loading the model")
+        self._keepalive = keep
         self._handle = engine.value
         self._closed = False
+
+    def _destroy(self, handle: int) -> None:
+        """Destroy the native engine, then release the model buffer it may borrow."""
+        self._lib.mecari_engine_destroy(ctypes.c_void_p(handle))
+        keep, self._keepalive = self._keepalive, ()
+        view = keep[0] if keep else None
+        data = keep[1] if len(keep) > 1 else None
+        del keep, view  # the ctypes view must go before the mmap can close
+        if isinstance(data, mmap.mmap):
+            try:  # noqa: SIM105 - also runs from __del__ at interpreter shutdown
+                data.close()
+            except (BufferError, ValueError):
+                pass
 
     # -- lifetime -----------------------------------------------------------
 
@@ -448,7 +518,7 @@ class NativeEngine:
             if self._closed and self._inflight == 0:
                 handle, self._handle = self._handle, None
         if handle is not None:
-            self._lib.mecari_engine_destroy(ctypes.c_void_p(handle))
+            self._destroy(handle)
 
     def close(self) -> None:
         """Release the native engine (idempotent). Later calls raise PymecariError."""
@@ -460,7 +530,7 @@ class NativeEngine:
             if self._inflight == 0:
                 handle, self._handle = self._handle, None
         if handle is not None:
-            self._lib.mecari_engine_destroy(ctypes.c_void_p(handle))
+            self._destroy(handle)
 
     def __del__(self) -> None:
         # Attributes may be missing if __init__ failed early.

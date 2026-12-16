@@ -20,6 +20,7 @@ platforms is tracked in [PLATFORMS.md](PLATFORMS.md) (status legend: ✅ Verifie
 - [Offsets](#offsets)
 - [Accent information](#accent-information)
 - [Errors](#errors-pymecarierrors)
+- [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
 - [Thread safety](#thread-safety)
 - [Low-level native layer (internal)](#low-level-native-layer-internal)
@@ -232,6 +233,9 @@ def ensure_model(name: str | ModelSpec = "prons_pitch", *, offline: bool | None 
 def download_model(name: str | ModelSpec = "prons_pitch", *, force: bool = False,
                    progress: bool = False, offline: bool | None = None) -> Path
 def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None = None) -> None
+def bin_path(name: str | ModelSpec = "prons_pitch") -> Path
+def ensure_model_bin(name: str | ModelSpec = "prons_pitch", *, offline: bool | None = None,
+                     progress: bool = False) -> Path | None
 ```
 
 | Function | Behavior |
@@ -243,6 +247,8 @@ def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None 
 | `ensure_model` | Returns the path of a verified cached model, downloading it if needed. See below. |
 | `download_model` | Without `force`, same as `ensure_model`. With `force=True`, always downloads again; in offline mode that raises `ModelDownloadError`. |
 | `verify_model` | Raises `ModelNotFoundError` if the file does not exist and `ModelIntegrityError` on a size or SHA256 mismatch. |
+| `bin_path` | Where the uncompressed copy (`mecari_<name>.bin`) is (or would be) cached. |
+| `ensure_model_bin` | Creates the uncompressed copy once from the verified `.bin.xz` (checked against the pinned `ModelSpec.bin_size` / `bin_sha256`, written atomically) and returns its path. Returns `None` when the model has no pinned uncompressed hash (`tenji`), the `lzma` module is missing, the cache is not writable or the hash does not match. `Analyzer` calls it; you rarely need to. |
 
 - `ensure_model` checks the cached file's size and SHA256. The hash is skipped when the
   `.verified` marker next to it matches the file's size and mtime. A corrupted file is deleted
@@ -250,6 +256,7 @@ def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None 
   one `ModelIntegrityError`.
 - `offline=None` follows `PYMECARI_OFFLINE`.
 - `progress=True` writes download progress to stderr.
+- `bin_path` / `ensure_model_bin` live in `pymecari.models` (not re-exported at the top level).
 
 See [MODELS.md](MODELS.md) for model differences, the cache layout and offline use.
 
@@ -470,6 +477,29 @@ How native failures are mapped:
 
 The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"`.
 
+## Model loading
+
+With a native library of ABI minor version 2 or later (`mecari_engine_create_ex`), `Analyzer`
+loads a model by name like this:
+
+1. `pymecari.models.ensure_model_bin()` makes sure the uncompressed `mecari_<name>.bin` exists
+   next to the `.bin.xz` (created once, from the SHA256-verified `.bin.xz`).
+2. The `.bin` is memory-mapped (copy-on-write, never written), its SHA256 is checked against the
+   pinned `ModelSpec.bin_sha256` on every load, and the native engine uses the mapped bytes in
+   place (`MECARI_CREATE_NO_COPY`) after the usual FlatBuffers Verifier checks.
+3. If any step is not possible (no pinned hash, read-only cache, hash mismatch, old library,
+   `PYMECARI_MMAP=0`), it falls back to reading and decompressing the `.bin.xz` as before. A `.bin`
+   whose hash does not match is deleted and made again next time.
+
+The analysis output is the same either way. What changes is load time and memory: no XZ
+decompression, and processes that load the same model share one copy of it in the page cache.
+`model_info.path` names the file that was loaded (the `.bin` or the `.bin.xz`); `model_info.sha256`
+is always the `.bin.xz` hash of the release. Measurements: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
+
+A raw `.bin` given with `model_path=` is memory-mapped too (with no SHA256 check, as before).
+Do not modify a model file in place while an `Analyzer` uses it: replace it with a new file
+(rename) instead. The cache does this.
+
 ## Environment variables
 
 | Variable | Effect |
@@ -478,6 +508,7 @@ The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables downloads; a missing model raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download models from this base URL instead of the official GitHub release (`<base>/<filename>`). `http`, `https` and `file` URLs are allowed. The pinned SHA256 is still verified, so a mirror must serve identical files. |
 | `PYMECARI_NUM_THREADS` | Default thread count for `num_threads=None` (a positive integer). |
+| `PYMECARI_MMAP` | `0` / `false` / `no` / `off` turns off memory-mapped model loading (see [Model loading](#model-loading)). |
 | `PYMECARI_NATIVE_LIB` | Path of the native library to load instead of the one in the package (for development and custom builds). |
 
 ## Thread safety

@@ -191,7 +191,7 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
  * ------------------------------------------------------------------------ */
 
 /* Minor version of the C ABI: bumped when functions are added compatibly. */
-#define MECARI_CAPI_ABI_MINOR_VERSION 1
+#define MECARI_CAPI_ABI_MINOR_VERSION 2
 
 /* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
 MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
@@ -279,6 +279,34 @@ MECARI_CAPI_EXPORT size_t mecari_batch_view(const MecariBatch* batch,
 
 /* Releases a batch result. NULL is a no-op. Not mecari_free(). */
 MECARI_CAPI_EXPORT void mecari_batch_destroy(MecariBatch* batch);
+
+/* ------------------------------------------------------------------------
+ * Additions in ABI v1, minor version 2.
+ * ------------------------------------------------------------------------ */
+
+/*
+ * Flag for mecari_engine_create_ex(): the library may use the model bytes in
+ * place instead of copying them. It does so only for a raw (uncompressed)
+ * FlatBuffer whose address is 8-byte aligned (e.g. a read-only or
+ * copy-on-write memory mapping of a `.bin` file); XZ input is always
+ * decompressed into memory owned by the engine. When set, the caller must keep
+ * the bytes alive and unchanged until mecari_engine_destroy() returns.
+ * Several engines (or processes mapping the same file) can then share one
+ * copy of the model in memory.
+ */
+#define MECARI_CREATE_NO_COPY 1u
+
+/*
+ * mecari_engine_create() with flags (MECARI_CREATE_*; unknown bits return
+ * MECARI_INVALID_ARGUMENT). With flags == 0 it is mecari_engine_create().
+ * Raw FlatBuffers get the same Verifier checks as XZ models, but have no
+ * CRC: verify the file (e.g. its SHA-256) before passing it here.
+ */
+MECARI_CAPI_EXPORT int mecari_engine_create_ex(const uint8_t* data, size_t len,
+                                               uint64_t max_decompressed_bytes,
+                                               uint32_t flags,
+                                               MecariEngine** out_engine,
+                                               char** err_msg);
 
 /* Mecari input normalization (NormalizeAndRewrite). */
 MECARI_CAPI_EXPORT int mecari_normalize(const char* text, size_t text_len,

@@ -158,6 +158,13 @@ const char* mecari_build_info(void) {
 int mecari_engine_create(const uint8_t* data, size_t len,
                          uint64_t max_decompressed_bytes,
                          MecariEngine** out_engine, char** err_msg) {
+  return mecari_engine_create_ex(data, len, max_decompressed_bytes, 0,
+                                 out_engine, err_msg);
+}
+
+int mecari_engine_create_ex(const uint8_t* data, size_t len,
+                            uint64_t max_decompressed_bytes, uint32_t flags,
+                            MecariEngine** out_engine, char** err_msg) {
   ClearErr(err_msg);
   if (out_engine == nullptr) {
     return Fail(MECARI_INVALID_ARGUMENT, "out_engine must not be NULL.",
@@ -167,10 +174,14 @@ int mecari_engine_create(const uint8_t* data, size_t len,
   if (data == nullptr || len == 0) {
     return Fail(MECARI_INVALID_ARGUMENT, "Model buffer is empty.", err_msg);
   }
+  if ((flags & ~MECARI_CREATE_NO_COPY) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
   absl::StatusOr<std::unique_ptr<pymecari::Engine>> engine =
       pymecari::Engine::Create(
           absl::string_view(reinterpret_cast<const char*>(data), len),
-          max_decompressed_bytes);
+          max_decompressed_bytes, /*profile=*/nullptr,
+          /*borrow=*/(flags & MECARI_CREATE_NO_COPY) != 0);
   if (!engine.ok()) return Fail(engine.status(), err_msg);
   auto* handle = new (std::nothrow) MecariEngine{*std::move(engine)};
   if (handle == nullptr) {
