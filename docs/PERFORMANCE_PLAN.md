@@ -83,16 +83,16 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 
 | ID | 内容 | 状態 | 依存 |
 |---|---|---|---|
-| S01 | プロファイリング（段階別の内訳、perf） | 🚧 計測ツールを追加（`native/tools/mecari_profile`、`benchmarks/profile_python.py`） | — |
+| S01 | プロファイリング（段階別の内訳、perf） | 🚧 Python 側の内訳とスレッドスケーリングを実測（PERFORMANCE_PROFILE.md §2）。C++ の段階別は未計測 | — |
 | S02 | C++ 推論の高速化（O3 / LTO / PGO / 確保の削減 / バッファ再利用） | ⏸ | S01 |
-| S03 | ネイティブバッチ API（C++ 側のスレッドプール） | ⏸ | S01, S08 |
+| S03 | ネイティブバッチ API（C++ 側のスレッドプール） | 🚧 `mecari_engine_analyze_batch` を実装、gtest とローカル WSL の pytest は pass（PR #19） | S01, S08 |
 | S04 | マルチスレッド性能の最大化（1〜32 スレッド、既定値の設計） | ⏸ | S03 |
 | S05 | mmap によるモデルロード | ⏸ | S06 |
 | S06 | 初期化の高速化（展開済み .bin のキャッシュ、コピー削減） | ⏸ | S01 |
 | S07 | モデルメモリの共有（同一プロセス・複数プロセス） | ⏸ | S05 |
-| S08 | JSON 処理の高速化（最小 JSON / バイナリ / 構造体） | ⏸ | S01 |
-| S09 | 用途別の軽量 API（reading / pronunciation / accent / g2p と各 batch） | ⏸ | S08 |
-| S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | ⏸ | S03 |
+| S08 | JSON 処理の高速化（最小 JSON / バイナリ / 構造体） | 🚧 compact JSON を実装。従来の JSON は変更前とバイト単位で一致（PR #19） | S01 |
+| S09 | 用途別の軽量 API（reading / pronunciation / accent / g2p と各 batch） | 🚧 pron 出力と `*_batch` を実装（PR #19） | S08 |
+| S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | 🚧 実装、遅延読み・取り消しのテストあり（PR #19） | S03 |
 | S11 | マルチプロセスの最適化（fork / spawn / forkserver、モデル共有） | ⏸ | S05, S07 |
 | S12 | 大規模データセットのベンチマーク（10^3〜10^7 文） | 🚧 合成コーパス生成（`benchmarks/gen_corpus.py`）を追加 | S01 |
 | S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | ⏸ | S03, S10 |
@@ -106,7 +106,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | A03 | `mecari_pron_aligner.bin` 対応 | ⏸ |
 | A04 | 不正入力・長文・特殊文字への対応強化 | ⏸ |
 | A05 | 処理中断・エラーからの復旧 | ⏸ |
-| A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | ⏸ |
+| A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | 🚧 実装中（ブランチ `feat/cli-preprocess`） |
 | A07 | Hugging Face Datasets 連携サンプル | ⏸ |
 | A08 | 処理済みデータのキャッシュ | ⏸ |
 | A09 | 未知文に対する精度評価の拡充 | ⏸ |
@@ -252,4 +252,27 @@ C ABI の追加方針:
 - 追加は ABI 互換（関数の追加）を優先する。既存の JSON API は残す。非互換の変更では `MECARI_CAPI_ABI_VERSION` を上げる。
 - メモリの所有権（誰が `mecari_free` するか）と、各関数のスレッド安全性をヘッダに書く。
 - WebAssembly ではスレッドと mmap を前提にしない（フォールバックを用意する）。
-- uMecari 側で必要になる変更は、この文書の §6（作成予定）にまとめる。uMecari リポジトリ自体は変更しない。
+- uMecari 側で必要になる変更は §6 にまとめる。uMecari リポジトリ自体は変更しない。
+
+## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1）
+
+uMecari のリポジトリは変更しない。以下は、uMecari 側で取り込むときに必要な作業の覚え書き。
+
+- **機能の有無の判定**
+  - 古いライブラリには `mecari_capi_abi_minor_version` のシンボルがない。
+  - 動的に読み込む（`dlsym` / `GetProcAddress` / P/Invoke の `EntryPointNotFoundException`）か、`mecari_capi_abi_version() == 1` を確かめたうえでシンボルの有無を見る。
+  - シンボルがあって値が 1 以上なら、新しい関数を使ってよい。
+- **`mecari_engine_analyze(engine, text, len, format, &out, &out_len, &err)`**
+  - 所有権は `mecari_engine_analyze_json` と同じ。`out` と `err` は `mecari_free` で解放する。
+  - `MECARI_OUTPUT_PRON` は JSON を介さずに読みだけを返す。読みだけが要る場面（字幕・ルビ・TTS の前段）では、JSON を解析するコストがなくなる。
+  - `MECARI_OUTPUT_COMPACT_JSON` は、配列の位置で値を表す形式（ヘッダのコメントが仕様）。文字オフセットはコードポイント単位。C# / Unity（UTF-16）では、サロゲートペアを含む文字列だと位置がずれる。UTF-16 の位置が要る場合は、バイト位置から自分で計算する。
+- **`mecari_engine_analyze_batch(engine, texts, lens, n, format, num_threads, cancel_flag, &batch, &err)`**
+  - `batch` は `mecari_batch_destroy` で解放する（`mecari_free` ではない）。
+  - `mecari_batch_view` が返すポインタは、`destroy` までだけ有効。
+  - 呼び出しの中でスレッドを作り、返る前にすべて終わらせる。常駐するスレッドは残らない。
+  - Unity のメインスレッドから呼ぶと、そのバッチが終わるまで止まる。ワーカースレッド（`Task.Run` など）から呼び、取り消しは `cancel_flag`（ピン留めした `int32`）で行う。
+  - WebAssembly（スレッドなし）では `num_threads=1` を渡す。呼び出したスレッドだけで処理し、スレッドは作らない。
+  - ただし、スレッドのない WebAssembly 向けにこのライブラリをビルドできるかは確かめていない。<!-- TODO(verify): wasm ビルド -->
+- **変わらないもの**
+  - 既存の 12 関数と JSON スキーマは変えていない。
+  - 既存の uMecari は、何も変えずにそのまま動く（ABI v1 のまま）。
