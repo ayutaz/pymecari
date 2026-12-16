@@ -1,55 +1,38 @@
 # Building pymecari from source
 
-pymecari is an **unofficial, community-maintained** Python binding for
-[Google Mecari](https://github.com/google/mecari). Until wheels are published on
-PyPI, building from source (or downloading a wheel from the GitHub Actions
-artifacts) is the way to install it.
+How to build the native library and the wheel of pymecari, an **unofficial,
+community-maintained** Python binding for [Google Mecari](https://github.com/google/mecari).
+It is for contributors, and for anyone who needs pymecari before wheels are on
+PyPI or on a platform without a wheel.
 
-Status legend: ✅ Verified / 🚧 Being verified / ❌ Not supported.
-Every procedure in this document is currently 🚧 Being verified. Concrete
-versions, times and sizes marked `TODO(verify)` will be replaced with measured
-values.
+Status legend: ✅ Verified / 🚧 Being verified / ❌ Not supported. The local
+build procedure below is 🚧; per-platform status is in [PLATFORMS.md](PLATFORMS.md).
+See also: [ARCHITECTURE.md §5](ARCHITECTURE.md#5-overlay-build) (why the build
+works this way) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md#building-from-source).
 
-See also: [Architecture](ARCHITECTURE.md) (why the build works this way),
-[Troubleshooting](TROUBLESHOOTING.md), [Releasing](RELEASING.md).
+## Quick start
 
-## 1. Prerequisites
+**Prerequisites**
 
 | Tool | Requirement | Notes |
 |---|---|---|
 | Git | any recent | The upstream source is a git submodule. |
-| [Bazelisk](https://github.com/bazelbuild/bazelisk) | any recent | Bazel itself is selected by `.bazelversion`, which `build_native.py` writes into `build/ws/` (Bazel 9.x, matching upstream CI). |
-| Clang | C++20-capable | **Required.** Upstream Mecari is clang-only because of its dependency on [Gloop](https://github.com/abseil/gloop). GCC and MSVC (`cl.exe`) are not supported. <!-- TODO(verify): minimum clang version that builds the pinned upstream commit. --> |
+| [Bazelisk](https://github.com/bazelbuild/bazelisk) | any recent | `build_native.py` writes `build/ws/.bazelversion` (`9.x`), so Bazelisk picks Bazel 9. |
+| Clang | C++20-capable | **Required.** Upstream Mecari is clang-only (its dependency [Gloop](https://github.com/abseil/gloop)). GCC and MSVC `cl.exe` are not supported. Known to build: Xcode clang 17 (macOS), clang-cl 22.1.3 (Windows), AlmaLinux clang 22.x (manylinux_2_28). <!-- TODO(verify): minimum clang version that builds the pinned upstream commit. --> |
 | Python | 3.11 or newer | For `scripts/build_native.py` and the package. |
-| Disk / time | — | First build downloads and compiles all Bazel dependencies (ICU, abseil, protobuf, ...). 🚧 <!-- TODO(verify): measured first-build time and disk usage (build/ws + Bazel output base + repository cache) per OS. --> |
+| Disk / time | — | The first build downloads and compiles all Bazel dependencies (ICU, abseil, protobuf, ...). 🚧 <!-- TODO(verify): measured first-build time and disk usage (build/ws + Bazel output base + repository cache) per OS. --> |
 
-## 2. Get the source
+**Build and install**
 
 ```bash
 git clone --recursive https://github.com/ayutaz/pymecari.git
-cd pymecari
-# if you cloned without --recursive:
-git submodule update --init
+cd pymecari                         # without --recursive: git submodule update --init
+python scripts/build_native.py      # builds the native library into src/pymecari/_lib/
+python -m pip install -e ".[dev]"   # editable install + pytest, ruff, mypy
+python -c "import pymecari; print(pymecari.__version__)"
 ```
 
-`third_party/mecari` is pinned to upstream commit
-`8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`. Do not move it as part of an
-unrelated change.
-
-## 3. Build the native library
-
-```bash
-python scripts/build_native.py
-```
-
-What it does (see [ARCHITECTURE.md §11](ARCHITECTURE.md#11-build-why-an-overlay-bazel-workspace)):
-
-1. `git archive` the submodule into `build/ws/`.
-2. Apply `patches/*.patch` in lexical order.
-3. Copy `native/` to `build/ws/pymecari_native/`.
-4. Write `build/ws/.bazelversion` and run
-   `bazelisk build -c opt //pymecari_native:mecari_capi` inside `build/ws`.
-5. Copy the shared library to `src/pymecari/_lib/`:
+**Where the library ends up** (`src/pymecari/_lib/`, change with `--out-dir`):
 
 | OS | File |
 |---|---|
@@ -57,97 +40,129 @@ What it does (see [ARCHITECTURE.md §11](ARCHITECTURE.md#11-build-why-an-overlay
 | macOS | `libmecari_capi.dylib` |
 | Windows | `mecari_capi.dll` |
 
-Options:
+- `pip install` (editable or not) runs `build_native.py` by itself when the
+  library is not in `src/pymecari/_lib/` yet. Set `PYMECARI_SKIP_NATIVE_BUILD=1`
+  to skip that (for example when you only change Python code and point
+  `PYMECARI_NATIVE_LIB` at a library built elsewhere).
+- The first call that needs a model downloads it (about 15–26 MB per model) to
+  the cache directory. To stay offline, see [MODELS.md](MODELS.md).
+- `third_party/mecari` is pinned to upstream commit
+  `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`. Do not move it as part of an
+  unrelated change.
+
+## What `build_native.py` does
+
+1. Exports the submodule with `git archive` into `build/ws/` (in an sdist, or
+   without git, the tree is copied; the pinned commit is read from
+   `native/UPSTREAM_COMMIT`).
+2. Applies `patches/*.patch` in lexical order (see [patches/README.md](../patches/README.md)).
+3. Copies `native/` to `build/ws/pymecari_native/`.
+4. Writes `build/ws/.bazelversion` and runs
+   `bazelisk build --config=opt //pymecari_native:mecari_capi` inside `build/ws`.
+5. Copies the shared library to `src/pymecari/_lib/` (and, with `--with-cli`,
+   the official CLI to `build/bin/`).
+
+### Options
+
+Matches `python scripts/build_native.py --help`.
 
 | Option | Meaning |
 |---|---|
-| `--config opt` | Compilation mode (default `opt`). |
-| `--with-cli` | Also build the official CLI `//mecari:mecari_analyze_main` into `build/bin/mecari_analyze_main[.exe]` (used by the compatibility tests). |
+| `--config {opt,dbg,fastbuild}` | Compilation mode config (default `opt`). |
+| `--extra-config NAME` | Additional `--config=NAME` (repeatable), e.g. `pymecari_static_cxx`, `asan`. |
+| `--with-cli` | Also build the official CLI `//mecari:mecari_analyze_main` into `build/bin/mecari_analyze_main` (used by the compatibility tests). **Linux only**: the CLI uses Linux-only Gloop code, and the script refuses on other OSes. |
+| `--test` | Also run the native gtest suite (`bazel test //pymecari_native/tests:all`). |
+| `--test-arg ARG` | Extra argument for `bazel test` only (repeatable). |
 | `--out-dir DIR` | Where to copy the library (default `src/pymecari/_lib`). |
-| `--bazel PATH` | Bazel launcher to use (default `bazelisk`). |
+| `--bin-dir DIR` | Where to copy the CLI (default `build/bin`). |
+| `--ws-dir DIR` | Bazel workspace directory (default `build/ws`). |
+| `--bazel PATH` | Bazel launcher (default `bazelisk`, or `$BAZEL`). |
+| `--bazel-arg ARG` | Extra argument passed verbatim to `bazel build` / `bazel test` (repeatable). |
+| `--macos-min VERSION` | macOS deployment target, passed as `--macos_minimum_os` (default `$MACOSX_DEPLOYMENT_TARGET`; otherwise Bazel uses the host version). |
+| `--prepare-only` | Only (re)create the Bazel workspace; do not run Bazel. |
+| `--skip-sync` | Do not recreate the workspace; only re-copy `native/`. |
 
-<!-- TODO(verify): scripts/build_native.py is still being written; sync this table with `python scripts/build_native.py --help` (it may also gain --extra-config, --test, --bin-dir, --ws-dir, --bazel-arg, --skip-sync). -->
+### Environment variables
 
-Environment variables:
+| Variable | Used by | Meaning |
+|---|---|---|
+| `PYMECARI_BAZEL_DISK_CACHE` | `build_native.py` | Passed to Bazel as `--disk_cache` (speeds up rebuilds). |
+| `BAZEL` | `build_native.py` | Default for `--bazel`. |
+| `MACOSX_DEPLOYMENT_TARGET` | `build_native.py` | Default for `--macos-min`. |
+| `MECARI_TEST_MODEL_DIR` | `build_native.py --test` | Forwarded to `bazel test` with `--test_env`; the model-dependent gtests skip without it. |
+| `PYMECARI_NATIVE_VERSION` | `build_native.py` | Version string compiled into the library (`pymecari_native_version` in `mecari_build_info()`). Without it, in order: `src/pymecari/_version.py` (written by setuptools-scm in wheel builds), `setuptools_scm` if importable, `PKG-INFO` of an unpacked sdist, `git describe --tags` of the pymecari checkout itself (never an enclosing repository), else `0.0.0+unknown`. |
+| `PYMECARI_SKIP_NATIVE_BUILD` | `setup.py` | `1` = `pip install` / `python -m build` do not run `build_native.py`. |
+| `PYMECARI_NATIVE_LIB` | pymecari at **run time** | Load this library file instead of `pymecari/_lib/...`. |
 
-| Variable | Meaning |
-|---|---|
-| `PYMECARI_BAZEL_DISK_CACHE` | Passed to Bazel as `--disk_cache` (used by CI caching; also speeds up local rebuilds). |
-| `PYMECARI_NATIVE_LIB` | At **run time**, load this library file instead of `pymecari/_lib/...`. Useful to test a library built elsewhere. |
-| `PYMECARI_NATIVE_VERSION` | Version string compiled into the library (`pymecari_native_version` in `mecari_build_info()`). Without it, `build_native.py` uses, in order: `src/pymecari/_version.py` (written by setuptools-scm in wheel builds), `setuptools_scm` if importable, `PKG-INFO` of an unpacked sdist, `git describe --tags` of the pymecari checkout itself (never an enclosing repository), else `0.0.0+unknown`. |
-
-## 4. Install the Python package
-
-Editable install for development:
+## Build a wheel
 
 ```bash
-python -m pip install -e .
-python -c "import pymecari; print(pymecari.__version__)"
+python -m pip install build
+python -m build --wheel
 ```
-
-<!-- TODO(verify): pyproject.toml does not exist yet; confirm the editable-install command, the dev extras name (e.g. `.[dev]`), and that editable installs pick up src/pymecari/_lib/. -->
-
-The first call that needs a model downloads it (about 15–26 MB per model) to the
-cache directory. To stay offline, see [MODELS.md](MODELS.md).
-
-## 5. Build a wheel
 
 The wheel contains the native library, so it is platform-specific but
 Python-version-independent: it is tagged `py3-none-<platform>` (one wheel per
 platform serves CPython 3.11–3.14).
 
-```bash
-python -m build --wheel
-```
+Release wheels are built by `.github/workflows/build-wheels.yml` (called by
+`release.yml` without the Bazel cache). Each wheel is checked with
+`scripts/ci/check_wheel.py` and `scripts/ci/check_native_deps.py --strict-exports`,
+then install-tested on Python 3.11–3.14.
 
-<!-- TODO(verify): confirm the wheel build command and the resulting file name / platform tag for each OS. -->
+| Wheel | Runner | Build environment | Post-processing |
+|---|---|---|---|
+| Linux x86_64 / aarch64 | `ubuntu-24.04` / `ubuntu-24.04-arm` | `manylinux_2_28` container, clang from `dnf`, `--extra-config pymecari_static_cxx` | `auditwheel repair --plat manylinux_2_28_*` |
+| macOS arm64 / x86_64 | `macos-15` / `macos-15-intel` (both native) | Xcode clang, `MACOSX_DEPLOYMENT_TARGET=11.0` | `delocate-wheel` |
+| Windows x64 | `windows-2025` | clang-cl bundled with Visual Studio | none (wheel copied as is) |
+| Windows arm64 | `windows-11-arm` (job marked experimental) | clang-cl bundled with Visual Studio, `--extra-config windows_arm64` | none |
 
-Release wheels are built in GitHub Actions and post-processed per platform:
+Repository variables (`PYMECARI_LINUX_*`, `PYMECARI_MACOS_*`, `PYMECARI_WINDOWS_*`)
+can override these defaults; see the comments in `build-wheels.yml`.
 
-| Platform | Build environment | Post-processing |
-|---|---|---|
-| Linux x86_64 / aarch64 | manylinux container via cibuildwheel | `auditwheel` |
-| macOS arm64 / x86_64 | macOS runner | `delocate` |
-| Windows x86_64 | Windows runner | dependency check (`dumpbin /dependents` equivalent) |
-
-All rows are 🚧 Being verified.
-<!-- TODO(verify): manylinux image tag (manylinux_2_28?), macOS deployment target, Windows toolchain; fill from the CI workflow once it is green. -->
-
-## 6. Platform notes
+## Platform notes
 
 ### Linux 🚧
 
-- Build inside a manylinux container for distributable wheels; a plain host
-  build is fine for local development.
-- The manylinux images ship GCC; Clang must be installed in the container.
-  <!-- TODO(verify): how CI installs clang inside manylinux (package name / LLVM version). -->
+- A plain host build is fine for local development. Bazel runs actions with a
+  different `PATH`, so give it an absolute clang, as CI does:
+  `CC="$(command -v clang)" python scripts/build_native.py`.
+- For a distributable wheel, build inside a `manylinux_2_28` container. The
+  image ships GCC only; CI installs clang with `dnf install -y clang lld llvm`,
+  sets `CC=/usr/bin/clang`, and adds `--extra-config pymecari_static_cxx` (links
+  the C++ runtime statically).
 
 ### macOS 🚧
 
-- Use the Apple Clang from Xcode Command Line Tools (`xcode-select --install`).
+- Use the Xcode clang (Xcode or Command Line Tools, `xcode-select --install`);
+  Bazel's default Apple toolchain picks it up.
+- Pass `--macos-min 11.0` (or set `MACOSX_DEPLOYMENT_TARGET`) to match the
+  release wheels; without it the library targets the host macOS version.
 - Upstream `MODULE.bazel` uses GNU `sed -i` in `patch_cmds`, which fails with
-  BSD `sed`. `patches/` removes those commands (they only matter for WASM
-  builds).
-- The minimum macOS version of the produced library is set by the deployment
-  target. <!-- TODO(verify): MACOSX_DEPLOYMENT_TARGET used for release wheels, and whether x86_64 is built natively or cross-compiled on arm64. -->
+  BSD `sed`. `patches/0001` replaces those commands with equivalent patch files.
 
 ### Windows 🚧
 
-- Clang is required: use LLVM's `clang-cl` (Visual Studio "C++ Clang tools" or
-  a standalone LLVM install). MSVC `cl.exe` cannot build upstream.
-  <!-- TODO(verify): exact Bazel flags / toolchain selection used on Windows (e.g. --compiler=clang-cl). -->
-- `patches/` contains the minimum changes needed for Windows (the upstream
-  `patch_cmds` require `bash` and GNU `sed`).
-- Bazel output paths are long. Enable long paths, or set a short output root
-  (`--output_user_root`, e.g. `C:\b`). <!-- TODO(verify): which workaround CI uses. -->
+- Clang is required: use LLVM's `clang-cl` (Visual Studio "C++ Clang tools", or
+  a standalone LLVM in `C:\Program Files\LLVM`). MSVC `cl.exe` cannot build
+  upstream. CI sets `BAZEL_LLVM` to the LLVM directory and `BAZEL_SH` to Git Bash
+  (`C:\Program Files\Git\bin\bash.exe`).
+- The clang-cl flags come from `build:windows` in the workspace `.bazelrc`
+  (`patches/0002`, plus `native/pymecari.bazelrc`, which links the MSVC runtime
+  statically so no VC++ redistributable is needed).
+- Bazel output paths are long. CI adds `startup --output_user_root=C:/_bzl` to
+  the user `.bazelrc`; do the same, or enable long paths.
 
-## 7. Running the official CLI and tests
+## Tests and the official CLI
 
 ```bash
-python scripts/build_native.py --with-cli
-python -m pytest tests/unit
+python -m pytest tests/unit                                 # no native library needed
+python scripts/build_native.py --with-cli                   # Linux only
+MECARI_CLI=build/bin/mecari_analyze_main \
+MECARI_TEST_MODEL_DIR=/path/to/models \
+python -m pytest tests/compatibility                        # skipped unless both are set
 ```
 
-<!-- TODO(verify): confirm test commands, markers and how compatibility tests (tests/compatibility) locate build/bin/mecari_analyze_main and the models. -->
-
-If something fails, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+`MECARI_TEST_MODEL_DIR` is a directory containing `mecari_<name>.bin.xz`. All
+test commands are in [CONTRIBUTING.md](../CONTRIBUTING.md#tests). If something
+fails, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
