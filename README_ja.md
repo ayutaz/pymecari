@@ -88,6 +88,9 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 - `import pymecari` ではネットワーク通信をしません。ダウンロードは初回の解析時か `pymecari.download_model()` のときです。
 - `PYMECARI_CACHE_DIR` でキャッシュの場所を、`PYMECARI_OFFLINE=1` でダウンロードの禁止を指定できます。
   `pymecari.Analyzer(model_path=...)` で手元のファイルも読み込めます。
+- 初回の読み込み時に、展開済みのモデルを `.bin.xz` の隣に保存し、以後はメモリマップで読み込みます。
+  読み込みが速くなり、複数のプロセスでモデルのメモリを共有できます（`PYMECARI_MMAP=0` で無効）。
+  詳細は [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md)。
 - キャッシュの構造、ハッシュ、ミラー、ネットワークの無い環境での使い方: [docs/MODELS.md](docs/MODELS.md)（英語）。
 
 ## 対応プラットフォーム
