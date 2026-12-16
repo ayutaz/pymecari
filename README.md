@@ -105,7 +105,7 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 | Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
-| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | 🚧 |
+| Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
 | macOS arm64 | `macosx_11_0_arm64` | ✅ | ✅ | 🚧 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ | ✅ | 🚧 |
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
