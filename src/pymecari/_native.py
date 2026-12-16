@@ -13,7 +13,7 @@ import json
 import os
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Final
 
@@ -26,6 +26,9 @@ from .errors import (
 
 __all__ = [
     "EXPECTED_ABI_VERSION",
+    "OUTPUT_COMPACT_JSON",
+    "OUTPUT_JSON",
+    "OUTPUT_PRON",
     "NativeEngine",
     "abi_version",
     "build_info",
@@ -39,6 +42,14 @@ __all__ = [
 
 #: ABI version this module was written against (``MECARI_CAPI_ABI_VERSION``).
 EXPECTED_ABI_VERSION: Final = 1
+
+#: Minor ABI version that added mecari_engine_analyze / mecari_engine_analyze_batch.
+_MINOR_BATCH: Final = 1
+
+# Output formats (MECARI_OUTPUT_* in mecari_capi.h).
+OUTPUT_JSON: Final = 0
+OUTPUT_COMPACT_JSON: Final = 1
+OUTPUT_PRON: Final = 2
 
 # Status codes (absl::StatusCode numbering), see mecari_capi.h.
 MECARI_OK: Final = 0
@@ -148,6 +159,48 @@ def _configure(lib: ctypes.CDLL) -> None:
 
     lib.mecari_free.argtypes = [vp]
     lib.mecari_free.restype = None
+
+    # ABI v1 minor 1 (optional: older libraries do not have these symbols).
+    try:
+        minor_fn = lib.mecari_capi_abi_minor_version
+    except AttributeError:
+        return
+    minor_fn.argtypes = []
+    minor_fn.restype = ctypes.c_uint32
+    if int(minor_fn()) < _MINOR_BATCH:
+        return
+    lib.mecari_engine_analyze.argtypes = [
+        vp,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_int,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_engine_analyze.restype = ctypes.c_int
+    lib.mecari_engine_analyze_batch.argtypes = [
+        vp,
+        ctypes.POINTER(ctypes.c_char_p),  # const char* const* texts
+        ctypes.POINTER(ctypes.c_size_t),  # const size_t* text_lens
+        ctypes.c_size_t,
+        ctypes.c_int,
+        ctypes.c_uint32,
+        ctypes.POINTER(ctypes.c_int32),  # const int32_t* cancel_flag
+        ctypes.POINTER(vp),  # MecariBatch** out_batch
+        _c_char_pp,
+    ]
+    lib.mecari_engine_analyze_batch.restype = ctypes.c_int
+    lib.mecari_batch_view.argtypes = [
+        vp,
+        ctypes.POINTER(ctypes.POINTER(ctypes.c_int32)),
+        ctypes.POINTER(ctypes.POINTER(ctypes.c_uint64)),
+        ctypes.POINTER(vp),
+        _c_size_p,
+    ]
+    lib.mecari_batch_view.restype = ctypes.c_size_t
+    lib.mecari_batch_destroy.argtypes = [vp]
+    lib.mecari_batch_destroy.restype = None
 
 
 _lib: ctypes.CDLL | None = None
@@ -271,6 +324,20 @@ def _call_out(
 def abi_version() -> int:
     """ABI version reported by the loaded native library."""
     return int(load_library().mecari_capi_abi_version())
+
+
+def abi_minor_version() -> int:
+    """Minor ABI version of the loaded library (0 when it predates the minor version)."""
+    lib = load_library()
+    try:
+        return int(lib.mecari_capi_abi_minor_version())
+    except AttributeError:
+        return 0
+
+
+def has_batch_api() -> bool:
+    """True when the library has mecari_engine_analyze / mecari_engine_analyze_batch."""
+    return abi_minor_version() >= _MINOR_BATCH
 
 
 def build_info() -> dict[str, Any]:
@@ -444,6 +511,94 @@ class NativeEngine:
             self._exit()
         result: dict[str, Any] = json.loads(out.decode("utf-8"))
         return result
+
+    @property
+    def has_batch_api(self) -> bool:
+        """True when the loaded library has the output-format and batch functions."""
+        return has_batch_api()
+
+    def analyze_raw(self, text: str, output_format: int) -> bytes:
+        """``mecari_engine_analyze``: the analysis of ``text`` in ``output_format`` (raw bytes)."""
+        data = _encode(text)
+        handle = self._enter()
+        try:
+            return _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze,
+                (handle, data, len(data), output_format),
+                AnalysisError,
+                "analysis",
+            )
+        finally:
+            self._exit()
+
+    def analyze_many(
+        self,
+        texts: Sequence[str],
+        output_format: int,
+        *,
+        num_threads: int,
+        cancel: ctypes.c_int32 | None = None,
+    ) -> tuple[list[int], list[bytes]]:
+        """``mecari_engine_analyze_batch``: analyze ``texts`` on native threads.
+
+        Returns ``(statuses, items)`` in input order: ``items[i]`` is the output
+        when ``statuses[i] == 0``, otherwise the UTF-8 error message. The GIL is
+        released for the whole batch. ``cancel`` (optional) is a ``c_int32``;
+        setting its value to non-zero from another thread stops items that have
+        not started (they get status 1 = CANCELLED).
+        """
+        n = len(texts)
+        encoded = [_encode(t, f"texts[{i}]") for i, t in enumerate(texts)]
+        arr = (ctypes.c_char_p * n)(*encoded)
+        lens = (ctypes.c_size_t * n)(*(len(b) for b in encoded))
+        out = ctypes.c_void_p()
+        err = ctypes.c_void_p()
+        handle = self._enter()
+        try:
+            status = int(
+                self._lib.mecari_engine_analyze_batch(
+                    handle,
+                    arr,
+                    lens,
+                    n,
+                    output_format,
+                    max(0, int(num_threads)),
+                    ctypes.byref(cancel) if cancel is not None else None,
+                    ctypes.byref(out),
+                    ctypes.byref(err),
+                )
+            )
+        finally:
+            self._exit()
+        message = _take_string(self._lib, err)
+        if status != MECARI_OK:
+            if out.value:
+                self._lib.mecari_batch_destroy(out)
+            _raise_status(status, message, AnalysisError, "batch analysis")
+        try:
+            st_p = ctypes.POINTER(ctypes.c_int32)()
+            off_p = ctypes.POINTER(ctypes.c_uint64)()
+            data_p = ctypes.c_void_p()
+            data_len = ctypes.c_size_t()
+            count = int(
+                self._lib.mecari_batch_view(
+                    out,
+                    ctypes.byref(st_p),
+                    ctypes.byref(off_p),
+                    ctypes.byref(data_p),
+                    ctypes.byref(data_len),
+                )
+            )
+            if count != n:
+                raise AnalysisError(f"native batch returned {count} items for {n} texts")
+            statuses = st_p[:n] if n else []
+            offsets = off_p[: n + 1] if n else [0]
+            blob = ctypes.string_at(data_p.value, data_len.value) if data_len.value else b""
+        finally:
+            self._lib.mecari_batch_destroy(out)
+        items = [blob[offsets[i] : offsets[i + 1]] for i in range(n)]
+        return statuses, items
 
     def analyze_corpus(self, text: str, output_format: str = "mcorpus") -> str:
         """Serialize like the official CLI (``mcorpus`` or ``ltsv``)."""

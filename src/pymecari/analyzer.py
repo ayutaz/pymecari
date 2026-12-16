@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import ctypes
+import itertools
+import json
 import os
 import threading
-from collections.abc import Callable, Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as _FutureTimeout
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from . import _native, models
-from ._convert import build_result
-from .errors import ModelNotFoundError, PymecariError
+from ._convert import build_result, build_result_compact
+from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo
 
 __all__ = ["Analyzer"]
@@ -49,9 +54,58 @@ def _model_name_from_path(path: Path) -> str:
     return name.removeprefix("mecari_")
 
 
+def _cgroup_cpu_limit() -> int | None:
+    """CPU limit of a cgroup v2 container (``cpu.max``), rounded up; None if unlimited/unknown."""
+    try:
+        with open("/sys/fs/cgroup/cpu.max", encoding="ascii") as f:
+            quota, period = f.read().split()[:2]
+    except (OSError, ValueError):
+        return None
+    if quota == "max":
+        return None
+    try:
+        q, p = int(quota), int(period)
+    except ValueError:
+        return None
+    return max(1, -(-q // p)) if q > 0 and p > 0 else None
+
+
+def usable_cpu_count() -> int:
+    """CPUs this process may use: ``PYMECARI_NUM_THREADS`` if set, else the CPU
+    affinity mask (``os.process_cpu_count`` / ``sched_getaffinity``: Slurm, taskset,
+    cpusets) capped by a cgroup v2 CPU quota (``docker --cpus``)."""
+    env = os.environ.get("PYMECARI_NUM_THREADS", "").strip()
+    if env:
+        try:
+            value = int(env)
+        except ValueError:
+            value = 0
+        if value >= 1:
+            return value
+    if hasattr(os, "process_cpu_count"):
+        cpus = os.process_cpu_count()
+    elif hasattr(os, "sched_getaffinity"):
+        cpus = len(os.sched_getaffinity(0))
+    else:
+        cpus = os.cpu_count()
+    limit = _cgroup_cpu_limit()
+    if limit is not None and cpus:
+        cpus = min(cpus, limit)
+    return max(1, cpus or 1)
+
+
 def _default_num_threads(n_items: int) -> int:
-    cpus = os.process_cpu_count() if hasattr(os, "process_cpu_count") else os.cpu_count()
-    return max(1, min(32, cpus or 1, n_items))
+    return max(1, min(32, usable_cpu_count(), n_items))
+
+
+def _check_num_threads(num_threads: object) -> None:
+    if isinstance(num_threads, bool) or not isinstance(num_threads, int) or num_threads < 1:
+        raise ValueError(f"num_threads must be a positive int, got {num_threads!r}")
+
+
+_Output = Literal["result", "pron"]
+#: Texts per native batch call in analyze_iter() when batch_size is None.
+DEFAULT_BATCH_SIZE = 1024
 
 
 class Analyzer:
@@ -118,6 +172,9 @@ class Analyzer:
     ) -> None:
         self._engine = engine
         self._split_moras: Callable[[str], Sequence[str]] = split_moras or _cached_split_moras
+        # Native output formats + batch API (ABI v1 minor >= 1). Test fakes and
+        # older libraries use the JSON path.
+        self._fast = bool(getattr(engine, "has_batch_api", False)) and split_moras is None
         info = engine.info()
         self._model_info = ModelInfo(
             name=name,
@@ -169,6 +226,9 @@ class Analyzer:
         engine = self._engine
         if engine is None:
             raise PymecariError("the analyzer is closed")
+        if self._fast:
+            raw_bytes = engine.analyze_raw(text, _native.OUTPUT_COMPACT_JSON)  # type: ignore[attr-defined]
+            return build_result_compact(json.loads(raw_bytes), text, self._model_info)
         raw = engine.analyze(text)
         return build_result(raw, text, self._model_info, self._split_moras)
 
@@ -177,8 +237,10 @@ class Analyzer:
     ) -> list[AnalysisResult]:
         """Analyze many texts in parallel; results are in input order.
 
-        ``num_threads=None`` uses the number of usable CPUs (at most 32);
-        ``1`` runs sequentially in the calling thread.
+        ``num_threads=None`` uses the number of usable CPUs (at most 32; see
+        :func:`usable_cpu_count`); ``1`` runs in the calling thread. The whole
+        input and every result are kept in memory: for large inputs use
+        :meth:`analyze_iter`.
         """
         items = list(texts)
         for i, t in enumerate(items):
@@ -186,23 +248,177 @@ class Analyzer:
                 raise TypeError(f"texts[{i}] must be str, not {type(t).__name__}")
         if num_threads is None:
             num_threads = _default_num_threads(len(items))
-        elif isinstance(num_threads, bool) or not isinstance(num_threads, int) or num_threads < 1:
-            raise ValueError(f"num_threads must be a positive int, got {num_threads!r}")
+        else:
+            _check_num_threads(num_threads)
         num_threads = min(num_threads, max(1, len(items)))
+        if self._fast:
+            return list(
+                self._iter_native(iter(items), num_threads, DEFAULT_BATCH_SIZE, "result", "raise")
+            )
         if num_threads == 1:
             return [self.analyze(t) for t in items]
         with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
             return list(pool.map(self.analyze, items))
 
+    def analyze_iter(
+        self,
+        texts: Iterable[str],
+        *,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+        output: _Output = "result",
+        on_error: Literal["raise", "return"] = "raise",
+    ) -> Iterator[Any]:
+        """Analyze a stream of texts; yield results lazily, in input order.
+
+        Memory stays bounded by ``batch_size`` (texts per native call, default
+        1024): at most two batches are in flight (one being analyzed on
+        ``num_threads`` native threads while the previous one is turned into
+        Python objects), whatever the input length. ``texts`` may be any
+        iterable, e.g. a generator reading a file.
+
+        ``output="result"`` yields :class:`AnalysisResult`; ``"pron"`` yields
+        only the reading/pronunciation string (much cheaper).
+
+        ``on_error="raise"`` raises the error of the first failing text (after
+        yielding the results before it); ``"return"`` yields the
+        :class:`AnalysisError` in its place and goes on. Closing the generator
+        early (``break``) or an exception (e.g. ``KeyboardInterrupt``) cancels
+        the work that has not started.
+        """
+        if output not in ("result", "pron"):
+            raise ValueError(f"output must be 'result' or 'pron', got {output!r}")
+        if on_error not in ("raise", "return"):
+            raise ValueError(f"on_error must be 'raise' or 'return', got {on_error!r}")
+        if num_threads is None:
+            num_threads = _default_num_threads(1 << 30)
+        else:
+            _check_num_threads(num_threads)
+        if batch_size is None:
+            batch_size = DEFAULT_BATCH_SIZE
+        elif isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+            raise ValueError(f"batch_size must be a positive int, got {batch_size!r}")
+        if self._fast:
+            return self._iter_native(iter(texts), num_threads, batch_size, output, on_error)
+        return self._iter_fallback(iter(texts), num_threads, batch_size, output, on_error)
+
+    def _iter_fallback(
+        self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
+    ) -> Iterator[Any]:
+        """analyze_iter() without the native batch API (older library / test fakes)."""
+        while chunk := list(itertools.islice(it, batch_size)):
+            for i, t in enumerate(chunk):
+                if not isinstance(t, str):
+                    raise TypeError(f"texts[{i}] must be str, not {type(t).__name__}")
+            if on_error == "raise":
+                results: list[Any] = self.analyze_batch(chunk, num_threads=num_threads)
+            else:
+                results = []
+                for t in chunk:
+                    try:
+                        results.append(self.analyze(t))
+                    except AnalysisError as exc:
+                        results.append(exc)
+            for r in results:
+                yield r.pron if output == "pron" and isinstance(r, AnalysisResult) else r
+
+    def _iter_native(
+        self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
+    ) -> Iterator[Any]:
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        fmt = _native.OUTPUT_PRON if output == "pron" else _native.OUTPUT_COMPACT_JSON
+        info = self._model_info
+        cancel = ctypes.c_int32(0)
+        offset = 0  # index of the first text of the next chunk (for messages)
+
+        def next_chunk() -> list[str]:
+            chunk = list(itertools.islice(it, batch_size))
+            for i, t in enumerate(chunk):
+                if not isinstance(t, str):
+                    raise TypeError(f"texts[{offset + i}] must be str, not {type(t).__name__}")
+            return chunk
+
+        def run(chunk: list[str]) -> tuple[list[int], list[bytes]]:
+            return engine.analyze_many(chunk, fmt, num_threads=num_threads, cancel=cancel)  # type: ignore[attr-defined]
+
+        # One Python worker thread calls the library (the GIL is released for the
+        # whole native batch); this thread builds results of the previous batch.
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pymecari-batch")
+        pending: deque[tuple[list[str], Future[tuple[list[int], list[bytes]]]]] = deque()
+        try:
+            chunk = next_chunk()
+            if chunk:
+                pending.append((chunk, pool.submit(run, chunk)))
+            while pending:
+                texts_c, fut = pending.popleft()
+                offset += len(texts_c)
+                nxt = next_chunk()
+                if nxt:
+                    pending.append((nxt, pool.submit(run, nxt)))
+                statuses, items = _wait(fut)
+                for t, st, raw in zip(texts_c, statuses, items, strict=True):
+                    if st != 0:
+                        err = _item_error(st, raw)
+                        if on_error == "raise":
+                            raise err
+                        yield err
+                    elif output == "pron":
+                        yield raw.decode("utf-8")
+                    else:
+                        yield build_result_compact(json.loads(raw), t, info)
+        finally:
+            cancel.value = 1
+            for _, fut in pending:
+                fut.cancel()
+            pool.shutdown(wait=True)
+
     # -- shortcuts ------------------------------------------------------------------
+
+    def reading_batch(self, texts: Iterable[str], *, num_threads: int | None = None) -> list[str]:
+        """:meth:`reading` of many texts (in input order), without building full results."""
+        items = list(texts)
+        n = num_threads if num_threads is not None else _default_num_threads(len(items))
+        return list(self.analyze_iter(items, num_threads=n, output="pron"))
+
+    def pronunciation_batch(
+        self, texts: Iterable[str], *, num_threads: int | None = None
+    ) -> list[str]:
+        """Same as :meth:`reading_batch`; meaningful with a ``prons`` model."""
+        return self.reading_batch(texts, num_threads=num_threads)
+
+    def accent_batch(
+        self, texts: Iterable[str], *, num_threads: int | None = None
+    ) -> list[list[AccentPhrase]]:
+        """:meth:`accent` of many texts (in input order)."""
+        return [list(r.accent_phrases) for r in self.analyze_batch(texts, num_threads=num_threads)]
+
+    def g2p_batch(
+        self, texts: Iterable[str], *, kana: bool = False, num_threads: int | None = None
+    ) -> list[list[str]]:
+        """:meth:`g2p` of many texts (in input order)."""
+        from .phonemes import to_phonemes  # noqa: PLC0415
+
+        out: list[list[str]] = []
+        for r in self.analyze_batch(texts, num_threads=num_threads):
+            out.append([_to_katakana(m) for m in r.moras] if kana else list(to_phonemes(r)))
+        return out
 
     def reading(self, text: str) -> str:
         """Hiragana reading/pronunciation of ``text`` (depends on the model type)."""
+        if self._fast:
+            if not isinstance(text, str):
+                raise TypeError(f"text must be str, not {type(text).__name__}")
+            engine = self._engine
+            if engine is None:
+                raise PymecariError("the analyzer is closed")
+            return engine.analyze_raw(text, _native.OUTPUT_PRON).decode("utf-8")  # type: ignore[attr-defined]
         return self.analyze(text).pron
 
     def pronunciation(self, text: str) -> str:
         """Same as :meth:`reading`; meaningful with a ``prons`` model."""
-        return self.analyze(text).pron
+        return self.reading(text)
 
     def accent(self, text: str) -> list[AccentPhrase]:
         """Accent phrases of ``text`` (empty for models without pitch accent)."""
@@ -219,6 +435,21 @@ class Analyzer:
         from .phonemes import to_phonemes  # noqa: PLC0415 - optional, keeps import light
 
         return list(to_phonemes(result))
+
+
+def _wait(fut: Future[Any]) -> Any:
+    """Future.result() that stays interruptible (Ctrl+C) on every OS."""
+    while True:
+        try:
+            return fut.result(timeout=0.2)
+        except _FutureTimeout:
+            continue
+
+
+def _item_error(status: int, raw: bytes) -> AnalysisError:
+    message = raw.decode("utf-8", errors="replace") or "(no message)"
+    name = _native._STATUS_NAMES.get(status, f"status {status}")
+    return AnalysisError(f"analysis failed [{name}]: {message}", status=status)
 
 
 # --------------------------------------------------------------------------- shared analyzers
