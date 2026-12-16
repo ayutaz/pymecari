@@ -19,7 +19,7 @@
 4. 特殊パートの扱い:
    - `sil*`（ポーズ）と `*`（不明）: アクセントは付かない（`has_accent=false`）。**句を切る**（直後のアクセント付きパートは必ず `phrase_start=true` になる）。どの句にも入れない。
    - `∅`: アクセントは付かない。**句を切らない**（句境界の判定でも無いものとして扱われる）。どの句にも入れない（モーラ 0）。
-5. 平板とアクセント情報なしの区別: `has_accent=false` なら情報なし。`has_accent=true` かつ `accent_type=0` は「このパートに下がり目なし」。句の `accent_type` は、句の中にアクセント付きパートが 1 つも無ければ `None`、あれば核の位置（無ければ `0` = 平板）。モデルにピッチが無い場合（`has_pitch_accent=false`）は全パートが `has_accent=false` で、`accent_phrases` は `()`。
+5. 平板とアクセント情報なしの区別: `has_accent=false` なら情報なし。`has_accent=true` かつ `accent_type=0` は「このパートに下がり目なし」。句の `accent_type` は、句の中にアクセント付きパートが 1 つも無ければ `None`、あれば核の位置（無ければ `0` = 平板）。ただし、かなを含むのに `has_accent=false` の通常パート（31 モーラ超など）が核より前にあれば `None`（その部分に下がり目があったかもしれない。2026-12-15 に uMecari の提案で変更、§4 の 2）。モデルにピッチが無い場合（`has_pitch_accent=false`）は全パートが `has_accent=false` で、`accent_phrases` は `()`。
 6. 1 トークンの中で句が切れることは構造上あり得る（パートごとに独立にラベルが付く。複数の lattice ノードが 1 トークンにまとめられることもある）。その場合、そのトークンは前後両方の句の `token_indices` に入り、`text`/`start`/`end` は重なる（§2.3）。
 
 ---
@@ -55,13 +55,13 @@ def build_accent_phrases(text, tokens, has_pitch_accent) -> tuple[AccentPhrase, 
 
     def open_phrase():
         return dict(token_indices=[], prons=[], moras=[], n_moras=0,
-                    nucleus=None, any_accent=False)
+                    nucleus=None, any_accent=False, unknown_before_nucleus=False)
 
     def close_phrase():
         nonlocal cur
         if cur is not None and cur["prons"]:
-            if not cur["any_accent"]:
-                accent_type = None              # 句の中にアクセント付きパートが無い → 情報なし
+            if not cur["any_accent"] or cur["unknown_before_nucleus"]:
+                accent_type = None              # アクセント付きパートが無い、または核より前に情報の無いパートがある → 不明
             elif cur["nucleus"] is None:
                 accent_type = 0                 # 平板
             else:
@@ -96,8 +96,11 @@ def build_accent_phrases(text, tokens, has_pitch_accent) -> tuple[AccentPhrase, 
             if p.has_accent:
                 cur["any_accent"] = True
                 t = p.accent_type or 0
-                if t > 0 and cur["nucleus"] is None:      # 2 つ目以降の核は無視する（モデル出力では起きない）
+                if t > 0 and cur["nucleus"] is None and not cur["unknown_before_nucleus"]:
+                    # 2 つ目以降の核は無視する（モデル出力では起きない）。情報の無いパートより後ろの核も使わない
                     cur["nucleus"] = cur["n_moras"] + min(t, n)   # min は念のための範囲制限
+            elif n > 0 and cur["nucleus"] is None:
+                cur["unknown_before_nucleus"] = True      # この部分の高低は不明（下がり目があったかもしれない）
             cur["prons"].append(p.pron)
             cur["moras"].extend(part_moras)
             cur["n_moras"] += n
@@ -114,7 +117,7 @@ def build_accent_phrases(text, tokens, has_pitch_accent) -> tuple[AccentPhrase, 
 | 句の区切り | アクセント付きパートの `phrase_start=true` で新しい句を始める。`sil*` / `*` で今の句を閉じる。`∅` は無視する。最初のパートに `phrase_start` が無ければ、暗黙に句を始める。 |
 | `pron` | 句に入れた（特殊でない）パートの `pron` をそのままつなぐ（かな以外の文字も残す）。`Token.pron`（特殊でないパートの pron をつないだもの）と同じ方針。 |
 | `moras` | パートごとの `moras` から、かなのモーラだけを残してつなぐ。`len(moras)` はパートごとの `count_moras` の合計に等しい。 |
-| `accent_type` | `None`: 句の中にアクセント付きパートが無い。`0`: アクセント付きパートはあるが下がり目が無い（平板）。`k`（1 ≤ k ≤ len(moras)）: 句頭から k 番目のモーラの直後で下がる。k = (核を含むパートより前にある、句の中のパートのモーラ数) + そのパートの `accent_type`。 |
+| `accent_type` | `None`: 句の中にアクセント付きパートが無い、または核が見つかる前に、かなを含むのに `has_accent=false` のパートがある。`0`: アクセント付きパートはあるが下がり目が無い（平板）。`k`（1 ≤ k ≤ len(moras)）: 句頭から k 番目のモーラの直後で下がる。k = (核を含むパートより前にある、句の中のパートのモーラ数) + そのパートの `accent_type`。 |
 | `token_indices` | 句にパートを入れた最初のトークンから最後のトークンまでの連続した範囲。間に挟まった `∅` だけのトークン（例: `＝`）も範囲に入る（`text` との整合のため）。句の外側にある `∅` / `sil` だけのトークン（句読点など）は入らない。 |
 | `start` / `end` / `text` | `start = tokens[first].start`、`end = tokens[last].end`、`text = 元テキスト[start:end]`。先頭トークンの `leading_whitespace` は含めない。間の空白は含める。 |
 | トークンの内側で句が切れる場合 | そのトークンは両方の句の `token_indices` に入る。両方の句の `text` にトークンの表層形全体が入り、`[start, end)` は重なる。C ABI はパートと表層形の対応を返さないので、表層形を分けることはできない。 |
@@ -259,7 +262,7 @@ for (const JapaneseNodeMecari* node : best_path) {
 ## 4. 不確かな点
 
 1. **実際のモデル出力では確かめていない。** native エンジン（`native/src/`）はまだできておらず、上流のビルド済みバイナリも無かったので、モデルを動かした検証はしていない。native ができたら、`accent_type > 0` かつ `phrase_start=false` のパート、トークンの内側の句頭、`∅` をまたぐ句が実際に出るかを確かめたい。
-2. **アクセントの無い特殊でないパート（31 モーラ超など）が句の途中に入る場合。** 上流の Viterbi はこれを飛ばして句を続ける。`convert_mozc_dic_main.cc` もそのモーラを位置に数えるので、本設計では句に入れてモーラも数える。ただし、その部分の高低は不明で、句の `accent_type` が 0 でも「その部分まで平板」とは言い切れない。まれな場合なので、契約は変えない。
+2. **アクセントの無い特殊でないパート（31 モーラ超など）が句の途中に入る場合。** 上流の Viterbi はこれを飛ばして句を続ける。`convert_mozc_dic_main.cc` もそのモーラを位置に数えるので、本設計では句に入れてモーラも数える。その部分の高低は不明なので、**核がその部分より前で見つかっていなければ句を `None`（不明）にする**（2026-12-15、uMecari の提案で変更。以前は `0` か、その部分より後ろの核を返していた）。実モデルでは `これはAntidisestablishmentarianismantidisestablishmentarianismです` が 1 句になり、長い語のパートだけが `has_accent=false` になる（`tests/integration/test_phonemes.py`）。かなを含まないパートは高低を隠さないので数えない。`pymecari.phonemes` も同じ規則で、不明な句には `[` / `]` を出さない。
 3. **句頭のモーラの高低（1 モーラ目が低いか）、および核の直後が ん・ー・っ の場合の扱い**は、AccentPhrase の範囲外とする（`accent_type` だけを返す）。上流は ん・ー・っ を下がり目にしない（`IsPossibleDownPitchMora`）ので、`moras[k-1]` がこれらになることは無いはず。
 4. **`token_indices` と `text` の重なり。** トークンの内側で句が切れたとき、2 つの句の `text` を単純につなぐとトークンが重複する。これは仕様として文書化する（`AccentPhrase` の docstring に書く）。
 5. **`∅` だけのトークンが句の内側にある場合**、`token_indices` に入れる（連続した範囲）と決めた。パートを入れたトークンだけにする案もある。`text` との整合を優先した。

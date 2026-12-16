@@ -1,114 +1,147 @@
 # Troubleshooting
 
+This page lists common problems with pymecari as **symptom → cause → fix**. Find your error
+message or symptom in the list below. If it is not here, see
+[Reporting a problem](#reporting-a-problem).
+
+- Installation and native library
+  - [`NativeLibraryError`: library not found or failed to load](#nativelibraryerror-library-not-found-or-failed-to-load)
+  - [`NativeLibraryError`: ABI version mismatch](#nativelibraryerror-abi-version-mismatch)
+  - [Windows: DLL load failed](#windows-dll-load-failed)
+  - [macOS: library blocked by Gatekeeper](#macos-library-blocked-by-gatekeeper)
+  - [Alpine Linux / musl: no wheel](#alpine-linux--musl-no-wheel)
+- Models
+  - [`ModelDownloadError`](#modeldownloaderror)
+  - [`ModelNotFoundError` in offline mode](#modelnotfounderror-in-offline-mode)
+  - [`ModelIntegrityError`](#modelintegrityerror)
+  - [`ModelLoadError`](#modelloaderror)
+  - [High memory use when loading a model](#high-memory-use-when-loading-a-model)
+  - [I cannot find (or want to move) the model cache](#i-cannot-find-or-want-to-move-the-model-cache)
+  - [The `tenji` model does not work as expected](#the-tenji-model-does-not-work-as-expected)
+- Results
+  - [I need part-of-speech tags or base forms](#i-need-part-of-speech-tags-or-base-forms)
+  - [Offsets do not match in JavaScript / C# / Java](#offsets-do-not-match-in-javascript--c--java)
+  - [`readings` and `prons` give different results](#readings-and-prons-give-different-results)
+  - [`accent_type` is `None`](#accent_type-is-none)
+  - [`AnalysisError` for strings with lone surrogates](#analysiserror-for-strings-with-lone-surrogates)
+- Building from source
+  - [Build fails with GCC or MSVC](#build-fails-with-gcc-or-msvc)
+  - [`bazelisk` not found / wrong Bazel version](#bazelisk-not-found--wrong-bazel-version)
+  - [The submodule is empty](#the-submodule-is-empty)
+
 Status legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
-
-If your problem is not listed here, please open an issue at
-<https://github.com/ayutaz/pymecari/issues> with the output of:
-
-```bash
-python -c "import sys, platform, pymecari; print(sys.version, platform.platform(), platform.machine(), pymecari.__version__)"
-```
-
-Note: pymecari is an unofficial community project. Please do not report pymecari problems
-to the upstream Google Mecari repository unless you can reproduce them with the official
-Mecari tools.
 
 ## Installation and native library
 
-### `NativeLibraryError`: native library not found or failed to load
+pymecari ships a native shared library inside the wheel, under `pymecari/_lib/`:
+`libmecari_capi.so` on Linux, `libmecari_capi.dylib` on macOS, `mecari_capi.dll` on Windows.
 
-pymecari ships a native shared library inside the wheel
-(`libmecari_capi.so` on Linux, `libmecari_capi.dylib` on macOS, `mecari_capi.dll` on
-Windows, under `pymecari/_lib/`).
+### `NativeLibraryError`: library not found or failed to load
 
-- **Unsupported platform.** If pip fell back to a source distribution or installed a wheel
-  for another platform, the library is missing. Check the supported platforms in the
-  [README](../README.md). All platforms are 🚧 being verified.
-  <!-- TODO(verify): final list of wheel platforms -->
-- **Installed from a git checkout without building.** The library is not in git. Build it
-  with `python scripts/build_native.py` (see [BUILDING.md](BUILDING.md)).
-- **Custom build.** Point pymecari at a library explicitly:
+| Cause | Fix |
+|---|---|
+| Unsupported platform: pip fell back to a source distribution or installed a wheel for another platform, so the library is missing. | Check the supported platforms in [PLATFORMS.md](PLATFORMS.md). All platforms are 🚧 being verified. <!-- TODO(verify): final list of wheel platforms --> |
+| Installed from a git checkout without building. The library is not in git. | Build it with `python scripts/build_native.py` (see [BUILDING.md](BUILDING.md)). |
+| You want to use a custom build. | Point pymecari at it: `export PYMECARI_NATIVE_LIB=/path/to/libmecari_capi.so` |
 
-  ```bash
-  export PYMECARI_NATIVE_LIB=/path/to/libmecari_capi.so
-  ```
+### `NativeLibraryError`: ABI version mismatch
 
-### ABI version mismatch
-
-The native library reports `mecari_capi_abi_version()`, and the Python package expects a
-specific version. A mismatch usually means `PYMECARI_NATIVE_LIB` points to a library built
-from a different pymecari version, or a stale library was left in `src/pymecari/_lib/`.
-Rebuild the library from the same checkout, or unset `PYMECARI_NATIVE_LIB`.
-pymecari raises `NativeLibraryError` with a message such as
+**Symptom.** A message such as
 `... has ABI version 2, but this pymecari expects 1; reinstall pymecari or rebuild the native library`.
+
+**Cause.** The native library reports `mecari_capi_abi_version()`, and the Python package expects
+a specific version. A mismatch usually means `PYMECARI_NATIVE_LIB` points to a library built from
+a different pymecari version, or a stale library was left in `src/pymecari/_lib/`.
+
+**Fix.** Rebuild the library from the same checkout, or unset `PYMECARI_NATIVE_LIB`.
 
 ### Windows: DLL load failed
 
-- Use 64-bit (x86_64) Python. 🚧 Being verified. <!-- TODO(verify): Windows x86_64 wheel; Windows arm64 status -->
-- The DLL is intended to need no extra runtime DLLs (🚧 being verified). If loading still
-  fails, check that antivirus software did not quarantine `mecari_capi.dll`.
+**Causes and fixes.**
+
+- Python architecture: use 64-bit (x86_64) Python. 🚧 Being verified.
+  <!-- TODO(verify): Windows x86_64 wheel; Windows arm64 status -->
+- Missing runtime DLLs: the DLL is intended to need no extra runtime DLLs (🚧 being verified).
   <!-- TODO(verify): Windows DLL runtime dependencies (MSVC runtime?) from the dumpbin check -->
-- Paths with non-ASCII characters: 🚧 being verified. <!-- TODO(verify): loading from a non-ASCII site-packages path on Windows -->
+- Antivirus: check that antivirus software did not quarantine `mecari_capi.dll`.
+- Paths with non-ASCII characters: 🚧 being verified.
+  <!-- TODO(verify): loading from a non-ASCII site-packages path on Windows -->
+
+See [PLATFORMS.md](PLATFORMS.md) for the current Windows status.
 
 ### macOS: library blocked by Gatekeeper
 
-Wheels installed with pip are normally not quarantined. If you downloaded a wheel or a
-library with a browser and macOS refuses to load it, remove the quarantine attribute:
+**Cause.** Wheels installed with pip are normally not quarantined. A wheel or library downloaded
+with a browser can be, and macOS then refuses to load it.
+
+**Fix.** Remove the quarantine attribute:
 
 ```bash
 xattr -dr com.apple.quarantine /path/to/site-packages/pymecari/_lib
 ```
 
-### Alpine Linux / musl
+### Alpine Linux / musl: no wheel
 
-musllinux wheels are not provided. ❌ Not supported. You can try building from source
-(see [BUILDING.md](BUILDING.md)); this is untested.
+**Cause.** musllinux wheels are not provided. ❌ Not supported.
 <!-- TODO(verify): confirm no musllinux wheel is planned -->
+
+**Fix.** You can try building from source (see [BUILDING.md](BUILDING.md)); this is untested.
 
 ## Models
 
-### Download fails (`ModelDownloadError`)
+### `ModelDownloadError`
 
 Models are downloaded from `https://github.com/google/mecari/releases/download/models-20261212/`.
 
-- **Proxy.** Set `HTTPS_PROXY` (and `HTTP_PROXY`) as usual.
-  <!-- TODO(verify): the downloader honors standard proxy environment variables -->
-- **No internet / firewall.** Download the file on another machine and place it in the cache,
-  or use `Analyzer(model_path=...)`. See [MODELS.md](MODELS.md#offline-and-air-gapped-use).
+| Cause | Fix |
+|---|---|
+| No internet access, or a firewall blocks GitHub. | Download the file on another machine and place it in the cache, or use `Analyzer(model_path=...)`. See [MODELS.md](MODELS.md#offline-and-air-gapped-use). |
+| You are behind a proxy. | Set `HTTPS_PROXY` (and `HTTP_PROXY`) as usual. <!-- TODO(verify): the downloader honors standard proxy environment variables --> |
+| `PYMECARI_MODEL_BASE_URL` uses a scheme other than `http`, `https` or `file`. | Fix the URL. |
+| `download_model(force=True)` was called in offline mode. | Unset `PYMECARI_OFFLINE` / pass `offline=False`, or drop `force=True`. |
+| Timed out waiting for the download lock (another process is downloading the same model). | Wait for the other process to finish, then retry. |
 
 ### `ModelNotFoundError` in offline mode
 
-`PYMECARI_OFFLINE=1` (or `Analyzer(offline=True)`) is set and the model is not cached.
-Either download it first (`pymecari.download_model("prons_pitch")`) while online, or place
-the file at `<cache>/models/models-20261212/<file>`.
+**Cause.** `PYMECARI_OFFLINE=1` (or `offline=True`) is set and the model is not in the cache.
+
+**Fix.** Download it first while online (`pymecari.download_model("prons_pitch")`), or place the
+file at `<cache>/models/models-20261212/<file>`.
 
 ### `ModelIntegrityError`
 
-The file's SHA256 does not match the pinned value. Usually the download was interrupted or
-the file was modified. Delete the file and download again:
+**Cause.** The file's size or SHA256 does not match the pinned value. Online, pymecari deletes a
+corrupted cached file and downloads it again by itself, so you usually see this error when:
+
+- the cached file was modified or only partly copied, and offline mode stops pymecari from
+  downloading it again; or
+- a freshly downloaded file does not match (for example, a mirror set with
+  `PYMECARI_MODEL_BASE_URL` serves a different file).
+
+**Fix.** Download the model again while online:
 
 ```python
 import pymecari
 pymecari.download_model("prons_pitch", force=True)
 ```
 
-or delete the cached file (see below). If the error persists right after a fresh download,
-please open an issue.
+or delete the cached file (see [the cache](#i-cannot-find-or-want-to-move-the-model-cache)). If
+the error persists right after a fresh download from the official release, please open an issue.
 
-### Where is the cache?
+### `ModelLoadError`
 
-```python
-import pymecari
-print(pymecari.cache_dir())
-print(pymecari.model_path("prons_pitch"))
-```
+**Cause.** The native loader rejected the file: it is corrupt, not a Mecari model, or its
+decompressed size exceeds `max_decompressed_bytes` (default 512 MiB).
 
-Set `PYMECARI_CACHE_DIR` to move it. The layout is described in [MODELS.md](MODELS.md#cache).
+**Fix.** Re-download the file. Do not raise `max_decompressed_bytes` for files from untrusted
+sources.
 
 ### High memory use when loading a model
 
-Models are XZ-compressed and decompressed in memory when an `Analyzer` is created. Each
-`Analyzer` holds its own copy of the model. To reduce memory:
+**Cause.** Models are XZ-compressed and decompressed in memory when an `Analyzer` is created. Each
+`Analyzer` holds its own copy of the model.
+
+**Fix.**
 
 - Reuse one `Analyzer` (it is thread-safe) or the module-level functions, which share one
   analyzer per model, instead of creating many.
@@ -118,79 +151,116 @@ Models are XZ-compressed and decompressed in memory when an `Analyzer` is create
 Measured load memory per model is 🚧 being verified (see [BENCHMARKS.md](BENCHMARKS.md)).
 <!-- TODO(verify): peak and resident memory per model -->
 
-### `ModelLoadError`
+### I cannot find (or want to move) the model cache
 
-The native loader rejected the file: it is corrupt, not a Mecari model, or its decompressed
-size exceeds `max_decompressed_bytes` (default 512 MiB). Re-download the file. Do not raise
-`max_decompressed_bytes` for files from untrusted sources.
+```python
+import pymecari
+print(pymecari.cache_dir())
+print(pymecari.model_path("prons_pitch"))
+```
 
-### `tenji` model
+Set `PYMECARI_CACHE_DIR` to move it. The layout is described in [MODELS.md](MODELS.md#cache).
 
-`mecari_tenji.bin.xz` is ❌ not supported (experimental at most). Use `readings` or `prons`.
-See [MODELS.md](MODELS.md#tenji-not-supported).
+### The `tenji` model does not work as expected
+
+**Cause.** `mecari_tenji.bin.xz` is ❌ not supported (experimental at most).
+
+**Fix.** Use `readings` or `prons`. See [MODELS.md](MODELS.md#tenji-not-supported).
 
 ## Results
 
 ### I need part-of-speech tags or base forms
 
-Mecari is a reading / pronunciation / pitch-accent predictor, **not** a morphological
-analyzer. It does not predict part-of-speech, conjugation or base forms, so pymecari does
-not provide them. Use a morphological analyzer (for example one based on MeCab or Sudachi)
-alongside pymecari if you need those.
+**Cause.** Mecari is a reading / pronunciation / pitch-accent predictor, **not** a morphological
+analyzer. It does not predict part-of-speech, conjugation or base forms, so pymecari does not
+provide them.
+
+**Fix.** Use a morphological analyzer (for example one based on MeCab or Sudachi) alongside
+pymecari.
 
 ### Offsets do not match in JavaScript / C# / Java
 
-`Token.start` / `end` are Python code-point offsets; `byte_start` / `byte_end` are UTF-8
-byte offsets. JavaScript, C# and Java use UTF-16 code units, where characters outside the
-BMP (emoji, some rare kanji) count as two. Convert offsets before using them there. See
-[API.md](API.md#offsets).
+**Cause.** `Token.start` / `end` are Python code-point offsets; `byte_start` / `byte_end` are
+UTF-8 byte offsets. JavaScript, C# and Java use UTF-16 code units, where characters outside the
+BMP (emoji, some rare kanji) count as two.
+
+**Fix.** Convert offsets before using them there. See [API.md](API.md#offsets).
 
 ### `readings` and `prons` give different results
 
-This is expected. `readings` gives furigana-style readings (東京 → とうきょう), `prons` gives
-what is pronounced (東京 → とーきょー, particle は → わ). See [MODELS.md](MODELS.md).
+**Cause.** This is expected. `readings` gives furigana-style readings (東京 → とうきょう), `prons`
+gives what is pronounced (東京 → とーきょー, particle は → わ).
+
+**Fix.** Pick the model that fits your use. See [MODELS.md](MODELS.md#readings-vs-prons).
 
 ### `accent_type` is `None`
 
-The model has no pitch accent (`readings` or `prons`), or the part carries no accent
-information (pauses such as punctuation). `0` is not "unknown": for an `AccentPhrase` it means
-heiban (flat), for a `PronPart` it means the pitch does not fall inside that part.
-`PronPart.accent_type` counts from the start of the part; use `AccentPhrase.accent_type` for
-the phrase. Use `prons_pitch` or `readings_pitch` for accents.
+**Cause.** `None` means "no accent information":
 
-### Strings with lone surrogates or invalid UTF-8
+- the model has no pitch accent (`readings` or `prons`); or
+- the part carries no accent information (pauses such as punctuation, or a word over upstream's
+  accent limit of 31 moras). An `AccentPhrase` is also `None` when such a part comes before its
+  nucleus.
 
-The native layer rejects invalid UTF-8 (`MECARI_INVALID_ARGUMENT`). A Python `str` that
-contains lone surrogates (e.g. from `surrogateescape` decoding) cannot be encoded as UTF-8;
-pymecari raises `AnalysisError` (with `status` `None`) before calling the native code.
-Clean the text first, e.g. `text.encode("utf-8", "replace").decode("utf-8")`.
-Embedded NUL characters are accepted.
+`0` is not "unknown": for an `AccentPhrase` it means heiban (flat), for a `PronPart` it means the
+pitch does not fall inside that part.
+
+**Fix.** Use `prons_pitch` or `readings_pitch` for accents. `PronPart.accent_type` counts from
+the start of the part; use `AccentPhrase.accent_type` for the phrase.
+
+### `AnalysisError` for strings with lone surrogates
+
+**Cause.** The native layer rejects invalid UTF-8 (`MECARI_INVALID_ARGUMENT`). A Python `str`
+that contains lone surrogates (e.g. from `surrogateescape` decoding) cannot be encoded as UTF-8,
+so pymecari raises `AnalysisError` (with `status` `None`) before calling the native code.
+
+**Fix.** Clean the text first, e.g. `text.encode("utf-8", "replace").decode("utf-8")`. Embedded
+NUL characters are accepted.
 
 ## Building from source
 
 ### Build fails with GCC or MSVC
 
-Mecari requires a **Clang** C++20 toolchain (its dependency Gloop is Clang-only). Install
-Clang and make sure Bazel picks it up (e.g. `CC=clang CXX=clang++`). See
+**Cause.** Mecari requires a **Clang** C++20 toolchain (its dependency Gloop is Clang-only).
+
+**Fix.** Install Clang and make sure Bazel picks it up (e.g. `CC=clang CXX=clang++`). See
 [BUILDING.md](BUILDING.md).
 <!-- TODO(verify): exact toolchain setup per OS (clang-cl on Windows?) -->
 
 ### `bazelisk` not found / wrong Bazel version
 
-Install [Bazelisk](https://github.com/bazelbuild/bazelisk). `scripts/build_native.py` writes
-`.bazelversion` into the build workspace so Bazelisk downloads the Bazel version used by
-upstream CI (9.x). Pass `--bazel /path/to/bazelisk` if it is not on `PATH`.
+**Cause.** The build uses [Bazelisk](https://github.com/bazelbuild/bazelisk).
+`scripts/build_native.py` writes `.bazelversion` into the build workspace so Bazelisk downloads
+the Bazel version used by upstream CI (9.x).
 
-### Submodule is empty
+**Fix.** Install Bazelisk. Pass `--bazel /path/to/bazelisk` if it is not on `PATH`.
+
+### The submodule is empty
+
+**Cause.** `third_party/mecari` was not initialized.
+
+**Fix.**
 
 ```bash
 git submodule update --init third_party/mecari
 ```
+
+## Reporting a problem
+
+Open an issue at <https://github.com/ayutaz/pymecari/issues> with the output of:
+
+```bash
+python -c "import sys, platform, pymecari; print(sys.version, platform.platform(), platform.machine(), pymecari.__version__)"
+```
+
+pymecari is an unofficial community project. Please do not report pymecari problems to the
+upstream Google Mecari repository unless you can reproduce them with the official Mecari tools.
 
 ## See also
 
 - [README](../README.md)
 - [API reference](API.md)
 - [Models](MODELS.md)
+- [Platforms](PLATFORMS.md)
 - [Building from source](BUILDING.md)
 - [Architecture](ARCHITECTURE.md)

@@ -27,8 +27,9 @@ inputs:
     default: ""
   cache:
     description: >-
-      'true' to restore/save the Bazel disk, repository and Bazelisk caches.
-      Release builds pass 'false' (fresh build).
+      'true' to restore and save the Bazel disk, repository and Bazelisk caches;
+      'read-only' to restore them but never save (release builds: they read the caches
+      saved by pushes to main and cannot write any); 'false' for a build from scratch.
     default: "true"
   cache-flavor:
     description: >-
@@ -101,12 +102,19 @@ runs:
       run: python scripts/ci/install_bazelisk.py --dest "$RUNNER_TEMP/bazelisk-bin"
 
     # Cache layout (actions/cache, keyed per OS/arch by the cache service itself):
-    #   disk: <flavor>-<config>[-<extra configs>]-<upstream submodule SHA>-<hash of native/**,
-    #         patches/**, build scripts>. Restore falls back to the same upstream SHA, then to
-    #         any upstream SHA, so a change in native/ only rebuilds what changed (the Bazel
-    #         disk cache is content-addressed, stale entries are harmless).
+    #   disk: <flavor>-<config>[-<extra configs>][-with-<cli|test|cli+test>]-<upstream submodule
+    #         SHA>-<hash of native/**, patches/**, build scripts>. Restore falls back to the same
+    #         upstream SHA, then to any upstream SHA, so a change in native/ only rebuilds what
+    #         changed (the Bazel disk cache is content-addressed, stale entries are harmless).
+    #         The -with-* part keeps the CLI / gtest builds (ci.yml, compatibility.yml) in their
+    #         own entries: they build ~1000 actions the wheel does not, and with one shared key
+    #         the wheel job (done first) saved its smaller cache and theirs failed with "Unable
+    #         to reserve cache". They fall back to the library-only entry of the same recipe.
     #   repo: Bazel repository cache (downloaded archives), keyed by the upstream SHA + patches.
-    # Pull requests restore but never save (cache poisoning / quota).
+    #         Saved by library-only builds (the wheels); the others restore it.
+    # Pull requests restore but never save (cache poisoning / quota; a PR can only read the
+    # caches of its own ref, its base branch and the default branch). The caches PRs use
+    # are saved by pushes to main.
     - name: Compute cache keys and paths
       id: key
       shell: bash
@@ -115,6 +123,8 @@ runs:
         CONFIG: ${{ inputs.config }}
         EXTRA_CONFIG: ${{ inputs.extra-config }}
         EXTRA_BAZELRC: ${{ inputs.bazelrc }}
+        WITH_CLI: ${{ inputs.with-cli }}
+        RUN_TESTS: ${{ inputs.test }}
         TOOLCHAIN: ${{ inputs.toolchain }}
         LLVM_VERSION: ${{ inputs.llvm-version }}
         LLVM_SHA256: ${{ inputs.llvm-sha256 }}
@@ -128,14 +138,28 @@ runs:
         # the key so that switching recipes never mixes object files.
         tc="${TOOLCHAIN//[^A-Za-z0-9._-]/_}${LLVM_VERSION:+-llvm$LLVM_VERSION}${LLVM_SHA256:+-${LLVM_SHA256:0:8}}"
         where="${AUDITWHEEL_PLAT:-host}"
-        prefix="pymecari-bazel-disk-${RUNNER_OS}-${RUNNER_ARCH}-${where}-${tc}-${FLAVOR}-${CONFIG}${configs:+-$configs}"
+        base="pymecari-bazel-disk-${RUNNER_OS}-${RUNNER_ARCH}-${where}-${tc}-${FLAVOR}-${CONFIG}${configs:+-$configs}"
+        # Extra targets beyond the library ('' for a library-only build, e.g. the wheels).
+        extra=""
+        if [[ "$WITH_CLI" == "true" ]]; then extra="cli"; fi
+        if [[ "$RUN_TESTS" == "true" ]]; then extra="${extra:+$extra+}test"; fi
+        prefix="${base}${extra:+-with-$extra}"
         disk="${RUNNER_TEMP}/bazel-disk"
         repo="${RUNNER_TEMP}/bazel-repo"
         if command -v cygpath >/dev/null 2>&1; then disk="$(cygpath -m "$disk")"; repo="$(cygpath -m "$repo")"; fi
         {
           echo "disk-key=${prefix}-${upstream:0:12}-${SOURCES_HASH:0:16}"
-          echo "disk-restore-1=${prefix}-${upstream:0:12}-"
-          echo "disk-restore-2=${prefix}-"
+          delim="EOF_$(date +%s%N)"
+          echo "disk-restore<<${delim}"
+          echo "${prefix}-${upstream:0:12}-"
+          echo "${prefix}-"
+          if [[ -n "$extra" ]]; then
+            # The library-only entry of the same recipe (saved by build-wheels.yml).
+            echo "${base}-${upstream:0:12}-"
+            echo "${base}-"
+          fi
+          echo "${delim}"
+          echo "library-only=$([[ -z "$extra" ]] && echo true || echo false)"
           echo "repo-key=pymecari-bazel-repo-${RUNNER_OS}-${RUNNER_ARCH}-${upstream:0:12}-${PATCHES_HASH:0:16}"
           echo "repo-restore=pymecari-bazel-repo-${RUNNER_OS}-${RUNNER_ARCH}-"
           echo "disk=${disk}"
@@ -150,18 +174,16 @@ runs:
 
     - name: Restore Bazel disk cache
       id: restore-disk
-      if: inputs.cache == 'true'
+      if: inputs.cache != 'false'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.key.outputs.disk }}
         key: ${{ steps.key.outputs.disk-key }}
-        restore-keys: |
-          ${{ steps.key.outputs.disk-restore-1 }}
-          ${{ steps.key.outputs.disk-restore-2 }}
+        restore-keys: ${{ steps.key.outputs.disk-restore }}
 
     - name: Restore Bazel repository cache
       id: restore-repo
-      if: inputs.cache == 'true'
+      if: inputs.cache != 'false'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.key.outputs.repo }}
@@ -174,7 +196,7 @@ runs:
       uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
       with:
         module-root: third_party/mecari
-        bazelisk-cache: ${{ inputs.cache }}
+        bazelisk-cache: ${{ inputs.cache != 'false' }}
         disk-cache: "false"
         repository-cache: "false"
         cache-save: ${{ inputs.cache == 'true' && github.event_name != 'pull_request' }}
@@ -206,7 +228,7 @@ runs:
         echo "lib-dir=$(cd "$OUT_DIR" && pwd)" >> "$GITHUB_OUTPUT"
 
     - name: Cache sizes
-      if: always() && inputs.cache == 'true'
+      if: always() && inputs.cache != 'false'
       shell: bash
       env:
         DISK: ${{ steps.key.outputs.disk }}
@@ -220,8 +242,10 @@ runs:
         path: ${{ steps.key.outputs.disk }}
         key: ${{ steps.key.outputs.disk-key }}
 
+    # Only library-only builds save it: the same key is computed by every Linux x86_64 job,
+    # and the losers of that race spent ~40 s compressing 1.6 GB before "Unable to reserve".
     - name: Save Bazel repository cache
-      if: inputs.cache == 'true' && github.event_name != 'pull_request' && steps.restore-repo.outputs.cache-hit != 'true'
+      if: inputs.cache == 'true' && github.event_name != 'pull_request' && steps.key.outputs.library-only == 'true' && steps.restore-repo.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.key.outputs.repo }}

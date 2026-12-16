@@ -37,4 +37,28 @@ release and are still being implemented and verified (🚧).
 - Byte-exact compatibility tests against the official `mecari_analyze_main` CLI.
 - Wheel builds (`py3-none-<platform>`) for Linux, macOS and Windows on GitHub Actions.
 
+### Changed
+
+- Accent phrases with parts that carry no accent information in a pitch result (e.g. a word
+  over upstream's 31-mora accent limit) are now *unknown* instead of heiban:
+  `AccentPhrase.accent_type` is `None` when such a part comes before the nucleus (a nucleus found
+  only after it is not used), and `phonemes.MoraProsody.accent_type` / `high` are `None` for
+  those phrases (`accent_type: int | None`, `high: bool | None`). `to_prosody_symbols` emits no
+  `[` / `]` for them. Proposed by uMecari.
+- `phonemes`: `ヵ`/`ゕ`, `ヷ`, `ヸ`, `ヹ`, `ヺ` now give `k a`, `v a`, `v i`, `v e`, `v o` with the
+  default table too (they produced no phonemes before; Mecari keeps them in prons).
+  Proposed by uMecari.
+
+### Fixed
+
+- `phonemes.to_prosody_symbols`: the marks of a mora without phonemes (`ー` at the start or right
+  after a pause), e.g. the `]` of a nucleus on it, were dropped; they are now placed right after
+  the previous token. Proposed by uMecari.
+- Windows: dictionary entries after the first one of a word were decoded from the wrong offset,
+  because subako_nlp's `EntryDecoder` relied on the (unspecified) evaluation order of function
+  arguments and clang-cl evaluates them right to left. Pronunciations and tags of such entries were
+  wrong or dropped (e.g. `-` in `212-836-1725` or `-5度`), so Windows results differed from
+  Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
+  output is unchanged.
+
 [Unreleased]: https://github.com/ayutaz/pymecari/commits/develop

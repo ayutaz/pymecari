@@ -134,6 +134,10 @@ cc_binary(
         "-Wl,--version-script=$(location :mecari_capi.lds)",
         "-Wl,--gc-sections",
         "-Wl,-z,noexecstack",
+        # The linker synthesizes __start_/__stop_<section> symbols (protobuf's
+        # pb_defaults) with default visibility, outside the version script's
+        # control. Hide them so the export table is exactly the C ABI.
+        "-Wl,-z,start-stop-visibility=hidden",
     ] + select({
         ":static_cxx": [
             "-static-libstdc++",

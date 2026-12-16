@@ -1,9 +1,19 @@
 name: CI
 
+# develop is checked through its pull requests (no push trigger there: it ran every job a
+# second time). Pushes to main run everything and save the caches that pull requests read
+# (a PR can only restore caches of its own ref, its base branch and the default branch).
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
+    # Nothing in docs/ is built, tested or packaged (no required checks depend on this).
+    paths-ignore:
+      - "docs/**"
+      - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
+      - "CLAUDE.md"
+      - "THIRD_PARTY_NOTICES.md"
   workflow_dispatch:
 
 permissions:
@@ -26,18 +36,41 @@ defaults:
     shell: bash
 
 jobs:
-  lint:
-    name: Lint (ruff, mypy)
+  # Lint and the unit tests share one job: each takes well under a minute, while every
+  # extra job waited for a runner from the account-wide pool (shared with other repos).
+  lint-unit:
+    name: Lint + unit tests (Python 3.11–3.14)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # One setup-python step per version so that each interpreter path is known.
+      - name: Set up Python 3.11
+        id: py311
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          update-environment: false
+      - name: Set up Python 3.13
+        id: py313
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          update-environment: false
+      - name: Set up Python 3.14
+        id: py314
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          update-environment: false
+      - name: Set up Python 3.12 (default for lint)
+        id: py312
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install tools and the package (editable, no native library)
+      - name: Install lint tools and the package (editable, no native library)
         run: |
           python -m pip install -r scripts/ci/requirements-lint.txt
           python -m pip install --no-deps -e .
@@ -48,38 +81,41 @@ jobs:
       - name: mypy
         # Scope and strictness come from [tool.mypy] in pyproject.toml.
         run: mypy
-
-  unit:
-    name: Unit tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.12", "3.13", "3.14"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - name: Install the package (editable, no native library)
-        run: |
-          python -m pip install -r scripts/ci/requirements-test.txt
-          python -m pip install --no-deps -e .
-      - name: pytest tests/unit (no native library)
+      # Every version runs even if an earlier one failed; the step fails at the end.
+      - name: pytest tests/unit on Python 3.11–3.14 (no native library)
+        env:
+          PY311: ${{ steps.py311.outputs.python-path }}
+          PY312: ${{ steps.py312.outputs.python-path }}
+          PY313: ${{ steps.py313.outputs.python-path }}
+          PY314: ${{ steps.py314.outputs.python-path }}
         run: |
           # The native library is never built in this job; unit tests must not need it.
           test -z "$(find src/pymecari/_lib -name '*mecari_capi*' 2>/dev/null)"
-          python -m pytest -p no:cacheprovider tests/unit
+          failed=()
+          for v in 3.11 3.12 3.13 3.14; do
+            var="PY${v/./}"
+            py="${!var}"
+            venv="$RUNNER_TEMP/venv-$v"
+            echo "::group::Python $v ($py)"
+            ok=1
+            "$py" -m venv "$venv" || ok=0
+            if (( ok )); then
+              "$venv/bin/python" -m pip install -q -r scripts/ci/requirements-test.txt || ok=0
+              "$venv/bin/python" -m pip install -q --no-deps -e . || ok=0
+              "$venv/bin/python" -m pytest -p no:cacheprovider tests/unit || ok=0
+            fi
+            echo "::endgroup::"
+            if (( ok )); then echo "Python $v: OK"; else echo "::error title=unit tests (Python $v)::failed"; failed+=("$v"); fi
+          done
+          if (( ${#failed[@]} )); then echo "::error::unit tests failed on Python ${failed[*]}"; exit 1; fi
 
   native-linux:
     name: Native build + gtest (Linux x86_64)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    # Same image / toolchain variables as build-wheels.yml (linux-x86_64), so the Bazel
-    # disk cache is shared. PYMECARI_LINUX_X86_64_IMAGE='none' runs on the host runner.
+    # Same image / toolchain variables as build-wheels.yml (linux-x86_64): the gtest build has
+    # its own Bazel disk-cache entry (-with-test, saved on pushes to main) and falls back to
+    # the wheel's entry. PYMECARI_LINUX_X86_64_IMAGE='none' runs on the host runner.
     # The default is pinned by digest; an override must be pinned by digest too.
     container: ${{ (vars.PYMECARI_LINUX_X86_64_IMAGE != 'none' && (vars.PYMECARI_LINUX_X86_64_IMAGE || 'quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e')) || '' }} # zizmor: ignore[unpinned-images]
     steps:
@@ -154,7 +190,9 @@ jobs:
           retention-days: 7
 
   integration:
-    name: Integration (with models)
+    # Also checks offline mode without models (same library, empty cache), which used to be
+    # a separate job.
+    name: Integration (with models) + offline without models
     needs: native-linux
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -190,26 +228,7 @@ jobs:
         run: |
           python -m pytest -p no:cacheprovider --junitxml=pytest-integration.xml tests/integration
           python scripts/ci/assert_no_skips.py pytest-integration.xml
-
-  offline-no-model:
-    name: Offline without models (ModelNotFoundError)
-    needs: native-linux
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: native-linux-x86_64
-          path: src/pymecari/_lib
-      - name: Install the package (editable, with the downloaded library)
-        run: python -m pip install --no-deps -e .
-      - name: PYMECARI_OFFLINE=1 with an empty cache
+      - name: PYMECARI_OFFLINE=1 with an empty cache (ModelNotFoundError)
         env:
           PYMECARI_OFFLINE: "1"
         run: |
@@ -220,7 +239,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [lint, unit, native-linux, integration, offline-no-model]
+    needs: [lint-unit, native-linux, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

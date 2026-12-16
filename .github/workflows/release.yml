@@ -1,6 +1,6 @@
 name: Release
 
-# Flow: build-wheels (fresh build, no cache) + sdist -> verify (twine, metadata,
+# Flow: build-wheels (Bazel caches of main, read-only) + sdist -> verify (twine, metadata,
 # SHA256SUMS) -> GitHub Release *draft* -> TestPyPI (manual, opt-in) / PyPI (tag push).
 #
 # One-time setup (repository settings, nothing is stored in the repository):
@@ -49,8 +49,12 @@ jobs:
     uses: ./.github/workflows/build-wheels.yml
     with:
       caller: release
-      # Release artifacts are built from scratch: no Bazel cache is restored.
-      no-cache: true
+      # Restore the Bazel / model caches but never save them. A tag run can only read the
+      # caches of its own ref and of main (the default branch), and only pushes to main
+      # write those, so nothing from a pull request reaches a release build. The Bazel disk
+      # cache is content-addressed (keys are hashes of the action inputs). A build from
+      # scratch (no-cache: true) took ~55 min on the macOS x86_64 runner.
+      read-only-cache: true
 
   sdist:
     name: Build sdist

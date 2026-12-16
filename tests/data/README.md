@@ -3,7 +3,9 @@
 ## test_sentences.tsv
 
 公式 CLI（`mecari_analyze_main`）との互換テスト（`scripts/compare_with_cli.py`、
-`tests/compatibility/test_cli_compat.py`）で使う自作の短文集です。新聞・書籍・Web からの転載はしていません。
+`tests/compatibility/test_cli_compat.py`）と、OS をまたいだ出力の一致を見るゴールデンテスト
+（`tests/integration/test_golden_outputs.py`、下の [golden/](#golden) を参照）で使う自作の短文集です。
+新聞・書籍・Web からの転載はしていません。
 
 ### 形式
 
@@ -33,7 +35,11 @@
 
 normal, context_reading, place_name, person_name, proper_noun, number, date, time, money, counter,
 english, alnum_mixed, emoji, fullwidth_halfwidth, special_unicode, whitespace, newline, long,
-unknown_word, multi_part, offset_change, empty。
+unknown_word, multi_part, offset_change, dash_number, empty。
+
+`dash_number` は、数字と長音符・ハイフン・ダッシュ・マイナス記号（`ー` `-` `―` `–` `—` `−` `‒` `－` `‐` `〜`）や
+`™` などの組み合わせです。Windows でだけ辞書の読みが壊れた不具合（上流 subako_nlp の `EntryDecoder` が関数引数の
+評価順に依存していた。`patches/0005-subako-nlp-entry-decoder-eval-order.patch` で修正）を再現する文として足しました。
 
 ### 公式 CLI と比べるときの扱い
 
@@ -53,3 +59,53 @@ unknown_word, multi_part, offset_change, empty。
 
 CLI をビルドできない環境（macOS など。CLI は Linux でのみビルドできる）では
 `python scripts/compare_with_cli.py --self-check --model ...` で、pymecari 自身の CLI 形式の出力と JSON の整合だけを確かめられる。
+
+## golden/
+
+`tests/data/test_sentences.tsv` の全文について、4 つのモデル（readings、readings_pitch、prons、prons_pitch）の
+期待出力を固定したファイルです。`tests/integration/test_golden_outputs.py` が全 OS でこれと照合します
+（CI のインストールテストでは 5 OS × Python 3.11〜3.14 の wheel で実行）。
+公式 CLI は Linux でしかビルドできないので、Linux 以外の OS は CLI と直接比べられません。そこで、公式 CLI と
+バイト一致を確認した出力をここに置き、どの OS でも同じ出力になることを確かめます。
+
+| ファイル | 内容 |
+|---|---|
+| `meta.json` | 形式の版、モデルのリリースと各モデルの SHA256、生成した環境（OS・CPU、Python、`mecari_build_info()`） |
+| `<model>.jsonl` | 1 行 1 文（TSV の順）。`id`、`text`、`mcorpus`、`normalized_text`（`text` と違うときだけ）、`tokens` |
+
+- `mcorpus`: `analyze_corpus(text, "mcorpus")` の出力（公式 CLI の `--output_format=mcorpus` と同じ形式）。
+- `tokens`: `analyze()` の結果を 1 トークン 1 文字列にした要約。`<surface>` の後に、pron part ごとに TAB 区切りで
+  `[^]<pron>[:<accent_type>]` を並べる。`^` は `phrase_start`、`:<accent_type>` は `has_accent` が真のときだけ付く
+  （`:0` はその part の中で下がらない）。形式の詳細は `tests/integration/golden_outputs.py`。
+- 改行を含む文（`newline`）と空文字（`empty`）は、pymecari 自身の出力（改行は空白として正規化）を固定している。
+  公式 CLI との一致を確かめたのは、LF で分けた各行の出力（上の「公式 CLI と比べるときの扱い」）。
+- 大きさは 4 モデル合計で約 0.94 MB（1 モデル約 230〜245 KB）。
+
+テストが失敗すると、どの文（id と本文）の、mcorpus の何文字目・何番目のトークンが、期待値と実際の値でどう違うかが
+メッセージに出ます。TSV を変えたのに期待値を作り直していない場合や、モデルが変わった場合も、その旨を出して失敗します。
+
+### 生成した環境
+
+現在のファイルは macOS 26.2 arm64（Apple Silicon）、Python 3.14.5 で、`f8e77dc`（patches/0001〜0005 を適用）から
+`python scripts/build_native.py --macos-min 11.0` でビルドしたネイティブライブラリ
+（`pymecari_native_version` 0.1.dev35+gf8e77dc、clang 17.0.0）で生成しました
+（上流 `8c688b8`、モデル `models-20261212`。詳細は `meta.json`）。
+macOS の出力は、公式 CLI と 4 モデルでバイト一致を確認した Linux x86_64 の出力とビット単位で同じです
+（CI で Linux と macOS の出力の一致を確認済み）。
+<!-- TODO(verify): dash_number の 32 文は、公式 CLI との一致（compatibility ワークフロー、Linux x86_64）と Linux での出力の一致をまだ確かめていない。 -->
+
+### 作り直す
+
+```bash
+python scripts/build_native.py
+PYMECARI_CACHE_DIR=.cache python scripts/update_golden.py           # 書き出す
+PYMECARI_CACHE_DIR=.cache python scripts/update_golden.py --check   # 比べるだけ（違えば終了コード 1）
+```
+
+- **上流の SHA（`third_party/mecari`）やモデルのリリースを上げたら、作り直す。** test_sentences.tsv に文を足したときも作り直す。
+- 作り直すのは、そのビルドの出力が公式 CLI と一致することを `scripts/compare_with_cli.py`（Linux x86_64）で
+  確かめてからにする。Linux か macOS で生成する（Windows では生成しない）。差分はレビューで中身を確かめる。
+- `scripts/update_golden.py` は `src/` の pymecari を使う（ほかのライブラリは `PYMECARI_NATIVE_LIB` で指定）。
+  TSV の読み込みは `scripts/compare_with_cli.py` の `load_sentences()` を使う。テスト側
+  （`tests/integration/golden_outputs.py`）にはインストールテスト用に同じ読み込みの写しがあり、両者がずれると
+  整合テストが失敗する。
