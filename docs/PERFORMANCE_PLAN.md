@@ -94,7 +94,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | S09 | 用途別の軽量 API（reading / pronunciation / accent / g2p と各 batch） | ✅ pron 出力と `*_batch`（PR #19） | S08 |
 | S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | ✅ `analyze_iter`（PR #19） | S03 |
 | S11 | マルチプロセスの最適化（fork / spawn / forkserver、モデル共有） | 🚧 K プロセス × T スレッドを実測（[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4、`benchmarks/bench_multiprocess.py`）。全結果は 4×6 で 3,161 件/秒（1×24 の +36%）。分け方の手順を文書化 | S05, S07 |
-| S12 | 大規模データセットのベンチマーク（10^3〜10^7 文） | 🚧 100 万文を `pymecari preprocess` で処理（366.5 s、最大 RSS 144 MiB、エラー 0）。1,000 万文は未実施 | S01 |
+| S12 | 大規模データセットのベンチマーク（10^3〜10^7 文） | 🚧 100 万文（1 プロセス、366.5 s、最大 RSS 144 MiB）と 1,000 万文（4 プロセス、3,866 s、各プロセスの最大 RSS 約 100 MiB）を `pymecari preprocess` で処理し、エラー 0（WSL、[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4.0）。他の CPU・OS は未計測 | S01 |
 | S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | 🚧 gtest（バッチ API・NO_COPY・4 モデルを含む 26 件）が ASan / UBSan / TSan で通過、警告 0（WSL、clang 18）。24 時間試験は未実施 | S03, S10 |
 
 ### 優先度 A（機能・品質）
