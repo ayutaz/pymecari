@@ -129,10 +129,15 @@ can override these defaults; see the comments in `build-wheels.yml`.
   `CC="$(command -v clang)" python scripts/build_native.py`.
 - For a distributable wheel, build inside a `manylinux_2_28` container. The
   image ships GCC only; CI installs clang with `dnf install -y clang lld llvm`,
-  sets `CC=/usr/bin/clang`, and adds `--extra-config pymecari_static_cxx` (meant to
-  link the C++ runtime statically; with clang the wheels currently still need
-  `libstdc++.so.6`, within the manylinux policy, see
-  [ARCHITECTURE.md](ARCHITECTURE.md#5-overlay-build)).
+  sets `CC=/usr/bin/clang`, and adds `--extra-config pymecari_static_cxx`, which
+  links libstdc++ and libgcc statically (`libstdc++.a` of the image's
+  gcc-toolset, preinstalled), so the library does not need `libstdc++.so.6` or
+  `libgcc_s.so.1` ✅ (x86_64 and aarch64, see
+  [ARCHITECTURE.md](ARCHITECTURE.md#5-overlay-build)). Outside such an image
+  the config needs a `libstdc++.a` for the GCC installation clang selects
+  (`clang -print-file-name=libstdc++.a`; e.g. `libstdc++-static` on
+  Fedora/RHEL). `scripts/ci/check_native_deps.py` rejects a Linux wheel that
+  links the C++ runtime dynamically unless `--allow-dynamic-cxx` is given.
 
 ### macOS 🚧
 

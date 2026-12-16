@@ -165,6 +165,8 @@ jobs:
           readelf -d "$lib" | grep NEEDED
           echo "max GLIBC:   $(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
           echo "max GLIBCXX: $(objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -Vu | tail -1)"
+          # Compilers recorded in .comment (the GCC entry is the statically linked libstdc++/libgcc).
+          readelf -p .comment "$lib" | sed -n 's/^ *\[ *[0-9a-f]*\] *//p' | sort -u
           # --config=pymecari_static_cxx links libstdc++ and libgcc statically (native/BUILD):
           # neither may be NEEDED, and no GLIBCXX_/CXXABI_ symbol version may be referenced.
           if [[ " $EXTRA_CONFIG " == *" pymecari_static_cxx "* ]]; then
