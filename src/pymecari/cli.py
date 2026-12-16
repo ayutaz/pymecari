@@ -1,0 +1,589 @@
+"""Command line interface: ``pymecari`` (also ``python -m pymecari``).
+
+pymecari is an unofficial, community-maintained binding for Google Mecari.
+
+Subcommands:
+
+* ``preprocess``: analyze a large text / JSONL / CSV / TSV file in order, with
+  bounded memory, periodic checkpoints and ``--resume`` (see
+  docs/DATASET_PREPROCESSING.md). It uses :meth:`pymecari.Analyzer.analyze_iter`,
+  the same code as the Python API.
+* ``analyze``: print the analysis of texts (arguments or stdin lines) as JSON lines.
+* ``download``: download models into the cache (for offline / HPC use).
+* ``info``: version, native library and cache information.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import csv
+import hashlib
+import io
+import json
+import os
+import sys
+import time
+from collections import deque
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
+from typing import IO, Any
+
+from . import models
+from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
+from .errors import AnalysisError, PymecariError
+from .types import AnalysisResult
+
+__all__ = ["main"]
+
+FIELDS = ("pron", "moras", "accent", "phonemes", "prosody", "normalized", "tokens")
+INPUT_FORMATS = ("txt", "jsonl", "csv", "tsv")
+OUTPUT_FORMATS = ("jsonl", "csv", "tsv")
+CHECKPOINT_VERSION = 1
+
+# --------------------------------------------------------------------------- input
+
+
+def _detect_format(path: Path, fmt: str) -> str:
+    if fmt != "auto":
+        return fmt
+    suffixes = [s.lower() for s in path.suffixes]
+    for s in reversed(suffixes):
+        if s in (".jsonl", ".ndjson"):
+            return "jsonl"
+        if s == ".csv":
+            return "csv"
+        if s == ".tsv":
+            return "tsv"
+    return "txt"
+
+
+def _open_binary(path: Path) -> IO[bytes]:
+    if str(path) == "-":
+        return sys.stdin.buffer
+    return open(path, "rb")
+
+
+def _iter_txt(f: IO[bytes]) -> Iterator[tuple[Any, str]]:
+    for raw in f:
+        line = raw[:-1] if raw.endswith(b"\n") else raw
+        line = line.removesuffix(b"\r")
+        # Invalid UTF-8 becomes lone surrogates, which the analyzer reports per record.
+        yield None, line.decode("utf-8", errors="surrogateescape")
+
+
+def _iter_jsonl(f: IO[bytes], text_field: str) -> Iterator[tuple[Any, str]]:
+    for lineno, raw in enumerate(f, 1):
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        try:
+            obj = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            raise _InputError(f"line {lineno}: invalid JSON: {exc}") from exc
+        if not isinstance(obj, dict):
+            raise _InputError(f"line {lineno}: expected a JSON object")
+        text = obj.get(text_field)
+        if not isinstance(text, str):
+            raise _InputError(f"line {lineno}: field {text_field!r} is missing or not a string")
+        yield obj, text
+
+
+def _iter_delimited(
+    f: IO[bytes], delimiter: str, text_field: str
+) -> tuple[list[str], Iterator[tuple[Any, str]]]:
+    text_io = io.TextIOWrapper(f, encoding="utf-8", errors="surrogateescape", newline="")
+    reader = csv.reader(text_io, delimiter=delimiter)
+    try:
+        header = next(reader)
+    except StopIteration:
+        return [], iter(())
+    if text_field not in header:
+        raise _InputError(f"column {text_field!r} not in header {header}")
+    col = header.index(text_field)
+
+    def rows() -> Iterator[tuple[Any, str]]:
+        for lineno, row in enumerate(reader, 2):
+            if len(row) <= col:
+                raise _InputError(f"row {lineno}: has no column {text_field!r}")
+            yield row, row[col]
+
+    return header, rows()
+
+
+class _InputError(PymecariError):
+    """Malformed input file."""
+
+
+# --------------------------------------------------------------------------- output fields
+
+
+def _field_values(
+    result: AnalysisResult | str, fields: Sequence[str], options: dict[str, Any]
+) -> dict[str, Any]:
+    """Values of the requested fields (JSON-compatible)."""
+    if isinstance(result, str):  # output="pron" fast path
+        return {"pron": result}
+    out: dict[str, Any] = {}
+    for f in fields:
+        if f == "pron":
+            out["pron"] = result.pron
+        elif f == "moras":
+            out["moras"] = list(result.moras)
+        elif f == "accent":
+            out["accent_phrases"] = [
+                {"pron": p.pron, "accent_type": p.accent_type, "mora_count": p.mora_count}
+                for p in result.accent_phrases
+            ]
+        elif f == "phonemes":
+            from .phonemes import to_phonemes  # noqa: PLC0415
+
+            out["phonemes"] = list(to_phonemes(result))
+        elif f == "prosody":
+            from .phonemes import to_prosody_symbols  # noqa: PLC0415
+
+            out["prosody"] = list(to_prosody_symbols(result, style=options["prosody_style"]))
+        elif f == "normalized":
+            out["normalized_text"] = result.normalized_text
+        elif f == "tokens":
+            out["tokens"] = [t.to_dict() for t in result.tokens]
+    return out
+
+
+def _output_keys(fields: Sequence[str]) -> list[str]:
+    names = {"accent": "accent_phrases", "normalized": "normalized_text"}
+    return [names.get(f, f) for f in fields]
+
+
+def _cell(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return " ".join(value)
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+class _Writer:
+    """Encodes output records to bytes (one line per record for JSONL)."""
+
+    def __init__(
+        self,
+        fmt: str,
+        in_fmt: str,
+        in_header: list[str],
+        keys: list[str],
+        error_key: bool,
+    ) -> None:
+        self.fmt = fmt
+        self.in_fmt = in_fmt
+        self.keys = keys + (["error"] if error_key else [])
+        self.in_header = in_header
+
+    def header(self) -> bytes:
+        if self.fmt == "jsonl":
+            return b""
+        cols = (self.in_header if self.in_fmt in ("csv", "tsv") else ["text"]) + self.keys
+        return self._row(cols)
+
+    def _row(self, cells: list[str]) -> bytes:
+        buf = io.StringIO()
+        csv.writer(buf, delimiter="," if self.fmt == "csv" else "\t", lineterminator="\n").writerow(
+            cells
+        )
+        return buf.getvalue().encode("utf-8", errors="surrogateescape")
+
+    def record(self, record: Any, text: str, values: dict[str, Any]) -> bytes:
+        if self.fmt == "jsonl":
+            if isinstance(record, dict):
+                obj = dict(record)
+            elif isinstance(record, list):
+                obj = dict(zip(self.in_header, record, strict=False))
+            else:
+                obj = {"text": text}
+            obj.update(values)
+            line = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+            return line.encode("utf-8", errors="surrogateescape") + b"\n"
+        if isinstance(record, list):
+            base = list(record) + [""] * (len(self.in_header) - len(record))
+        elif isinstance(record, dict):
+            base = [_cell(record.get(k)) for k in self.in_header] if self.in_header else [text]
+        else:
+            base = [text]
+        return self._row(base + [_cell(values.get(k)) for k in self.keys])
+
+
+# --------------------------------------------------------------------------- checkpoint
+
+
+def _checkpoint_path(output: Path) -> Path:
+    return output.with_name(output.name + ".ckpt.json")
+
+
+def _fingerprint(input_path: Path, settings: dict[str, Any]) -> dict[str, Any]:
+    st = input_path.stat()
+    blob = json.dumps(settings, sort_keys=True).encode("utf-8")
+    return {
+        "input": str(input_path.resolve()),
+        "input_size": st.st_size,
+        "input_mtime_ns": st.st_mtime_ns,
+        "settings_sha256": hashlib.sha256(blob).hexdigest(),
+    }
+
+
+def _write_checkpoint(path: Path, data: dict[str, Any]) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+# --------------------------------------------------------------------------- preprocess
+
+
+def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
+    input_path = Path(args.input)
+    output = Path(args.output)
+    in_fmt = _detect_format(input_path, args.format)
+    out_fmt = args.output_format or (in_fmt if in_fmt in ("csv", "tsv") else "jsonl")
+    fields = [f.strip() for f in args.fields.split(",") if f.strip()]
+    bad = [f for f in fields if f not in FIELDS]
+    if bad or not fields:
+        _err(f"unknown --fields {bad}; choose from {', '.join(FIELDS)}")
+        return 2
+    if str(input_path) == "-" and args.resume:
+        _err("--resume needs a file input, not stdin")
+        return 2
+
+    settings = {
+        "version": CHECKPOINT_VERSION,
+        "model": args.model,
+        "model_path": args.model_path,
+        "fields": fields,
+        "format": in_fmt,
+        "output_format": out_fmt,
+        "text_field": args.text_field,
+        "on_error": args.on_error,
+        "prosody_style": args.prosody_style,
+    }
+    ckpt_path = _checkpoint_path(output)
+    skip = 0
+    truncate_to: int | None = None
+    fingerprint = _fingerprint(input_path, settings) if str(input_path) != "-" else {}
+    if args.resume and ckpt_path.exists():
+        ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
+        if ckpt.get("fingerprint") != fingerprint:
+            _err(
+                f"{ckpt_path} was written for a different input file or different options; "
+                "rerun with the same options, or delete it (and the output) to start over"
+            )
+            return 2
+        if ckpt.get("complete"):
+            _info(f"{output} is already complete ({ckpt['records']} records)")
+            return 0
+        skip = int(ckpt["records"])
+        truncate_to = int(ckpt["output_bytes"])
+        if not output.exists() or output.stat().st_size < truncate_to:
+            _err(f"{output} is shorter than its checkpoint; delete both to start over")
+            return 2
+    elif output.exists() and str(output) != "-" and not args.overwrite:
+        hint = " (or --resume to continue)" if ckpt_path.exists() else ""
+        _err(f"{output} exists; use --overwrite{hint}")
+        return 2
+
+    analyzer = Analyzer(args.model, model_path=args.model_path, offline=args.offline)
+    if "prosody" in fields and not analyzer.model_info.has_pitch_accent:
+        _err("--fields prosody needs a *_pitch model")
+        return 2
+    num_threads = args.threads or None
+    pron_only = fields == ["pron"]
+
+    f_in = _open_binary(input_path)
+    try:
+        header: list[str] = []
+        if in_fmt == "txt":
+            records: Iterator[tuple[Any, str]] = _iter_txt(f_in)
+        elif in_fmt == "jsonl":
+            records = _iter_jsonl(f_in, args.text_field)
+        else:
+            header, records = _iter_delimited(
+                f_in, "," if in_fmt == "csv" else "\t", args.text_field
+            )
+        for _ in range(skip):
+            if next(records, None) is None:
+                _err("the input has fewer records than the checkpoint")
+                return 2
+        if args.limit is not None:
+            import itertools  # noqa: PLC0415
+
+            records = itertools.islice(records, max(0, args.limit - skip))
+
+        writer = _Writer(out_fmt, in_fmt, header, _output_keys(fields), args.on_error == "record")
+        if str(output) == "-":
+            f_out: IO[bytes] = sys.stdout.buffer
+            out_bytes = 0
+        elif truncate_to is not None:
+            f_out = open(output, "r+b")  # noqa: SIM115
+            f_out.truncate(truncate_to)
+            f_out.seek(truncate_to)
+            out_bytes = truncate_to
+        else:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            f_out = open(output, "wb")  # noqa: SIM115
+            out_bytes = 0
+        if out_bytes == 0:
+            h = writer.header()
+            f_out.write(h)
+            out_bytes += len(h)
+
+        pending: deque[tuple[Any, str]] = deque()
+
+        def texts() -> Iterator[str]:
+            for rec, text in records:
+                pending.append((rec, text))
+                yield text
+
+        done = skip
+        errors = 0
+        written_since_ckpt = 0
+        t0 = last_report = time.monotonic()
+        is_file = str(output) != "-"
+
+        def checkpoint(complete: bool = False) -> None:
+            if not is_file:
+                return
+            f_out.flush()
+            os.fsync(f_out.fileno())
+            _write_checkpoint(
+                ckpt_path,
+                {
+                    "fingerprint": fingerprint,
+                    "settings": settings,
+                    "records": done,
+                    "output_bytes": out_bytes,
+                    "errors": errors,
+                    "complete": complete,
+                    "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                },
+            )
+
+        stream = analyzer.analyze_iter(
+            texts(),
+            num_threads=num_threads,
+            batch_size=args.batch_size,
+            output="pron" if pron_only else "result",
+            on_error="return",
+        )
+        try:
+            for result in stream:
+                rec, text = pending.popleft()
+                if isinstance(result, AnalysisError):
+                    errors += 1
+                    if args.on_error == "fail":
+                        checkpoint()
+                        _err(f"record {done + 1}: {result}")
+                        return 1
+                    if args.on_error == "skip":
+                        done += 1
+                        continue
+                    values: dict[str, Any] = {"error": str(result)}
+                else:
+                    values = _field_values(result, fields, settings)
+                data = writer.record(rec, text, values)
+                f_out.write(data)
+                out_bytes += len(data)
+                done += 1
+                written_since_ckpt += 1
+                if written_since_ckpt >= args.checkpoint_every:
+                    checkpoint()
+                    written_since_ckpt = 0
+                if args.progress:
+                    now = time.monotonic()
+                    if now - last_report >= args.progress:
+                        rate = (done - skip) / (now - t0)
+                        _info(f"{done:,} records ({rate:,.0f}/s, {errors} errors)")
+                        last_report = now
+        except KeyboardInterrupt:
+            close = getattr(stream, "close", None)
+            if close is not None:
+                close()
+            checkpoint()
+            _info(f"interrupted after {done:,} records; rerun with --resume to continue")
+            return 130
+        checkpoint(complete=True)
+        if is_file:
+            f_out.close()
+            if not args.keep_checkpoint:
+                ckpt_path.unlink(missing_ok=True)
+        elapsed = time.monotonic() - t0
+        rate = (done - skip) / elapsed if elapsed > 0 else 0.0
+        _info(f"done: {done:,} records, {errors} errors, {elapsed:.1f} s ({rate:,.0f} records/s)")
+        return 0
+    except _InputError as exc:
+        _err(f"{input_path}: {exc}")
+        return 2
+    finally:
+        if f_in is not sys.stdin.buffer:
+            f_in.close()
+        analyzer.close()
+
+
+# --------------------------------------------------------------------------- other commands
+
+
+def _cmd_analyze(args: argparse.Namespace) -> int:
+    texts: Sequence[str] | Iterator[str] = args.text or (line.rstrip("\r\n") for line in sys.stdin)
+    with Analyzer(args.model, model_path=args.model_path, offline=args.offline) as analyzer:
+        fields = [f.strip() for f in args.fields.split(",") if f.strip()]
+        bad = [f for f in fields if f not in (*FIELDS, "full")]
+        if bad:
+            _err(f"unknown --fields {bad}")
+            return 2
+        for r in analyzer.analyze_iter(texts, num_threads=args.threads or None):
+            obj = (
+                r.to_dict()
+                if fields == ["full"]
+                else {"text": r.text, **_field_values(r, fields, {"prosody_style": "piper-plus"})}
+            )
+            sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    return 0
+
+
+def _cmd_download(args: argparse.Namespace) -> int:
+    names = args.models or list(models.MODELS)
+    for name in names:
+        path = models.download_model(name, progress=not args.quiet)
+        _info(f"{name}: {path}")
+    return 0
+
+
+def _cmd_info(args: argparse.Namespace) -> int:
+    from . import __version__, _native  # noqa: PLC0415
+
+    info: dict[str, Any] = {
+        "pymecari": __version__,
+        "python": sys.version.split()[0],
+        "cache_dir": str(models.cache_dir()),
+        "usable_cpus": usable_cpu_count(),
+    }
+    try:
+        info["native"] = _native.build_info()
+        info["abi_minor_version"] = _native.abi_minor_version()
+    except PymecariError as exc:
+        info["native_error"] = str(exc)
+    cached = {}
+    for name in models.MODELS:
+        try:
+            cached[name] = (
+                str(models.model_path(name)) if models.model_path(name).exists() else None
+            )
+        except PymecariError:
+            cached[name] = None
+    info["models"] = cached
+    sys.stdout.write(json.dumps(info, ensure_ascii=False, indent=2) + "\n")
+    return 0
+
+
+# --------------------------------------------------------------------------- main
+
+
+def _err(msg: str) -> None:
+    sys.stderr.write(f"pymecari: error: {msg}\n")
+
+
+def _info(msg: str) -> None:
+    sys.stderr.write(f"pymecari: {msg}\n")
+
+
+def _add_model_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("-m", "--model", default="prons_pitch", help="model name (default: prons_pitch)")
+    p.add_argument("--model-path", default=None, help="use this model file instead of the cache")
+    p.add_argument(
+        "--offline",
+        action="store_const",
+        const=True,
+        default=None,
+        help="never download (same as PYMECARI_OFFLINE=1)",
+    )
+    p.add_argument(
+        "-t", "--threads", type=int, default=0, help="threads (default: usable CPUs, max 32)"
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="pymecari",
+        description="Unofficial command line tool for Google Mecari (via pymecari).",
+    )
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("preprocess", help="analyze a large file in order, with resume")
+    p.add_argument("input", help="input file (txt: one text per line; jsonl; csv; tsv) or -")
+    p.add_argument("-o", "--output", required=True, help="output file or - for stdout")
+    p.add_argument("--format", choices=("auto", *INPUT_FORMATS), default="auto")
+    p.add_argument("--output-format", choices=OUTPUT_FORMATS, default=None)
+    p.add_argument("--text-field", default="text", help="JSONL key / CSV column with the text")
+    p.add_argument(
+        "--fields",
+        default="pron",
+        help=f"comma-separated output fields: {', '.join(FIELDS)} (default: pron)",
+    )
+    p.add_argument("--prosody-style", default="piper-plus", choices=("piper-plus", "espnet"))
+    p.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
+    p.add_argument("--checkpoint-every", type=int, default=10_000, help="records per checkpoint")
+    p.add_argument("--resume", action="store_true", help="continue from the checkpoint")
+    p.add_argument("--overwrite", action="store_true", help="replace an existing output")
+    p.add_argument("--keep-checkpoint", action="store_true", help="keep the checkpoint when done")
+    p.add_argument(
+        "--on-error",
+        choices=("fail", "skip", "record"),
+        default="fail",
+        help="per-record analysis errors: stop, drop the record, or write it with an error field",
+    )
+    p.add_argument("--limit", type=int, default=None, help="process at most N records")
+    p.add_argument(
+        "--progress", type=float, default=0, metavar="SEC", help="report progress every SEC s"
+    )
+    _add_model_args(p)
+    p.set_defaults(func=_cmd_preprocess)
+
+    p = sub.add_parser("analyze", help="analyze texts (arguments or stdin) to JSON lines")
+    p.add_argument("text", nargs="*")
+    p.add_argument("--fields", default="full", help="'full' (default) or fields as in preprocess")
+    _add_model_args(p)
+    p.set_defaults(func=_cmd_analyze)
+
+    p = sub.add_parser("download", help="download models into the cache")
+    p.add_argument("models", nargs="*", help="model names (default: all four)")
+    p.add_argument("-q", "--quiet", action="store_true")
+    p.set_defaults(func=_cmd_download)
+
+    p = sub.add_parser("info", help="show version, native library and cache information")
+    p.set_defaults(func=_cmd_info)
+    return ap
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    for name in ("threads", "batch_size", "checkpoint_every"):
+        value = getattr(args, name, None)
+        if value is not None and value < (0 if name == "threads" else 1):
+            _err(f"--{name.replace('_', '-')} must be positive")
+            return 2
+    func: Callable[[argparse.Namespace], int] = args.func
+    try:
+        return func(args)
+    except PymecariError as exc:
+        _err(str(exc))
+        return 1
+    except BrokenPipeError:  # e.g. `pymecari analyze ... | head`
+        with contextlib.suppress(OSError):
+            sys.stdout.close()
+        return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())
