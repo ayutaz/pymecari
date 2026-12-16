@@ -33,6 +33,7 @@ a model or when you call `pymecari.download_model()`.
 | `PYMECARI_CACHE_DIR` | Cache root (see [Cache](#cache)). |
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables all downloads. A model that is not cached raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download from a mirror instead of the official release (see [below](#download-and-verification)). |
+| `PYMECARI_MMAP` | `0` disables the uncompressed `.bin` cache and memory-mapped loading (see [Cache](#cache)). |
 
 ## Available models
 
@@ -142,9 +143,19 @@ Layout:
       mecari_prons_pitch.bin.xz
       mecari_prons_pitch.bin.xz.verified
       mecari_prons_pitch.bin.xz.lock
+      mecari_prons_pitch.bin          # uncompressed copy, made on first load
+      mecari_prons_pitch.bin.lock
       mecari_readings.bin.xz
       ...
 ```
+
+The uncompressed `mecari_<name>.bin` is made from the verified `.bin.xz` the first time a model
+is loaded by name, and memory-mapped from then on (no XZ decompression; processes share it). It
+costs extra disk space (the "Decompressed size" column [below](#sizes)), is checked against a
+pinned SHA256 on every load, and is deleted and recreated if it does not match. To copy a cache
+to an offline machine, copying the `.bin.xz` files is enough; with only the `.bin` files, a model
+loads offline too. `PYMECARI_MMAP=0` turns this off. See
+[API.md](API.md#model-loading) and [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
 
 ```python
 import pymecari
@@ -185,17 +196,19 @@ with Analyzer("prons_pitch", model_path="/opt/models/mecari_prons_pitch.bin.xz")
 
 ## Sizes
 
-Compressed sizes are taken from the GitHub release assets of `models-20261212`.
+Compressed sizes are taken from the GitHub release assets of `models-20261212`; decompressed
+sizes and SHA256 are those of the `.bin` inside each verified `.bin.xz` (pinned in
+`ModelSpec.bin_size` / `bin_sha256`).
 
-| File | Compressed size (bytes) | Decompressed size | Load time | Resident memory |
-|---|---:|---|---|---|
-| `mecari_readings.bin.xz` | 14,992,092 | 🚧 | 🚧 | 🚧 |
-| `mecari_readings_pitch.bin.xz` | 25,918,132 | 🚧 | 🚧 | 🚧 |
-| `mecari_prons.bin.xz` | 15,010,172 | 🚧 | 🚧 | 🚧 |
-| `mecari_prons_pitch.bin.xz` | 25,876,900 | 🚧 | 🚧 | 🚧 |
-| `mecari_tenji.bin.xz` | 12,631,480 | — | — | — |
+| File | Compressed size (bytes) | Decompressed size (bytes) | Decompressed SHA256 |
+|---|---:|---:|---|
+| `mecari_readings.bin.xz` | 14,992,092 | 17,265,192 | `6a76cc2c…69959de50` |
+| `mecari_readings_pitch.bin.xz` | 25,918,132 | 29,469,600 | `0dcbb29c…68df143558` |
+| `mecari_prons.bin.xz` | 15,010,172 | 17,263,472 | `c9977d5c…2e9cd3d8a` |
+| `mecari_prons_pitch.bin.xz` | 25,876,900 | 29,374,808 | `6ca3ca63…6e88281` |
+| `mecari_tenji.bin.xz` | 12,631,480 | — | — |
 
-<!-- TODO(verify): measure decompressed size, load time and RSS per model (see docs/BENCHMARKS.md) and fill in the table -->
+Load time and memory per model: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
 
 ## Loading safety
 
@@ -204,7 +217,8 @@ Compressed sizes are taken from the GitHub release assets of `models-20261212`.
 - It verifies the FlatBuffer with `flatbuffers::Verifier` before use. Corrupted or unsupported
   models are rejected with `ModelLoadError` instead of crashing (e.g. a non-model file gives
   `ModelLoadError` with `status == 3`, `INVALID_ARGUMENT`).
-- Model bytes are loaded into memory and verified. Upstream's `japanese_analyzer_file_loader.h`
+- Model bytes are loaded into memory (or memory-mapped from the SHA256-checked uncompressed
+  cache) and verified. Upstream's `japanese_analyzer_file_loader.h`
   (documented upstream as not recommended for production) is not used. See
   [ARCHITECTURE.md](ARCHITECTURE.md).
 

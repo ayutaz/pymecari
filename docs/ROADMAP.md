@@ -7,7 +7,7 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
 プラットフォームごとの検証状況は [PLATFORMS.md](PLATFORMS.md)、実測値は [BENCHMARKS.md](BENCHMARKS.md) にあります。
 凡例: ✅ 検証済み / 🚧 検証中 / ❌ 非対応。
 
-## 状態（2026-12-16 時点）
+## 状態（2026-12-17 時点）
 
 | フェーズ | 内容 | 状態 |
 |---|---|---|
@@ -18,6 +18,7 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
 | 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 進行中（公式 CLI との一致は Linux x86_64 で達成。他のプラットフォームはゴールデンテストで間接的に確認） |
 | 5 公開準備 | ドキュメント、リリースワークフロー、TestPyPI | 進行中（ドキュメントと `release.yml` は用意済み。`release.yml` は未実行） |
 | 6 将来 | ユーザー辞書、強制指定、量子化、piper-plus 統合、Unity | 範囲外 |
+| 7 大規模前処理・性能 | ネイティブ一括 API、`analyze_iter`、展開済みモデルの mmap、`pymecari preprocess`、複数プロセス | 進行中（[PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md)） |
 
 ### できていること
 
@@ -31,6 +32,14 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
 - Windows x64 でだけ出力が違った件を patches/0005 で直し、Windows x64・Linux x86_64・macOS arm64 の出力が一致する。
 - Linux x86_64 / macOS arm64 / Windows x64 の速度・メモリ・精度（OpenJTalk 系との比較を含む）を実測し、
   [BENCHMARKS.md](BENCHMARKS.md) に載せた。
+- 大量データ向けの機能を追加した。
+  - C ABI v1 マイナー 1 / 2: 一括解析、読みだけの出力、コピーしないモデル読み込み。
+  - Python: `analyze_iter`、`*_batch`、展開済みモデルの mmap。
+  - `pymecari preprocess`: チェックポイントと再開。
+- 実測と手順は次の文書にある。
+  - [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md)
+  - [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)
+  - [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md)
 
 ### v0.1.0 までに残っていること
 
@@ -38,10 +47,12 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
   （手順は [RELEASING.md](RELEASING.md)）。
 - **公式 CLI との一致**: 比べたのは Linux x86_64 だけ。Linux aarch64 は未比較。macOS / Windows は公式 CLI がビルドできない
   （gloop の fiber を使う）ため、ゴールデンテストによる間接的な比較のみ。
-- **free-threaded 版の Python**（3.13t / 3.14t）は未テスト。
+- **free-threaded 版の Python**（3.13t / 3.14t / 3.15t）と **Python 3.15**: Linux x86_64 で、インストールと推論を手動で確認しただけ。
+  CI には入れていない（[PLATFORMS.md](PLATFORMS.md)）。
 - **Windows arm64**: インストールテストは通ったが、ワークフロー上はまだ試験扱い（失敗しても実行全体は失敗にならない）。
-- **古い環境**: Linux の wheel は Ubuntu 26.04（x86_64）/ 24.04（aarch64）の runner、macOS の wheel は macOS 15 の runner
-  でしかインストールテストをしていない（タグは manylinux_2_27 / 2_28、macOS 11.0）。
+- **古い環境**: CI のインストールテストは、Linux の wheel が Ubuntu 26.04（x86_64）/ 24.04（aarch64）の runner、
+  macOS の wheel が macOS 15 の runner だけ（タグは manylinux_2_27 / 2_28、macOS 11.0）。
+  Linux は、glibc 2.28 の Rocky / Alma 8 を含む各ディストリで手動確認した（[PLATFORMS.md](PLATFORMS.md)）。macOS の古い版は未確認。
 - **ドキュメントの未検証箇所**: 各ドキュメントの `<!-- TODO(verify): ... -->`（JSON 変換のオーバーヘッド、公開シンボルの記録、
   リンクされる依存の一覧など）。
 

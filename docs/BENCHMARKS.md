@@ -94,7 +94,28 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
   実際に、前回の run（[49481571197](https://github.com/ayutaz/pymecari/actions/runs/49481571197)、2026-12-15、commit `879bfaf`）と今回の run では、同じラベルでも CPU が違った。
   Linux は AMD EPYC 7763 から Intel(R) Xeon(R) 6975P-C に、Windows は AMD64 Family 26 Model 2 から Family 25 Model 17 に変わった（macOS はどちらも Apple M1 (Virtual)）。
   そのため、run どうしの速度の差を、コードの変更によるものとは言えない。
-  <!-- TODO(verify): Windows x64 の pymecari の単文 p50 は前回から大きく遅くなった（(a) 0.272 → 0.496 ms、(b) 0.516 → 1.381 ms）。pyopenjtalk の遅くなり方（(a) 0.026 → 0.041 ms、(b) 0.100 → 0.136 ms）より大きいが、CPU が変わったため、patches/0005 の影響があるかどうかは切り分けていない。同じ runner で 0005 の前後を測って確かめる。 -->
+- **Windows x64 の pymecari が前回より遅いのは、`patches/0005` のせいではない。** 単文 p50 は前回から今回で (a) 0.272 → 0.496 ms、(b) 0.516 → 1.381 ms と遅くなった
+  （pyopenjtalk は (a) 0.026 → 0.041 ms、(b) 0.100 → 0.136 ms）。これを切り分けるため、同じ Windows VM の上で、0005 を外したライブラリ（A）と入れたライブラリ（B）を交互に測った
+  （[run 49804895986](https://github.com/ayutaz/pymecari/actions/runs/49804895986)、2026-12-16、`windows-2025`、Windows Server 2025（10.0.26100）、CPython 3.12.10）。
+  - 方法: commit `e0b0e55`（develop）から、B は wheel と同じ手順で、A は `patches/0005` だけを外してビルドした（どちらも `--config opt`）。
+    `PYMECARI_NATIVE_LIB` で読み込むライブラリを切り替え、`compare_openjtalk.py --backends pymecari`（コーパス 318 文、条件は CI のベンチマークと同じ）を A B / B A / A B / B A の順に 4 回ずつ実行した。
+    値は 12 プロセス（4 回 × 3 プロセス）の p50 の中央値。2 つのジョブを同時に起動し、別々の VM に割り当てられた。
+  - A が 0005 前のビルドを再現していることは、出力で確かめた。JSUT の `BASIC5000_2258` を `prons` で読ませると、A は前回の Windows と同じく「212」と「836」のあいだに「ノ」が無い読み（`にーいちにはち…`）、
+    B は Linux / macOS と同じ読み（`にーいちにのはち…`）を返した。2 つの VM でビルドした A どうし、B どうしの DLL は SHA256 が一致した。
+  - 測定用の workflow は一時ブランチに置き、測定後にブランチを消した。生データは run の成果物 `win-ab-rep1` / `win-ab-rep2`（7 日で消える）。
+
+  | VM の CPU（記録値、論理 CPU 数） | (a) `prons` A（0005 なし） | (a) B（0005 あり） | (b) `prons_pitch` A | (b) B |
+  |---|---|---|---|---|
+  | AMD EPYC 9V74 80-Core Processor（AMD64 Family 25 Model 17、4） | 0.507 | 0.516 | 1.145 | 1.169 |
+  | Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz（Intel64 Family 6 Model 106、4） | 0.549 | 0.556 | 1.292 | 1.300 |
+
+  - 同じ VM での A と B の差（中央値どうし）は 0.6〜2.1 % で、ばらつきより小さい。12 プロセスの p50 の最小〜最大の幅は、各セルで中央値の 10〜33 %。
+    回ごとに比べると B/A は 0.91〜1.24 で、B が速い回も遅い回もあった。
+  - 0005 を外した A でも、Family 25 の VM では (a) 0.507 ms、(b) 1.145 ms で、前回の run（Family 26 Model 2 の VM、0.272 / 0.516 ms）より大きく遅い。
+    前回から今回への遅くなり方は、0005 ではなく、割り当てられた VM の違いで説明できる。
+  - A のコードは前回の commit `879bfaf` そのものではない。`879bfaf` から `e0b0e55` までの変更のうち、Windows のライブラリのビルドに効くのは `patches/0005` だけ
+    （ほかは Linux のリンカ引数、Android 用の `patches/0004`、`build_native.py` の版番号の決め方）。Python 側の変更はアクセント句の組み立て（`_convert.py`）の条件分岐だけ。
+  <!-- TODO(verify): Family 26 Model 2 の VM は割り当てられなかったので、VM の違いのうち CPU が原因か（runner image の版やほかの負荷も違う）は確かめていない。 -->
 
 ## 測定条件
 

@@ -4,8 +4,10 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 `.github/workflows/release.yml`, using [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC, no API tokens).
 
-Status: no release has been made yet and `release.yml` has not been run yet, so
-everything below is 🚧 until the first run.
+Status: v0.1.0 was published with this workflow on 2026-12-16
+([Release run 49806552062](https://github.com/ayutaz/pymecari/actions/runs/49806552062)): build and
+verify, draft GitHub Release and the PyPI upload ✅. The TestPyPI path (manual run with
+`publish-testpypi`) has not been run yet 🚧.
 
 ## Versioning
 

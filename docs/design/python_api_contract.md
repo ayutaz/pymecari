@@ -31,13 +31,16 @@ defers destruction until in-flight calls finish.
 MODEL_RELEASE = "models-20261212"
 MODELS: dict[str, ModelSpec]   # keys: "readings", "readings_pitch", "prons", "prons_pitch" (+ "tenji" optional)
 # aliases accepted: "mecari_prons_pitch", "mecari_prons_pitch.bin.xz"
-@dataclass(frozen=True) class ModelSpec: name, filename, sha256, size, url, pron_type ("readings"|"prons"|"tenji"), has_pitch_accent
+@dataclass(frozen=True) class ModelSpec: name, filename, sha256, size, url, pron_type ("readings"|"prons"|"tenji"), has_pitch_accent,
+                                          bin_size: int | None = None, bin_sha256: str | None = None  # uncompressed .bin (pinned)
 def cache_dir() -> Path                       # PYMECARI_CACHE_DIR > XDG_CACHE_HOME/pymecari > ~/.cache/pymecari ; Windows %LOCALAPPDATA%\pymecari\Cache
 def model_path(name) -> Path                  # path where the model is (or would be) cached
 def is_cached(name) -> bool
 def download_model(name="prons_pitch", *, force=False, progress=False) -> Path
 def ensure_model(name) -> Path                # cached -> verify -> path ; else download unless PYMECARI_OFFLINE=1
 def verify_model(path, sha256) -> None        # raises ModelIntegrityError
+def bin_path(name) -> Path                    # <cache>/models/<release>/mecari_<name>.bin
+def ensure_model_bin(name, *, offline=None, progress=False) -> Path | None  # create the .bin once from the verified .xz; None = use the .xz
 ```
 
 ## Types: `pymecari.types` (frozen, slotted dataclasses; all have `to_dict()`)
@@ -110,3 +113,40 @@ def to_prosody_symbols(result: AnalysisResult) -> list[str]    # piper-plus styl
   used. `phonemes.MoraProsody` follows the same rule: `accent_type: int | None` and
   `high: bool | None` (`None` = unknown; `a1` is then the heiban formula as a placeholder), and
   `to_prosody_symbols` emits no `[` / `]` for such phrases. See `docs/design/accent_semantics.md`.
+
+## Additions for throughput (2026-12-17, ABI v1 minor 1)
+
+Native (`pymecari._native`), available when `abi_minor_version() >= 1`; older libraries keep working
+through the original JSON path:
+
+```python
+def abi_minor_version() -> int                 # 0 when the library predates it
+def has_batch_api() -> bool
+OUTPUT_JSON, OUTPUT_COMPACT_JSON, OUTPUT_PRON    # MECARI_OUTPUT_* (mecari_capi.h)
+class NativeEngine:
+    has_batch_api: bool                          # property
+    def analyze_raw(self, text: str, output_format: int) -> bytes      # mecari_engine_analyze
+    def analyze_many(self, texts, output_format: int, *, num_threads: int,
+                     cancel: ctypes.c_int32 | None = None) -> tuple[list[int], list[bytes]]
+        # mecari_engine_analyze_batch: (statuses, items) in input order; item = output or error message
+```
+
+Public (`pymecari.Analyzer`), same results as before on every path:
+
+```python
+analyze_iter(texts, *, num_threads=None, batch_size=None, output="result" | "pron",
+             on_error="raise" | "return") -> Iterator[AnalysisResult | str | AnalysisError]
+reading_batch(texts, *, num_threads=None) -> list[str]
+pronunciation_batch(texts, *, num_threads=None) -> list[str]
+accent_batch(texts, *, num_threads=None) -> list[list[AccentPhrase]]
+g2p_batch(texts, *, kana=False, num_threads=None) -> list[list[str]]
+pymecari.analyzer.usable_cpu_count() -> int  # PYMECARI_NUM_THREADS, affinity, cgroup v2 cpu.max
+```
+
+- With a minor >= 1 library, `analyze()` reads `MECARI_OUTPUT_COMPACT_JSON` (`_convert.build_result_compact`),
+  `reading()` / `pronunciation()` read `MECARI_OUTPUT_PRON`, and `analyze_batch()` / `analyze_iter()` run
+  `mecari_engine_analyze_batch` (native threads, the GIL released for a whole batch). A custom
+  `split_moras` passed to `Analyzer._from_engine` keeps the original path.
+- `analyze_iter()` keeps at most two batches in memory, raises (or yields, with `on_error="return"`)
+  per-text errors, and cancels pending work when closed or interrupted.
+- `num_threads=None` now follows `usable_cpu_count()` (still capped at 32); before it ignored cgroup quotas.
