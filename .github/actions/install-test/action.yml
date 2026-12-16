@@ -1,0 +1,132 @@
+name: Install test (Python 3.11–3.14)
+description: >-
+  Install a built pymecari wheel into a clean venv for every supported Python in turn and
+  run the integration tests without any compiler on PATH (scripts/ci/install_test.py).
+  Only tests/, scripts/ci/ and pyproject.toml are checked out (into _tests); the package
+  itself comes from the wheel. Used by the wheel build job on host runners (macOS,
+  Windows), so that the wheel is tested on the runner that built it without waiting for a
+  second runner, and by the install-test job for the Linux wheels built in containers.
+
+inputs:
+  wheel-dir:
+    description: Directory that contains exactly the wheel to test
+    required: true
+  name:
+    description: Wheel name used in the summary and report artifact (e.g. macos-arm64)
+    required: true
+  model-cache:
+    description: "'true' to restore the shared model cache for Python 3.12-3.14 (off for release builds)"
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Check out tests only
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        path: _tests
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /tests/
+          /scripts/ci/
+          /pyproject.toml
+
+    # One setup-python step per version so that each interpreter path is known
+    # (steps.<id>.outputs.python-path); install_test.py builds its venv from the
+    # interpreter that runs it.
+    - name: Set up Python 3.11
+      id: py311
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.11"
+        update-environment: false
+    - name: Set up Python 3.12
+      id: py312
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+        update-environment: false
+    - name: Set up Python 3.13
+      id: py313
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.13"
+        update-environment: false
+    - name: Set up Python 3.14
+      id: py314
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.14"
+        update-environment: false
+
+    # Python 3.11 starts with an empty model cache of its own, so pymecari's own
+    # download + SHA256 verification path runs on every OS; 3.12-3.14 share this one.
+    # Only SHA256-verified model files are cached (pymecari re-verifies them), never
+    # build outputs, and release runs (no-cache) do not restore it at all.
+    - name: Restore model cache # zizmor: ignore[cache-poisoning]
+      if: inputs.model-cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .model-cache
+        key: pymecari-models-20261212-${{ runner.os }}-${{ runner.arch }}
+
+    # Every version runs even if an earlier one failed; the step fails at the end and
+    # the job summary lists the result per version.
+    - name: Install wheel into a clean venv and test without compilers on PATH
+      shell: bash
+      env:
+        PY311: ${{ steps.py311.outputs.python-path }}
+        PY312: ${{ steps.py312.outputs.python-path }}
+        PY313: ${{ steps.py313.outputs.python-path }}
+        PY314: ${{ steps.py314.outputs.python-path }}
+        WHEEL: ${{ inputs.name }}
+        WHEEL_DIR: ${{ inputs.wheel-dir }}
+      run: |
+        failed=()
+        {
+          echo "## Install test: ${WHEEL}"
+          echo
+          echo "| Python | interpreter | result |"
+          echo "|---|---|---|"
+        } >> "$GITHUB_STEP_SUMMARY"
+        for v in 3.11 3.12 3.13 3.14; do
+          var="PY${v/./}"
+          py="${!var}"
+          if [[ "$v" == "3.11" ]]; then
+            cache="$RUNNER_TEMP/model-cache-empty-$v"
+            rm -rf "$cache"
+          else
+            cache=".model-cache"
+          fi
+          echo "::group::Python $v ($py, model cache: $cache)"
+          if "$py" _tests/scripts/ci/install_test.py \
+              --wheel-dir "$WHEEL_DIR" \
+              --tests-root _tests \
+              --cache-dir "$cache" \
+              --work-dir "$RUNNER_TEMP/install-test-$v"; then
+            result="OK"
+          else
+            result="FAILED"
+            failed+=("$v")
+          fi
+          echo "::endgroup::"
+          if [[ "$result" == "FAILED" ]]; then
+            echo "::error title=install test (${WHEEL}, Python $v)::install_test.py failed; expand the 'Python $v' group above"
+          fi
+          echo "Python $v: $result"
+          echo "| $v | \`$("$py" -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo '?')\` | $result |" >> "$GITHUB_STEP_SUMMARY"
+        done
+        if (( ${#failed[@]} )); then
+          echo "::error title=install test (${WHEEL})::failed on Python ${failed[*]}"
+          exit 1
+        fi
+
+    - name: Upload pytest reports
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: install-test-reports-${{ inputs.name }}
+        path: ${{ runner.temp }}/install-test-*/pytest-integration.xml
+        if-no-files-found: ignore
+        retention-days: 7
