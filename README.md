@@ -4,31 +4,23 @@
 
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml)
 [![Build wheels](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)
+[![PyPI](https://img.shields.io/pypi/v/pymecari)](https://pypi.org/project/pymecari/)
 
 Python bindings for [Google Mecari](https://github.com/google/mecari), a Japanese reading, pronunciation and pitch-accent predictor.
 
 > **Unofficial.** pymecari is a community-maintained project. It is not an official Google product
 > and is not affiliated with or endorsed by Google. Mecari itself is Copyright Google LLC (Apache License 2.0).
 
-> **Status: pre-release, work in progress.** Nothing has been published to PyPI yet.
-> Items marked 🚧 are still being verified and must not be read as supported.
-> <!-- TODO(verify): remove this banner once the first release is published. -->
-
 ## Installation
 
 ```bash
-pip install pymecari   # planned: not published on PyPI yet
+pip install pymecari
 ```
-<!-- TODO(verify): switch to "available" after the first PyPI release. -->
 
-Until the first release:
-
-- **Wheels from GitHub Actions:** open a successful run of the
-  [*Build wheels* workflow](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml),
-  download the artifact for your platform (`wheel-linux-x86_64`, `wheel-linux-aarch64`, `wheel-macos-arm64`,
-  `wheel-macos-x86_64`, `wheel-windows-x64`, `wheel-windows-arm64`; GitHub sign-in required, kept for 14 days),
-  unzip it, then run `pip install ./pymecari-*.whl`.
-- **From source:** see [docs/BUILDING.md](docs/BUILDING.md) (needs Bazel via bazelisk, and clang).
+Pre-built wheels are on [PyPI](https://pypi.org/project/pymecari/) for Linux (x86_64, aarch64), macOS (arm64, x86_64)
+and Windows (x64, arm64), so no compiler is needed. Each [GitHub Release](https://github.com/ayutaz/pymecari/releases)
+carries the same files and a `SHA256SUMS.txt`.
+To build from source instead, see [docs/BUILDING.md](docs/BUILDING.md) (needs Bazel via bazelisk, and clang).
 
 Python: CPython 3.11–3.14 ✅ (verified by the install tests, standard GIL builds).
 Free-threaded builds (`3.13t` / `3.14t`) 🚧 not tested yet.
