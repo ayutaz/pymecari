@@ -266,9 +266,8 @@ class Analyzer:
             _check_num_threads(num_threads)
         num_threads = min(num_threads, max(1, len(items)))
         if self._fast:
-            return list(
-                self._iter_native(iter(items), num_threads, DEFAULT_BATCH_SIZE, "result", "raise")
-            )
+            size = _pipeline_batch_size(len(items))
+            return list(self._iter_native(iter(items), num_threads, size, "result", "raise"))
         if num_threads == 1:
             return [self.analyze(t) for t in items]
         with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
@@ -396,7 +395,8 @@ class Analyzer:
         """:meth:`reading` of many texts (in input order), without building full results."""
         items = list(texts)
         n = num_threads if num_threads is not None else _default_num_threads(len(items))
-        return list(self.analyze_iter(items, num_threads=n, output="pron"))
+        size = _pipeline_batch_size(len(items))
+        return list(self.analyze_iter(items, num_threads=n, batch_size=size, output="pron"))
 
     def pronunciation_batch(
         self, texts: Iterable[str], *, num_threads: int | None = None
@@ -451,6 +451,12 @@ class Analyzer:
         from .phonemes import to_phonemes  # noqa: PLC0415 - optional, keeps import light
 
         return list(to_phonemes(result))
+
+
+def _pipeline_batch_size(n_items: int) -> int:
+    """Batch size for a list of n texts: at least ~4 batches, so that native analysis of
+    one batch overlaps with building the Python results of the previous one."""
+    return max(64, min(DEFAULT_BATCH_SIZE, -(-n_items // 4)))
 
 
 def _wait(fut: Future[Any]) -> Any:
