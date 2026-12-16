@@ -186,3 +186,19 @@ if __name__ == "__main__":
   時間切れのときに Slurm が送る SIGTERM を受けると、`pymecari preprocess` はチェックポイントを書いて終わる（終了コード 143）ので、
   次のジョブで `--resume` すれば続きから処理できる。
   <!-- TODO(verify): 実際の Slurm 環境と、マシンをまたぐ共有ファイルシステムでは未検証。 -->
+
+## 6. Hugging Face Datasets
+
+[`examples/hf_datasets.py`](../examples/hf_datasets.py) は、`Dataset.map(batched=True)` で
+`pron`・アクセント句・音素の列を足す例です（`pip install datasets` が別に必要）。
+
+```bash
+python examples/hf_datasets.py corpus.txt --num-proc 4 --out out.parquet
+```
+
+- 1 つのバッチは、1 回の `analyze_batch`（ネイティブのスレッドで並列）で処理します。
+- `--num-proc` のときは、親プロセスで `ensure_model_bin` だけを済ませ、`Analyzer` は各ワーカーで初めて使うときに作ります。
+  fork した子に、親でスレッドを動かしたエンジンを引き継がせないためです。
+- 確認した環境: Ubuntu 24.04（WSL2）、AMD Ryzen 9 5900X、Python 3.12.3、datasets 5.2.0。
+  合成コーパスの 9,974 行を `--num-proc 4` で処理し、`pron` が `reading_batch` と全件一致しました。
+  アクセント型も、先頭の 500 行で `analyze_batch` と一致しました。
