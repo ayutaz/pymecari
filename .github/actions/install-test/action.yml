@@ -15,7 +15,9 @@ inputs:
     description: Wheel name used in the summary and report artifact (e.g. macos-arm64)
     required: true
   model-cache:
-    description: "'true' to restore the shared model cache for Python 3.12-3.14 (off for release builds)"
+    description: >-
+      'true' to restore (and save on a miss) the shared model cache for Python 3.12-3.14,
+      'read-only' to restore it only (release builds), 'false' to skip it
     default: "true"
 
 runs:
@@ -63,10 +65,16 @@ runs:
     # Python 3.11 starts with an empty model cache of its own, so pymecari's own
     # download + SHA256 verification path runs on every OS; 3.12-3.14 share this one.
     # Only SHA256-verified model files are cached (pymecari re-verifies them), never
-    # build outputs, and release runs (no-cache) do not restore it at all.
+    # build outputs; release runs restore it read-only.
     - name: Restore model cache # zizmor: ignore[cache-poisoning]
       if: inputs.model-cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .model-cache
+        key: pymecari-models-20261212-${{ runner.os }}-${{ runner.arch }}
+    - name: Restore model cache (read-only) # zizmor: ignore[cache-poisoning]
+      if: inputs.model-cache == 'read-only'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .model-cache
         key: pymecari-models-20261212-${{ runner.os }}-${{ runner.arch }}
