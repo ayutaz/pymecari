@@ -6,7 +6,7 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
+| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.15, 3.13t–3.15t) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
@@ -69,22 +69,20 @@ wheel jobs.
 
 ### Python versions
 
-CPython 3.11, 3.12, 3.13 and 3.14 — ✅ verified by the install tests above (standard GIL builds from
-`actions/setup-python`) on all six platforms.
+CPython 3.11, 3.12, 3.13, 3.14 and 3.15, and the free-threaded builds 3.13t, 3.14t and 3.15t — ✅ verified
+by the install tests above on all six platforms (interpreters from `actions/setup-python`; first run in
+PR #27, 2026-12-17). On the free-threaded interpreters the install test also checks that importing
+pymecari and analyzing a text leave the GIL disabled (`sys._is_gil_enabled()` is `False`).
 
-Python 3.15 and the free-threaded builds were checked by hand on Linux x86_64 only (see
-[Linux distributions and Python versions](#linux-distributions-and-python-versions-manual-checks)):
+| Python | CI (install test, 6 wheels) | Notes |
+|---|---|---|
+| 3.11 – 3.15 | ✅ | |
+| 3.13t / 3.14t / 3.15t (free-threaded) | ✅, GIL stays disabled | also checked by hand on Linux x86_64 ([manual checks](#linux-distributions-and-python-versions-manual-checks)) |
+| 3.16 (pre-release) | 3.16.0a3 / 3.16.0a3t pass on linux-x86_64 (informational job, may fail without failing CI) | not supported until 3.16 is released |
 
-| Python | Linux x86_64 (manual) | Other platforms | CI |
-|---|---|---|---|
-| 3.15 | ✅ install + inference | 🚧 | 🚧 not in the install-test matrix |
-| 3.13t / 3.14t / 3.15t (free-threaded) | ✅ install + inference, GIL stays disabled | 🚧 | 🚧 not in the install-test matrix |
-| 3.16 (pre-release) | works on 3.16.0a3 / 3.16.0a3t | — | not supported until 3.16 is released |
-
-The wheel is `py3-none` and the native library is loaded with `ctypes`, so it does not depend on the CPython ABI;
-on a free-threaded interpreter importing pymecari does not re-enable the GIL (`sys._is_gil_enabled()` stayed
-`False` in the checks).
-<!-- TODO(verify): add 3.15 and free-threaded CPython to the install-test matrix (after the open CI PRs are settled). -->
+The wheel is `py3-none` and the native library is loaded with `ctypes`, so it does not depend on the CPython ABI.
+The free-threaded builds are marked `Free Threading :: 2 - Beta` in the package metadata: the integration tests
+(including the threading tests) pass on them, but they have been in CI for a short time only.
 
 ## Linux distributions and Python versions (manual checks)
 

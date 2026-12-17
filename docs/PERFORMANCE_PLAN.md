@@ -111,7 +111,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | A08 | 処理済みデータのキャッシュ | ⏸ |
 | A09 | 未知文に対する精度評価の拡充 | 🚧 JSUT basic5000 と自作の hard_readings で、読みとアクセントを評価済み（[BENCHMARKS.md](BENCHMARKS.md)）。学習データと重ならない評価セットの追加は未着手 |
 | A10 | CI による性能退行検知 | 🚧 `benchmark.yml`（main への push と手動実行）で計測は動いている。しきい値による退行の検知は未実装（`benchmark.yml` を変える PR #13 のマージ後に行う） |
-| A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | 🚧 3.13t / 3.14t / 3.15t で、インストールと推論を手動で確認（Linux x86_64、[PLATFORMS.md](PLATFORMS.md)）。CI には未追加 |
+| A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | ✅ wheel のインストールテスト（6 種類の wheel）に 3.15 と 3.13t / 3.14t / 3.15t を追加（PR #27）。すべて通過し、import と推論の後も GIL は無効のまま。3.16.0a3 / 3.16.0a3t は参考ジョブ（linux-x86_64）で通過 |
 | A12 | 既存ライブラリ・他実装との比較 | 🚧 pyopenjtalk / pyopenjtalk-plus との速度・メモリ・精度の比較（3 OS、[BENCHMARKS.md](BENCHMARKS.md)）。ほかの実装との比較は未着手 |
 
 ### 優先度 B / C

@@ -22,9 +22,8 @@ and Windows (x64, arm64), so no compiler is needed. Each [GitHub Release](https:
 carries the same files and a `SHA256SUMS.txt`.
 To build from source instead, see [docs/BUILDING.md](docs/BUILDING.md) (needs Bazel via bazelisk, and clang).
 
-Python: CPython 3.11–3.14 ✅ (verified by the install tests, standard GIL builds).
-Free-threaded builds (`3.13t` / `3.14t`) 🚧 not tested yet.
-<!-- TODO(verify): add free-threaded CPython to the install-test matrix. -->
+Python: CPython 3.11–3.15 and the free-threaded builds `3.13t` / `3.14t` / `3.15t` ✅ (verified by the install
+tests on all six platforms; the GIL stays disabled). See [docs/PLATFORMS.md](docs/PLATFORMS.md#python-versions).
 
 ## Quick start
 
@@ -105,7 +104,7 @@ Every field is described in [docs/API.md](docs/API.md).
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
+| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.15, 3.13t–3.15t) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
