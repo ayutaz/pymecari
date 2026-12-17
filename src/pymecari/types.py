@@ -11,6 +11,7 @@ __all__ = [
     "AnalysisResult",
     "ModelInfo",
     "PronPart",
+    "ReadingOverride",
     "Token",
 ]
 
@@ -202,3 +203,29 @@ class AnalysisResult:
         """JSON string of :meth:`to_dict` (``ensure_ascii=False`` by default)."""
         kwargs.setdefault("ensure_ascii", False)
         return json.dumps(self.to_dict(), **kwargs)
+
+
+@dataclass(frozen=True, slots=True)
+class ReadingOverride:
+    """A pronunciation forced on ``text[start:end]`` (``str`` offsets).
+
+    ``pron`` is hiragana: the reading for ``readings*`` models, the
+    pronunciation (e.g. ``わ`` for the particle は, ``ー`` for long vowels) for
+    ``prons*`` models. ``accent_type`` (pitch models only) is the accent nucleus
+    as a 1-based mora index in ``pron``, ``0`` for heiban (flat), or ``None`` to
+    let the model predict it. Whitespace at either end of the span is ignored.
+    See :meth:`pymecari.Analyzer.analyze_with`.
+    """
+
+    start: int
+    end: int
+    pron: str
+    accent_type: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "start": self.start,
+            "end": self.end,
+            "pron": self.pron,
+            "accent_type": self.accent_type,
+        }

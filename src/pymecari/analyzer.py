@@ -18,10 +18,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
-from . import _native, models
+from . import _markup, _native, models
 from ._convert import build_result, build_result_compact
 from .errors import AnalysisError, ModelNotFoundError, PymecariError
-from .types import AccentPhrase, AnalysisResult, ModelInfo
+from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
 
 __all__ = ["Analyzer"]
 
@@ -46,6 +46,14 @@ class _BatchEngine(_Engine, Protocol):
         num_threads: int,
         cancel: ctypes.c_int32 | None = None,
     ) -> tuple[list[int], list[bytes]]: ...
+
+
+class _MarkupEngine(_BatchEngine, Protocol):
+    """An engine with the ABI minor >= 3 markup functions."""
+
+    def analyze_markup_raw(
+        self, markup: str, output_format: int, *, ignore_accent: bool = False
+    ) -> bytes: ...
 
 
 @lru_cache(maxsize=65536)
@@ -259,6 +267,138 @@ class Analyzer:
             return build_result_compact(json.loads(raw_bytes), text, self._model_info)
         raw = engine.analyze(text)
         return build_result(raw, text, self._model_info, self._split_moras)
+
+    def analyze_with(
+        self,
+        text: str,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
+        *,
+        dictionary: _markup.UserDictionary | None = None,
+    ) -> AnalysisResult:
+        """Analyze ``text`` with pronunciations forced on some spans.
+
+        ``overrides`` are :class:`ReadingOverride` (or ``(start, end, pron[,
+        accent_type])`` tuples) with ``str`` offsets into ``text``; ``dictionary``
+        adds the matches of a :class:`UserDictionary` (an explicit override wins
+        where both cover the same characters). Every other token keeps the
+        pronunciation of the ordinary analysis, and accents (pitch models) are
+        predicted again around the forced spans. Without any override this is
+        :meth:`analyze`.
+
+        A span inside a token splits it: the rest of that token is analyzed on its
+        own. The text must not contain line breaks when there are overrides
+        (analyze each line separately). Needs a native library with C ABI v1
+        minor >= 3. Raises :class:`ValueError` for invalid or overlapping spans.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        base = self.analyze(text)
+        built = self._constrained_markup(text, base, overrides, dictionary)
+        if built is None:
+            return base
+        markup, index = built
+        engine = cast(_MarkupEngine, self._engine)
+        raw = json.loads(engine.analyze_markup_raw(markup, _native.OUTPUT_COMPACT_JSON))
+        if raw[0] != base.normalized_text:
+            raise AnalysisError(
+                "internal error: the constrained analysis normalized the text differently"
+            )
+        remapped = _markup.remap_compact(raw, text, index)
+        return build_result_compact(remapped, text, self._model_info)
+
+    def to_markup(
+        self,
+        text: str,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
+        *,
+        dictionary: _markup.UserDictionary | None = None,
+    ) -> str:
+        """The mcorpus markup line :meth:`analyze_with` analyzes for these arguments.
+
+        Every token is annotated (overrides with the given pronunciation, the
+        rest with the pronunciation of the ordinary analysis); it can be given
+        to :meth:`analyze_markup` or to the official CLI
+        (``--input_format=corpus --apply_markup_constraints``).
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        base = self.analyze(text)
+        built = self._constrained_markup(text, base, overrides, dictionary, require_spans=False)
+        assert built is not None
+        return built[0]
+
+    def _constrained_markup(
+        self,
+        text: str,
+        base: AnalysisResult,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]],
+        dictionary: _markup.UserDictionary | None,
+        *,
+        require_spans: bool = True,
+    ) -> tuple[str, list[int]] | None:
+        spans = _markup.normalize_overrides(text, overrides)
+        if dictionary is not None:
+            taken = [(o.start, o.end) for o in spans]
+            spans.extend(
+                o
+                for o in _markup.normalize_overrides(text, dictionary.find(text))
+                if not any(o.start < e and s < o.end for s, e in taken)
+            )
+            spans.sort(key=lambda o: (o.start, o.end))
+        if not spans and require_spans:
+            return None
+        if "\n" in text or "\r" in text:
+            # Normalization keeps line breaks, the markup cannot contain them.
+            raise ValueError(
+                "overrides need a single-line text (normalization keeps line breaks, "
+                "which the constrained analysis cannot represent); analyze each line separately"
+            )
+        if self._engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not self._fast or not _native.has_markup_api():
+            raise PymecariError(
+                "constrained analysis needs a native library with C ABI v1 minor >= 3 "
+                "(mecari_engine_analyze_markup)"
+            )
+        units = _markup.build_units(
+            text,
+            base.tokens,
+            spans,
+            self.analyze,
+            pitch=self._model_info.has_pitch_accent,
+            split_moras=self._split_moras,
+        )
+        units = _markup.make_consistent(text, units, _native.normalize)
+        return _markup.build_markup(text, units, _native.normalize)
+
+    def analyze_markup(self, markup: str, *, ignore_accent: bool = False) -> AnalysisResult:
+        """Analyze one line of Mecari's mcorpus markup with its annotations as constraints.
+
+        Low-level: see ``mecari_engine_analyze_markup`` in ``mecari_capi.h`` and
+        upstream ``mecari/mcorpus/README.md``. The annotated spans keep their
+        pronunciations (and accents, unless ``ignore_accent``); the rest of the
+        text is analyzed around them. :meth:`analyze_with` builds such markup
+        from ``str`` offsets. ``result.text`` is the text of the markup
+        (annotations and escapes removed, whitespace before an annotated span
+        reduced to one space); offsets refer to it. ``ignore_accent`` drops the
+        accent annotations (``--ignore_markup_pitch_accent``).
+        """
+        if not isinstance(markup, str):
+            raise TypeError(f"markup must be str, not {type(markup).__name__}")
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not self._fast or not _native.has_markup_api():
+            raise PymecariError(
+                "analyze_markup needs a native library with C ABI v1 minor >= 3 "
+                "(mecari_engine_analyze_markup)"
+            )
+        raw = json.loads(
+            cast(_MarkupEngine, engine).analyze_markup_raw(
+                markup, _native.OUTPUT_COMPACT_JSON, ignore_accent=ignore_accent
+            )
+        )
+        return build_result_compact(raw, _markup.text_of_compact(raw), self._model_info)
 
     def analyze_batch(
         self, texts: Iterable[str], *, num_threads: int | None = None

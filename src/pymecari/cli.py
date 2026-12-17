@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from . import models
+from ._markup import UserDictionary
 from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
 from .errors import AnalysisError, PymecariError
 from .types import AnalysisResult
@@ -246,6 +247,30 @@ def _write_checkpoint(path: Path, data: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------- preprocess
 
 
+def _load_user_dict(path: str | None) -> tuple[UserDictionary | None, str | None]:
+    """The --user-dict file and its SHA-256 (part of the checkpoint fingerprint)."""
+    if not path:
+        return None, None
+    data = Path(path).read_bytes()
+    return UserDictionary.load(path), hashlib.sha256(data).hexdigest()
+
+
+def _with_user_dict(
+    analyzer: Analyzer,
+    user_dict: UserDictionary | None,
+    text: str,
+    result: AnalysisResult | str | AnalysisError,
+) -> AnalysisResult | str | AnalysisError:
+    """Analyze ``text`` again with ``user_dict`` when one of its words occurs."""
+    if user_dict is None or isinstance(result, AnalysisError) or not user_dict.find(text):
+        return result
+    try:
+        forced = analyzer.analyze_with(text, dictionary=user_dict)
+    except (ValueError, PymecariError) as exc:
+        return AnalysisError(f"--user-dict: {exc}")
+    return forced.pron if isinstance(result, str) else forced
+
+
 def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
     input_path = Path(args.input)
     output = Path(args.output)
@@ -259,6 +284,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     if str(input_path) == "-" and args.resume:
         _err("--resume needs a file input, not stdin")
         return 2
+    try:
+        user_dict, user_dict_sha256 = _load_user_dict(args.user_dict)
+    except (OSError, ValueError) as exc:
+        _err(f"--user-dict: {exc}")
+        return 2
 
     settings = {
         "version": CHECKPOINT_VERSION,
@@ -271,6 +301,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         "on_error": args.on_error,
         "prosody_style": args.prosody_style,
     }
+    if user_dict_sha256 is not None:
+        settings["user_dict_sha256"] = user_dict_sha256
     ckpt_path = _checkpoint_path(output)
     skip = 0
     truncate_to: int | None = None
@@ -380,8 +412,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             on_error="return",
         )
         try:
-            for result in stream:
+            for raw_result in stream:
                 rec, text = pending.popleft()
+                result = _with_user_dict(analyzer, user_dict, text, raw_result)
                 if isinstance(result, AnalysisError):
                     errors += 1
                     if args.on_error == "fail":
@@ -438,6 +471,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
 
 def _cmd_analyze(args: argparse.Namespace) -> int:
     texts: Sequence[str] | Iterator[str] = args.text or (line.rstrip("\r\n") for line in sys.stdin)
+    try:
+        user_dict, _ = _load_user_dict(args.user_dict)
+    except (OSError, ValueError) as exc:
+        _err(f"--user-dict: {exc}")
+        return 2
     with Analyzer(args.model, model_path=args.model_path, offline=args.offline) as analyzer:
         fields = [f.strip() for f in args.fields.split(",") if f.strip()]
         bad = [f for f in fields if f not in (*FIELDS, "full")]
@@ -445,6 +483,8 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
             _err(f"unknown --fields {bad}")
             return 2
         for r in analyzer.analyze_iter(texts, num_threads=args.threads or None):
+            if user_dict is not None and user_dict.find(r.text):
+                r = analyzer.analyze_with(r.text, dictionary=user_dict)  # noqa: PLW2901
             obj = (
                 r.to_dict()
                 if fields == ["full"]
@@ -501,6 +541,12 @@ def _info(msg: str) -> None:
 
 
 def _add_model_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--user-dict",
+        default=None,
+        metavar="TSV",
+        help="user dictionary: surface<TAB>pron[<TAB>accent_type] per line (UTF-8)",
+    )
     p.add_argument("-m", "--model", default="prons_pitch", help="model name (default: prons_pitch)")
     p.add_argument("--model-path", default=None, help="use this model file instead of the cache")
     p.add_argument(

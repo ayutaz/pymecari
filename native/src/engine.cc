@@ -51,6 +51,7 @@
 #include "lzma.h"
 #include "mecari/corpus.pb.h"
 #include "mecari/corpus_to_ltsv.h"
+#include "mecari/detokenizer.h"
 #include "mecari/input_normalization.h"
 #include "mecari/japanese_analyzer_linear.h"
 #include "mecari/japanese_analyzer_linear_pron_only.h"
@@ -1094,6 +1095,31 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
   return SerializeJson(a, has_pitch_accent(), raw_input.size());
 }
 
+namespace {
+
+// Same as WriteSentence() in mecari/mecari_analyze_main.cc.
+absl::StatusOr<std::string> WriteCorpusSentence(
+    const mecari::AnnotatedSentence& sentence, bool ltsv) {
+  std::string out;
+  if (ltsv) {
+    for (const auto& token : sentence.tokens()) {
+      ABSL_ASSIGN_OR_RETURN(
+          std::string line_out,
+          mecari::ToLTSV(token, mecari::kLTSVCorpusSentenceFlags));
+      out.append(line_out);
+      out.push_back('\n');
+    }
+    out.push_back('\n');
+  } else {
+    std::ostringstream os;
+    ABSL_RETURN_IF_ERROR(mecari::SerializeMcorpusLine(sentence, &os));
+    out = std::move(os).str();
+  }
+  return out;
+}
+
+}  // namespace
+
 absl::StatusOr<std::string> Engine::AnalyzeCorpus(
     absl::string_view text, absl::string_view format) const {
   const bool ltsv = format == "ltsv";
@@ -1126,23 +1152,161 @@ absl::StatusOr<std::string> Engine::AnalyzeCorpus(
       },
       impl_->analyzer));
 
-  // Same as WriteSentence() in mecari/mecari_analyze_main.cc.
-  std::string out;
-  if (ltsv) {
-    for (const auto& token : sentence.tokens()) {
-      ABSL_ASSIGN_OR_RETURN(
-          std::string line_out,
-          mecari::ToLTSV(token, mecari::kLTSVCorpusSentenceFlags));
-      out.append(line_out);
-      out.push_back('\n');
-    }
-    out.push_back('\n');
-  } else {
-    std::ostringstream os;
-    ABSL_RETURN_IF_ERROR(mecari::SerializeMcorpusLine(sentence, &os));
-    out = std::move(os).str();
+  return WriteCorpusSentence(sentence, ltsv);
+}
+
+namespace {
+
+// Parses one mcorpus line and applies NormalizeSentence() (and, if requested,
+// RemoveAccentMarkup()) of mecari/mecari_analyze_main.cc, returning errors
+// instead of aborting. `raw` receives the text of the markup.
+absl::Status PrepareMarkup(absl::string_view markup, bool ignore_markup_accent,
+                           mecari::AnnotatedSentence* sentence,
+                           std::string* raw) {
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(markup));
+  if (markup.find_first_of("\r\n") != absl::string_view::npos) {
+    return absl::InvalidArgumentError(
+        "Markup must be a single line (no CR or LF).");
   }
-  return out;
+  mecari::AnnotatedSentence input;
+  if (absl::Status s = mecari::ParseMcorpusSentence(markup, &input); !s.ok()) {
+    return absl::InvalidArgumentError(
+        absl::StrCat("Invalid markup: ", s.message()));
+  }
+  *raw = mecari::Detokenize(input);
+  for (auto& token : *input.mutable_tokens()) {
+    ABSL_ASSIGN_OR_RETURN(std::string normalized,
+                          mecari::NormalizeAndRewrite(token.surface()));
+    if (normalized.empty()) {
+      // The lattice cannot hold an empty token (upstream RET_CHECKs; the
+      // CLI aborts). E.g. "[ ]{sil}": whitespace normalizes to nothing.
+      return absl::InvalidArgumentError(absl::StrCat(
+          "Invalid markup: the span \"", absl::CHexEscape(token.surface()),
+          "\" is empty after normalization."));
+    }
+    token.set_surface(std::move(normalized));
+    if (ignore_markup_accent) {
+      for (auto& pron_part : *token.mutable_pron_parts()) {
+        pron_part.clear_accent();
+      }
+    }
+  }
+  *sentence = std::move(input);
+  return absl::OkStatus();
+}
+
+}  // namespace
+
+absl::StatusOr<std::string> Engine::AnalyzeMarkupCorpus(
+    absl::string_view markup, absl::string_view format,
+    bool ignore_markup_accent) const {
+  const bool ltsv = format == "ltsv";
+  if (!ltsv && format != "mcorpus") {
+    return absl::InvalidArgumentError(
+        absl::StrCat("Unsupported output_format \"", absl::CHexEscape(format),
+                     "\" (expected \"mcorpus\" or \"ltsv\")."));
+  }
+  mecari::AnnotatedSentence input;
+  std::string raw;
+  ABSL_RETURN_IF_ERROR(
+      PrepareMarkup(markup, ignore_markup_accent, &input, &raw));
+  if (input.tokens_size() == 0) return WriteCorpusSentence({}, ltsv);
+
+  // Same as ProcessLineWithMarkupConstraints() in mecari/mecari_analyze_main.cc
+  // with --normalize_input --predict_accents --apply_markup_constraints.
+  mecari::AnnotatedSentence sentence;
+  ABSL_RETURN_IF_ERROR(std::visit(
+      absl::Overload{
+          [&](const std::monostate&) -> absl::Status {
+            return absl::FailedPreconditionError("Engine is not loaded.");
+          },
+          [&](const auto& analyzer) -> absl::Status {
+            typename std::decay_t<decltype(analyzer)>::lattice_type lattice;
+            ABSL_ASSIGN_OR_RETURN(
+                const auto nodes,
+                analyzer.Analyze(input, &lattice, /*diagnostics=*/nullptr));
+            ABSL_RETURN_IF_ERROR(analyzer.PredictAccents(
+                &lattice, nodes, /*diagnostics=*/nullptr));
+            return mecari::PopulateAnalyzerResult(
+                lattice.text(), nodes, &sentence,
+                /*use_oracle_accent=*/!ignore_markup_accent);
+          },
+      },
+      impl_->analyzer));
+  return WriteCorpusSentence(sentence, ltsv);
+}
+
+absl::StatusOr<std::string> Engine::AnalyzeMarkup(
+    absl::string_view markup, OutputKind kind,
+    bool ignore_markup_accent) const {
+  if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
+      kind != OutputKind::kPron) {
+    return absl::InvalidArgumentError("Unknown output kind.");
+  }
+  mecari::AnnotatedSentence input;
+  std::string raw;
+  ABSL_RETURN_IF_ERROR(
+      PrepareMarkup(markup, ignore_markup_accent, &input, &raw));
+
+  AnalysisOut a;
+  icu::Edits edits;
+  ABSL_ASSIGN_OR_RETURN(a.normalized_text,
+                        mecari::NormalizeAndRewrite(
+                            mecari::NormalizeTextOptions{}, raw, &edits));
+  const std::string lattice_text = mecari::Detokenize(input);
+  if (lattice_text != a.normalized_text) {
+    // Offsets are mapped through the normalization of the whole text, which
+    // must then be what the lattice (normalized span by span) contains.
+    return absl::InvalidArgumentError(
+        "The annotated spans of the markup normalize differently from the "
+        "whole text (e.g. a character sequence that normalization combines "
+        "is split by an annotation); annotate a larger span.");
+  }
+  if (lattice_text.empty()) {
+    a.trailing_whitespace = raw;
+  } else {
+    ABSL_RETURN_IF_ERROR(std::visit(
+        absl::Overload{
+            [&](const std::monostate&) -> absl::Status {
+              return absl::FailedPreconditionError("Engine is not loaded.");
+            },
+            [&](const LinearAnalyzer& analyzer) -> absl::Status {
+              JapaneseLatticeMecari lattice;
+              ABSL_ASSIGN_OR_RETURN(
+                  std::vector<JapaneseNodeMecari*> best_path,
+                  analyzer.Analyze(input, &lattice, /*diagnostics=*/nullptr));
+              ABSL_RETURN_IF_ERROR(analyzer.PredictAccents(
+                  &lattice, best_path, /*diagnostics=*/nullptr));
+              return ExtractTokens<JapaneseNodeMecari,
+                                   /*kIncludeAccents=*/true>(
+                  raw, a.normalized_text, edits, lattice,
+                  absl::MakeConstSpan(best_path), &a.tokens,
+                  &a.trailing_whitespace);
+            },
+            [&](const PronOnlyAnalyzer& analyzer) -> absl::Status {
+              JapaneseLatticeMecariPronOnly lattice;
+              ABSL_ASSIGN_OR_RETURN(
+                  std::vector<JapaneseNodeMecariPronOnly*> best_path,
+                  analyzer.Analyze(input, &lattice, /*diagnostics=*/nullptr));
+              return ExtractTokens<JapaneseNodeMecariPronOnly,
+                                   /*kIncludeAccents=*/false>(
+                  raw, a.normalized_text, edits, lattice,
+                  absl::MakeConstSpan(best_path), &a.tokens,
+                  &a.trailing_whitespace);
+            },
+        },
+        impl_->analyzer));
+  }
+  a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
+  switch (kind) {
+    case OutputKind::kCompactJson:
+      return SerializeCompactJson(a, has_pitch_accent(), raw);
+    case OutputKind::kPron:
+      return SerializePron(a);
+    case OutputKind::kJson:
+      break;
+  }
+  return SerializeJson(a, has_pitch_accent(), raw.size());
 }
 
 }  // namespace pymecari

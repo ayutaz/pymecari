@@ -652,6 +652,113 @@ TEST_P(PerModelTest, CreateNoCopyMatchesXz) {
   mecari_engine_destroy(from_xz);
 }
 
+// ---------------------------------------------------------------------------
+// ABI v1 minor 3: mecari_engine_analyze_markup(_corpus).
+// ---------------------------------------------------------------------------
+
+CallResult Markup(const MecariEngine* engine, const std::string& markup,
+                  int format, uint32_t flags = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_analyze_markup(
+      engine, markup.data(), markup.size(), format, flags, &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
+CallResult MarkupCorpus(const MecariEngine* engine, const std::string& markup,
+                        const char* fmt, uint32_t flags = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_analyze_markup_corpus(
+      engine, markup.data(), markup.size(), fmt, flags, &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
+TEST(CapiTest, MarkupArguments) {
+  EXPECT_GE(mecari_capi_abi_minor_version(), 3u);
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  EXPECT_EQ(mecari_engine_analyze_markup(nullptr, "a", 1, MECARI_OUTPUT_JSON, 0,
+                                         &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(out, nullptr);
+  mecari_free(err);
+  err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_markup_corpus(nullptr, "a", 1, "mcorpus", 0,
+                                                &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+}
+
+TEST_P(PerModelTest, MarkupConstraints) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+
+  // Every sentence re-analyzed with its own analysis as constraints gives the
+  // same result (mcorpus round trip), in both output paths.
+  for (const auto& s : Sentences()) {
+    const CallResult corpus = Corpus(engine, s, "mcorpus");
+    ASSERT_EQ(corpus.rc, MECARI_OK) << s;
+    std::string line = corpus.out;
+    while (!line.empty() && line.back() == '\n') line.pop_back();
+    if (line.empty()) continue;
+    const CallResult again = MarkupCorpus(engine, line, "mcorpus");
+    ASSERT_EQ(again.rc, MECARI_OK) << line << ": " << again.err;
+    EXPECT_EQ(again.out, corpus.out) << line;
+    const CallResult pron = Markup(engine, line, MECARI_OUTPUT_PRON);
+    EXPECT_EQ(pron.rc, MECARI_OK) << line << ": " << pron.err;
+  }
+
+  // A forced pronunciation is kept; the other annotated tokens are unchanged.
+  const std::string forced = "今日{こんにち}は{わ}晴れ{はれ}です{です}。{sil-m}";
+  const CallResult pron = Markup(engine, forced, MECARI_OUTPUT_PRON);
+  ASSERT_EQ(pron.rc, MECARI_OK) << pron.err;
+  EXPECT_EQ(pron.out.rfind("こんにち", 0), 0u) << pron.out;
+  const CallResult json = Markup(engine, forced, MECARI_OUTPUT_JSON);
+  ASSERT_EQ(json.rc, MECARI_OK) << json.err;
+  EXPECT_NE(json.out.find("\"今日は晴れです。\""), std::string::npos)
+      << json.out;
+  EXPECT_EQ(Markup(engine, forced, MECARI_OUTPUT_COMPACT_JSON).rc, MECARI_OK);
+  EXPECT_EQ(Markup(engine, forced, MECARI_OUTPUT_PRON,
+                   MECARI_MARKUP_IGNORE_ACCENT)
+                .rc,
+            MECARI_OK);
+  EXPECT_EQ(MarkupCorpus(engine, forced, "ltsv").rc, MECARI_OK);
+
+  // Errors are reported, never aborted on.
+  for (const std::string& bad :
+       {std::string("今日{こんにち"), std::string("a\nb{え}"),
+        std::string("\xff{a}"), std::string("[今日{きょう}")}) {
+    const CallResult r = Markup(engine, bad, MECARI_OUTPUT_JSON);
+    EXPECT_EQ(r.rc, MECARI_INVALID_ARGUMENT) << bad;
+    EXPECT_FALSE(r.err.empty()) << bad;
+    EXPECT_EQ(MarkupCorpus(engine, bad, "mcorpus").rc, MECARI_INVALID_ARGUMENT)
+        << bad;
+  }
+  EXPECT_EQ(Markup(engine, forced, 99).rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(Markup(engine, forced, MECARI_OUTPUT_JSON, 0x80u).rc,
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(MarkupCorpus(engine, forced, "xml").rc, MECARI_INVALID_ARGUMENT);
+  // Inputs that are odd but valid must not crash.
+  for (const std::string& odd :
+       {std::string(""), std::string("今日"), std::string("{}"),
+        std::string("[]{}"), std::string("今日{}"), std::string("{sil}"),
+        std::string("[ ]{sil}"), std::string("ｶ[ﾞ]{が}"),
+        std::string("今日(^きょ!ー)"), std::string("\\{\\}{かっこ}")}) {
+    const CallResult r = Markup(engine, odd, MECARI_OUTPUT_JSON);
+    EXPECT_TRUE(r.rc == MECARI_OK || r.rc == MECARI_INVALID_ARGUMENT)
+        << odd << ": " << r.rc << " " << r.err;
+    const CallResult c = MarkupCorpus(engine, odd, "mcorpus");
+    EXPECT_TRUE(c.rc == MECARI_OK || c.rc == MECARI_INVALID_ARGUMENT)
+        << odd << ": " << c.rc << " " << c.err;
+  }
+  mecari_engine_destroy(engine);
+}
+
 }  // namespace
 
 

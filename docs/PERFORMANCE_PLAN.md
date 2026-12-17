@@ -38,7 +38,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | C ABI | 1 文ずつの `mecari_engine_analyze_json`（JSON）。バッチ・ストリーミング・中断の API はない | ABI v1。追加 API は ABI 互換に足せる（関数を足すだけなら既存の利用者は壊れない） |
 | Python バッチ（`Analyzer.analyze_batch`） | `list(texts)` で入力を全部保持 → `ThreadPoolExecutor.map` → 結果を全部 `list` で返す | 入力件数に比例してメモリが増える。スレッドごとに ctypes 呼び出し + `json.loads` + dataclass 構築があり、GIL を取り合う |
 | 軽量 API（`reading` / `g2p` ほか） | どれも内部で `analyze()` の完全な結果を作ってから一部を返す | 不要な dataclass・オフセット変換・モーラ分割をしている |
-| ユーザー辞書・読みの強制指定 | なし | 上流の lattice 構造の調査が必要（A01/A02） |
+| ユーザー辞書・読みの強制指定 | なし（→ マイナー 3 で追加） | 上流の lattice 構造の調査が必要（A01/A02） |
 | ベンチマーク（`benchmarks/`） | 単文 p50/p95/p99、`analyze_batch` 1〜8 スレッド、初期化、RSS、OpenJTalk 系との比較、精度 | 段階別の内訳、大規模（10^5〜10^7 文）、CPU 使用率、定常 RSS、長時間稼働がない |
 
 ### 0.4 事前に報告されていた値の扱い
@@ -101,8 +101,8 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 
 | ID | 内容 | 状態 |
 |---|---|---|
-| A01 | ユーザー辞書 | ⏸（上流の lattice 構造を調査中） |
-| A02 | 読み・アクセントの強制指定 | ⏸（同上） |
+| A01 | ユーザー辞書 | 🚧 `UserDictionary`（表層 → 読み［→ アクセント型］、TSV 読み込み、左優先・最長一致）を A02 の制約として適用。`analyze_with(dictionary=...)` と CLI の `--user-dict`（一致した文だけ解析し直す）。辞書を lattice に足す方式（追加の語に学習済みの重みがない）は採らなかった |
+| A02 | 読み・アクセントの強制指定 | 🚧 C ABI マイナー 3（`mecari_engine_analyze_markup` / `_corpus`）と `Analyzer.analyze_with`。全トークンに読みを付けた mcorpus 記法を制約付きで解析する。公式 CLI（`--apply_markup_constraints`、`--ignore_markup_pitch_accent` の有無）と 4 モデル × mcorpus / LTSV でバイト一致（WSL、テスト文から作った 407〜779 行）。ランダム入力 3 シード × 6,000 文 × 2 モデルで想定外の例外 0 |
 | A03 | `mecari_pron_aligner.bin` 対応 | ⏸ |
 | A04 | 不正入力・長文・特殊文字への対応強化 | 🚧 シード固定のランダム入力テストを追加（`tests/integration/test_random_inputs.py`）。NUL・制御文字・非文字・私用領域・絵文字・結合文字などを含む。WSL では 3 シード × 2 万件 × 4 モデルで例外 0、不変条件と、一括・ストリーミング・単発の出力の一致を確認 |
 | A05 | 処理中断・エラーからの復旧 | 🚧 CLI のチェックポイントと `--resume`、SIGINT / SIGTERM / SIGKILL からの再開を実測（出力はバイト単位で一致） |
@@ -122,7 +122,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | B02 | Colab / Jupyter サンプル | 🚧 `examples/colab_quickstart.ipynb`（1 文、一括、`analyze_iter`、Hugging Face Datasets、CLI）。WSL の Jupyter カーネル（nbclient、Python 3.12.3）で全セルの実行を確認。`pip install pymecari` のセルは PyPI 公開後に Colab で確認する |
 | B03 | API リファレンスサイト | ⏸ |
 | B04 | `mecari_foreign_to_kana.bin` 対応 | ⏸ |
-| B05 | モデル圧縮・量子化・小型化の調査（出力が変わるので通常の高速化と分けて評価） | ⏸ |
+| B05 | モデル圧縮・量子化・小型化の調査（出力が変わるので通常の高速化と分けて評価） | ⏸ 上流の README によると、配布モデルは 8 ビットのコードブックに量子化済みで、重みの 25% を刈り込み済み。追加の圧縮は出力が変わるため未着手 |
 | C | `mecari_tenji.bin`、追加学習、学習・評価の Python API、小型派生モデル、用途特化モデル | 将来（[ROADMAP.md](ROADMAP.md)） |
 
 ## 3. タスクごとの記録
@@ -254,7 +254,7 @@ C ABI の追加方針:
 - WebAssembly ではスレッドと mmap を前提にしない（フォールバックを用意する）。
 - uMecari 側で必要になる変更は §6 にまとめる。uMecari リポジトリ自体は変更しない。
 
-## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1・2）
+## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1〜3）
 
 uMecari のリポジトリは変更しない。以下は、uMecari 側で取り込むときに必要な作業の覚え書き。
 
@@ -287,3 +287,11 @@ uMecari のリポジトリは変更しない。以下は、uMecari 側で取り�
     固定値は `src/pymecari/models.py` の `bin_sha256` と [MODELS.md](MODELS.md#sizes)。
   - Android の `StreamingAssets` のように圧縮された APK 内のファイルは mmap できないので、
     一度展開して永続領域に置いてからマップする。<!-- TODO(verify): uMecari 側での実装と計測 -->
+- **マイナー 3: 読みの強制指定（`mecari_engine_analyze_markup` / `mecari_engine_analyze_markup_corpus`）**
+  - 入力は上流の mcorpus 記法 1 行（`今日{こんにち}は{わ}`、アクセントは `今日(^こ!んにち)`）。CR / LF は不可。
+    出力の所有権は `mecari_engine_analyze` と同じ（`mecari_free`）。スレッド安全性も同じ（1 つのエンジンを複数スレッドから呼べる）。
+  - 注釈のない部分は、JSON 版では注釈の周りとして通常どおり解析される。`_corpus` 版は公式 CLI と同じく解析しない（読み `*`）。
+  - 一部だけ読みを変えたいときは、Python の `Analyzer.analyze_with` と同じく、まず普通に解析して全トークンに読みを付け、
+    変えたい区間だけ読みを差し替えた記法を渡す。オフセットは記法から注釈を除いたテキストに対するものなので、
+    呼び出し側で元のテキストへ写し直す（空白の連続は注釈の前で 1 つの空白になる）。手順は `src/pymecari/_markup.py`。
+  - C# では記法の特殊文字 `{}()[]<>#\` を `\` でエスケープする。

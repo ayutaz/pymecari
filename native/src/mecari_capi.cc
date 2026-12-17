@@ -336,6 +336,60 @@ int mecari_engine_analyze_corpus(const MecariEngine* engine, const char* text,
   return Emit(*result, out, out_len, err_msg);
 }
 
+int mecari_engine_analyze_markup(const MecariEngine* engine,
+                                 const char* markup, size_t markup_len,
+                                 int output_format, uint32_t flags, char** out,
+                                 size_t* out_len, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(markup, markup_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "markup is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_MARKUP_IGNORE_ACCENT) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  pymecari::Engine::OutputKind kind;
+  if (!ParseOutputKind(output_format, &kind)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown output_format.", err_msg);
+  }
+  absl::StatusOr<std::string> result = engine->engine->AnalyzeMarkup(
+      View(markup, markup_len), kind,
+      (flags & MECARI_MARKUP_IGNORE_ACCENT) != 0);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
+int mecari_engine_analyze_markup_corpus(const MecariEngine* engine,
+                                        const char* markup, size_t markup_len,
+                                        const char* output_format,
+                                        uint32_t flags, char** out,
+                                        size_t* out_len, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(markup, markup_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "markup is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_MARKUP_IGNORE_ACCENT) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  const absl::string_view format =
+      output_format == nullptr ? absl::string_view("mcorpus")
+                               : absl::string_view(output_format);
+  absl::StatusOr<std::string> result = engine->engine->AnalyzeMarkupCorpus(
+      View(markup, markup_len), format,
+      (flags & MECARI_MARKUP_IGNORE_ACCENT) != 0);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
 int mecari_normalize(const char* text, size_t text_len, int for_braille,
                      char** out, size_t* out_len, char** err_msg) {
   ClearErr(err_msg);

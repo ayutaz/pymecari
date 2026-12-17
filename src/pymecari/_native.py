@@ -49,6 +49,9 @@ _MINOR_BATCH: Final = 1
 #: Minor ABI version that added mecari_engine_create_ex (MECARI_CREATE_NO_COPY).
 _MINOR_CREATE_EX: Final = 2
 _CREATE_NO_COPY: Final = 1
+#: Minor ABI version that added mecari_engine_analyze_markup(_corpus).
+_MINOR_MARKUP: Final = 3
+_MARKUP_IGNORE_ACCENT: Final = 1
 
 # Output formats (MECARI_OUTPUT_* in mecari_capi.h).
 OUTPUT_JSON: Final = 0
@@ -216,6 +219,30 @@ def _configure(lib: ctypes.CDLL) -> None:
         _c_char_pp,
     ]
     lib.mecari_engine_create_ex.restype = ctypes.c_int
+    if int(minor_fn()) < _MINOR_MARKUP:
+        return
+    lib.mecari_engine_analyze_markup.argtypes = [
+        vp,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_int,
+        ctypes.c_uint32,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_engine_analyze_markup.restype = ctypes.c_int
+    lib.mecari_engine_analyze_markup_corpus.argtypes = [
+        vp,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        ctypes.c_uint32,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_engine_analyze_markup_corpus.restype = ctypes.c_int
 
 
 _lib: ctypes.CDLL | None = None
@@ -358,6 +385,11 @@ def has_batch_api() -> bool:
 def has_no_copy_create() -> bool:
     """True when the library can use model bytes in place (mecari_engine_create_ex)."""
     return abi_minor_version() >= _MINOR_CREATE_EX
+
+
+def has_markup_api() -> bool:
+    """True when the library can analyze mcorpus markup (mecari_engine_analyze_markup)."""
+    return abi_minor_version() >= _MINOR_MARKUP
 
 
 def build_info() -> dict[str, Any]:
@@ -673,6 +705,57 @@ class NativeEngine:
             self._lib.mecari_batch_destroy(out)
         items = [blob[offsets[i] : offsets[i + 1]] for i in range(n)]
         return statuses, items
+
+    def analyze_markup_raw(
+        self, markup: str, output_format: int, *, ignore_accent: bool = False
+    ) -> bytes:
+        """``mecari_engine_analyze_markup``: ``markup`` analyzed with its annotations as
+        constraints, in ``output_format`` (raw bytes). Needs ABI minor >= 3."""
+        if not has_markup_api():
+            raise NativeLibraryError(
+                "the native library is too old for markup analysis (needs C ABI v1 minor >= 3)"
+            )
+        data = _encode(markup, "markup")
+        handle = self._enter()
+        try:
+            return _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze_markup,
+                (
+                    handle,
+                    data,
+                    len(data),
+                    output_format,
+                    _MARKUP_IGNORE_ACCENT if ignore_accent else 0,
+                ),
+                AnalysisError,
+                "markup analysis",
+            )
+        finally:
+            self._exit()
+
+    def analyze_markup_corpus(
+        self, markup: str, output_format: str = "mcorpus", *, ignore_accent: bool = False
+    ) -> str:
+        """Constrained analysis serialized like the official CLI (``mcorpus`` / ``ltsv``)."""
+        if not has_markup_api():
+            raise NativeLibraryError(
+                "the native library is too old for markup analysis (needs C ABI v1 minor >= 3)"
+            )
+        data = _encode(markup, "markup")
+        fmt = _encode(output_format, "output_format")
+        handle = self._enter()
+        try:
+            out = _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze_markup_corpus,
+                (handle, data, len(data), fmt, _MARKUP_IGNORE_ACCENT if ignore_accent else 0),
+                AnalysisError,
+                "markup analysis",
+            )
+        finally:
+            self._exit()
+        return out.decode("utf-8")
 
     def analyze_corpus(self, text: str, output_format: str = "mcorpus") -> str:
         """Serialize like the official CLI (``mcorpus`` or ``ltsv``)."""
