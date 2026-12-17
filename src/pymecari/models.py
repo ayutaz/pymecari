@@ -50,6 +50,7 @@ from .errors import (
 )
 
 __all__ = [
+    "AUX_MODELS",
     "MODELS",
     "MODEL_RELEASE",
     "ModelSpec",
@@ -103,6 +104,9 @@ class ModelSpec:
     #: measured from the verified release files. None: no uncompressed cache.
     bin_size: int | None = None
     bin_sha256: str | None = None
+    #: "analyzer" (a model for :class:`pymecari.Analyzer`) or the auxiliary model it
+    #: is ("pron_aligner"); ``pron_type`` / ``has_pitch_accent`` mean nothing for the latter.
+    kind: str = "analyzer"
 
 
 def _spec(  # noqa: PLR0913, PLR0917
@@ -178,6 +182,24 @@ MODELS: dict[str, ModelSpec] = {
 }
 
 
+#: Auxiliary models of the same release (not for :class:`pymecari.Analyzer`).
+#: ``pron_aligner``: :class:`pymecari.PronAligner`. The release's
+#: ``mecari_foreign_to_kana.bin`` is not listed: every analysis model but tenji
+#: embeds it (:meth:`pymecari.Analyzer.foreign_to_kana`).
+AUX_MODELS: dict[str, ModelSpec] = {
+    "pron_aligner": ModelSpec(
+        name="pron_aligner",
+        filename="mecari_pron_aligner.bin",
+        sha256="f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+        size=556696,
+        url=f"{_DEFAULT_BASE_URL}/mecari_pron_aligner.bin",
+        pron_type="prons",
+        has_pitch_accent=False,
+        kind="pron_aligner",
+    ),
+}
+
+
 # --------------------------------------------------------------------------- resolution
 
 
@@ -192,14 +214,14 @@ def resolve_model(name: str | ModelSpec) -> ModelSpec:
         return name
     if not isinstance(name, str):
         raise TypeError(f"model name must be a str or ModelSpec, not {type(name).__name__}")
-    spec = MODELS.get(name)
+    spec = MODELS.get(name) or AUX_MODELS.get(name)
     if spec is not None:
         return spec
-    for candidate in MODELS.values():
-        stem = candidate.filename.removesuffix(".bin.xz")
+    for candidate in (*MODELS.values(), *AUX_MODELS.values()):
+        stem = candidate.filename.removesuffix(".xz").removesuffix(".bin")
         if name in (candidate.filename, stem, stem + ".bin"):
             return candidate
-    known = ", ".join(sorted(MODELS))
+    known = ", ".join([*sorted(MODELS), *sorted(AUX_MODELS)])
     raise ValueError(f"unknown model {name!r}; known models: {known}")
 
 

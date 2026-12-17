@@ -10,6 +10,7 @@ __all__ = [
     "AccentPhrase",
     "AnalysisResult",
     "ModelInfo",
+    "PronAlignment",
     "PronPart",
     "ReadingOverride",
     "Token",
@@ -228,4 +229,31 @@ class ReadingOverride:
             "end": self.end,
             "pron": self.pron,
             "accent_type": self.accent_type,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class PronAlignment:
+    """Character-level alignment of ``surface`` and ``pron`` (:class:`pymecari.PronAligner`).
+
+    ``pairs`` joined give back ``surface`` and ``pron``. ``cost`` is the
+    aligner's cost (smaller is better), or ``None`` when no alignment was found
+    (then ``pairs`` is the whole input as one pair).
+    """
+
+    surface: str
+    pron: str
+    pairs: tuple[tuple[str, str], ...]
+    cost: int | None
+
+    @property
+    def aligned(self) -> bool:
+        return self.cost is not None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "surface": self.surface,
+            "pron": self.pron,
+            "pairs": [list(p) for p in self.pairs],
+            "cost": self.cost,
         }

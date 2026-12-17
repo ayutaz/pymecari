@@ -31,6 +31,7 @@ __all__ = [
     "OUTPUT_JSON",
     "OUTPUT_PRON",
     "NativeEngine",
+    "NativePronAligner",
     "abi_version",
     "build_info",
     "count_moras",
@@ -52,6 +53,10 @@ _CREATE_NO_COPY: Final = 1
 #: Minor ABI version that added mecari_engine_analyze_markup(_corpus).
 _MINOR_MARKUP: Final = 3
 _MARKUP_IGNORE_ACCENT: Final = 1
+#: Minor ABI version that added foreign_to_kana and the pronunciation aligner.
+_MINOR_AUX: Final = 4
+_ALIGN_ROBUST: Final = 1
+_TO_PRON_TENJI: Final = 1
 
 # Output formats (MECARI_OUTPUT_* in mecari_capi.h).
 OUTPUT_JSON: Final = 0
@@ -243,6 +248,45 @@ def _configure(lib: ctypes.CDLL) -> None:
         _c_char_pp,
     ]
     lib.mecari_engine_analyze_markup_corpus.restype = ctypes.c_int
+    if int(minor_fn()) >= _MINOR_AUX:
+        _configure_aux(lib)
+
+
+def _configure_aux(lib: ctypes.CDLL) -> None:
+    """argtypes/restype of the minor 4 functions (foreign_to_kana, pron aligner)."""
+    vp = ctypes.c_void_p
+    lib.mecari_engine_foreign_to_kana.argtypes = [
+        vp,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_engine_foreign_to_kana.restype = ctypes.c_int
+    lib.mecari_pron_aligner_create.argtypes = [
+        vp,
+        ctypes.c_size_t,
+        ctypes.c_uint32,
+        ctypes.POINTER(ctypes.c_void_p),
+        _c_char_pp,
+    ]
+    lib.mecari_pron_aligner_create.restype = ctypes.c_int
+    lib.mecari_pron_aligner_destroy.argtypes = [vp]
+    lib.mecari_pron_aligner_destroy.restype = None
+    for fn in (lib.mecari_pron_aligner_align, lib.mecari_pron_aligner_to_pron):
+        fn.argtypes = [
+            vp,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_uint32,
+            _c_char_pp,
+            _c_size_p,
+            _c_char_pp,
+        ]
+        fn.restype = ctypes.c_int
 
 
 _lib: ctypes.CDLL | None = None
@@ -385,6 +429,11 @@ def has_batch_api() -> bool:
 def has_no_copy_create() -> bool:
     """True when the library can use model bytes in place (mecari_engine_create_ex)."""
     return abi_minor_version() >= _MINOR_CREATE_EX
+
+
+def has_aux_api() -> bool:
+    """Whether the library has foreign_to_kana and the pronunciation aligner (minor >= 4)."""
+    return abi_minor_version() >= _MINOR_AUX
 
 
 def has_markup_api() -> bool:
@@ -706,6 +755,27 @@ class NativeEngine:
         items = [blob[offsets[i] : offsets[i + 1]] for i in range(n)]
         return statuses, items
 
+    def foreign_to_kana(self, text: str) -> list[dict[str, Any]]:
+        """``mecari_engine_foreign_to_kana``: ``[{"surface", "pron" | None}, ...]``."""
+        if not has_aux_api():
+            raise NativeLibraryError(
+                "the native library is too old for foreign_to_kana (needs C ABI v1 minor >= 4)"
+            )
+        data = _encode(text)
+        handle = self._enter()
+        try:
+            out = _call_out(
+                self._lib,
+                self._lib.mecari_engine_foreign_to_kana,
+                (handle, data, len(data)),
+                AnalysisError,
+                "foreign_to_kana",
+            )
+        finally:
+            self._exit()
+        words: list[dict[str, Any]] = json.loads(out.decode("utf-8"))
+        return words
+
     def analyze_markup_raw(
         self, markup: str, output_format: int, *, ignore_accent: bool = False
     ) -> bytes:
@@ -772,4 +842,119 @@ class NativeEngine:
             )
         finally:
             self._exit()
+        return out.decode("utf-8")
+
+
+class NativePronAligner:
+    """Owns one ``MecariPronAligner*`` (``mecari_pron_aligner.bin``, C ABI v1 minor >= 4).
+
+    Immutable, so the methods may be called concurrently; :meth:`close` waits for
+    in-flight calls like :class:`NativeEngine`.
+    """
+
+    def __init__(self, data: bytes | bytearray | memoryview) -> None:
+        self._handle: int | None = None
+        self._closed = True
+        self._inflight = 0
+        self._lock = threading.Lock()
+        if not isinstance(data, bytes | bytearray | memoryview):
+            raise TypeError(f"data must be bytes, not {type(data).__name__}")
+        self._lib = load_library()
+        if not has_aux_api():
+            raise NativeLibraryError(
+                "the native library is too old for the pronunciation aligner "
+                "(needs C ABI v1 minor >= 4)"
+            )
+        payload = bytes(data)
+        handle = ctypes.c_void_p()
+        err = ctypes.c_void_p()
+        status = int(
+            self._lib.mecari_pron_aligner_create(
+                payload, len(payload), 0, ctypes.byref(handle), ctypes.byref(err)
+            )
+        )
+        message = _take_string(self._lib, err)
+        if status != MECARI_OK or not handle.value:
+            if handle.value:
+                self._lib.mecari_pron_aligner_destroy(handle)
+            _raise_status(status or 2, message, ModelLoadError, "loading the pronunciation aligner")
+        self._handle = handle.value
+        self._closed = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _enter(self) -> ctypes.c_void_p:
+        with self._lock:
+            if self._closed or self._handle is None:
+                raise PymecariError("the pronunciation aligner is closed")
+            self._inflight += 1
+            return ctypes.c_void_p(self._handle)
+
+    def _exit(self) -> None:
+        handle: int | None = None
+        with self._lock:
+            self._inflight -= 1
+            if self._closed and self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_pron_aligner_destroy(ctypes.c_void_p(handle))
+
+    def close(self) -> None:
+        """Release the native aligner (idempotent)."""
+        handle: int | None = None
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            if self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_pron_aligner_destroy(ctypes.c_void_p(handle))
+
+    def __del__(self) -> None:
+        if getattr(self, "_handle", None) is None:
+            return
+        try:  # noqa: SIM105 - contextlib may be gone at interpreter shutdown
+            self.close()
+        except Exception:  # pragma: no cover - interpreter shutdown
+            pass
+
+    def _call(self, fn_name: str, a: str, b: str, flags: int, context: str) -> bytes:
+        da = _encode(a, "surface")
+        db = _encode(b, "pron")
+        handle = self._enter()
+        try:
+            return _call_out(
+                self._lib,
+                getattr(self._lib, fn_name),
+                (handle, da, len(da), db, len(db), flags),
+                AnalysisError,
+                context,
+            )
+        finally:
+            self._exit()
+
+    def align(self, surface: str, pron: str, *, robust: bool = False) -> dict[str, Any]:
+        """``mecari_pron_aligner_align``: ``{"cost": int | None, "alignment": [[s, p], ...]}``."""
+        out = self._call(
+            "mecari_pron_aligner_align",
+            surface,
+            pron,
+            _ALIGN_ROBUST if robust else 0,
+            "pronunciation alignment",
+        )
+        result: dict[str, Any] = json.loads(out.decode("utf-8"))
+        return result
+
+    def to_pron(self, surface: str, reading: str, *, for_tenji: bool = False) -> str:
+        """``mecari_pron_aligner_to_pron``: the pronunciation of ``reading``."""
+        out = self._call(
+            "mecari_pron_aligner_to_pron",
+            surface,
+            reading,
+            _TO_PRON_TENJI if for_tenji else 0,
+            "reading to pronunciation",
+        )
         return out.decode("utf-8")

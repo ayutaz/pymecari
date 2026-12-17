@@ -644,3 +644,27 @@ def test_ensure_model_bin_offline_missing_raises(server: FakeServer) -> None:
     spec = _xz_spec(server)
     with pytest.raises(ModelNotFoundError):
         models.ensure_model_bin(spec, offline=True)
+
+
+@pytest.mark.parametrize(
+    "alias", ["pron_aligner", "mecari_pron_aligner", "mecari_pron_aligner.bin"]
+)
+def test_resolve_aux_model(alias: str) -> None:
+    spec = models.resolve_model(alias)
+    assert spec is models.AUX_MODELS["pron_aligner"]
+    assert spec.kind == "pron_aligner"
+    assert spec.filename == "mecari_pron_aligner.bin"
+    assert spec.size == 556696
+    assert spec.url.endswith(f"/{models.MODEL_RELEASE}/mecari_pron_aligner.bin")
+    assert all(s.kind == "analyzer" for s in models.MODELS.values())
+
+
+def test_analyzer_rejects_aux_model_before_loading(monkeypatch: pytest.MonkeyPatch) -> None:
+    import pymecari
+
+    def no_download(*_a: object, **_k: object) -> None:
+        raise AssertionError("must not fetch")
+
+    monkeypatch.setattr(models, "ensure_model", no_download)
+    with pytest.raises(ValueError, match="auxiliary model"):
+        pymecari.Analyzer("pron_aligner")
