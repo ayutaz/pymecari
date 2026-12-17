@@ -165,7 +165,7 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
 - メモリは入力の件数に比例せず、1 時間のあいだほぼ一定でした。
 - 途中で 1 回、RSS 合計が 643 MiB と記録されました。この時間に同じ WSL で別の Python（HF Datasets の例の確認）を動かしており、
   その分も数えたものです。同じ理由で、件数/秒もこの別の作業の影響を受けています。
-- 24 時間の連続稼働は、まだ試していません。
+- 24 時間の連続稼働は試していません（対象外。`Analyzer` の約 2 時間の連続稼働は [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §6）。
 
 ### 4.1 コマンドラインで分ける
 

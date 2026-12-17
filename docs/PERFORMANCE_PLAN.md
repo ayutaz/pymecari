@@ -54,7 +54,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | 0 | 現状調査・未実装項目の確認・計画（この文書） | ✅ |
 | 1 | ベースライン測定・プロファイリング・メモリ分析 | ✅ |
 | 2 | C++ 推論・マルチスレッド・モデルロードの最適化 | 🚧 S03 / S05〜S09 は ✅。S02（PGO は未計測）と S04 が残り |
-| 3 | マルチプロセス・ストリーミング・大規模データ処理 | 🚧 S10 は ✅。S11〜S13 が残り（24 時間試験は未完了） |
+| 3 | マルチプロセス・ストリーミング・大規模データ処理 | 🚧 S10 / S13 は ✅。S11・S12 が残り（24 時間試験は対象外） |
 | 4 | 機能拡張（ユーザー辞書、CLI）・品質改善 | 🚧 A06 / A11 は ✅。ほかは実装済みで検証中、または未着手 |
 | 5 | デモ・ドキュメント・公開準備 | 🚧 例・ノートブック・API サイトは作成済み。Pages の公開と次のリリースは未実施 |
 
@@ -97,7 +97,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | ✅ `analyze_iter`（PR #19） | S03 |
 | S11 | マルチプロセスの最適化（fork / spawn / forkserver、モデル共有） | 🚧 K プロセス × T スレッドを実測（[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4、`benchmarks/bench_multiprocess.py`）。全結果は 4×6 で 3,161 件/秒（1×24 の +36%）。分け方の手順を文書化 | S05, S07 |
 | S12 | 大規模データセットのベンチマーク（10^3〜10^7 文） | 🚧 100 万文（1 プロセス、366.5 s、最大 RSS 144 MiB）と 1,000 万文（4 プロセス、3,866 s、各プロセスの最大 RSS 約 100 MiB）を `pymecari preprocess` で処理し、エラー 0（WSL、[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4.0）。他の CPU・OS は未計測 | S01 |
-| S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | 🚧 gtest（バッチ API・NO_COPY・4 モデルを含む 26 件）が ASan / UBSan / TSan で通過、警告 0（WSL、clang 18）。24 時間試験は途中で停止（8,069 秒、1,383 万文、エラー 0、出力ハッシュ 69/69 一致、RSS は 30 分以降 139〜141 MiB で横ばい。実行環境のメモリ不足で停止。[PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §6）。24 時間は未達 | S03, S10 |
+| S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | ✅ gtest（バッチ API・NO_COPY・4 モデルを含む 26 件）が ASan / UBSan / TSan で通過、警告 0（WSL、clang 18）。`patches/0006` 入りでは 37 件が TSan（警告 0）と ASan（エラー 0）で通過（PERFORMANCE_PROFILE.md §5.1）。連続稼働は約 2 時間 14 分まで確認（8,069 秒、1,383 万文、エラー 0、出力ハッシュ 69/69 一致、RSS は 30 分以降 139〜141 MiB で横ばい。実行環境のメモリ不足で停止。[PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §6）。24 時間試験は、メンテナが不要と判断したため対象外（2026-12-17） | S03, S10 |
 
 ### 優先度 A（機能・品質）
 
