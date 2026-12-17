@@ -23,15 +23,18 @@ import io
 import json
 import os
 import signal
+import sqlite3
 import sys
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import IO, Any
 
 from . import models
+from ._markup import UserDictionary
+from ._result_cache import ResultCache, text_key
 from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
 from .errors import AnalysisError, PymecariError
 from .types import AnalysisResult
@@ -246,6 +249,128 @@ def _write_checkpoint(path: Path, data: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------- preprocess
 
 
+def _load_user_dict(path: str | None) -> tuple[UserDictionary | None, str | None]:
+    """The --user-dict file and its SHA-256 (part of the checkpoint fingerprint)."""
+    if not path:
+        return None, None
+    data = Path(path).read_bytes()
+    return UserDictionary.load(path), hashlib.sha256(data).hexdigest()
+
+
+def _with_user_dict(
+    analyzer: Analyzer,
+    user_dict: UserDictionary | None,
+    text: str,
+    result: AnalysisResult | str | AnalysisError,
+) -> AnalysisResult | str | AnalysisError:
+    """Analyze ``text`` again with ``user_dict`` when one of its words occurs."""
+    if user_dict is None or isinstance(result, AnalysisError) or not user_dict.find(text):
+        return result
+    try:
+        forced = analyzer.analyze_with(text, dictionary=user_dict)
+    except (ValueError, PymecariError) as exc:
+        return AnalysisError(f"--user-dict: {exc}")
+    return forced.pron if isinstance(result, str) else forced
+
+
+def _file_sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _native_build_info() -> dict[str, Any] | None:
+    from . import _native  # noqa: PLC0415
+
+    try:
+        return _native.build_info()
+    except PymecariError:  # no native library (only with a stand-in analyzer, in tests)
+        return None
+
+
+def _cache_settings(args: argparse.Namespace, settings: dict[str, Any]) -> dict[str, Any]:
+    """Everything the cached values depend on (the cache namespace)."""
+    from . import __version__  # noqa: PLC0415
+
+    model = (
+        _file_sha256(args.model_path)
+        if args.model_path
+        else models.resolve_model(args.model).sha256
+    )
+    return {
+        "cache_version": 1,
+        "pymecari": __version__,
+        "native": _native_build_info(),
+        "model_sha256": model,
+        "fields": settings["fields"],
+        "prosody_style": settings["prosody_style"],
+        "user_dict_sha256": settings.get("user_dict_sha256"),
+    }
+
+
+#: One processed record: (record, text, analysis result or error, cached values, cache key).
+_Item = tuple[Any, str, Any, "dict[str, Any] | None", "bytes | None"]
+
+
+def _plain_source(
+    analyzer: Analyzer, records: Iterable[tuple[Any, str]], **iter_args: Any
+) -> Generator[_Item, None, None]:
+    """Records with their analysis, through one order-preserving ``analyze_iter`` stream."""
+    pending: deque[tuple[Any, str]] = deque()
+
+    def texts() -> Iterator[str]:
+        for rec, text in records:
+            pending.append((rec, text))
+            yield text
+
+    stream = analyzer.analyze_iter(texts(), **iter_args)
+    try:
+        for raw in stream:
+            rec, text = pending.popleft()
+            yield rec, text, raw, None, None
+    finally:
+        close = getattr(stream, "close", None)
+        if close is not None:
+            close()
+
+
+def _cached_source(
+    analyzer: Analyzer,
+    records: Iterable[tuple[Any, str]],
+    cache: ResultCache,
+    chunk_size: int,
+    **iter_args: Any,
+) -> Generator[_Item, None, None]:
+    """Like :func:`_plain_source`, analyzing only texts the cache does not have.
+
+    Works on chunks of ``chunk_size`` records, so memory stays bounded however long
+    a run of cache hits is.
+    """
+    it = iter(records)
+    while True:
+        chunk = [r for _, r in zip(range(chunk_size), it, strict=False)]
+        if not chunk:
+            return
+        keys = [text_key(text) for _, text in chunk]
+        found = cache.get_many(keys)
+        misses = [text for (_, text), key in zip(chunk, keys, strict=True) if key not in found]
+        cache.count(len(chunk) - len(misses), len(misses))
+        stream = analyzer.analyze_iter(misses, **iter_args) if misses else iter(())
+        try:
+            for (rec, text), key in zip(chunk, keys, strict=True):
+                hit = found.get(key)
+                if hit is not None:
+                    yield rec, text, None, hit, key
+                else:
+                    yield rec, text, next(stream), None, key
+        finally:
+            close = getattr(stream, "close", None)
+            if close is not None:
+                close()
+
+
 def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
     input_path = Path(args.input)
     output = Path(args.output)
@@ -259,6 +384,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     if str(input_path) == "-" and args.resume:
         _err("--resume needs a file input, not stdin")
         return 2
+    try:
+        user_dict, user_dict_sha256 = _load_user_dict(args.user_dict)
+    except (OSError, ValueError) as exc:
+        _err(f"--user-dict: {exc}")
+        return 2
 
     settings = {
         "version": CHECKPOINT_VERSION,
@@ -271,6 +401,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         "on_error": args.on_error,
         "prosody_style": args.prosody_style,
     }
+    if user_dict_sha256 is not None:
+        settings["user_dict_sha256"] = user_dict_sha256
     ckpt_path = _checkpoint_path(output)
     skip = 0
     truncate_to: int | None = None
@@ -299,7 +431,16 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     analyzer = Analyzer(args.model, model_path=args.model_path, offline=args.offline)
     if "prosody" in fields and not analyzer.model_info.has_pitch_accent:
         _err("--fields prosody needs a *_pitch model")
+        analyzer.close()
         return 2
+    cache: ResultCache | None = None
+    if args.cache:
+        try:
+            cache = ResultCache(args.cache, _cache_settings(args, settings))
+        except (OSError, sqlite3.Error) as exc:
+            _err(f"--cache {args.cache}: {exc}")
+            analyzer.close()
+            return 2
     num_threads = args.threads or None
     pron_only = fields == ["pron"]
 
@@ -341,13 +482,6 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             f_out.write(h)
             out_bytes += len(h)
 
-        pending: deque[tuple[Any, str]] = deque()
-
-        def texts() -> Iterator[str]:
-            for rec, text in records:
-                pending.append((rec, text))
-                yield text
-
         done = skip
         errors = 0
         written_since_ckpt = 0
@@ -355,6 +489,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         is_file = str(output) != "-"
 
         def checkpoint(complete: bool = False) -> None:
+            if cache is not None:
+                cache.flush()  # before the checkpoint, so resumed runs find these entries
             if not is_file:
                 return
             f_out.flush()
@@ -372,16 +508,31 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                 },
             )
 
-        stream = analyzer.analyze_iter(
-            texts(),
-            num_threads=num_threads,
-            batch_size=args.batch_size,
-            output="pron" if pron_only else "result",
-            on_error="return",
+        iter_args: dict[str, Any] = {
+            "num_threads": num_threads,
+            "batch_size": args.batch_size,
+            "output": "pron" if pron_only else "result",
+            "on_error": "return",
+        }
+        stream = (
+            _cached_source(analyzer, records, cache, max(args.batch_size, 1) * 8, **iter_args)
+            if cache is not None
+            else _plain_source(analyzer, records, **iter_args)
         )
         try:
-            for result in stream:
-                rec, text = pending.popleft()
+            for rec, text, raw_result, cached, key in stream:
+                if cached is not None:
+                    values: dict[str, Any] = cached
+                    data = writer.record(rec, text, values)
+                    f_out.write(data)
+                    out_bytes += len(data)
+                    done += 1
+                    written_since_ckpt += 1
+                    if written_since_ckpt >= args.checkpoint_every:
+                        checkpoint()
+                        written_since_ckpt = 0
+                    continue
+                result = _with_user_dict(analyzer, user_dict, text, raw_result)
                 if isinstance(result, AnalysisError):
                     errors += 1
                     if args.on_error == "fail":
@@ -391,9 +542,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                     if args.on_error == "skip":
                         done += 1
                         continue
-                    values: dict[str, Any] = {"error": str(result)}
+                    values = {"error": str(result)}
                 else:
                     values = _field_values(result, fields, settings)
+                    if cache is not None and key is not None:
+                        cache.put(key, values)
                 data = writer.record(rec, text, values)
                 f_out.write(data)
                 out_bytes += len(data)
@@ -409,9 +562,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                         _info(f"{done:,} records ({rate:,.0f}/s, {errors} errors)")
                         last_report = now
         except KeyboardInterrupt as exc:
-            close = getattr(stream, "close", None)
-            if close is not None:
-                close()
+            stream.close()
             checkpoint()
             _info(f"interrupted after {done:,} records; rerun with --resume to continue")
             return 143 if isinstance(exc, _Terminated) else 130
@@ -423,6 +574,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         elapsed = time.monotonic() - t0
         rate = (done - skip) / elapsed if elapsed > 0 else 0.0
         _info(f"done: {done:,} records, {errors} errors, {elapsed:.1f} s ({rate:,.0f} records/s)")
+        if cache is not None:
+            _info(f"cache: {cache.hits:,} hits, {cache.misses:,} misses ({cache.path})")
         return 0
     except _InputError as exc:
         _err(f"{input_path}: {exc}")
@@ -430,6 +583,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     finally:
         if f_in is not sys.stdin.buffer:
             f_in.close()
+        if cache is not None:
+            cache.close()
         analyzer.close()
 
 
@@ -438,6 +593,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
 
 def _cmd_analyze(args: argparse.Namespace) -> int:
     texts: Sequence[str] | Iterator[str] = args.text or (line.rstrip("\r\n") for line in sys.stdin)
+    try:
+        user_dict, _ = _load_user_dict(args.user_dict)
+    except (OSError, ValueError) as exc:
+        _err(f"--user-dict: {exc}")
+        return 2
     with Analyzer(args.model, model_path=args.model_path, offline=args.offline) as analyzer:
         fields = [f.strip() for f in args.fields.split(",") if f.strip()]
         bad = [f for f in fields if f not in (*FIELDS, "full")]
@@ -445,6 +605,8 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
             _err(f"unknown --fields {bad}")
             return 2
         for r in analyzer.analyze_iter(texts, num_threads=args.threads or None):
+            if user_dict is not None and user_dict.find(r.text):
+                r = analyzer.analyze_with(r.text, dictionary=user_dict)  # noqa: PLW2901
             obj = (
                 r.to_dict()
                 if fields == ["full"]
@@ -501,6 +663,12 @@ def _info(msg: str) -> None:
 
 
 def _add_model_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--user-dict",
+        default=None,
+        metavar="TSV",
+        help="user dictionary: surface<TAB>pron[<TAB>accent_type] per line (UTF-8)",
+    )
     p.add_argument("-m", "--model", default="prons_pitch", help="model name (default: prons_pitch)")
     p.add_argument("--model-path", default=None, help="use this model file instead of the cache")
     p.add_argument(
@@ -546,6 +714,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="per-record analysis errors: stop, drop the record, or write it with an error field",
     )
     p.add_argument("--limit", type=int, default=None, help="process at most N records")
+    p.add_argument(
+        "--cache",
+        default=None,
+        metavar="FILE",
+        help="SQLite cache of processed texts: reuse results of texts seen before "
+        "(same model, fields and options); created if missing",
+    )
     p.add_argument(
         "--progress", type=float, default=0, metavar="SEC", help="report progress every SEC s"
     )

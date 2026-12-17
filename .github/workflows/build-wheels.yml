@@ -322,7 +322,7 @@ jobs:
       # wait for every wheel and then for a second, often scarce, macOS runner. The test
       # still runs from a clean venv with no compiler on PATH (see install_test.py).
       # Linux wheels are built in containers and tested by the install-test job below.
-      - name: Install test (Python 3.11–3.14)
+      - name: Install test (Python 3.11–3.15, 3.13t–3.15t)
         if: ${{ matrix.container == '' && !inputs.skip-install-tests }}
         uses: ./.github/actions/install-test
         with:
@@ -334,7 +334,7 @@ jobs:
   # job per wheel testing every supported Python in turn. macOS and Windows wheels are
   # tested inside the build job.
   install-test:
-    name: Install test (${{ matrix.wheel }}, Python 3.11–3.14)
+    name: Install test (${{ matrix.wheel }}, Python 3.11–3.15, 3.13t–3.15t)
     needs: build
     # Test every wheel that was built even if another platform failed (a missing
     # wheel makes its own download step fail).
@@ -360,12 +360,70 @@ jobs:
           name: wheel-${{ matrix.wheel }}
           path: _wheel
 
-      - name: Install test (Python 3.11–3.14)
+      - name: Install test (Python 3.11–3.15, 3.13t–3.15t)
         uses: ./.github/actions/install-test
         with:
           wheel-dir: _wheel
           name: ${{ matrix.wheel }}
           model-cache: ${{ inputs.no-cache && 'false' || (inputs.read-only-cache && 'read-only' || 'true') }}
+
+  # Python 3.16 is a pre-release: informational only. The job may fail without failing
+  # the workflow (continue-on-error, and build-wheels-ok does not need it).
+  install-test-prerelease:
+    name: Install test (linux-x86_64, Python 3.16 pre-release, informational)
+    needs: build
+    if: ${{ !cancelled() && !inputs.skip-install-tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Check out tests only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: _tests
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tests/
+            /scripts/ci/
+            /pyproject.toml
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-linux-x86_64
+          path: _wheel
+      - name: Set up Python 3.16
+        id: py316
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.16"
+          allow-prereleases: true
+          update-environment: false
+      - name: Set up Python 3.16t
+        id: py316t
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.16t"
+          allow-prereleases: true
+          update-environment: false
+      - name: Install test (3.16, 3.16t)
+        env:
+          PY316: ${{ steps.py316.outputs.python-path }}
+          PY316T: ${{ steps.py316t.outputs.python-path }}
+        run: |
+          rc=0
+          for py in "$PY316" "$PY316T"; do
+            v="$("$py" -c 'import sys, sysconfig; print(sys.version.split()[0] + ("t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""))')"
+            echo "::group::Python $v"
+            if "$py" _tests/scripts/ci/install_test.py --wheel-dir _wheel --tests-root _tests \
+                --cache-dir "$RUNNER_TEMP/model-cache-$v" --work-dir "$RUNNER_TEMP/install-test-$v"; then
+              r=OK
+            else
+              r=FAILED; rc=1
+            fi
+            echo "::endgroup::"
+            echo "Python $v: $r" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          exit $rc
 
   build-wheels-ok:
     name: Build wheels OK

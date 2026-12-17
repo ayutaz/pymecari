@@ -1,0 +1,3 @@
+# `pymecari.analyzer`
+
+::: pymecari.analyzer

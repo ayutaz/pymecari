@@ -17,7 +17,7 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
 | 3 クロスプラットフォーム | Linux x86_64/arm64、macOS arm64/x86_64、Windows x86_64/arm64 の wheel | 完了（Windows arm64 のインストールテストのジョブはまだ試験扱い） |
 | 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 進行中（公式 CLI との一致は Linux x86_64 で達成。他のプラットフォームはゴールデンテストで間接的に確認） |
 | 5 公開準備 | ドキュメント、リリースワークフロー、TestPyPI | 進行中（ドキュメントと `release.yml` は用意済み。`release.yml` は未実行） |
-| 6 将来 | ユーザー辞書、強制指定、量子化、piper-plus 統合、Unity | 範囲外 |
+| 6 将来 | ユーザー辞書、強制指定、量子化、piper-plus 統合、Unity | 一部着手（ユーザー辞書と読み・アクセントの強制指定は C ABI マイナー 3 と `Analyzer.analyze_with` で実装中、🚧） |
 | 7 大規模前処理・性能 | ネイティブ一括 API、`analyze_iter`、展開済みモデルの mmap、`pymecari preprocess`、複数プロセス | 進行中（[PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md)） |
 
 ### できていること
@@ -58,7 +58,8 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
 
 ### 将来（v0.1.0 の範囲外）
 
-- ユーザー辞書、読みの強制指定、モデルの量子化。
+- モデルの量子化。上流の README（`third_party/mecari/README.md`）によると、配布モデルは 8 ビットのコードブックに量子化済みで、絶対値の小さい重みの 25% を刈り込んである。これ以上の圧縮は未調査。
+- ユーザー辞書・読みの強制指定は着手済み（🚧、[API.md](API.md#forced-readings-and-user-dictionaries)）。
 - piper-plus への統合（G2P 補助関数は [PIPER_PLUS.md](PIPER_PLUS.md)）。
 - 同じ C ABI を使う他言語バインディング（Rust、Go、C# / Unity）。
 - 上流への報告: patches/0005（subako_nlp の評価順依存）は上流に未報告（報告文は人間に渡す。[patches/README.md](../patches/README.md)）。

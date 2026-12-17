@@ -12,6 +12,7 @@ product.
 from __future__ import annotations
 
 from . import errors, models, types
+from ._markup import UserDictionary
 from ._native import count_moras, normalize, split_moras
 from .analyzer import Analyzer, close_shared_analyzers, get_shared_analyzer
 from .errors import (
@@ -25,7 +26,7 @@ from .errors import (
     PymecariError,
 )
 from .models import MODEL_RELEASE, MODELS, cache_dir, download_model, model_path
-from .types import AccentPhrase, AnalysisResult, ModelInfo, PronPart, Token
+from .types import AccentPhrase, AnalysisResult, ModelInfo, PronPart, ReadingOverride, Token
 
 try:
     from ._version import __version__
@@ -53,7 +54,9 @@ __all__ = [
     "NativeLibraryError",
     "PronPart",
     "PymecariError",
+    "ReadingOverride",
     "Token",
+    "UserDictionary",
     "__version__",
     "accent",
     "analyze",

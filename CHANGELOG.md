@@ -52,6 +52,16 @@ release and are still being implemented and verified (🚧).
   SHA256-pinned `mecari_<name>.bin` next to the `.bin.xz` and memory-maps it (`PYMECARI_MMAP=0`
   disables); `pymecari.models.bin_path` / `ensure_model_bin`; `ModelSpec.bin_size` / `bin_sha256`.
   See `docs/MEMORY_OPTIMIZATION.md`.
+- 🚧 Forced readings and user dictionaries (feat/markup-constraints): C ABI v1 minor 3 adds
+  `mecari_engine_analyze_markup` and `mecari_engine_analyze_markup_corpus` (upstream's mcorpus
+  markup as path constraints, as `--apply_markup_constraints`). `Analyzer.analyze_with(text,
+  overrides, dictionary=...)`, `ReadingOverride`, `UserDictionary` (TSV via `.load()`),
+  `Analyzer.to_markup` / `analyze_markup`, and `--user-dict` for `pymecari preprocess` / `analyze`.
+  The corpus output matches the official CLI byte for byte on the test sentences (compatibility
+  workflow). See `docs/API.md`.
+- 🚧 `pymecari preprocess --cache FILE` (feat/preprocess-cache): SQLite cache of processed texts,
+  keyed by the text's SHA-256 and everything the output depends on (model SHA256, fields, options,
+  user dictionary, pymecari / native versions); output is byte-identical to a run without it.
 
 ### Changed
 

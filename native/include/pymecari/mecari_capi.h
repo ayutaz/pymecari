@@ -191,7 +191,7 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
  * ------------------------------------------------------------------------ */
 
 /* Minor version of the C ABI: bumped when functions are added compatibly. */
-#define MECARI_CAPI_ABI_MINOR_VERSION 2
+#define MECARI_CAPI_ABI_MINOR_VERSION 3
 
 /* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
 MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
@@ -307,6 +307,50 @@ MECARI_CAPI_EXPORT int mecari_engine_create_ex(const uint8_t* data, size_t len,
                                                uint32_t flags,
                                                MecariEngine** out_engine,
                                                char** err_msg);
+
+/* ------------------------------------------------------------------------
+ * Additions in ABI v1, minor version 3.
+ * ------------------------------------------------------------------------ */
+
+/*
+ * Analysis with annotation constraints. `markup` is one line of Mecari's
+ * mcorpus markup (third_party/mecari/mecari/mcorpus/README.md): the text with
+ * pronunciations in `{...}` (or pronunciations and pitch accents in `(...)`)
+ * after the span they apply to, e.g. "今日{こんにち}は{わ}". Annotated spans
+ * are path constraints: the analysis keeps them and analyzes the rest of the
+ * sentence (unannotated text included) around them. Accents are predicted
+ * where the markup has none. The constraints are those of
+ *   mecari_analyze_main --input_format=corpus --apply_markup_constraints
+ * (with --normalize_input --predict_accents, the CLI defaults).
+ *
+ * Output is that of mecari_engine_analyze() for the text of the markup (the
+ * markup with annotations and escapes removed): offsets refer to that text.
+ * Errors (MECARI_INVALID_ARGUMENT): invalid UTF-8, CR or LF in the markup,
+ * markup syntax errors, an unknown output_format or unknown flag bits, and
+ * markup whose annotated spans normalize differently from the whole text
+ * (e.g. "ｶ[ﾞ]{...}": half-width kana and its voicing mark are combined by
+ * normalization).
+ */
+#define MECARI_MARKUP_IGNORE_ACCENT 1u /* --ignore_markup_pitch_accent */
+
+MECARI_CAPI_EXPORT int mecari_engine_analyze_markup(
+    const MecariEngine* engine, const char* markup, size_t markup_len,
+    int output_format, uint32_t flags, char** out, size_t* out_len,
+    char** err_msg);
+
+/*
+ * The official CLI's output for the same markup, byte for byte, for
+ * `output_format` = "mcorpus" or "ltsv" (NULL means "mcorpus"). Like the CLI,
+ * this keeps text outside any annotation as a literal token that is NOT
+ * analyzed (pronunciation "*"); it equals mecari_engine_analyze_markup() when
+ * every span is annotated (as in the markup the Python binding's
+ * Analyzer.analyze_with() builds). Used for compatibility tests against the
+ * official CLI.
+ */
+MECARI_CAPI_EXPORT int mecari_engine_analyze_markup_corpus(
+    const MecariEngine* engine, const char* markup, size_t markup_len,
+    const char* output_format, uint32_t flags, char** out, size_t* out_len,
+    char** err_msg);
 
 /* Mecari input normalization (NormalizeAndRewrite). */
 MECARI_CAPI_EXPORT int mecari_normalize(const char* text, size_t text_len,

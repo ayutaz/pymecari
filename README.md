@@ -22,9 +22,8 @@ and Windows (x64, arm64), so no compiler is needed. Each [GitHub Release](https:
 carries the same files and a `SHA256SUMS.txt`.
 To build from source instead, see [docs/BUILDING.md](docs/BUILDING.md) (needs Bazel via bazelisk, and clang).
 
-Python: CPython 3.11–3.14 ✅ (verified by the install tests, standard GIL builds).
-Free-threaded builds (`3.13t` / `3.14t`) 🚧 not tested yet.
-<!-- TODO(verify): add free-threaded CPython to the install-test matrix. -->
+Python: CPython 3.11–3.15 and the free-threaded builds `3.13t` / `3.14t` / `3.15t` ✅ (verified by the install
+tests on all six platforms; the GIL stays disabled). See [docs/PLATFORMS.md](docs/PLATFORMS.md#python-versions).
 
 ## Quick start
 
@@ -80,6 +79,7 @@ Every field is described in [docs/API.md](docs/API.md).
 - ICU data is embedded in the native library, so results do not depend on the ICU version of your OS.
 - The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads, and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
+- Forced readings and accents on spans of a text, and user dictionaries (`Analyzer.analyze_with`, `UserDictionary`, `--user-dict`), using upstream's constrained analysis ([API](docs/API.md#forced-readings-and-user-dictionaries)).
 
 ## Models and offline use
 
@@ -105,7 +105,7 @@ Every field is described in [docs/API.md](docs/API.md).
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
+| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.15, 3.13t–3.15t) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
@@ -141,7 +141,7 @@ All tables, runner hardware, memory and caveats: [docs/BENCHMARKS.md](docs/BENCH
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy (Japanese) |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
 | [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | Memory-mapped model loading and its measurements (Japanese) |
-| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`) |
+| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Colab / Jupyter quickstart (`colab_quickstart.ipynb`; 🚧 runs locally, not yet on Colab: needs the PyPI release) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |

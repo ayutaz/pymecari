@@ -68,6 +68,7 @@ cc_library(
     deps = [
         "//mecari:corpus_cc_proto",
         "//mecari:corpus_to_ltsv",
+        "//mecari:detokenizer",
         "//mecari:input_normalization",
         "//mecari:japanese_analyzer_linear",
         "//mecari:japanese_analyzer_linear_pron_only",
