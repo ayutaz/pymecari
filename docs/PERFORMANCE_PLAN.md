@@ -51,12 +51,14 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 
 | Phase | 内容 | 状態 |
 |---|---|---|
-| 0 | 現状調査・未実装項目の確認・計画（この文書） | 🚧 |
-| 1 | ベースライン測定・プロファイリング・メモリ分析 | 🚧 |
-| 2 | C++ 推論・マルチスレッド・モデルロードの最適化 | ⏸ |
-| 3 | マルチプロセス・ストリーミング・大規模データ処理 | ⏸ |
-| 4 | 機能拡張（ユーザー辞書、CLI）・品質改善 | ⏸ |
-| 5 | デモ・ドキュメント・公開準備 | ⏸ |
+| 0 | 現状調査・未実装項目の確認・計画（この文書） | ✅ |
+| 1 | ベースライン測定・プロファイリング・メモリ分析 | 🚧 C++ の段階別の内訳（S01）が未計測 |
+| 2 | C++ 推論・マルチスレッド・モデルロードの最適化 | 🚧 S03 / S05〜S09 は ✅。S02（PGO は未計測）と S04 が残り |
+| 3 | マルチプロセス・ストリーミング・大規模データ処理 | 🚧 S10 は ✅。S11〜S13 が残り（24 時間試験は未完了） |
+| 4 | 機能拡張（ユーザー辞書、CLI）・品質改善 | 🚧 A06 / A11 は ✅。ほかは実装済みで検証中、または未着手 |
+| 5 | デモ・ドキュメント・公開準備 | 🚧 例・ノートブック・API サイトは作成済み。Pages の公開と次のリリースは未実施 |
+
+§0 の表（ブランチ・PR の状態）は着手時の記録で、その後は更新していない。
 
 ### 1.1 計測の約束
 
@@ -107,7 +109,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | A04 | 不正入力・長文・特殊文字への対応強化 | 🚧 シード固定のランダム入力テストを追加（`tests/integration/test_random_inputs.py`）。NUL・制御文字・非文字・私用領域・絵文字・結合文字などを含む。WSL では 3 シード × 2 万件 × 4 モデルで例外 0、不変条件と、一括・ストリーミング・単発の出力の一致を確認 |
 | A05 | 処理中断・エラーからの復旧 | 🚧 CLI のチェックポイントと `--resume`、SIGINT / SIGTERM / SIGKILL からの再開を実測（出力はバイト単位で一致） |
 | A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | ✅ `pymecari preprocess` / `analyze` / `download` / `info`（PR #21） |
-| A07 | Hugging Face Datasets 連携サンプル | ⏸ |
+| A07 | Hugging Face Datasets 連携サンプル | 🚧 `examples/hf_datasets.py`（`Dataset.map(batched=True)`、`--num-proc`）と、ノートブックの Datasets のセル。2026-12-17 の develop で、2,000 行を 2 プロセスで処理して parquet に書けることを確認（WSL、Python 3.12、datasets）。CI では動かしていない |
 | A08 | 処理済みデータのキャッシュ | 🚧 `pymecari preprocess --cache FILE`（SQLite、文の SHA-256 と結果に影響する設定をキーにする）。WSL で 15 万行（うち 5 万行が重複）を `pron` と `pron,accent,tokens,prosody` で処理し、キャッシュなし・初回・2 回目の出力がバイト単位で一致することを確認。速度（30 万行、異なる文は 120,819 件、8 スレッド、3 回の中央値、WSL）: `--fields pron` はキャッシュなし 118 秒、初回 72 秒、2 回目（全件ヒット）5.0 秒。`pron,accent,tokens,prosody` は 289 秒、364 秒、185 秒（[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md)） |
 | A09 | 未知文に対する精度評価の拡充 | 🚧 JSUT basic5000 と自作の hard_readings で、読みとアクセントを評価済み（[BENCHMARKS.md](BENCHMARKS.md)）。学習データと重ならない評価セットの追加は未着手 |
 | A10 | CI による性能退行検知 | 🚧 `benchmark.yml` に `regression` ジョブを追加。基準の wheel と測る wheel を同じランナーで交互に測り（`benchmarks/ab_regress.py`）、時間の比の中央値が 1.25 を超えたら失敗にする。WSL で 2 つの開発版 wheel を使い、スクリプトが最後まで動くことを確認（24 時間試験と同時に動かしたので数値は記録しない）。CI の手動実行（main の wheel を基準）で最後まで動き、判定は ok（[BENCHMARKS.md](BENCHMARKS.md#性能退行の検知ci)）。main への push での自動実行は、このジョブが main に入った後に確かめる |
@@ -118,7 +120,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 
 | ID | 内容 | 状態 |
 |---|---|---|
-| B01 | Hugging Face Spaces 向け Gradio デモ | ⏸ |
+| B01 | Hugging Face Spaces 向け Gradio デモ | 🚧 `examples/gradio_demo.py`（ローカルの Web デモ）。2026-12-17 の develop で起動し、ページの応答（HTTP 200）と `gradio_client` からの `/analyze` 呼び出しを確認（WSL）。Hugging Face Spaces への公開はしていない |
 | B02 | Colab / Jupyter サンプル | 🚧 `examples/colab_quickstart.ipynb`（1 文、一括、`analyze_iter`、Hugging Face Datasets、CLI）。WSL の Jupyter カーネル（nbclient、Python 3.12.3）で全セルの実行を確認。PyPI の 0.1.0 には `reading_batch` / `analyze_iter` / CLI が無いので、Colab での確認は 0.1.0 の次のリリース後 |
 | B03 | API リファレンスサイト | 🚧 mkdocs（Material）と mkdocstrings で `docs/` とドキュメント文字列からサイトを作る（`mkdocs.yml`、`--strict` でビルド成功を確認、Windows 11 / Python 3.12）。CI（`docs.yml`）で毎回ビルドする。GitHub Pages への公開は、リポジトリ設定で Pages を有効にしてから（変数 `PYMECARI_PAGES`） |
 | B04 | `mecari_foreign_to_kana.bin` 対応 | 🚧 別ファイルは使わず、解析モデルに埋め込まれたものを `Analyzer.foreign_to_kana` で単独で呼べるようにした（C ABI マイナー 4、`mecari_engine_foreign_to_kana`）。tenji モデルには無い（NOT_FOUND） |
