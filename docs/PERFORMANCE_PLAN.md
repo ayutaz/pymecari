@@ -119,7 +119,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | ID | 内容 | 状態 |
 |---|---|---|
 | B01 | Hugging Face Spaces 向け Gradio デモ | ⏸ |
-| B02 | Colab / Jupyter サンプル | 🚧 `examples/colab_quickstart.ipynb`（1 文、一括、`analyze_iter`、Hugging Face Datasets、CLI）。WSL の Jupyter カーネル（nbclient、Python 3.12.3）で全セルの実行を確認。`pip install pymecari` のセルは PyPI 公開後に Colab で確認する |
+| B02 | Colab / Jupyter サンプル | 🚧 `examples/colab_quickstart.ipynb`（1 文、一括、`analyze_iter`、Hugging Face Datasets、CLI）。WSL の Jupyter カーネル（nbclient、Python 3.12.3）で全セルの実行を確認。PyPI の 0.1.0 には `reading_batch` / `analyze_iter` / CLI が無いので、Colab での確認は 0.1.0 の次のリリース後 |
 | B03 | API リファレンスサイト | ⏸ |
 | B04 | `mecari_foreign_to_kana.bin` 対応 | ⏸ |
 | B05 | モデル圧縮・量子化・小型化の調査（出力が変わるので通常の高速化と分けて評価） | ⏸ 上流の README によると、配布モデルは 8 ビットのコードブックに量子化済みで、重みの 25% を刈り込み済み。追加の圧縮は出力が変わるため未着手 |

@@ -10,9 +10,9 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-No release has been published yet. The items below are planned for the first
-release and are still being implemented and verified (🚧).
-<!-- TODO(verify): move each item to a release section only after it is implemented and verified in CI -->
+Changes on `develop` since 0.1.0. They are not in a release yet; 🚧 marks items whose
+verification is still partly open (see each item and `docs/PERFORMANCE_PLAN.md`).
+<!-- TODO(verify): move each item to a release section only after it is released -->
 
 ### Added
 
@@ -21,27 +21,6 @@ release and are still being implemented and verified (🚧).
   also `python -m pymecari`.
 - 🚧 Examples: `examples/hf_datasets.py` (Hugging Face `Dataset.map`, several processes) and
   `examples/gradio_demo.py` (a local web demo); checked by hand on Linux, not in CI.
-- C ABI `mecari_capi` (ABI version 1, `native/include/pymecari/mecari_capi.h`) over the
-  official Mecari C++ core, built from upstream commit
-  `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` as an overlay Bazel workspace.
-- ctypes binding (`pymecari._native`) that loads the shared library shipped in the wheel
-  (or the one named by `PYMECARI_NATIVE_LIB`).
-- `Analyzer` class and structured output (`AnalysisResult`, `Token`, `PronPart`,
-  `AccentPhrase`, `ModelInfo`) with code-point and UTF-8 byte offsets into both the
-  original and the normalized text.
-- Module-level helpers: `reading()`, `pronunciation()`, `accent()`, `g2p()`, `analyze()`,
-  `normalize()`, `split_moras()`, `count_moras()`.
-- Support for the four official models of release `models-20261212`
-  (`readings`, `readings_pitch`, `prons`, `prons_pitch`): automatic download,
-  SHA256 verification, local cache (`PYMECARI_CACHE_DIR`) and offline mode
-  (`PYMECARI_OFFLINE=1`).
-- `Analyzer.analyze_batch(texts, num_threads=...)` for multi-threaded batch analysis
-  (the GIL is released during native calls).
-- `pymecari.phonemes`: kana-to-phoneme conversion and piper-plus style prosody symbols
-  (see [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md)).
-- Byte-exact compatibility tests against the official `mecari_analyze_main` CLI.
-- Wheel builds (`py3-none-<platform>`) for Linux, macOS and Windows on GitHub Actions.
-
 - 🚧 Throughput work (perf/phase0-1-baseline): C ABI v1 minor 1 adds `mecari_capi_abi_minor_version`,
   `mecari_engine_analyze` (JSON / compact JSON / pron output) and `mecari_engine_analyze_batch`
   (native threads, per-item status, cancel flag); `Analyzer.analyze_iter` (streaming),
@@ -62,6 +41,34 @@ release and are still being implemented and verified (🚧).
 - 🚧 `pymecari preprocess --cache FILE` (feat/preprocess-cache): SQLite cache of processed texts,
   keyed by the text's SHA-256 and everything the output depends on (model SHA256, fields, options,
   user dictionary, pymecari / native versions); output is byte-identical to a run without it.
+
+## [0.1.0] - 2026-12-16
+
+First release on PyPI (six wheels and the sdist). The tag `v0.1.1` has documentation changes
+only; no package was published for it.
+
+### Added
+
+- C ABI `mecari_capi` (ABI version 1, `native/include/pymecari/mecari_capi.h`) over the
+  official Mecari C++ core, built from upstream commit
+  `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` as an overlay Bazel workspace.
+- ctypes binding (`pymecari._native`) that loads the shared library shipped in the wheel
+  (or the one named by `PYMECARI_NATIVE_LIB`).
+- `Analyzer` class and structured output (`AnalysisResult`, `Token`, `PronPart`,
+  `AccentPhrase`, `ModelInfo`) with code-point and UTF-8 byte offsets into both the
+  original and the normalized text.
+- Module-level helpers: `reading()`, `pronunciation()`, `accent()`, `g2p()`, `analyze()`,
+  `normalize()`, `split_moras()`, `count_moras()`.
+- Support for the four official models of release `models-20261212`
+  (`readings`, `readings_pitch`, `prons`, `prons_pitch`): automatic download,
+  SHA256 verification, local cache (`PYMECARI_CACHE_DIR`) and offline mode
+  (`PYMECARI_OFFLINE=1`).
+- `Analyzer.analyze_batch(texts, num_threads=...)` for multi-threaded batch analysis
+  (the GIL is released during native calls).
+- `pymecari.phonemes`: kana-to-phoneme conversion and piper-plus style prosody symbols
+  (see [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md)).
+- Byte-exact compatibility tests against the official `mecari_analyze_main` CLI.
+- Wheel builds (`py3-none-<platform>`) for Linux, macOS and Windows on GitHub Actions.
 
 ### Changed
 
@@ -88,3 +95,4 @@ release and are still being implemented and verified (🚧).
   output is unchanged.
 
 [Unreleased]: https://github.com/ayutaz/pymecari/commits/develop
+[0.1.0]: https://github.com/ayutaz/pymecari/releases/tag/v0.1.0
