@@ -108,7 +108,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | A05 | 処理中断・エラーからの復旧 | 🚧 CLI のチェックポイントと `--resume`、SIGINT / SIGTERM / SIGKILL からの再開を実測（出力はバイト単位で一致） |
 | A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | ✅ `pymecari preprocess` / `analyze` / `download` / `info`（PR #21） |
 | A07 | Hugging Face Datasets 連携サンプル | ⏸ |
-| A08 | 処理済みデータのキャッシュ | 🚧 `pymecari preprocess --cache FILE`（SQLite、文の SHA-256 と結果に影響する設定をキーにする）。WSL で 15 万行（うち 5 万行が重複）を `pron` と `pron,accent,tokens,prosody` で処理し、キャッシュなし・初回・2 回目の出力がバイト単位で一致することを確認。速度の実測は未記載（24 時間試験と同時に動かしたため） |
+| A08 | 処理済みデータのキャッシュ | 🚧 `pymecari preprocess --cache FILE`（SQLite、文の SHA-256 と結果に影響する設定をキーにする）。WSL で 15 万行（うち 5 万行が重複）を `pron` と `pron,accent,tokens,prosody` で処理し、キャッシュなし・初回・2 回目の出力がバイト単位で一致することを確認。速度: 30 万行（うち 10 万行が重複、`pron,accent,tokens,prosody`、8 スレッド）で、キャッシュなし 289 秒、初回 364 秒、2 回目（全件ヒット）185 秒（3 回の中央値、WSL、[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md)）。`pron` だけの場合は未計測 |
 | A09 | 未知文に対する精度評価の拡充 | 🚧 JSUT basic5000 と自作の hard_readings で、読みとアクセントを評価済み（[BENCHMARKS.md](BENCHMARKS.md)）。学習データと重ならない評価セットの追加は未着手 |
 | A10 | CI による性能退行検知 | 🚧 `benchmark.yml`（main への push と手動実行）で計測は動いている。しきい値による退行の検知は未実装（`benchmark.yml` を変える PR #13 のマージ後に行う） |
 | A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | ✅ wheel のインストールテスト（6 種類の wheel）に 3.15 と 3.13t / 3.14t / 3.15t を追加（PR #27）。すべて通過し、import と推論の後も GIL は無効のまま。3.16.0a3 / 3.16.0a3t は参考ジョブ（linux-x86_64）で通過 |
