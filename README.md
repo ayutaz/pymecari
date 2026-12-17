@@ -99,7 +99,7 @@ Every field is described in [docs/API.md](docs/API.md).
   `pymecari.Analyzer(model_path=...)` loads a local file.
 - On first load, an uncompressed copy of the model is kept next to the `.bin.xz` and memory-mapped
   afterwards: faster loading, and processes share the model's memory (`PYMECARI_MMAP=0` turns
-  this off). See [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md).
+  this off). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading); measurements: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 - Cache layout, hashes, mirrors and air-gapped setups: [docs/MODELS.md](docs/MODELS.md).
 
 ## Supported platforms
@@ -134,14 +134,16 @@ All tables, runner hardware, memory and caveats: [docs/BENCHMARKS.md](docs/BENCH
 
 ## Documentation
 
+The documents below, plus a reference generated from the docstrings, are also published as a site:
+<https://ayutaz.github.io/pymecari/>.
+
 | Document | Contents |
 |---|---|
 | [docs/API.md](docs/API.md) | Python API reference: every field, offsets, accents, errors, environment variables |
 | [docs/MODELS.md](docs/MODELS.md) | Models, sizes, hashes, cache and offline use |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Supported platforms and the evidence behind each mark |
-| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy (Japanese) |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy; model loading and large datasets (Japanese) |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
-| [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | Memory-mapped model loading and its measurements (Japanese) |
 | [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Colab / Jupyter quickstart (`colab_quickstart.ipynb`; 🚧 runs locally; needs pymecari 0.2.0 or later; not yet run on Colab) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |
@@ -170,11 +172,3 @@ issues that also reproduce with the official Mecari CLI belong upstream.
 - **Mecari models** — published by Google under the Apache License 2.0. Downloaded at runtime, not redistributed in the wheel.
 - Statically linked third-party code (abseil, ICU, protobuf, ...): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - "Google" and "Mecari" are used only to identify the upstream project. This project is not an official Google product.
-
-## Related projects
-
-Thanks to everyone who brought Mecari to other environments:
-
-- [prj-beatrice/pymecari-readings](https://github.com/prj-beatrice/pymecari-readings) — CPython extension embedding the `readings` model.
-- [nmori/mecari-csharp](https://github.com/nmori/mecari-csharp) — a full C# port of Mecari for .NET.
-- [kofuk/mecari-go](https://github.com/kofuk/mecari-go) — upstream Mecari compiled to WebAssembly, run from Go via wazero.

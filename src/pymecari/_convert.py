@@ -152,7 +152,7 @@ class _PhraseBuilder:
 
 
 def build_accent_phrases(text: str, tokens: Sequence[Token]) -> tuple[AccentPhrase, ...]:
-    """Group pron parts into accent phrases (see docs/design/accent_semantics.md).
+    """Group pron parts into accent phrases (see docs/ARCHITECTURE.md section 10).
 
     * A part with accent information and ``phrase_start`` opens a new phrase; a
       regular part with no open phrase opens one implicitly.

@@ -734,7 +734,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_analyze)
 
     p = sub.add_parser("download", help="download models into the cache")
-    p.add_argument("models", nargs="*", help="model names (default: all four)")
+    p.add_argument(
+        "models",
+        nargs="*",
+        help="model names (default: every model in pymecari.MODELS, tenji included)",
+    )
     p.add_argument("-q", "--quiet", action="store_true")
     p.set_defaults(func=_cmd_download)
 

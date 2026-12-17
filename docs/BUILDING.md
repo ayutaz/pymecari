@@ -2,8 +2,8 @@
 
 How to build the native library and the wheel of pymecari, an **unofficial,
 community-maintained** Python binding for [Google Mecari](https://github.com/google/mecari).
-It is for contributors, and for anyone who needs pymecari before wheels are on
-PyPI or on a platform without a wheel.
+It is for contributors, and for anyone who needs pymecari on a platform without
+a wheel on PyPI (see [PLATFORMS.md](PLATFORMS.md)).
 
 Status legend: ✅ Verified / 🚧 Being verified / ❌ Not supported. The local
 build procedure below is 🚧; per-platform status is in [PLATFORMS.md](PLATFORMS.md).
@@ -186,7 +186,8 @@ python -m mkdocs serve               # http://127.0.0.1:8000/
 ```
 
 Links from `docs/` to files outside it (`../README.md`, `../examples/...`) point at the
-repository on the site (`scripts/mkdocs_hooks.py`). The `Docs site` workflow builds it with
-`--strict` on every change. It publishes to GitHub Pages from `main` only when the repository
-variable `PYMECARI_PAGES` is `true` and Pages uses GitHub Actions as its source.
-<!-- TODO(verify): Pages is not enabled yet; check the published site after enabling it. -->
+repository on the site (`scripts/mkdocs_hooks.py`). The `Docs site` workflow (`docs.yml`) builds
+it with `--strict` on every change. Every push to `main` also publishes it to GitHub Pages: the
+repository variable `PYMECARI_PAGES` is `true` and Pages uses GitHub Actions as its source. Pull
+requests and `develop` only build the site.
+<!-- TODO(verify): check the published site after the first deployment from main. -->

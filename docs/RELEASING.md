@@ -7,7 +7,9 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 Status: v0.1.0 was published with this workflow on 2026-12-16
 ([Release run 49806552062](https://github.com/ayutaz/pymecari/actions/runs/49806552062)): build and
 verify, draft GitHub Release and the PyPI upload ✅. The TestPyPI path (manual run with
-`publish-testpypi`) has not been run yet 🚧.
+`publish-testpypi`) has not been run yet 🚧. The tag `v0.1.1` (documentation changes only) did
+not publish anything: its Release run failed because a wheel job was cancelled by hand. 0.2.0 is
+the next release.
 
 ## Versioning
 
@@ -74,13 +76,17 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
 
 Before tagging:
 
-1. All CI on `main` is green: wheel builds, install tests on Python 3.11 / 3.12 / 3.13 /
-   3.14, and the compatibility tests against the official `mecari_analyze_main` CLI.
+1. All CI on `main` is green: wheel builds, install tests on Python 3.11–3.15 and the
+   free-threaded 3.13t–3.15t (the 3.16 pre-release job is informational), and the
+   compatibility tests against the official `mecari_analyze_main` CLI.
 2. [CHANGELOG.md](../CHANGELOG.md): move items from `[Unreleased]` to a new
    `## [X.Y.Z] - YYYY-MM-DD` section and update the compare links.
 3. Check and record:
    - `MECARI_CAPI_ABI_VERSION` in `native/include/pymecari/mecari_capi.h` (bumped if the
-     header or JSON schema changed incompatibly).
+     header or JSON schema changed incompatibly) and `MECARI_CAPI_ABI_MINOR_VERSION`
+     (bumped when functions were added; the function list is in
+     [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi)).
+   - The patches in `patches/` (list them if they changed since the last release).
    - Upstream Mecari commit (`third_party/mecari`, currently
      `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`).
    - Model release (`MODEL_RELEASE = "models-20261212"` in `src/pymecari/models.py`) and
@@ -94,18 +100,24 @@ First release only, rehearse:
 6. Manual run of `release.yml` on `main` with `publish-testpypi` off (dry run).
 7. Manual run with `publish-testpypi` on, then [verify the TestPyPI upload](#verify-a-testpypi-upload).
 
-Release (tags are created on `main` after the release PR is merged):
+Release (`main` and `develop` are protected: changes go from a work branch to `develop`, then
+`develop` to `main` by pull request; tags are created on `main` after that PR is merged):
 
-8. Tag and push:
+8. Merge the release PR (`develop` → `main`). The push to `main` also publishes the docs site
+   to GitHub Pages (`docs.yml`); check the site afterwards.
+9. Tag and push (example for 0.2.0):
 
    ```bash
    git switch main
    git pull --ff-only
-   git tag -a v0.1.0 -m "pymecari 0.1.0"
-   git push origin v0.1.0
+   git tag -a v0.2.0 -m "pymecari 0.2.0"
+   git push origin v0.2.0
    ```
 
-9. Approve the `pypi` deployment, then check and publish the draft GitHub Release.
+10. Approve the `pypi` deployment, then check and publish the draft GitHub Release.
+11. In a clean environment, `pip install pymecari==X.Y.Z` from PyPI and run the `python -c`
+    check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). For 0.2.0, also run the
+    Colab notebook `examples/colab_quickstart.ipynb`, which needs 0.2.0 from PyPI.
 
 Never move or delete a pushed release tag, and never force-push.
 
@@ -137,4 +149,4 @@ model.
 
 ## See also
 
-[CHANGELOG.md](../CHANGELOG.md) · [BUILDING.md](BUILDING.md) · [ROADMAP.md](ROADMAP.md)
+[CHANGELOG.md](../CHANGELOG.md) · [BUILDING.md](BUILDING.md) · [ARCHITECTURE.md](ARCHITECTURE.md)

@@ -1,9 +1,10 @@
 # 大量テキストの前処理（数百万〜数億文）
 
 pymecari（Google Mecari の**非公式**コミュニティ Python バインディング）で、TTS や ASR のデータセットを
-前処理するときの使い方です。速度とメモリの実測値は [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) にあります。
+前処理するときの使い方です。速度とメモリの実測値は [BENCHMARKS.md](BENCHMARKS.md#大規模処理と-020-の最適化実測) にあります。
 
-<!-- TODO(verify): この文書の API は perf/phase0-1-baseline ブランチで実装中。リリース前に版と実測値を入れる。 -->
+この文書の API（`analyze_iter`、`*_batch`、`pymecari` コマンド）は pymecari 0.2.0 以降で使えます。
+実測値はどれも、下に書いた 1 台のマシン（WSL2）で測ったものです。
 
 ## 1. どの API を使うか
 
@@ -137,7 +138,7 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
   Python 側（GIL を持つ処理）の分だけ遅れ、2〜6 プロセスに分けるとその差がほぼ埋まる。
 - プロセスを増やすと、メモリはプロセスの数にほぼ比例して増える（1 プロセスあたり 50〜60 MiB。Python 本体、
   各プロセスが持つ入力の文のリスト、ネイティブのスレッドごとの作業領域）。モデル本体（`prons_pitch` で 28 MiB）は、
-  mmap で全プロセスが共有する（[MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)）。
+  mmap で全プロセスが共有する（[仕組み](ARCHITECTURE.md#6-model-loading)、[実測](BENCHMARKS.md#モデルの読み込みとメモリ)）。
 - mmap を無効にした場合（`PYMECARI_MMAP=0`、各プロセスが XZ を展開する）との比較:
 
   | プロセス × スレッド | mmap: 件数/秒 | mmap: PSS 合計 | XZ: 件数/秒 | XZ: PSS 合計 |
@@ -165,7 +166,7 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
 - メモリは入力の件数に比例せず、1 時間のあいだほぼ一定でした。
 - 途中で 1 回、RSS 合計が 643 MiB と記録されました。この時間に同じ WSL で別の Python（HF Datasets の例の確認）を動かしており、
   その分も数えたものです。同じ理由で、件数/秒もこの別の作業の影響を受けています。
-- 24 時間の連続稼働は試していません（対象外。`Analyzer` の約 2 時間の連続稼働は [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §6）。
+- 24 時間の連続稼働は試していません（対象外。`Analyzer` の約 2 時間の連続稼働は [BENCHMARKS.md](BENCHMARKS.md#品質の確認)）。
 
 ### 4.1 コマンドラインで分ける
 
@@ -217,7 +218,7 @@ if __name__ == "__main__":
   `python -c "import pymecari.models as m; m.ensure_model_bin('prons_pitch')"`。
 - 計算ノードでは `PYMECARI_OFFLINE=1` と `PYMECARI_CACHE_DIR=<共有ストレージ>` を設定する。
   読み取り専用のキャッシュからオフラインで推論できることは、Docker で確かめた（[PLATFORMS.md](PLATFORMS.md)）。
-- 同じノードの複数プロセスは、同じ `.bin` をマップするだけでモデルのメモリを共有する（§4、[MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)）。
+- 同じノードの複数プロセスは、同じ `.bin` をマップするだけでモデルのメモリを共有する（§4、[実測](BENCHMARKS.md#モデルの読み込みとメモリ)）。
 - Slurm では `--cpus-per-task` が CPU affinity に反映されるので、`num_threads=None` で割り当て分だけを使う。
   時間切れのときに Slurm が送る SIGTERM を受けると、`pymecari preprocess` はチェックポイントを書いて終わる（終了コード 143）ので、
   次のジョブで `--resume` すれば続きから処理できる。

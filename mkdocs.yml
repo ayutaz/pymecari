@@ -60,12 +60,11 @@ nav:
   - Home: index.md
   - Guide:
       - API overview: API.md
-      - Dataset preprocessing: DATASET_PREPROCESSING.md
+      - Dataset preprocessing (Japanese): DATASET_PREPROCESSING.md
       - Models: MODELS.md
-      - piper-plus: PIPER_PLUS.md
+      - piper-plus (Japanese): PIPER_PLUS.md
       - Platforms: PLATFORMS.md
       - Troubleshooting: TROUBLESHOOTING.md
-      - Building: BUILDING.md
   - Reference:
       - pymecari: reference/pymecari.md
       - Analyzer: reference/analyzer.md
@@ -74,14 +73,9 @@ nav:
       - Phonemes: reference/phonemes.md
       - Errors: reference/errors.md
   - Performance:
-      - Benchmarks: BENCHMARKS.md
-      - Memory: MEMORY_OPTIMIZATION.md
-      - Profile (Japanese): PERFORMANCE_PROFILE.md
-      - Plan (Japanese): PERFORMANCE_PLAN.md
+      - Benchmarks (Japanese): BENCHMARKS.md
   - Project:
+      - Building: BUILDING.md
       - Architecture: ARCHITECTURE.md
-      - Roadmap (Japanese): ROADMAP.md
       - Releasing: RELEASING.md
       - Python API contract: design/python_api_contract.md
-      - Accent semantics: design/accent_semantics.md
-      - Windows notes: design/windows.md

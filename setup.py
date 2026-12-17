@@ -16,7 +16,7 @@
 pymecari calls a native shared library (``mecari_capi``) through ctypes, so the
 wheel does not depend on the Python ABI but does depend on the platform:
 
-* ``bdist_wheel`` is tagged ``py3-none-<platform>`` (docs/ROADMAP.md 1.5).
+* ``bdist_wheel`` is tagged ``py3-none-<platform>`` (docs/ARCHITECTURE.md section 5, Wheels).
 * ``build_py`` builds the shared library with ``scripts/build_native.py`` when
   ``src/pymecari/_lib/`` does not contain it yet. Set
   ``PYMECARI_SKIP_NATIVE_BUILD=1`` to skip this step.

@@ -64,7 +64,7 @@ CLI をビルドできない環境（macOS など。CLI は Linux でのみビ�
 
 `tests/data/test_sentences.tsv` の全文について、4 つのモデル（readings、readings_pitch、prons、prons_pitch）の
 期待出力を固定したファイルです。`tests/integration/test_golden_outputs.py` が全 OS でこれと照合します
-（CI のインストールテストでは 5 OS × Python 3.11〜3.14 の wheel で実行）。
+（CI のインストールテストでは 6 種類の wheel × Python 3.11〜3.15、3.13t〜3.15t で実行）。
 公式 CLI は Linux でしかビルドできないので、Linux 以外の OS は CLI と直接比べられません。そこで、公式 CLI と
 バイト一致を確認した出力をここに置き、どの OS でも同じ出力になることを確かめます。
 
@@ -92,6 +92,8 @@ CLI をビルドできない環境（macOS など。CLI は Linux でのみビ�
 （上流 `8c688b8`、モデル `models-20261212`。詳細は `meta.json`）。
 macOS の出力は、公式 CLI と 4 モデルでバイト一致を確認した Linux x86_64 の出力とビット単位で同じです
 （CI で Linux と macOS の出力の一致を確認済み）。
+その後に足した `patches/0006`（特徴量検索のキャッシュ）は出力を変えないので、作り直していません
+（4 モデル × 2 万文でバイト一致を確認、CI のゴールデンテストも通過）。
 <!-- TODO(verify): dash_number の 32 文は、公式 CLI との一致（compatibility ワークフロー、Linux x86_64）と Linux での出力の一致をまだ確かめていない。 -->
 
 ### 作り直す
