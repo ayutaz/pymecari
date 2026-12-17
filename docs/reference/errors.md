@@ -1,0 +1,3 @@
+# `pymecari.errors`
+
+::: pymecari.errors

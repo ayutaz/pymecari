@@ -103,12 +103,12 @@ python -m build --wheel
 
 The wheel contains the native library, so it is platform-specific but
 Python-version-independent: it is tagged `py3-none-<platform>` (one wheel per
-platform serves CPython 3.11–3.14).
+platform serves CPython 3.11–3.15 and the free-threaded builds).
 
 Release wheels are built by `.github/workflows/build-wheels.yml` (called by
 `release.yml` without the Bazel cache). Each wheel is checked with
 `scripts/ci/check_wheel.py` and `scripts/ci/check_native_deps.py --strict-exports`,
-then install-tested on Python 3.11–3.14.
+then install-tested on Python 3.11–3.15 and 3.13t–3.15t.
 
 | Wheel | Runner | Build environment | Post-processing |
 |---|---|---|---|
@@ -173,3 +173,20 @@ python -m pytest tests/compatibility                        # skipped unless bot
 `MECARI_TEST_MODEL_DIR` is a directory containing `mecari_<name>.bin.xz`. All
 test commands are in [CONTRIBUTING.md](../CONTRIBUTING.md#tests). If something
 fails, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## API reference site
+
+The site (`mkdocs.yml`; guides from `docs/`, the reference generated from the docstrings with
+mkdocstrings) needs no native library:
+
+```bash
+python -m pip install -r scripts/ci/requirements-docs.txt
+python -m mkdocs build --strict      # writes build/site/
+python -m mkdocs serve               # http://127.0.0.1:8000/
+```
+
+Links from `docs/` to files outside it (`../README.md`, `../examples/...`) point at the
+repository on the site (`scripts/mkdocs_hooks.py`). The `Docs site` workflow builds it with
+`--strict` on every change. It publishes to GitHub Pages from `main` only when the repository
+variable `PYMECARI_PAGES` is `true` and Pages uses GitHub Actions as its source.
+<!-- TODO(verify): Pages is not enabled yet; check the published site after enabling it. -->

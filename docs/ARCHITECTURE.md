@@ -130,7 +130,7 @@ Why a C ABI + ctypes rather than an extension module:
 
 | Option | Decision |
 |---|---|
-| **C ABI + ctypes (chosen)** | The native library does not depend on the Python ABI, so one `py3-none-<platform>` wheel per platform can serve CPython 3.11–3.14, including free-threaded builds. The same `.so` / `.dylib` / `.dll` can be reused from Rust, Go and C# (Unity). ctypes releases the GIL for the duration of each foreign call. |
+| **C ABI + ctypes (chosen)** | The native library does not depend on the Python ABI, so one `py3-none-<platform>` wheel per platform can serve CPython 3.11–3.15, including free-threaded builds. The same `.so` / `.dylib` / `.dll` can be reused from Rust, Go and C# (Unity). ctypes releases the GIL for the duration of each foreign call. |
 | pybind11 / nanobind | Needs one wheel per Python version (nanobind's stable-ABI mode requires 3.12+). Exception-centric designs fit badly with an upstream built with `-fno-exceptions`. Not reusable from other languages. |
 | Hand-written CPython C API | High maintenance cost and not reusable from other languages. |
 
