@@ -191,7 +191,7 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
  * ------------------------------------------------------------------------ */
 
 /* Minor version of the C ABI: bumped when functions are added compatibly. */
-#define MECARI_CAPI_ABI_MINOR_VERSION 3
+#define MECARI_CAPI_ABI_MINOR_VERSION 4
 
 /* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
 MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
@@ -351,6 +351,78 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_markup_corpus(
     const MecariEngine* engine, const char* markup, size_t markup_len,
     const char* output_format, uint32_t flags, char** out, size_t* out_len,
     char** err_msg);
+
+/* ------------------------------------------------------------------------
+ * Additions in ABI v1, minor version 4: auxiliary models.
+ * ------------------------------------------------------------------------ */
+
+/*
+ * Upstream's foreign_to_kana model (Latin script to kana, e.g. "emperor" ->
+ * "えんぺらー"), as embedded in the analysis model (every released model but
+ * tenji). Converts each space/tab-delimited word of `text` and returns a JSON
+ * array of {"surface": "...", "pron": "..." | null} in word order (pron is
+ * null when the model finds no conversion for the word). The analysis itself
+ * already uses this model for foreign words; this exposes it on its own.
+ * MECARI_NOT_FOUND when the model has no embedded data. Thread-safe like
+ * mecari_engine_analyze(); the converter is built on the first call.
+ */
+MECARI_CAPI_EXPORT int mecari_engine_foreign_to_kana(const MecariEngine* engine,
+                                                     const char* text,
+                                                     size_t text_len,
+                                                     char** out_json,
+                                                     size_t* out_len,
+                                                     char** err_msg);
+
+/*
+ * Upstream's pronunciation aligner (mecari_pron_aligner.bin from the model
+ * release; see third_party/mecari/mecari/pron_converter/README.md): aligns a
+ * surface with its reading or pronunciation character by character, and
+ * converts a reading to a pronunciation using the spelling (武井/たけい ->
+ * たけい, not たけー). Separate from MecariEngine; immutable after creation and
+ * safe to use from several threads at once. The FlatBuffers Verifier checks the
+ * data; there is no CRC, so verify the file (SHA-256) before passing it here.
+ */
+typedef struct MecariPronAligner MecariPronAligner;
+
+/* `data`: the raw .bin (or XZ). flags: 0 or MECARI_CREATE_NO_COPY (same
+ * contract as mecari_engine_create_ex). Destroy with
+ * mecari_pron_aligner_destroy(). */
+MECARI_CAPI_EXPORT int mecari_pron_aligner_create(const uint8_t* data,
+                                                  size_t len, uint32_t flags,
+                                                  MecariPronAligner** out,
+                                                  char** err_msg);
+
+/* NULL is allowed. */
+MECARI_CAPI_EXPORT void mecari_pron_aligner_destroy(MecariPronAligner* aligner);
+
+#define MECARI_ALIGN_ROBUST 1u /* GetRobustPronAlignment */
+
+/*
+ * Alignment of `surface` (e.g. "東京") and `pron` (a hiragana reading or
+ * pronunciation, e.g. "とうきょう") as JSON:
+ *   {"cost": <unsigned int> | null, "alignment": [["東","とう"],["京","きょう"]]}
+ * "cost" is null when no alignment is found; "alignment" is then the whole
+ * input as one pair. MECARI_ALIGN_ROBUST predicts characters the data does
+ * not know from their neighbours (upstream GetRobustPronAlignment). A pron
+ * part that starts with "ー" marks a doubtful pronunciation (e.g. 武井 /
+ * たけー -> [井, ー]).
+ */
+MECARI_CAPI_EXPORT int mecari_pron_aligner_align(
+    const MecariPronAligner* aligner, const char* surface, size_t surface_len,
+    const char* pron, size_t pron_len, uint32_t flags, char** out_json,
+    size_t* out_len, char** err_msg);
+
+#define MECARI_TO_PRON_TENJI 1u /* ToPronConversionOptions::kForTenji */
+
+/*
+ * Reading (hiragana) to pronunciation, guided by the spelling: upstream
+ * japanese_pron_converter::ToPron(data, surface, reading). Default mode is
+ * for standard-Japanese TTS; MECARI_TO_PRON_TENJI uses the braille rules.
+ */
+MECARI_CAPI_EXPORT int mecari_pron_aligner_to_pron(
+    const MecariPronAligner* aligner, const char* surface, size_t surface_len,
+    const char* reading, size_t reading_len, uint32_t flags, char** out,
+    size_t* out_len, char** err_msg);
 
 /* Mecari input normalization (NormalizeAndRewrite). */
 MECARI_CAPI_EXPORT int mecari_normalize(const char* text, size_t text_len,

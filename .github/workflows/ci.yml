@@ -137,7 +137,7 @@ jobs:
         run: |
           py=python
           if [[ -x /opt/python/cp312-cp312/bin/python ]]; then py=/opt/python/cp312-cp312/bin/python; fi
-          "$py" scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch
+          "$py" scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch pron_aligner
           # $PWD, not github.workspace: inside a container the latter is the host path.
           echo "MECARI_TEST_MODEL_DIR=$PWD/.model-cache/models/models-20261212" >> "$GITHUB_ENV"
       - name: Build native library + native gtest

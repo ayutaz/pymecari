@@ -34,6 +34,7 @@
 #include <variant>
 #include <vector>
 
+#include "absl/base/call_once.h"
 #include "absl/base/log_severity.h"
 #include "absl/functional/overload.h"
 #include "absl/log/globals.h"
@@ -52,6 +53,7 @@
 #include "mecari/corpus.pb.h"
 #include "mecari/corpus_to_ltsv.h"
 #include "mecari/detokenizer.h"
+#include "mecari/foreign_script/foreign_to_kana/foreign_to_kana.h"
 #include "mecari/input_normalization.h"
 #include "mecari/japanese_analyzer_linear.h"
 #include "mecari/japanese_analyzer_linear_pron_only.h"
@@ -71,6 +73,9 @@
 #include "mecari/japanese_util.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.lite.fbs.h"
 #include "mecari/pitch_accent/japanese_accent_label.h"
+#include "mecari/pron_converter/pron_aligner.h"
+#include "mecari/pron_converter/pron_aligner_data.h"
+#include "mecari/pron_converter/pron_converter.h"
 #include "mecari/pron_type.h"
 #include "mecari/special_prons.h"
 #include "mecari/util.h"
@@ -840,6 +845,12 @@ struct Engine::Impl {
   // destroyed last.
   std::unique_ptr<AlignedByteBuffer> buffer;
   std::variant<std::monostate, LinearAnalyzer, PronOnlyAnalyzer> analyzer;
+  // foreign_to_kana converter over the embedded model data, built on first use
+  // by ForeignToKanaJson().
+  mutable absl::once_flag foreign_to_kana_once;
+  mutable std::optional<
+      absl::StatusOr<mecari::foreign_to_kana::ForeignToKanaConverter>>
+      foreign_to_kana;
 };
 
 Engine::Engine(Kind kind, PronType pron_type, std::unique_ptr<Impl> impl)
@@ -852,6 +863,7 @@ bool Engine::borrows_model_bytes() const {
 
 Engine::~Engine() {
   if (impl_ != nullptr) {
+    impl_->foreign_to_kana.reset();
     impl_->analyzer.emplace<std::monostate>();
     impl_->buffer.reset();
   }
@@ -1307,6 +1319,169 @@ absl::StatusOr<std::string> Engine::AnalyzeMarkup(
       break;
   }
   return SerializeJson(a, has_pitch_accent(), raw.size());
+}
+
+// ------------------------------------------------------------------------
+// Auxiliary models (C ABI v1 minor 4).
+
+namespace {
+
+// The ForeignToKanaModelData embedded in the analysis model, or nullptr.
+const mecari::foreign_to_kana::ForeignToKanaModelData* EmbeddedForeignToKana(
+    Engine::Kind kind, const uint8_t* buf) {
+  const mecari::JapaneseLatticePopulatorData* populator = nullptr;
+  if (kind == Engine::Kind::kLinearAccent) {
+    const auto* model =
+        mecari::GetJapaneseAnalyzerWithLinearNodeAndAccentScorerData(buf);
+    if (model != nullptr) populator = model->lattice_populator_nested_root();
+  } else {
+    const auto* model = mecari::GetJapaneseAnalyzerWithLinearNodeScorerData(buf);
+    if (model != nullptr) populator = model->lattice_populator_nested_root();
+  }
+  if (populator == nullptr) return nullptr;
+  return populator->foreign_to_kana_model_data_nested_root();
+}
+
+}  // namespace
+
+absl::StatusOr<std::string> Engine::ForeignToKanaJson(
+    absl::string_view text) const {
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(text));
+  absl::call_once(impl_->foreign_to_kana_once, [this] {
+    const auto* data = EmbeddedForeignToKana(kind_, impl_->buffer->data());
+    if (data == nullptr) {
+      impl_->foreign_to_kana.emplace(absl::NotFoundError(
+          "This model has no embedded foreign_to_kana data."));
+      return;
+    }
+    impl_->foreign_to_kana.emplace(
+        mecari::foreign_to_kana::ForeignToKanaConverter::Create(data));
+  });
+  const auto& converter = *impl_->foreign_to_kana;
+  if (!converter.ok()) return converter.status();
+  ABSL_ASSIGN_OR_RETURN(std::vector<mecari::foreign_to_kana::WordResult> words,
+                        converter->Convert(text));
+  std::string out = "[";
+  for (size_t i = 0; i < words.size(); ++i) {
+    if (i > 0) out.push_back(',');
+    out.append("{\"surface\":");
+    AppendJsonString(&out, words[i].surface);
+    out.append(",\"pron\":");
+    if (words[i].hiragana.ok()) {
+      AppendJsonString(&out, *words[i].hiragana);
+    } else {
+      out.append("null");
+    }
+    out.push_back('}');
+  }
+  out.push_back(']');
+  return out;
+}
+
+struct PronAligner::Impl {
+  std::unique_ptr<AlignedByteBuffer> buffer;  // destroyed after `data`
+  std::optional<mecari::japanese_pron_aligner::PronAlignerData> data;
+};
+
+PronAligner::PronAligner(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+
+PronAligner::~PronAligner() {
+  if (impl_ != nullptr) {
+    impl_->data.reset();
+    impl_->buffer.reset();
+  }
+}
+
+bool PronAligner::borrows_model_bytes() const {
+  return impl_ != nullptr && impl_->buffer != nullptr &&
+         !impl_->buffer->owned();
+}
+
+absl::StatusOr<std::unique_ptr<PronAligner>> PronAligner::Create(
+    absl::string_view bytes, uint64_t max_decompressed_bytes, bool borrow) {
+  ABSL_RETURN_IF_ERROR(EnsureLibraryInitialized());
+  if (max_decompressed_bytes == 0) {
+    max_decompressed_bytes = kDefaultMaxDecompressedBytes;
+  }
+  if (bytes.empty()) {
+    return absl::InvalidArgumentError("Model buffer is empty.");
+  }
+  std::string decompressed;
+  absl::string_view raw = bytes;
+  if (absl::StartsWith(bytes, kXzMagicHeader)) {
+    ABSL_ASSIGN_OR_RETURN(decompressed,
+                          XzDecompress(bytes, max_decompressed_bytes));
+    raw = decompressed;
+  } else if (raw.size() > max_decompressed_bytes) {
+    return absl::ResourceExhaustedError(
+        "Model exceeds the maximum allowed size.");
+  }
+  auto impl = std::make_unique<Impl>();
+  if (borrow && decompressed.empty() &&
+      reinterpret_cast<uintptr_t>(raw.data()) % 8 == 0) {
+    impl->buffer = AlignedByteBuffer::Borrow(raw);
+  } else {
+    impl->buffer = std::make_unique<AlignedByteBuffer>(raw);
+  }
+  decompressed.clear();
+  decompressed.shrink_to_fit();
+  // FromFlatBuffer runs the FlatBuffers Verifier on the whole buffer.
+  absl::StatusOr<mecari::japanese_pron_aligner::PronAlignerData> data =
+      mecari::japanese_pron_aligner::PronAlignerData::FromFlatBuffer(
+          absl::MakeConstSpan(impl->buffer->data(), impl->buffer->size()));
+  if (!data.ok()) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Not a valid Mecari pronunciation aligner model: ",
+        data.status().message()));
+  }
+  impl->data.emplace(*std::move(data));
+  return std::unique_ptr<PronAligner>(new PronAligner(std::move(impl)));
+}
+
+absl::StatusOr<std::string> PronAligner::AlignJson(absl::string_view surface,
+                                                   absl::string_view pron,
+                                                   bool robust) const {
+  // Upstream counts code points with .value() (aborts on invalid UTF-8).
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(surface));
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(pron));
+  uint32_t cost = mecari::japanese_pron_aligner::kUnalignedCost;
+  const mecari::japanese_pron_aligner::PronAlignment alignment =
+      robust ? mecari::japanese_pron_aligner::GetRobustPronAlignment(
+                   surface, pron, *impl_->data, &cost)
+             : mecari::japanese_pron_aligner::GetPronAlignment(
+                   surface, pron, *impl_->data, &cost);
+  std::string out = "{\"cost\":";
+  if (cost == mecari::japanese_pron_aligner::kUnalignedCost) {
+    out.append("null");
+  } else {
+    absl::StrAppend(&out, cost);
+  }
+  out.append(",\"alignment\":[");
+  for (size_t i = 0; i < alignment.size(); ++i) {
+    if (i > 0) out.push_back(',');
+    out.push_back('[');
+    AppendJsonString(&out, alignment[i].first);
+    out.push_back(',');
+    AppendJsonString(&out, alignment[i].second);
+    out.push_back(']');
+  }
+  out.append("]}");
+  return out;
+}
+
+absl::StatusOr<std::string> PronAligner::ToPron(absl::string_view surface,
+                                                absl::string_view reading,
+                                                bool for_tenji) const {
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(surface));
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(reading));
+  mecari::japanese_pron_converter::ToPronConversionOptions options;
+  options.mode =
+      for_tenji
+          ? mecari::japanese_pron_converter::ToPronConversionOptions::kForTenji
+          : mecari::japanese_pron_converter::ToPronConversionOptions::
+                kForHyojungoTts;
+  return mecari::japanese_pron_converter::ToPron(*impl_->data, surface,
+                                                 reading, options);
 }
 
 }  // namespace pymecari

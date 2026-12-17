@@ -14,6 +14,7 @@ from __future__ import annotations
 from . import errors, models, types
 from ._markup import UserDictionary
 from ._native import count_moras, normalize, split_moras
+from .aligner import PronAligner
 from .analyzer import Analyzer, close_shared_analyzers, get_shared_analyzer
 from .errors import (
     AnalysisError,
@@ -26,7 +27,15 @@ from .errors import (
     PymecariError,
 )
 from .models import MODEL_RELEASE, MODELS, cache_dir, download_model, model_path
-from .types import AccentPhrase, AnalysisResult, ModelInfo, PronPart, ReadingOverride, Token
+from .types import (
+    AccentPhrase,
+    AnalysisResult,
+    ModelInfo,
+    PronAlignment,
+    PronPart,
+    ReadingOverride,
+    Token,
+)
 
 try:
     from ._version import __version__
@@ -52,6 +61,8 @@ __all__ = [
     "ModelLoadError",
     "ModelNotFoundError",
     "NativeLibraryError",
+    "PronAligner",
+    "PronAlignment",
     "PronPart",
     "PymecariError",
     "ReadingOverride",

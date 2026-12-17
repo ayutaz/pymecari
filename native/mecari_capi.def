@@ -17,8 +17,13 @@ EXPORTS
     mecari_engine_create
     mecari_engine_create_ex
     mecari_engine_destroy
+    mecari_engine_foreign_to_kana
     mecari_engine_info_json
     mecari_free
     mecari_is_special_pron
     mecari_normalize
+    mecari_pron_aligner_align
+    mecari_pron_aligner_create
+    mecari_pron_aligner_destroy
+    mecari_pron_aligner_to_pron
     mecari_split_moras_json

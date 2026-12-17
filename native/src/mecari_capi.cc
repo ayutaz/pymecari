@@ -43,6 +43,10 @@ struct MecariBatch {
   pymecari::BatchResult result;
 };
 
+struct MecariPronAligner {
+  std::unique_ptr<pymecari::PronAligner> aligner;
+};
+
 namespace {
 
 // Returns a malloc'ed NUL-terminated copy (released with mecari_free), or
@@ -386,6 +390,105 @@ int mecari_engine_analyze_markup_corpus(const MecariEngine* engine,
   absl::StatusOr<std::string> result = engine->engine->AnalyzeMarkupCorpus(
       View(markup, markup_len), format,
       (flags & MECARI_MARKUP_IGNORE_ACCENT) != 0);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
+int mecari_engine_foreign_to_kana(const MecariEngine* engine,
+                                  const char* text, size_t text_len,
+                                  char** out_json, size_t* out_len,
+                                  char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out_json == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out_json must not be NULL.",
+                err_msg);
+  }
+  *out_json = nullptr;
+  if (BadText(text, text_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "text is NULL.", err_msg);
+  }
+  absl::StatusOr<std::string> result =
+      engine->engine->ForeignToKanaJson(View(text, text_len));
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out_json, out_len, err_msg);
+}
+
+int mecari_pron_aligner_create(const uint8_t* data, size_t len, uint32_t flags,
+                               MecariPronAligner** out, char** err_msg) {
+  ClearErr(err_msg);
+  if (out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "out must not be NULL.", err_msg);
+  }
+  *out = nullptr;
+  if (data == nullptr || len == 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Model buffer is empty.", err_msg);
+  }
+  if ((flags & ~MECARI_CREATE_NO_COPY) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  absl::StatusOr<std::unique_ptr<pymecari::PronAligner>> aligner =
+      pymecari::PronAligner::Create(
+          absl::string_view(reinterpret_cast<const char*>(data), len),
+          /*max_decompressed_bytes=*/0,
+          /*borrow=*/(flags & MECARI_CREATE_NO_COPY) != 0);
+  if (!aligner.ok()) return Fail(aligner.status(), err_msg);
+  auto* handle = new (std::nothrow) MecariPronAligner{*std::move(aligner)};
+  if (handle == nullptr) {
+    return Fail(MECARI_RESOURCE_EXHAUSTED, "Out of memory.", err_msg);
+  }
+  *out = handle;
+  return MECARI_OK;
+}
+
+void mecari_pron_aligner_destroy(MecariPronAligner* aligner) {
+  delete aligner;
+}
+
+int mecari_pron_aligner_align(const MecariPronAligner* aligner,
+                              const char* surface, size_t surface_len,
+                              const char* pron, size_t pron_len,
+                              uint32_t flags, char** out_json, size_t* out_len,
+                              char** err_msg) {
+  ClearErr(err_msg);
+  if (aligner == nullptr || aligner->aligner == nullptr ||
+      out_json == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "aligner/out_json must not be NULL.",
+                err_msg);
+  }
+  *out_json = nullptr;
+  if (BadText(surface, surface_len) || BadText(pron, pron_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "surface/pron is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_ALIGN_ROBUST) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  absl::StatusOr<std::string> result = aligner->aligner->AlignJson(
+      View(surface, surface_len), View(pron, pron_len),
+      (flags & MECARI_ALIGN_ROBUST) != 0);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out_json, out_len, err_msg);
+}
+
+int mecari_pron_aligner_to_pron(const MecariPronAligner* aligner,
+                                const char* surface, size_t surface_len,
+                                const char* reading, size_t reading_len,
+                                uint32_t flags, char** out, size_t* out_len,
+                                char** err_msg) {
+  ClearErr(err_msg);
+  if (aligner == nullptr || aligner->aligner == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "aligner/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(surface, surface_len) || BadText(reading, reading_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "surface/reading is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_TO_PRON_TENJI) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  absl::StatusOr<std::string> result = aligner->aligner->ToPron(
+      View(surface, surface_len), View(reading, reading_len),
+      (flags & MECARI_TO_PRON_TENJI) != 0);
   if (!result.ok()) return Fail(result.status(), err_msg);
   return Emit(*result, out, out_len, err_msg);
 }

@@ -216,7 +216,7 @@ ICU user). The wheel workflow checks dependencies and exports with
   (`ValidateUtf8`) before analysis.
 - `native/src/engine.{h,cc}` is an **inference-only** engine adapted from the
   upstream web demo (`mecari_web_demo_core`). Compared with the demo: no debug
-  lattice / visualization JSON, no pronunciation aligner, a single model per
+  lattice / visualization JSON, the pronunciation aligner as a separate handle, a single model per
   engine, JSON serialization, and input validation for untrusted text.
 - One-time process initialization (`EnsureLibraryInitialized()`, safe from many
   threads) silences Abseil logging (the C ABI never writes to stdout/stderr;
