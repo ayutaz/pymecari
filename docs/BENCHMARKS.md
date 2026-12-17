@@ -8,6 +8,12 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 測った場所は 2 か所です。GitHub Actions の 3 環境（[Benchmark run 49734974940](https://github.com/ayutaz/pymecari/actions/runs/49734974940)、2026-12-16、commit `353bfc5`、wheel `0.0.1.dev58`）と、開発機 1 台（2026-12-15、`src/` から `0.0.1.dev3`）。
 どれも 1 回だけ実行した値で、傾向を見るためのものです（「結果を読むときの注意」）。
 
+> **0.2.0 の変更より前の値です。** この文書の公開値は、推論を速くする `patches/0006`、ネイティブ一括 API、
+> 展開済みモデルの mmap（いずれも pymecari 0.2.0 以降）を入れる前の wheel で測りました。変更後の実測値は、
+> 1 台のマシンで変更前後を交互に測った [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §5.1（推論）、
+> §3（一括処理）と [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)（初期化とメモリ）にあります。
+> この文書の CI の値は、まだ測り直していません。<!-- TODO(verify): 0.2.0 の wheel で Benchmark ワークフローを実行し、要約と表を更新する。 -->
+
 ### 測定環境
 
 | | CI: Linux x86_64 | CI: macOS arm64 | CI: Windows x64 | ローカル: macOS arm64 |

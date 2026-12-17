@@ -12,10 +12,11 @@ Python から使うための、**コミュニティによる非公式**バイン
 native/                 C ABI とネイティブ実装（上流ツリーに overlay して Bazel でビルド）
   include/pymecari/mecari_capi.h   ← 契約（C ABI と JSON スキーマ）
   src/engine.{h,cc}                推論専用エンジン
-src/pymecari/           Python パッケージ（_native.py = ctypes、analyzer.py、models.py、types.py、phonemes.py、errors.py）
+src/pymecari/           Python パッケージ（_native.py = ctypes、analyzer.py、models.py、types.py、phonemes.py、errors.py、
+                        cli.py、aligner.py、_markup.py = 強制読み・ユーザー辞書、_result_cache.py、_convert.py）
   _lib/                 ビルド済みネイティブライブラリ（git 管理外）
 scripts/build_native.py ネイティブビルドの入口
-patches/                上流に当てる最小パッチ（git archive 後に辞書順で適用）
+patches/                上流に当てる最小パッチ（git archive 後に辞書順で適用。一覧は patches/README.md）
 tests/                  unit / integration / compatibility（公式 CLI との一致）
 benchmarks/             速度・メモリ計測（結果は docs/BENCHMARKS.md）
 examples/               使用例
@@ -35,15 +36,19 @@ third_party/mecari      上流 google/mecari の git submodule（commit 8c688b8 
 git submodule update --init
 python scripts/build_native.py            # src/pymecari/_lib/ に共有ライブラリを置く
 python scripts/build_native.py --with-cli # 公式 CLI も build/bin/ に作る（互換テスト用）
-python -m pip install -e .                # TODO(verify): pyproject.toml 作成後に確認
-python -m pytest tests/unit               # TODO(verify): テストコマンドとマーカー
+python -m pip install -e ".[dev]"         # 開発用インストール（pytest、ruff、mypy）
+ruff check . && ruff format --check .     # lint（CI の lint ジョブと同じ）
+mypy                                      # 範囲と strict は pyproject.toml
+python -m pytest tests/unit               # ネイティブライブラリ不要
+python -m pytest tests                    # 結合・互換テストも（ネイティブライブラリとモデルが必要）
 ```
 
-<!-- TODO(verify): pyproject.toml・テスト・lint（ruff / mypy）の正式なコマンドが決まったら上を差し替える。 -->
+詳しくは [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 - 前提: bazelisk（Bazel 9.x を build/ws/.bazelversion で指定）、clang（上流は clang 専用）、Python 3.11 以上。詳細は [docs/BUILDING.md](docs/BUILDING.md)。
 - `PYMECARI_BAZEL_DISK_CACHE` で Bazel の disk cache、`PYMECARI_NATIVE_LIB` で読み込むライブラリを上書きできる。
-- 実行時の環境変数: `PYMECARI_CACHE_DIR`（モデルのキャッシュ先）、`PYMECARI_OFFLINE=1`（ダウンロードしない）。
+- 実行時の環境変数: `PYMECARI_CACHE_DIR`（モデルのキャッシュ先）、`PYMECARI_OFFLINE=1`（ダウンロードしない）、
+  `PYMECARI_MMAP=0`（展開済み .bin の mmap を使わない）、`PYMECARI_NUM_THREADS`（一括処理の既定スレッド数）。一覧は [docs/API.md](docs/API.md)。
 
 ## 守るべきルール
 
@@ -70,5 +75,7 @@ python -m pytest tests/unit               # TODO(verify): テストコマンド�
 [README.md](README.md) / [docs/API.md](docs/API.md) / [docs/MODELS.md](docs/MODELS.md) /
 [docs/BUILDING.md](docs/BUILDING.md) / [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) /
 [docs/RELEASING.md](docs/RELEASING.md) / [docs/BENCHMARKS.md](docs/BENCHMARKS.md) /
-[docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) /
-[CONTRIBUTING.md](CONTRIBUTING.md)
+[docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) / [docs/PLATFORMS.md](docs/PLATFORMS.md) /
+[docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) / [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) /
+[docs/PERFORMANCE_PLAN.md](docs/PERFORMANCE_PLAN.md) / [docs/PERFORMANCE_PROFILE.md](docs/PERFORMANCE_PROFILE.md) /
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) / [CONTRIBUTING.md](CONTRIBUTING.md)

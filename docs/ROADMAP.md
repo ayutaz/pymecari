@@ -7,62 +7,54 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
 プラットフォームごとの検証状況は [PLATFORMS.md](PLATFORMS.md)、実測値は [BENCHMARKS.md](BENCHMARKS.md) にあります。
 凡例: ✅ 検証済み / 🚧 検証中 / ❌ 非対応。
 
-## 状態（2026-12-17 時点）
+## 状態（2026-12-18 時点）
 
 | フェーズ | 内容 | 状態 |
 |---|---|---|
 | 0 調査・設計 | 競合調査、方式決定、本ファイル | 完了 |
 | 1 最小動作版 | C ABI、Bazel overlay、macOS/Linux でのビルド、単文推論 | 完了 |
-| 2 Python API | Analyzer、構造化出力、モデル管理、バッチ、型、例外 | 進行中 |
+| 2 Python API | Analyzer、構造化出力、モデル管理、バッチ、型、例外 | 完了（0.1.0 で公開） |
 | 3 クロスプラットフォーム | Linux x86_64/arm64、macOS arm64/x86_64、Windows x86_64/arm64 の wheel | 完了（Windows arm64 のインストールテストのジョブはまだ試験扱い） |
-| 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 進行中（公式 CLI との一致は Linux x86_64 で達成。他のプラットフォームはゴールデンテストで間接的に確認） |
-| 5 公開準備 | ドキュメント、リリースワークフロー、TestPyPI | 進行中（ドキュメントと `release.yml` は用意済み。`release.yml` は未実行） |
-| 6 将来 | ユーザー辞書、強制指定、量子化、piper-plus 統合、Unity | 一部着手（ユーザー辞書と読み・アクセントの強制指定は C ABI マイナー 3 と `Analyzer.analyze_with` で実装中、🚧） |
-| 7 大規模前処理・性能 | ネイティブ一括 API、`analyze_iter`、展開済みモデルの mmap、`pymecari preprocess`、複数プロセス | 進行中（[PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md)） |
+| 4 品質・性能 | 公式 CLI との一致、OpenJTalk 比較、速度・メモリ、異常系 | 進行中（公式 CLI との一致は Linux x86_64 / aarch64 で達成。他のプラットフォームはゴールデンテストで間接的に確認） |
+| 5 公開準備 | ドキュメント、リリースワークフロー、API サイト | 完了（0.1.0 を PyPI に公開。API サイトは main から GitHub Pages に公開） |
+| 6 機能拡張 | ユーザー辞書、強制指定、補助モデル、量子化、piper-plus 統合、Unity | 一部完了（ユーザー辞書・強制指定・補助モデルは 0.2.0 に入る。検証の一部が残り 🚧） |
+| 7 大規模前処理・性能 | ネイティブ一括 API、`analyze_iter`、展開済みモデルの mmap、`pymecari preprocess`、複数プロセス、推論の高速化 | 進行中（タスクごとの状態は [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md)） |
 
 ### できていること
 
-根拠の CI 実行と日付は、下の「[2. 作業記録](#2-作業記録)」にあります。
+古い時期の根拠（CI 実行と日付）は、下の「[2. 作業記録](#2-作業記録)」にあります。その後の変更は
+[CHANGELOG.md](../CHANGELOG.md) と [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md) に記録しています。
 
-- 6 環境（linux-x86_64、linux-aarch64、macos-arm64、macos-x86_64、windows-x64、windows-arm64）で wheel をビルドできる。
-- 6 環境 × Python 3.11〜3.14 で、コンパイラの無い環境に wheel だけを入れるインストールテストが通る
-  （Windows arm64 は 2026-12-16 の記録から）。
-- ソースツリーの CI（lint、mypy、unit 3.11〜3.14、Linux ネイティブ + gtest、integration、オフライン）が通る。
-- Linux x86_64 で、公式 CLI と 4 モデル × 379 件の `mcorpus` / `ltsv` がバイト単位で一致する。
-- Windows x64 でだけ出力が違った件を patches/0005 で直し、Windows x64・Linux x86_64・macOS arm64 の出力が一致する。
-- Linux x86_64 / macOS arm64 / Windows x64 の速度・メモリ・精度（OpenJTalk 系との比較を含む）を実測し、
-  [BENCHMARKS.md](BENCHMARKS.md) に載せた。
-- 大量データ向けの機能を追加した。
-  - C ABI v1 マイナー 1 / 2: 一括解析、読みだけの出力、コピーしないモデル読み込み。
-  - Python: `analyze_iter`、`*_batch`、展開済みモデルの mmap。
-  - `pymecari preprocess`: チェックポイントと再開。
-- 実測と手順は次の文書にある。
-  - [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md)
-  - [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md)
-  - [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md)
+- 0.1.0 を PyPI に公開した（2026-12-16、6 種類の wheel と sdist。手順は [RELEASING.md](RELEASING.md)）。
+- 6 環境（linux-x86_64、linux-aarch64、macos-arm64、macos-x86_64、windows-x64、windows-arm64）で wheel をビルドし、
+  Python 3.11〜3.15 と free-threaded 版 3.13t / 3.14t / 3.15t で、コンパイラの無い環境に wheel だけを入れる
+  インストールテストが通る（[PLATFORMS.md](PLATFORMS.md)）。
+- 公式 CLI との一致: Linux x86_64 / aarch64 で、4 モデルの `mcorpus` / `ltsv` がバイト単位で一致する。
+  macOS / Windows は公式 CLI をビルドできない（gloop の fiber を使う）ため、ゴールデンテストで同じ出力になることを確かめている。
+- Windows x64 でだけ出力が違った件を patches/0005 で直した。
+- 速度・メモリ・精度（OpenJTalk 系との比較を含む）を実測し、[BENCHMARKS.md](BENCHMARKS.md) に載せた。
+- 0.2.0 に入る機能（詳細は [CHANGELOG.md](../CHANGELOG.md)）:
+  - C ABI v1 マイナー 1〜4（追加だけ）: 一括解析、読みだけの出力、コピーしないモデル読み込み、強制指定、補助モデル。
+  - Python: `analyze_iter`、`*_batch`、展開済みモデルの mmap、`analyze_with`、`UserDictionary`、`PronAligner`。
+  - `pymecari` コマンド（`preprocess` / `analyze` / `download` / `info`）: チェックポイントと再開、キャッシュ。
+  - 推論の高速化（patches/0006、出力は変わらない）。
 
-### v0.1.0 までに残っていること
+### 残っていること
 
-- **リリース**: `.github/workflows/release.yml` はまだ一度も実行していない。TestPyPI / PyPI には未公開
-  （手順は [RELEASING.md](RELEASING.md)）。
-- **公式 CLI との一致**: 比べたのは Linux x86_64 だけ。Linux aarch64 は未比較。macOS / Windows は公式 CLI がビルドできない
-  （gloop の fiber を使う）ため、ゴールデンテストによる間接的な比較のみ。
-- **free-threaded 版の Python**（3.13t / 3.14t / 3.15t）と **Python 3.15**: Linux x86_64 で、インストールと推論を手動で確認しただけ。
-  CI には入れていない（[PLATFORMS.md](PLATFORMS.md)）。
-- **Windows arm64**: インストールテストは通ったが、ワークフロー上はまだ試験扱い（失敗しても実行全体は失敗にならない）。
-- **古い環境**: CI のインストールテストは、Linux の wheel が Ubuntu 26.04（x86_64）/ 24.04（aarch64）の runner、
-  macOS の wheel が macOS 15 の runner だけ（タグは manylinux_2_27 / 2_28、macOS 11.0）。
-  Linux は、glibc 2.28 の Rocky / Alma 8 を含む各ディストリで手動確認した（[PLATFORMS.md](PLATFORMS.md)）。macOS の古い版は未確認。
-- **ドキュメントの未検証箇所**: 各ドキュメントの `<!-- TODO(verify): ... -->`（JSON 変換のオーバーヘッド、公開シンボルの記録、
-  リンクされる依存の一覧など）。
+- **0.2.0 の公開**と、その後の Colab でのノートブックの確認。
+- **単文の速度**: 目標の −50% に対して −31%（`prons_pitch`、C++ の 1 スレッド）。PGO は未計測
+  （[PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md) の S02）。
+- **Windows arm64**: インストールテストは通っているが、ワークフロー上はまだ試験扱い（失敗しても実行全体は失敗にならない）。
+- **実機・環境**: Raspberry Pi などの arm64 実機（今は QEMU だけ）、Apptainer、HPC / Slurm は未確認（[PLATFORMS.md](PLATFORMS.md)）。
+- **ドキュメントの未検証箇所**: 各ドキュメントの `<!-- TODO(verify): ... -->`。
+- **同梱ライセンス**: 静的リンクしている依存のライセンス文を wheel に同梱する作業が残っている（[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)）。
 
-### 将来（v0.1.0 の範囲外）
+### 将来
 
-- モデルの量子化。上流の README（`third_party/mecari/README.md`）によると、配布モデルは 8 ビットのコードブックに量子化済みで、絶対値の小さい重みの 25% を刈り込んである。これ以上の圧縮は未調査。
-- ユーザー辞書・読みの強制指定は着手済み（🚧、[API.md](API.md#forced-readings-and-user-dictionaries)）。
+- モデルの量子化。上流の README（`third_party/mecari/README.md`）によると、配布モデルは 8 ビットのコードブックに量子化済みで、絶対値の小さい重みの 25% を刈り込んである。これ以上の圧縮は出力が変わるので未着手。
 - piper-plus への統合（G2P 補助関数は [PIPER_PLUS.md](PIPER_PLUS.md)）。
-- 同じ C ABI を使う他言語バインディング（Rust、Go、C# / Unity）。
-- 上流への報告: patches/0005（subako_nlp の評価順依存）は上流に未報告（報告文は人間に渡す。[patches/README.md](../patches/README.md)）。
+- 同じ C ABI を使う他言語バインディング（Rust、Go、C# / Unity）。必要な変更は [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md) §6。
+- 上流への報告: patches/0005（subako_nlp の評価順依存）と 0006（特徴量検索のキャッシュ）は上流に未報告・未提案（報告文は人間に渡す。[patches/README.md](../patches/README.md)）。
 
 ## 1. 設計の取り決め
 
@@ -74,11 +66,13 @@ Windows 対応の調査は [design/windows.md](design/windows.md) にありま�
 ### 1.1 バインディング: 共通 C ABI + ctypes
 
 - C ABI（`native/include/pymecari/mecari_capi.h`）を ctypes で呼ぶ。pybind11 / nanobind / Python C API 直書きは採らない。
-- Python ABI に依存しないので、1 プラットフォームにつき `py3-none-<platform>` の wheel 1 本で 3.11〜3.14 を賄う設計
-  （free-threaded も同じ wheel で賄う想定。未テスト）。同じ .so/.dll/.dylib を Rust/Go/C# から使える。
+- Python ABI に依存しないので、1 プラットフォームにつき `py3-none-<platform>` の wheel 1 本で 3.11〜3.15 と
+  free-threaded 版（3.13t / 3.14t / 3.15t）を賄う（インストールテストで確認済み。[PLATFORMS.md](PLATFORMS.md)）。
+  同じ .so/.dll/.dylib を Rust/Go/C# から使える。
 - ctypes は呼び出し中に GIL を解放する。
-- 境界を越えるデータは JSON（C++ 側で生成、Python 側は `json.loads`）。1 文あたり数十 µs 程度で推論時間に比べて小さい、という想定（未計測）。
-  <!-- TODO(verify): JSON の生成と json.loads のオーバーヘッドを 1 文あたりで計測し、BENCHMARKS.md に載せる。 -->
+- 境界を越えるデータは JSON（C++ 側で生成、Python 側は `json.loads`）。実測では、1 文あたり JSON デコードが約 91 µs、
+  結果の dataclass の構築が 194〜258 µs（[PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §2.2）。
+  読みだけなら JSON を介さない出力（`output="pron"`、`*_batch`）を使える（pymecari 0.2.0 以降）。
 - 比較表は [ARCHITECTURE.md §2](ARCHITECTURE.md#2-ctypes-binding)。
 
 ### 1.2 ビルド: 上流ツリーの中で Bazel を動かす（overlay）
@@ -111,7 +105,8 @@ Windows 対応の調査は [design/windows.md](design/windows.md) にありま�
 - ICU データは上流 web demo と同じ方式で、必要な部分だけをライブラリに埋め込む（ファイルシステムや OS の ICU を参照しない）。
 - 例外は使わない。不正入力（不正 UTF-8 など）は弾いて、`absl::Status` をステータスコードとメッセージに変換する。stdout/stderr に書かない。
 - シンボルは `mecari_*` だけを公開する（`-fvisibility=hidden`、Linux は version script、macOS は exported symbols list、
-  Windows は dllexport + `.def`）。libc++ / ICU / abseil は静的リンクする。
+  Windows は dllexport + `.def`）。ICU / abseil などの依存と C++ ランタイムは静的リンクする。
+- 関数の一覧（ABI v1 マイナー 0〜4）は [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi)。
 
 ### 1.4 Python パッケージ
 
@@ -129,12 +124,13 @@ Windows 対応の調査は [design/windows.md](design/windows.md) にありま�
 - setuptools + `bdist_wheel` のタグ上書きで `py3-none-<platform>` を付ける（pure Python と誤認させない）。
 - Linux: 固定した manylinux_2_28 コンテナでビルドし auditwheel を通す。macOS: delocate。
   全プラットフォームで `scripts/ci/check_native_deps.py` が依存ライブラリと公開シンボルを検査する（Windows は `dumpbin /dependents`）。
-- 1 プラットフォームにつき wheel 1 本。インストールテストは Python 3.11 / 3.12 / 3.13 / 3.14 の各環境で行う。
-  Linux は別ジョブ、macOS / Windows は wheel をビルドした runner で続けて行う（PR #6 から）。
+- 1 プラットフォームにつき wheel 1 本。インストールテストは Python 3.11〜3.15 と 3.13t / 3.14t / 3.15t の各環境で行う
+  （3.16 の先行版は参考ジョブ）。Linux は別ジョブ、macOS / Windows は wheel をビルドした runner で続けて行う（PR #6 から）。
 
 ## 2. 作業記録
 
-各フェーズの結果（CI の URL、実測値、未解決の課題）を日付順に追記していく。
+0.1.0 までの各フェーズの結果（CI の URL、実測値、その時点の未解決の課題）の記録です。これ以降は追記せず、
+[CHANGELOG.md](../CHANGELOG.md) と [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md) に記録します。
 
 ### 2026-12-15（commit `879bfaf`、PR #1 で `main` にマージ）
 

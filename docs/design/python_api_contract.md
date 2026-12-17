@@ -14,11 +14,14 @@ def count_moras(pron: str) -> int
 def is_special_pron(pron: str) -> bool
 
 class NativeEngine:                           # owns one MecariEngine*
-    def __init__(self, data: bytes, *, max_decompressed_bytes: int = 0) -> None
+    def __init__(self, data: bytes | bytearray | memoryview | mmap.mmap, *,
+                 max_decompressed_bytes: int = 0, no_copy: bool = False) -> None  # no_copy: minor 2, see below
+    closed: bool                              # property
     def info(self) -> dict                    # mecari_engine_info_json
     def analyze(self, text: str) -> dict      # json.loads(mecari_engine_analyze_json), schema in mecari_capi.h
     def analyze_corpus(self, text: str, output_format: str = "mcorpus") -> str
     def close(self) -> None                   # idempotent; analyze after close -> PymecariError
+def library_filename() -> str                 # "libmecari_capi.so" / "libmecari_capi.dylib" / "mecari_capi.dll"
 ```
 
 ctypes releases the GIL during foreign calls, so `NativeEngine.analyze` runs in parallel from threads.
@@ -29,18 +32,23 @@ defers destruction until in-flight calls finish.
 
 ```python
 MODEL_RELEASE = "models-20261212"
-MODELS: dict[str, ModelSpec]   # keys: "readings", "readings_pitch", "prons", "prons_pitch" (+ "tenji" optional)
-# aliases accepted: "mecari_prons_pitch", "mecari_prons_pitch.bin.xz"
-@dataclass(frozen=True) class ModelSpec: name, filename, sha256, size, url, pron_type ("readings"|"prons"|"tenji"), has_pitch_accent,
-                                          bin_size: int | None = None, bin_sha256: str | None = None  # uncompressed .bin (pinned)
-def cache_dir() -> Path                       # PYMECARI_CACHE_DIR > XDG_CACHE_HOME/pymecari > ~/.cache/pymecari ; Windows %LOCALAPPDATA%\pymecari\Cache
-def model_path(name) -> Path                  # path where the model is (or would be) cached
-def is_cached(name) -> bool
-def download_model(name="prons_pitch", *, force=False, progress=False) -> Path
-def ensure_model(name) -> Path                # cached -> verify -> path ; else download unless PYMECARI_OFFLINE=1
-def verify_model(path, sha256) -> None        # raises ModelIntegrityError
-def bin_path(name) -> Path                    # <cache>/models/<release>/mecari_<name>.bin
-def ensure_model_bin(name, *, offline=None, progress=False) -> Path | None  # create the .bin once from the verified .xz; None = use the .xz
+PronType = Literal["readings", "prons", "tenji"]
+MODELS: dict[str, ModelSpec]   # keys: "readings", "readings_pitch", "prons", "prons_pitch", "tenji" (tenji: not supported)
+AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner" (minor 4, see below)
+# aliases accepted: "mecari_prons_pitch", "mecari_prons_pitch.bin.xz", "mecari_prons_pitch.bin"
+@dataclass(frozen=True, slots=True) class ModelSpec: name, filename, sha256, size, url, pron_type: PronType, has_pitch_accent,
+                                          bin_size: int | None = None, bin_sha256: str | None = None,  # uncompressed .bin (pinned)
+                                          kind: str = "analyzer"                                       # or "pron_aligner"
+def resolve_model(name: str | ModelSpec) -> ModelSpec   # unknown name -> ValueError; other types -> TypeError
+def cache_dir() -> Path                       # PYMECARI_CACHE_DIR > XDG_CACHE_HOME/pymecari (absolute only) > %LOCALAPPDATA%\pymecari\Cache (Windows) / ~/.cache/pymecari
+def model_path(name="prons_pitch") -> Path    # path where the model is (or would be) cached
+def is_cached(name="prons_pitch") -> bool     # size check only
+def download_model(name="prons_pitch", *, force=False, progress=False, offline=None) -> Path  # force while offline -> ModelDownloadError
+def ensure_model(name="prons_pitch", *, offline=None, progress=False) -> Path  # cached -> verify -> path ; else download unless offline
+def verify_model(path, sha256, *, size=None) -> None  # missing -> ModelNotFoundError; mismatch -> ModelIntegrityError
+def bin_path(name="prons_pitch") -> Path      # <cache>/models/<release>/mecari_<name>.bin
+def ensure_model_bin(name="prons_pitch", *, offline=None, progress=False) -> Path | None  # create the .bin once from the verified .xz; None = use the .xz
+DOWNLOAD_RETRIES = 3; RETRY_BACKOFF = 1.0; DOWNLOAD_TIMEOUT = 60.0; LOCK_TIMEOUT = 1800.0  # module-level tunables
 ```
 
 ## Types: `pymecari.types` (frozen, slotted dataclasses; all have `to_dict()`)
@@ -82,18 +90,36 @@ class Analyzer:
                  offline: bool | None = None, max_decompressed_bytes: int = 0)
     analyze(text) -> AnalysisResult
     analyze_batch(texts, *, num_threads: int | None = None) -> list[AnalysisResult]
-    reading / pronunciation / accent / g2p shortcuts; model_info; close(); __enter__/__exit__
-download_model, model_path, cache_dir, normalize, split_moras, count_moras, __version__
+    reading(text) / pronunciation(text) -> str; accent(text) -> list[AccentPhrase]; g2p(text, *, kana=False) -> list[str]
+    model_info -> ModelInfo (property); closed -> bool (property); close(); __enter__/__exit__
+get_shared_analyzer(model: str) -> Analyzer; close_shared_analyzers() -> None
+download_model, model_path, cache_dir, MODELS, MODEL_RELEASE, normalize, split_moras, count_moras, __version__
+errors, models, types                         # submodules; every exception class and result type is re-exported
 ```
 Module-level functions reuse one lazily created, process-wide Analyzer per model (thread-safe creation).
 
 ## Phonemes: `pymecari.phonemes` (owned by the g2p/piper-plus work)
 
 ```python
-def kana_to_phonemes(kana: str) -> list[str]                  # katakana/hiragana -> phoneme list (OpenJTalk-like inventory)
-def to_phonemes(result: AnalysisResult) -> list[str]           # flat phonemes, pau between phrases where appropriate
-def to_prosody_symbols(result: AnalysisResult) -> list[str]    # piper-plus style: ^ ... $ / ?, # phrase boundary, [ rise, ] fall
+def kana_to_phonemes(kana: str, *, extended: bool = False) -> list[str]   # katakana/hiragana -> phonemes (OpenJTalk inventory)
+def to_phonemes(result, *, n_variants: bool = False, devoice: bool = False,
+                extended: bool = False) -> list[str]                      # flat phonemes, pau for pauses, no sil
+def to_prosody_symbols(result, *, n_variants: bool = True, devoice: bool = False, extended: bool = False,
+                       style: Literal["piper-plus", "espnet"] = "piper-plus") -> list[str]
+                                                                          # ^ ... $ / ? ?! ?. ?~, _ pause, # boundary, [ rise, ] fall
+def mora_prosody(result, *, extended: bool = False) -> tuple[MoraProsody, ...]
+def split_moras(pron: str, *, keep_non_kana: bool = False) -> list[str]   # pure Python (not pymecari.split_moras)
+def apply_n_variants(tokens: Sequence[str]) -> list[str]                  # N -> N_m / N_n / N_ng / N_uvular
+def devoice_vowels(tokens: Sequence[str]) -> list[str]                    # heuristic, off by default
+def question_marker(text: str) -> str                                     # "$" / "?" / "?!" / "?." / "?~"
+PROSODY_SYMBOLS: frozenset[str]
+@dataclass(frozen=True, slots=True) class MoraProsody: mora: str; phonemes: tuple[str, ...]; phrase_index: int
+                 a1: int; a2: int; a3: int; accent_type: int | None; mora_count: int; high: bool | None; pause_before: bool
 ```
+
+`result` is duck-typed (any object shaped like `AnalysisResult`). `to_prosody_symbols` and
+`mora_prosody` raise `ValueError` for a result without pitch accent; `to_prosody_symbols` also for
+an unknown `style`.
 
 ## Errors: `pymecari.errors`
 
@@ -150,6 +176,27 @@ pymecari.analyzer.usable_cpu_count() -> int  # PYMECARI_NUM_THREADS, affinity, c
 - `analyze_iter()` keeps at most two batches in memory, raises (or yields, with `on_error="return"`)
   per-text errors, and cancels pending work when closed or interrupted.
 - `num_threads=None` now follows `usable_cpu_count()` (still capped at 32); before it ignored cgroup quotas.
+
+## Additions for memory-mapped model loading (2026-12-17, ABI v1 minor 2)
+
+Native (`pymecari._native`), available when `abi_minor_version() >= 2`:
+
+```python
+def has_no_copy_create() -> bool               # mecari_engine_create_ex with MECARI_CREATE_NO_COPY
+NativeEngine(data, *, max_decompressed_bytes=0, no_copy=True)
+    # data: a writable buffer (an mmap.ACCESS_COPY mapping of a raw .bin) that the library may use in
+    # place; the engine keeps it and closes an mmap only after the native engine is destroyed.
+    # no_copy=True with an older library -> PymecariError
+```
+
+Models: `ModelSpec.bin_size` / `bin_sha256` (pinned for the four supported models, `None` for tenji),
+`bin_path()`, `ensure_model_bin()` (see above).
+
+`Analyzer(model)` (by name): `ensure_model_bin()` -> mmap the `.bin` -> check `bin_sha256` on every
+load -> `NativeEngine(..., no_copy=True)`. It falls back to the `.bin.xz` when any step is not
+possible (no pinned hash, cache not writable, hash mismatch (the `.bin` is deleted), library older
+than minor 2, `PYMECARI_MMAP` = `0` / `false` / `no` / `off`). `Analyzer(model_path=...)` maps a raw
+`.bin` too (no hash check). Results are identical; `model_info.sha256` stays the `.bin.xz` hash.
 
 ## Additions for forced readings (2026-12-17, ABI v1 minor 3)
 
@@ -211,3 +258,28 @@ PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
 PronAligner.to_pron(surface, reading, *, for_tenji=False) -> str
 pymecari.PronAlignment(surface, pron, pairs: tuple[tuple[str, str], ...], cost: int | None)  # types
 ```
+
+`PronAligner(model_path=...)`: a missing file raises `ModelNotFoundError` (no hash check). The
+aligner raises `NativeLibraryError` with a library older than minor 4 and `PymecariError` after
+`close()`; `Analyzer.foreign_to_kana` raises `PymecariError` with an older library. Both have
+`closed` (property) and `close()`; `PronAligner.path` (property) is the loaded file.
+`PronAlignment.aligned` is `cost is not None`.
+
+## Command line: `pymecari.cli` (`pymecari`, `python -m pymecari`)
+
+```text
+pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv] [--output-format jsonl|csv|tsv]
+         [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
+         [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint]
+         [--on-error fail|skip|record] [--limit N] [--cache FILE] [--progress SEC] <model args>
+pymecari analyze [TEXT ...] [--fields full] <model args>
+pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
+pymecari info
+<model args>: [--user-dict TSV] [-m/--model prons_pitch] [--model-path PATH] [--offline] [-t/--threads 0]
+```
+
+- `--fields`: comma-separated `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,
+  `tokens`; `analyze` also takes `full` (`to_dict()`). `-t 0` = `usable_cpu_count()` (max 32).
+- Exit status: 0 success, 1 `PymecariError`, 2 usage or input error, 130 SIGINT / 143 SIGTERM
+  (preprocess writes a checkpoint first).
+- `cli.main(argv=None) -> int` and `cli.build_parser()` are the entry points.

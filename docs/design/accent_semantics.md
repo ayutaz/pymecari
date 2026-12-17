@@ -261,9 +261,12 @@ for (const JapaneseNodeMecari* node : best_path) {
 
 ## 4. 不確かな点
 
-1. **実際のモデル出力では確かめていない。** native エンジン（`native/src/`）はまだできておらず、上流のビルド済みバイナリも無かったので、モデルを動かした検証はしていない。native ができたら、`accent_type > 0` かつ `phrase_start=false` のパート、トークンの内側の句頭、`∅` をまたぐ句が実際に出るかを確かめたい。
-2. **アクセントの無い特殊でないパート（31 モーラ超など）が句の途中に入る場合。** 上流の Viterbi はこれを飛ばして句を続ける。`convert_mozc_dic_main.cc` もそのモーラを位置に数えるので、本設計では句に入れてモーラも数える。その部分の高低は不明なので、**核がその部分より前で見つかっていなければ句を `None`（不明）にする**（2026-12-15、uMecari の提案で変更。以前は `0` か、その部分より後ろの核を返していた）。実モデルでは `これはAntidisestablishmentarianismantidisestablishmentarianismです` が 1 句になり、長い語のパートだけが `has_accent=false` になる（`tests/integration/test_phonemes.py`）。かなを含まないパートは高低を隠さないので数えない。`pymecari.phonemes` も同じ規則で、不明な句には `[` / `]` を出さない。
+1. **実モデルで確かめた範囲。** この文書は native エンジンができる前に、上流のソースだけから書いた。今は native エンジン（`native/src/`）と公式モデルで次を確かめている。
+   - 統合テストは、解析結果ごとに `AccentPhrase` の不変条件を確かめる（`token_indices` が連続、`text`/`start`/`end` が元テキストと一致、`moras` がかなのモーラだけ、`accent_type` が `None` か `0..len(moras)`、隣の句と重なるのはトークン 1 つまで。`tests/integration/conftest.py` の `check_accent_phrases`）。
+   - 31 モーラを超える語のパートだけが `has_accent=false` になり、句が `None` になる（§4 の 2）。
+   - `accent_type > 0` かつ `phrase_start=false` のパート、トークンの内側の句頭、`∅` をまたぐ句が実際に出るかは、まだ個別には確かめていない。<!-- TODO(verify): 実モデルの出力でこの 3 つの例を探して記録する -->
+2. **アクセントの無い特殊でないパート（31 モーラ超など）が句の途中に入る場合。** 上流の Viterbi はこれを飛ばして句を続ける。`convert_mozc_dic_main.cc` もそのモーラを位置に数えるので、本設計では句に入れてモーラも数える。その部分の高低は不明なので、**核がその部分より前で見つかっていなければ句を `None`（不明）にする**（2026-12-15、uMecari の提案で変更。以前は `0` か、その部分より後ろの核を返していた）。実モデルでは `これはAntidisestablishmentarianismantidisestablishmentarianismです` が 1 句になり、長い語のパートだけが `has_accent=false` になる（`tests/integration/test_phonemes_models.py`）。かなを含まないパートは高低を隠さないので数えない。`pymecari.phonemes` も同じ規則で、不明な句には `[` / `]` を出さない。
 3. **句頭のモーラの高低（1 モーラ目が低いか）、および核の直後が ん・ー・っ の場合の扱い**は、AccentPhrase の範囲外とする（`accent_type` だけを返す）。上流は ん・ー・っ を下がり目にしない（`IsPossibleDownPitchMora`）ので、`moras[k-1]` がこれらになることは無いはず。
 4. **`token_indices` と `text` の重なり。** トークンの内側で句が切れたとき、2 つの句の `text` を単純につなぐとトークンが重複する。これは仕様として文書化する（`AccentPhrase` の docstring に書く）。
 5. **`∅` だけのトークンが句の内側にある場合**、`token_indices` に入れる（連続した範囲）と決めた。パートを入れたトークンだけにする案もある。`text` との整合を優先した。
-6. **2 つ目の核は無視する。** 予測では起きないが、oracle（入力に制約の注釈がある場合）が混ざると、理屈の上では無いとは言い切れない。そのときは最初の核を採る。
+6. **2 つ目の核は無視する。** 予測では起きない。ただし、注釈を制約として解析するとき（`Analyzer.analyze_with` / `analyze_markup`、C ABI v1 minor 3）は、注釈のアクセント（oracle）が予測と混ざるので、無いとは言い切れない。そのときは最初の核を採る。

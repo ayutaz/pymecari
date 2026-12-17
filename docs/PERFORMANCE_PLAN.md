@@ -56,7 +56,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | 2 | C++ 推論・マルチスレッド・モデルロードの最適化 | 🚧 S03 / S05〜S09 は ✅。S02（PGO は未計測）と S04 が残り |
 | 3 | マルチプロセス・ストリーミング・大規模データ処理 | 🚧 S10 / S13 は ✅。S11・S12 が残り（24 時間試験は対象外） |
 | 4 | 機能拡張（ユーザー辞書、CLI）・品質改善 | 🚧 A06 / A11 は ✅。ほかは実装済みで検証中、または未着手 |
-| 5 | デモ・ドキュメント・公開準備 | 🚧 例・ノートブック・API サイトは作成済み。Pages の公開と次のリリースは未実施 |
+| 5 | デモ・ドキュメント・公開準備 | 🚧 例・ノートブック・API サイトは作成済み。API サイトは main から GitHub Pages に公開する設定済み。0.2.0 のリリースと、その後の Colab での確認が残り |
 
 §0 の表（ブランチ・PR の状態）は着手時の記録で、その後は更新していない。
 
@@ -122,7 +122,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 |---|---|---|
 | B01 | Hugging Face Spaces 向け Gradio デモ | 🚧 `examples/gradio_demo.py`（ローカルの Web デモ）。2026-12-17 の develop で起動し、ページの応答（HTTP 200）と `gradio_client` からの `/analyze` 呼び出しを確認（WSL）。Hugging Face Spaces への公開はしていない |
 | B02 | Colab / Jupyter サンプル | 🚧 `examples/colab_quickstart.ipynb`（1 文、一括、`analyze_iter`、Hugging Face Datasets、CLI）。WSL の Jupyter カーネル（nbclient、Python 3.12.3）で全セルの実行を確認。PyPI の 0.1.0 には `reading_batch` / `analyze_iter` / CLI が無いので、Colab での確認は 0.1.0 の次のリリース後 |
-| B03 | API リファレンスサイト | 🚧 mkdocs（Material）と mkdocstrings で `docs/` とドキュメント文字列からサイトを作る（`mkdocs.yml`、`--strict` でビルド成功を確認、Windows 11 / Python 3.12）。CI（`docs.yml`）で毎回ビルドする。GitHub Pages への公開は、リポジトリ設定で Pages を有効にしてから（変数 `PYMECARI_PAGES`） |
+| B03 | API リファレンスサイト | 🚧 mkdocs（Material）と mkdocstrings で `docs/` とドキュメント文字列からサイトを作る（`mkdocs.yml`、`--strict` でビルド成功を確認、Windows 11 / Python 3.12）。CI（`docs.yml`）で毎回ビルドする。Pages は有効化済み（変数 `PYMECARI_PAGES=true`、ソースは GitHub Actions）で、main への push で公開する。公開後のサイトは未確認 |
 | B04 | `mecari_foreign_to_kana.bin` 対応 | 🚧 別ファイルは使わず、解析モデルに埋め込まれたものを `Analyzer.foreign_to_kana` で単独で呼べるようにした（C ABI マイナー 4、`mecari_engine_foreign_to_kana`）。tenji モデルには無い（NOT_FOUND） |
 | B05 | モデル圧縮・量子化・小型化の調査（出力が変わるので通常の高速化と分けて評価） | ⏸ 上流の README によると、配布モデルは 8 ビットのコードブックに量子化済みで、重みの 25% を刈り込み済み。追加の圧縮は出力が変わるため未着手 |
 | C | `mecari_tenji.bin`、追加学習、学習・評価の Python API、小型派生モデル、用途特化モデル | 将来（[ROADMAP.md](ROADMAP.md)） |
@@ -241,12 +241,12 @@ C ABI の追加方針:
 
 | ID | 内容 | 状態 | 備考 |
 |---|---|---|---|
-| P01 | `pyproject.toml` の classifiers に 3.15 / free-threaded を追加、CI と install test の matrix に 3.15 / 3.13t / 3.14t / 3.15t / 3.16（先行、失敗許容）を追加 | ⏸ | `ci.yml` / `build-wheels.yml` / `.github/actions/install-test` を触る。PR #13 / #18 と同じファイルなので、それらの扱いが決まってから |
-| P02 | free-threaded での安全性の確認（Python 側の共有状態、並列の analyze、close との競合） | ⏸ | ローカルで uv の 3.13t / 3.14t / 3.15t を使って先に確認できる |
-| P03 | musllinux_1_2 x86_64 / aarch64 の wheel | ⏸ | Alpine の clang で上流がビルドできるか（gloop、tcmalloc の扱い）が未確認。`build-wheels.yml` の matrix 追加は PR #13 の後 |
-| P04 | ディストリビューション別のインストール・推論確認（Ubuntu 22.04 / 24.04 / 26.04、Debian 12 / 13、Rocky / AlmaLinux 8・9、Alpine、Raspberry Pi OS 64bit） | ⏸ | ローカルの Docker（x86_64 と qemu による arm64）で manylinux wheel を入れて確認する。Raspberry Pi OS は実機が無いので、Debian arm64 コンテナでの確認は「エミュレーション」と明記する |
-| P05 | WSL2、Docker、Apptainer | ⏸ | WSL2 は `local-wsl` で確認できる。Apptainer は WSL 内に入れて確認する |
-| P06 | HPC 向け: オフラインインストール、モデルの事前ダウンロード、共有ストレージからの読み込み、複数プロセス間のメモリ共有、CPU 割り当て（affinity / cgroup）の遵守、Slurm での大量処理 | ⏸ | CPU 割り当ての遵守は S04（既定スレッド数）と関係する。Slurm は単一ノードのコンテナで手順を確認する |
+| P01 | `pyproject.toml` の classifiers に 3.15 / free-threaded を追加、CI と install test の matrix に 3.15 / 3.13t / 3.14t / 3.15t / 3.16（先行、失敗許容）を追加 | ✅ | PR #27。classifiers は `Python :: 3.15` と `Free Threading :: 2 - Beta`。6 種類の wheel のインストールテストで通過、3.16 は参考ジョブ（[PLATFORMS.md](PLATFORMS.md#python-versions)）。ソースツリーの unit テスト（`ci.yml`）は 3.11〜3.14 のまま |
+| P02 | free-threaded での安全性の確認（Python 側の共有状態、並列の analyze、close との競合） | ✅ | 3.13t / 3.14t / 3.15t のインストールテストで、スレッドのテストを含む integration テストが通過し、import と推論の後も GIL は無効のまま（A11、PLATFORMS.md）。Linux x86_64 では手動でも確認 |
+| P03 | musllinux_1_2 x86_64 / aarch64 の wheel | ⏸ | Alpine の clang で上流がビルドできるか（gloop、tcmalloc の扱い）が未確認。Alpine 3.22 には wheel が無いことを確認（❌、PLATFORMS.md） |
+| P04 | ディストリビューション別のインストール・推論確認（Ubuntu 22.04 / 24.04 / 26.04、Debian 12 / 13、Rocky / AlmaLinux 8・9、Alpine、Raspberry Pi OS 64bit） | 🚧 | Ubuntu 22.04 / 24.04 / 26.04、Debian 12 / 13、Rocky / AlmaLinux 8・9、`python:*-slim` で、インストールと推論を確認（Docker、aarch64 は QEMU、2026-12-17、[PLATFORMS.md](PLATFORMS.md#linux-distributions-and-python-versions-manual-checks)）。Alpine は musllinux の wheel が無く ❌。Raspberry Pi OS（実機）は未確認 |
+| P05 | WSL2、Docker、Apptainer | 🚧 | WSL2（コンテナなし、3.11〜3.15 と 3.13t〜3.15t）と Docker は確認済み（PLATFORMS.md）。Apptainer は未確認 |
+| P06 | HPC 向け: オフラインインストール、モデルの事前ダウンロード、共有ストレージからの読み込み、複数プロセス間のメモリ共有、CPU 割り当て（affinity / cgroup）の遵守、Slurm での大量処理 | 🚧 | `pip install --no-index` でのオフラインインストールと、読み取り専用のモデルキャッシュ（`PYMECARI_OFFLINE=1`）は確認済み（PLATFORMS.md）。複数プロセス間のメモリ共有は S07。CPU 割り当ては S04。Slurm と、マシンをまたぐ共有ファイルシステムは未確認 |
 
 ## 5. uMecari・他言語への展開で守ること
 
@@ -258,53 +258,33 @@ C ABI の追加方針:
 
 ## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1〜4）
 
-uMecari のリポジトリは変更しない。以下は、uMecari 側で取り込むときに必要な作業の覚え書き。
+uMecari のリポジトリは変更しない。以下は、uMecari など他言語のバインディングが新しい関数を取り込むときの覚え書き。
+関数の一覧・出力形式・所有権は [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi) とヘッダ（`mecari_capi.h`）にあり、ここには繰り返さない。
 
-- **機能の有無の判定**
-  - 古いライブラリには `mecari_capi_abi_minor_version` のシンボルがない。
-  - 動的に読み込む（`dlsym` / `GetProcAddress` / P/Invoke の `EntryPointNotFoundException`）か、`mecari_capi_abi_version() == 1` を確かめたうえでシンボルの有無を見る。
-  - シンボルがあって値が 1 以上なら、新しい関数を使ってよい。
-- **`mecari_engine_analyze(engine, text, len, format, &out, &out_len, &err)`**
-  - 所有権は `mecari_engine_analyze_json` と同じ。`out` と `err` は `mecari_free` で解放する。
-  - `MECARI_OUTPUT_PRON` は JSON を介さずに読みだけを返す。読みだけが要る場面（字幕・ルビ・TTS の前段）では、JSON を解析するコストがなくなる。
-  - `MECARI_OUTPUT_COMPACT_JSON` は、配列の位置で値を表す形式（ヘッダのコメントが仕様）。文字オフセットはコードポイント単位。C# / Unity（UTF-16）では、サロゲートペアを含む文字列だと位置がずれる。UTF-16 の位置が要る場合は、バイト位置から自分で計算する。
-- **`mecari_engine_analyze_batch(engine, texts, lens, n, format, num_threads, cancel_flag, &batch, &err)`**
-  - `batch` は `mecari_batch_destroy` で解放する（`mecari_free` ではない）。
-  - `mecari_batch_view` が返すポインタは、`destroy` までだけ有効。
-  - 呼び出しの中でスレッドを作り、返る前にすべて終わらせる。常駐するスレッドは残らない。
-  - Unity のメインスレッドから呼ぶと、そのバッチが終わるまで止まる。ワーカースレッド（`Task.Run` など）から呼び、取り消しは `cancel_flag`（ピン留めした `int32`）で行う。
-  - WebAssembly（スレッドなし）では `num_threads=1` を渡す。呼び出したスレッドだけで処理し、スレッドは作らない。
-  - ただし、スレッドのない WebAssembly 向けにこのライブラリをビルドできるかは確かめていない。<!-- TODO(verify): wasm ビルド -->
-- **変わらないもの**
-  - 既存の 12 関数と JSON スキーマは変えていない。
-  - 既存の uMecari は、何も変えずにそのまま動く（ABI v1 のまま）。
-- **マイナー 2: `mecari_engine_create_ex(data, len, max, flags, &engine, &err)`**
-  - `flags = 0` は `mecari_engine_create` と同じ。
-  - `MECARI_CREATE_NO_COPY` を渡すと、生の `.bin`（XZ でない FlatBuffer）で 8 バイト境界なら、バイト列をコピーせずに使う。
-    呼び出し側は `mecari_engine_destroy` までそのバイト列を生かし、変更しない。
+- **変えなくてよいもの**: マイナー 0 の 12 関数と JSON スキーマは変えていない（ABI v1 のまま）。既存の uMecari はそのまま動く。
+- **機能の有無の判定**: 古いライブラリには `mecari_capi_abi_minor_version` のシンボルがない。
+  動的に読み込む（`dlsym` / `GetProcAddress` / P/Invoke の `EntryPointNotFoundException`）か、
+  `mecari_capi_abi_version() == 1` を確かめたうえでシンボルの有無を見る。値が N 以上なら、マイナー N までの関数を使える。
+- **解放の関数を間違えない**: 一括解析の結果は `mecari_batch_destroy`（`mecari_free` ではない）。
+  `mecari_batch_view` のポインタは `destroy` までだけ有効。
+- **一括解析とスレッド**: `mecari_engine_analyze_batch` は呼び出しの中でスレッドを作り、返る前にすべて終わらせる。
+  - Unity のメインスレッドから呼ぶと、そのバッチが終わるまで止まる。ワーカースレッド（`Task.Run` など）から呼び、
+    取り消しは `cancel_flag`（ピン留めした `int32`）で行う。
+  - WebAssembly（スレッドなし）では `num_threads=1` を渡す。呼び出したスレッドだけで処理する。
+    ただし、スレッドのない WebAssembly 向けにこのライブラリをビルドできるかは確かめていない。<!-- TODO(verify): wasm ビルド -->
+- **文字位置**: `MECARI_OUTPUT_COMPACT_JSON` の文字オフセットはコードポイント単位。C# / Unity（UTF-16）では、
+  サロゲートペアを含む文字列で位置がずれる。UTF-16 の位置が要る場合は、バイト位置から自分で計算する。
+- **コピーしない読み込み**（`MECARI_CREATE_NO_COPY`、エンジンと発音アライナー）: 破棄まで、渡したバイト列を生かして変更しない。
   - Unity では、`.bin` を `MemoryMappedFile` で開いて `SafeMemoryMappedViewHandle` のポインタを渡すか、
     `NativeArray<byte>`（Persistent）に読み込んで渡せば、マネージドの `byte[]` とネイティブ側の二重持ちがなくなる。
-    `GCHandle` でピン留めした `byte[]` を渡す場合も、エンジンを破棄するまでピンを外さない。
-  - `.bin` の SHA256 は呼び出し側で確かめる（ネイティブ側は FlatBuffers Verifier だけで、CRC がない）。
-    固定値は `src/pymecari/models.py` の `bin_sha256` と [MODELS.md](MODELS.md#sizes)。
+    `GCHandle` でピン留めした `byte[]` を渡す場合も、破棄するまでピンを外さない。
   - Android の `StreamingAssets` のように圧縮された APK 内のファイルは mmap できないので、
     一度展開して永続領域に置いてからマップする。<!-- TODO(verify): uMecari 側での実装と計測 -->
-- **マイナー 3: 読みの強制指定（`mecari_engine_analyze_markup` / `mecari_engine_analyze_markup_corpus`）**
-  - 入力は上流の mcorpus 記法 1 行（`今日{こんにち}は{わ}`、アクセントは `今日(^こ!んにち)`）。CR / LF は不可。
-    出力の所有権は `mecari_engine_analyze` と同じ（`mecari_free`）。スレッド安全性も同じ（1 つのエンジンを複数スレッドから呼べる）。
-  - 注釈のない部分は、JSON 版では注釈の周りとして通常どおり解析される。`_corpus` 版は公式 CLI と同じく解析しない（読み `*`）。
-  - 一部だけ読みを変えたいときは、Python の `Analyzer.analyze_with` と同じく、まず普通に解析して全トークンに読みを付け、
-    変えたい区間だけ読みを差し替えた記法を渡す。オフセットは記法から注釈を除いたテキストに対するものなので、
-    呼び出し側で元のテキストへ写し直す（空白の連続は注釈の前で 1 つの空白になる）。手順は `src/pymecari/_markup.py`。
-  - C# では記法の特殊文字 `{}()[]<>#\` を `\` でエスケープする。
-- **マイナー 4: 補助モデル（`mecari_engine_foreign_to_kana`、`mecari_pron_aligner_*`）**
-  - `mecari_engine_foreign_to_kana(engine, text, len, &out, &out_len, &err)`: 空白・タブ区切りの語ごとに
-    `[{"surface": ..., "pron": "かな" | null}]` の JSON を返す。初回の呼び出しで変換器を作る（スレッド安全）。tenji モデルでは
-    `MECARI_STATUS_NOT_FOUND`。
-  - `mecari_pron_aligner_create(data, len, flags, &aligner, &err)` は `mecari_pron_aligner.bin`（生の FlatBuffer、
-    XZ も可）から作る。`flags` は `0` か `MECARI_CREATE_NO_COPY`（エンジンと同じく、破棄までバイト列を生かす）。
-    破棄は `mecari_pron_aligner_destroy`。作成後は不変で、複数スレッドから呼べる。
-  - `mecari_pron_aligner_align(aligner, surface, len, pron, len, flags, ...)` は `{"cost": n | null, "alignment": [[s, p], ...]}`、
-    `flags` に `MECARI_ALIGN_ROBUST`。`mecari_pron_aligner_to_pron(..., flags, ...)` は発音の UTF-8 文字列で、
-    `flags` に `MECARI_TO_PRON_TENJI`。出力はどちらも `mecari_free` で解放する。
-  - SHA256 は呼び出し側で確かめる（固定値は `src/pymecari/models.py` の `AUX_MODELS`）。
+  - 生の `.bin` には CRC がないので、SHA256 は呼び出し側で確かめる。固定値は `src/pymecari/models.py` の
+    `bin_sha256` と `AUX_MODELS`、[MODELS.md](MODELS.md#sizes)。
+- **読みの強制指定**（マイナー 3）: 入力は上流の mcorpus 記法 1 行。CR / LF は不可。C# では記法の特殊文字
+  `{}()[]<>#\` を `\` でエスケープする。一部だけ読みを変えるときは、Python の `Analyzer.analyze_with` と同じく、
+  まず普通に解析して全トークンに読みを付け、変えたい区間だけ差し替えた記法を渡す。オフセットは記法から注釈を除いたテキストに対するもので、
+  元のテキストへの写し直しは呼び出し側で行う（空白の連続は注釈の前で 1 つの空白になる）。手順は `src/pymecari/_markup.py`。
+- **補助モデル**（マイナー 4）: `mecari_engine_foreign_to_kana` は tenji モデルでは `MECARI_NOT_FOUND`。
+  発音アライナーは `mecari_pron_aligner.bin`（モデルのリリースに含まれる別ファイル）を呼び出し側で取得して渡す。

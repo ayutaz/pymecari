@@ -16,7 +16,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 プロセスごとに展開とコピーを行うため、モデルの中身がプロセスの数だけメモリに載ります。
 読み込み中には、展開用のバッファとコピー先が同時に存在するため、一時的にメモリの使用量が増えます。
 
-新しい読み込み（ABI v1 マイナー 2 以降のライブラリで、既定で有効）:
+新しい読み込み（pymecari 0.2.0 以降。ABI v1 マイナー 2 以降のライブラリで、既定で有効）:
 
 1. 初回だけ、検証済みの `.bin.xz` を Python の `lzma` で展開し、`mecari_<name>.bin` としてキャッシュに置く。
    - 展開結果の大きさと SHA256 を、コードに固定した値（`ModelSpec.bin_size` / `bin_sha256`）と比べる。
@@ -167,10 +167,7 @@ working set（RSS）は、共有しているページも数えるので比較に
 
 ## 5. C ABI（他言語・uMecari 向け）
 
-- 追加したのは `mecari_engine_create_ex(data, len, max_decompressed_bytes, flags, &engine, &err)` だけです。
-  ABI v1 のマイナー 2 で追加しました（`mecari_capi_abi_minor_version() >= 2`）。
-- `flags = MECARI_CREATE_NO_COPY` を渡すと、生の FlatBuffer で 8 バイト境界の場合に限り、渡したバイト列をそのまま使います。
-  - 呼び出し側は、`mecari_engine_destroy` が返るまで、そのバイト列を生かしたまま変更しないでください。
-  - XZ のデータの場合は、従来どおり展開してエンジンが所有します。
-- `flags = 0` は、`mecari_engine_create` とまったく同じです。
-- Unity（uMecari）で使う場合の覚え書きは [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md) §6 にあります。
+- この仕組みは ABI v1 マイナー 2 の `mecari_engine_create_ex` と `MECARI_CREATE_NO_COPY` を使います（pymecari 0.2.0 以降）。
+- 関数の一覧と、バイト列の所有権（`NO_COPY` のときは破棄までバイト列を生かす）は
+  [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi) にあります。
+- Unity（uMecari）など他言語で使う場合の覚え書きは [PERFORMANCE_PLAN.md](PERFORMANCE_PLAN.md) §6 にあります。

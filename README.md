@@ -134,6 +134,9 @@ All tables, runner hardware, memory and caveats: [docs/BENCHMARKS.md](docs/BENCH
 
 ## Documentation
 
+The documents below, plus a reference generated from the docstrings, are also published as a site:
+<https://ayutaz.github.io/pymecari/>.
+
 | Document | Contents |
 |---|---|
 | [docs/API.md](docs/API.md) | Python API reference: every field, offsets, accents, errors, environment variables |

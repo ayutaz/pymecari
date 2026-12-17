@@ -47,6 +47,11 @@ Verified with these patches (`6d5ecda`):
   verification is uMecari's).
 - platform probe: Windows x64 / arm64 with clang-cl 22.1.3 (inference smoke in
   CI), manylinux CLI.
+- 0001-0006, 2026-12-17 (PR #37): the wheel CI builds all six wheels and passes the install
+  tests (golden outputs included) on Python 3.11-3.15 and 3.13t-3.15t, and the Linux
+  x86_64 / aarch64 compatibility jobs match the official CLI. On WSL2 Ubuntu 24.04 with
+  clang 18, the native gtest suite (37 tests) passes in a plain build, with TSan (0 warnings)
+  and with ASan (0 errors).
 
 Not needed any more: the native owner's earlier `rules_cc` patch (plain unix
 toolchain with Homebrew LLVM 22 on macOS) became unnecessary once

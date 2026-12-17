@@ -1,5 +1,9 @@
 # Windows ネイティブ対応の調査結果（2026-12-15）
 
+> **2026-12-15 時点の調査記録です。** その後は更新していません。§3 の「残課題」と §5 の代替案は、
+> patches/0001〜0003（clang-cl でのネイティブビルド）で解決済みです。結果は §6、いまのパッチの内容は
+> [patches/README.md](../../patches/README.md)、Windows の wheel の検証状況は [PLATFORMS.md](../PLATFORMS.md) にあります。
+
 WSL は対象外。Windows x64 ネイティブの DLL（`mecari_capi.dll`）を作ることが目標。
 
 ## 1. 根本の障害: gloop

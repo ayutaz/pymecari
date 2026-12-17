@@ -2,12 +2,11 @@
 
 This page documents the public Python API of pymecari, an unofficial community binding for
 Google's Mecari (not affiliated with Google). It is implemented in `src/pymecari/` and agreed in
-[design/python_api_contract.md](design/python_api_contract.md). pymecari has not been released
-yet, so the API may still change before 1.0.
+[design/python_api_contract.md](design/python_api_contract.md). pymecari is before 1.0, so the
+API may still change.
 
-The behavior described here was checked against a local macOS arm64 build. Support for other
-platforms is tracked in [PLATFORMS.md](PLATFORMS.md) (status legend: ✅ Verified /
-🚧 Being verified / ❌ Not supported).
+Supported platforms and what was tested where: [PLATFORMS.md](PLATFORMS.md) (status legend:
+✅ Verified / 🚧 Being verified / ❌ Not supported).
 
 - [Quick reference](#quick-reference)
 - [Analyze text](#analyze-text): `reading`, `pronunciation`, `accent`, `g2p`, `analyze`
@@ -168,14 +167,16 @@ Notes:
 
 - One `Analyzer` holds one native engine (the whole model in memory). The engine is immutable
   after creation, so one `Analyzer` can be shared between threads.
-- `analyze_batch` / `analyze_iter`: `num_threads=None` uses the number of usable CPUs (at most 32,
-  and never more than the number of texts): `PYMECARI_NUM_THREADS` if set, otherwise the CPU
-  affinity mask capped by a cgroup v2 CPU quota. `1` runs in the calling thread. Other values must
-  be positive integers (`ValueError` otherwise). A non-`str` item raises `TypeError`.
-- With a native library that has the batch API (C ABI v1, minor version 1 or later, from this
-  version on), `analyze_batch`, `analyze_iter` and the `*_batch` shortcuts analyze each batch on
-  native threads without holding the GIL, and `reading()` skips building the full result. Results
-  are identical to the original path, which is still used with older libraries.
+- `analyze_batch` / `analyze_iter`: `num_threads=None` uses the number of usable CPUs (at most 32;
+  `analyze_batch` also uses no more threads than there are texts): `PYMECARI_NUM_THREADS` if set,
+  otherwise the CPU affinity mask capped by a cgroup v2 CPU quota
+  (`pymecari.analyzer.usable_cpu_count()` returns this number). `1` runs in the calling thread.
+  Other values must be positive integers (`ValueError` otherwise). A non-`str` item raises
+  `TypeError`.
+- With a native library that has the batch API (C ABI v1 minor 1 or later, shipped with
+  pymecari 0.2.0 or later), `analyze_batch`, `analyze_iter` and the `*_batch` shortcuts analyze
+  each batch on native threads without holding the GIL, and `reading()` skips building the full
+  result. Results are identical to the original path, which is still used with older libraries.
 - `analyze_iter` keeps at most two batches (`batch_size`, default 1024) in memory. With
   `on_error="raise"` the first failing text raises after the results before it; with
   `on_error="return"` an `AnalysisError` is yielded in its place. Closing the generator cancels
@@ -230,17 +231,23 @@ The full module `pymecari.models`:
 
 ```python
 MODEL_RELEASE = "models-20261212"
+PronType = Literal["readings", "prons", "tenji"]
 MODELS: dict[str, ModelSpec]   # "readings", "readings_pitch", "prons", "prons_pitch", "tenji" (tenji: not supported)
+
+AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner" (see Auxiliary models)
 
 @dataclass(frozen=True, slots=True)
 class ModelSpec:
     name: str
-    filename: str                # "mecari_<name>.bin.xz"
+    filename: str                # "mecari_<name>.bin.xz" ("mecari_pron_aligner.bin" for the aligner)
     sha256: str
-    size: int                    # compressed size in bytes
+    size: int                    # size of the downloaded file in bytes
     url: str
-    pron_type: str               # "readings" | "prons" | "tenji"
+    pron_type: PronType          # "readings" | "prons" | "tenji"
     has_pitch_accent: bool
+    bin_size: int | None = None      # uncompressed .bin: pinned size (None: no .bin cache)
+    bin_sha256: str | None = None    # uncompressed .bin: pinned SHA256
+    kind: str = "analyzer"           # "analyzer" or the auxiliary model's role ("pron_aligner")
 
 def resolve_model(name: str | ModelSpec) -> ModelSpec
 def cache_dir() -> Path
@@ -254,6 +261,12 @@ def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None 
 def bin_path(name: str | ModelSpec = "prons_pitch") -> Path
 def ensure_model_bin(name: str | ModelSpec = "prons_pitch", *, offline: bool | None = None,
                      progress: bool = False) -> Path | None
+
+# Download tunables (module attributes; change them before downloading)
+DOWNLOAD_RETRIES = 3      # retries after the first failed attempt
+RETRY_BACKOFF = 1.0       # seconds; waits 1, 2, 4, ... x this value
+DOWNLOAD_TIMEOUT = 60.0   # socket timeout in seconds
+LOCK_TIMEOUT = 1800.0     # seconds to wait for another process' download lock
 ```
 
 | Function | Behavior |
@@ -297,6 +310,17 @@ def apply_n_variants(tokens: Sequence[str]) -> list[str]
 def devoice_vowels(tokens: Sequence[str]) -> list[str]
 def question_marker(text: str) -> str
 PROSODY_SYMBOLS: frozenset[str]   # "^", "$", "?", "?!", "?.", "?~", "_", "#", "[", "]"
+
+@dataclass(frozen=True, slots=True)
+class MoraProsody:                 # one mora, returned by mora_prosody()
+    mora: str                      # katakana, e.g. "キョ"
+    phonemes: tuple[str, ...]
+    phrase_index: int              # 0-based accent phrase index
+    a1: int; a2: int; a3: int      # OpenJTalk-style A1/A2/A3 (not clipped to +-49)
+    accent_type: int | None        # phrase nucleus; 0 = heiban; None = unknown
+    mora_count: int                # moras in the phrase
+    high: bool | None              # Tokyo-style pitch; None when the accent is unknown
+    pause_before: bool
 ```
 
 ```python
@@ -489,10 +513,11 @@ How native failures are mapped:
 
 | Where | Exception | `status` |
 |---|---|---|
-| Loading the shared library, missing symbols, ABI version ≠ 1 | `NativeLibraryError` | `None` |
-| `mecari_engine_create` (loading model bytes) | `ModelLoadError` | native code, e.g. `3` (`INVALID_ARGUMENT`) for an unsupported/corrupted FlatBuffer |
-| `mecari_engine_analyze_json`, `normalize`, `split_moras` | `AnalysisError` | native code |
+| Loading the shared library, missing symbols, ABI version ≠ 1; `PronAligner` with a library older than minor 4 | `NativeLibraryError` | `None` |
+| `mecari_engine_create` / `mecari_engine_create_ex` (loading model bytes), `mecari_pron_aligner_create` | `ModelLoadError` | native code, e.g. `3` (`INVALID_ARGUMENT`) for an unsupported/corrupted FlatBuffer |
+| Analysis (`mecari_engine_analyze_json`, `mecari_engine_analyze`, each item of `mecari_engine_analyze_batch`, `mecari_engine_analyze_markup`), `foreign_to_kana`, `PronAligner.align` / `to_pron`, `normalize`, `split_moras` | `AnalysisError` | native code |
 | `str` with lone surrogates (cannot be encoded as UTF-8; checked in Python) | `AnalysisError` | `None` |
+| A feature that needs a newer native library (`analyze_with`, `analyze_markup`, `foreign_to_kana`), or a call after `close()` | `PymecariError` | `None` |
 
 The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"`.
 
@@ -500,7 +525,7 @@ The message has the form `"<operation> failed [<STATUS_NAME>]: <native message>"
 
 `Analyzer.analyze_with()` forces the pronunciation of parts of a text, for names, technical terms
 or words the model reads differently than you want. It needs a native library with C ABI v1
-minor version 3 (this version on); with an older library it raises `PymecariError`.
+minor 3 (pymecari 0.2.0 or later); with an older library it raises `PymecariError`.
 
 ```python
 from pymecari import Analyzer, ReadingOverride, UserDictionary
@@ -540,6 +565,12 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 - Invalid or overlapping spans, and spans that cover only characters normalization deletes
   (e.g. U+00AD), raise `ValueError`. Without any override (or dictionary match) `analyze_with`
   returns `analyze(text)`.
+- `UserDictionary(entries=())` takes a mapping `{surface: pron}` / `{surface: (pron, accent_type)}`
+  or an iterable of `(surface, pron[, accent_type])`. `add(surface, pron, accent_type=None)` adds
+  or replaces one entry (invalid values raise `ValueError`, checked like a `ReadingOverride`).
+  `load(path)` reads a UTF-8 TSV file; empty lines and lines starting with `#` are skipped, and an
+  empty `accent_type` column means "predict". `find(text) -> list[ReadingOverride]` returns the
+  matches. `len(d)`, `surface in d` and iteration over `(surface, pron, accent_type)` also work.
 - `UserDictionary` matches surfaces as plain substrings, leftmost first and then longest, without
   overlaps; it does not look at word boundaries (`京都` also matches inside `東京都`). Where an
   explicit override and a dictionary match cover the same characters, the override wins.
@@ -556,7 +587,8 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 
 ## Auxiliary models
 
-Two more models of the upstream release, available with a native library with C ABI v1 minor 4.
+Two more models of the upstream release, available with a native library with C ABI v1 minor 4
+(pymecari 0.2.0 or later).
 
 ```python
 import pymecari
@@ -581,7 +613,9 @@ with pymecari.PronAligner() as al:      # downloads mecari_pron_aligner.bin (556
 - `PronAligner` loads upstream's pronunciation aligner (`mecari/pron_converter`). Without
   `model_path` it uses the cache like the analysis models (SHA256 checked, `offline` /
   `PYMECARI_OFFLINE` respected, `pymecari download pron_aligner` fetches it); `model_path` loads a
-  local file. A file that is not a valid aligner model raises `ModelLoadError`.
+  local file (no SHA256 check; a missing file raises `ModelNotFoundError`). A file that is not a
+  valid aligner model raises `ModelLoadError`; a native library older than minor 4 raises
+  `NativeLibraryError`.
   - `align(surface, pron, *, robust=False) -> PronAlignment`: character-level alignment. `pairs`
     joined give back `surface` and `pron`; `cost` (smaller is better) is `None` when no alignment
     was found, and then `pairs` is the whole input as one pair. `robust=True` also guesses the
@@ -590,6 +624,8 @@ with pymecari.PronAligner() as al:      # downloads mecari_pron_aligner.bin (556
   - `to_pron(surface, reading, *, for_tenji=False) -> str`: pronunciation of a hiragana reading,
     guided by the spelling (long vowels become `ー` only where the spelling allows).
     `for_tenji=True` uses upstream's rules for braille.
+  - Non-`str` arguments raise `TypeError`; calls after `close()` raise `PymecariError`.
+  - `path` (property) is the loaded file; `closed` (property) tells whether `close()` was called.
   - Thread-safe; `close()` (or `with`) releases it.
 - `PronAlignment(surface, pron, pairs, cost)` (frozen, in `pymecari.types`) has `aligned` and
   `to_dict()`.
@@ -603,8 +639,8 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 |---|---|
 | `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV or TSV file (or `-` for stdin) in order, writing JSONL / CSV / TSV with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
 | `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
-| `pymecari download [MODEL ...]` | Download models into the cache (default: the four supported models). |
-| `pymecari info` | Print JSON with the package and native library versions, the ABI minor version, usable CPUs, the cache location and which models are cached. |
+| `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner` only when named). `-q/--quiet` hides the progress output. |
+| `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs, the cache location and which models (auxiliary ones included) are cached. |
 
 Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads`,
 `--user-dict TSV` (a [user dictionary](#forced-readings-and-user-dictionaries) file,
@@ -619,7 +655,8 @@ is part of the checkpoint settings).
 | `--format auto\|txt\|jsonl\|csv\|tsv` | Input format; `auto` uses the extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`; anything else is text). |
 | `--output-format jsonl\|csv\|tsv` | Output format; defaults to the input format for CSV / TSV, JSONL otherwise. |
 | `--text-field NAME` | JSONL key or CSV / TSV column with the text (default `text`). Other keys / columns are kept. |
-| `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`. `pron` alone uses the light `reading_batch` path. |
+| `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`. Default `pron`. `pron` alone uses the light `reading_batch` path. (`analyze` takes the same names, or `full` for the whole `to_dict()`; its default is `full`.) |
+| `--prosody-style piper-plus\|espnet` | Style of the `prosody` field (`to_prosody_symbols(style=...)`). Default `piper-plus`. `analyze` always uses `piper-plus`. |
 | `--checkpoint-every N` | Every N records, fsync the output and write `<output>.ckpt.json` (records done, output bytes). Default 10,000. |
 | `--resume` | Continue from the checkpoint. Refused if the input file (path, size, mtime) or the settings changed. Output written after the checkpoint is truncated. |
 | `--overwrite` / `--keep-checkpoint` | Replace an existing output / keep the checkpoint when done. |
@@ -636,8 +673,8 @@ Examples and throughput: [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) (J
 
 ## Model loading
 
-With a native library of ABI minor version 2 or later (`mecari_engine_create_ex`), `Analyzer`
-loads a model by name like this:
+With a native library of C ABI v1 minor 2 or later (`mecari_engine_create_ex`, pymecari 0.2.0 or
+later), `Analyzer` loads a model by name like this:
 
 1. `pymecari.models.ensure_model_bin()` makes sure the uncompressed `mecari_<name>.bin` exists
    next to the `.bin.xz` (created once, from the SHA256-verified `.bin.xz`).
@@ -645,7 +682,7 @@ loads a model by name like this:
    pinned `ModelSpec.bin_sha256` on every load, and the native engine uses the mapped bytes in
    place (`MECARI_CREATE_NO_COPY`) after the usual FlatBuffers Verifier checks.
 3. If any step is not possible (no pinned hash, read-only cache, hash mismatch, old library,
-   `PYMECARI_MMAP=0`), it falls back to reading and decompressing the `.bin.xz` as before. A `.bin`
+   `PYMECARI_MMAP=0`), it falls back to reading and decompressing the `.bin.xz`. A `.bin`
    whose hash does not match is deleted and made again next time.
 
 The analysis output is the same either way. What changes is load time and memory: no XZ
@@ -653,7 +690,8 @@ decompression, and processes that load the same model share one copy of it in th
 `model_info.path` names the file that was loaded (the `.bin` or the `.bin.xz`); `model_info.sha256`
 is always the `.bin.xz` hash of the release. Measurements: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
 
-A raw `.bin` given with `model_path=` is memory-mapped too (with no SHA256 check, as before).
+A raw `.bin` given with `model_path=` is memory-mapped too (with no SHA256 check, like any
+`model_path` file).
 Do not modify a model file in place while an `Analyzer` uses it: replace it with a new file
 (rename) instead. The cache does this.
 
@@ -677,8 +715,9 @@ Do not modify a model file in place while an `Analyzer` uses it: replace it with
 - `close()` does not interrupt work: it lets in-flight calls finish, then frees the engine.
 - Creating shared analyzers and downloading models are thread-safe. Downloads also take an
   inter-process file lock, so several processes can share one cache.
-- Free-threaded CPython (3.13t / 3.14t) is targeted but 🚧 being verified.
-  <!-- TODO(verify): free-threaded CPython support (CI). -->
+- Free-threaded CPython 3.13t / 3.14t / 3.15t: ✅ the install test (with the threading tests)
+  passes and the GIL stays disabled. The package metadata still says `Free Threading :: 2 - Beta`.
+  See [PLATFORMS.md](PLATFORMS.md#python-versions).
 
 ## Low-level native layer (internal)
 

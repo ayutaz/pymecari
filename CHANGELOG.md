@@ -53,8 +53,8 @@ commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`, models `models-20261212`.
 - Python 3.15 and the free-threaded builds 3.13t / 3.14t / 3.15t are in the wheel install tests on all
   six platforms (the GIL stays disabled); classifiers `Python :: 3.15` and `Free Threading :: 2 - Beta`.
   3.16 pre-releases run in an informational job.
-- 🚧 Docs and tooling: an API reference site (mkdocs, `mkdocs.yml`; GitHub Pages deployment is off until
-  enabled), `examples/colab_quickstart.ipynb`, a performance-regression job in `benchmark.yml`
+- 🚧 Docs and tooling: an API reference site (mkdocs, `mkdocs.yml`), published to
+  <https://ayutaz.github.io/pymecari/> from `main`, `examples/colab_quickstart.ipynb`, a performance-regression job in `benchmark.yml`
   (`benchmarks/ab_regress.py`, baseline and candidate wheels alternately on one runner), and
   `benchmarks/soak.py` (long-running test).
 

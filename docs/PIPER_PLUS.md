@@ -34,6 +34,7 @@ mora_prosody(result)        # モーラごとの A1/A2/A3、句番号、高低�
 - **`prons_pitch` モデルを使ってください。** `readings` 系は表記上の読み（`とうきょう`、助詞の `は`）を返すので、発音（`とーきょー`、`わ`）になりません。
 - ピッチなしのモデルでも `to_phonemes` は動きます。`to_prosody_symbols` と `mora_prosody` は `ValueError` を投げます。
 - 返り値は文字列トークンのリストです。piper-plus は `ky` や `N_m` のような複数文字のトークンを、私用領域の 1 文字（PUA）に置き換えてからモデルの ID に変換します（`piper_plus/phonemize/token_mapper.py` の `map_sequence`）。この変換は piper-plus 側で行ってください。
+- ファイルをまとめて変換するときは CLI が使えます。`pymecari preprocess corpus.txt -o out.jsonl --fields phonemes,prosody` で、`to_phonemes` と `to_prosody_symbols` の結果を 1 行ずつ書きます。`--prosody-style espnet` で ESPnet 方式になります（[API.md の Command line](API.md#command-line)、[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md)）。
 - `examples/piper_plus_g2p.py` は、pyopenjtalk があれば、同じ文の OpenJTalk 版（piper-plus の処理そのもの）と並べて表示します。
 
 ## API

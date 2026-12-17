@@ -11,7 +11,7 @@ import posixpath
 import re
 from typing import Any
 
-REPO_BLOB = "https://github.com/ayutaz/pymecari/blob/develop/"
+REPO_BLOB = "https://github.com/ayutaz/pymecari/blob/main/"
 _LINK = re.compile(r"\]\((\.\./[^)\s]+)\)")
 
 

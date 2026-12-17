@@ -33,7 +33,7 @@ a model or when you call `pymecari.download_model()`.
 | `PYMECARI_CACHE_DIR` | Cache root (see [Cache](#cache)). |
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables all downloads. A model that is not cached raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download from a mirror instead of the official release (see [below](#download-and-verification)). |
-| `PYMECARI_MMAP` | `0` disables the uncompressed `.bin` cache and memory-mapped loading (see [Cache](#cache)). |
+| `PYMECARI_MMAP` | `0` / `false` / `no` / `off` disables the uncompressed `.bin` cache and memory-mapped loading (see [Cache](#cache)). |
 
 ## Available models
 
@@ -90,7 +90,7 @@ differently.
 
 ### Auxiliary models
 
-The upstream release also contains two auxiliary models (C ABI v1 minor 4):
+The upstream release also contains two auxiliary models (C ABI v1 minor 4, pymecari 0.2.0 or later):
 
 | Model | File | Size (bytes) | SHA256 | Used by |
 |---|---|---:|---|---|
@@ -104,7 +104,7 @@ The upstream release also contains two auxiliary models (C ABI v1 minor 4):
 - Models are downloaded over HTTPS from
   `https://github.com/google/mecari/releases/download/models-20261212/`.
 - pymecari pins the expected size and SHA256 of every model in `ModelSpec`
-  (`pymecari.models.MODELS`) and checks every downloaded or cached file against them. A
+  (`pymecari.models.MODELS` and `AUX_MODELS`) and checks every downloaded or cached file against them. A
   mismatch raises `ModelIntegrityError`.
 - A download is written to a temporary file, checked, and moved into place with `os.replace`.
 - Transient network failures (connection errors, timeouts, HTTP 408/425/429 and 5xx) are retried
@@ -120,8 +120,8 @@ The upstream release also contains two auxiliary models (C ABI v1 minor 4):
 
 ### Checking a file manually
 
-The hashes are intentionally not copied into this document. The authoritative list is the
-official
+The SHA256 of the downloaded `.bin.xz` files is not copied into this document (it is pinned in
+`pymecari.models.MODELS`). The authoritative list is the official
 [`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261212/SHA256SUMS.txt).
 
 ```bash
@@ -138,7 +138,9 @@ Cache directory, in order of precedence:
 2. `$XDG_CACHE_HOME/pymecari` (only if `XDG_CACHE_HOME` is an absolute path)
 3. `%LOCALAPPDATA%\pymecari\Cache` on Windows, `~/.cache/pymecari` elsewhere
 
-<!-- TODO(verify): confirm whether PYMECARI_CACHE_DIR / XDG_CACHE_HOME are honored on Windows before the %LOCALAPPDATA% default -->
+The code checks `PYMECARI_CACHE_DIR` and `XDG_CACHE_HOME` before it looks at the platform, so both
+apply on Windows too (`pymecari.models.cache_dir()`). The unit tests check this order on Linux only.
+<!-- TODO(verify): PYMECARI_CACHE_DIR / XDG_CACHE_HOME precedence on a real Windows run -->
 
 Layout:
 
@@ -160,7 +162,7 @@ is loaded by name, and memory-mapped from then on (no XZ decompression; processe
 costs extra disk space (the "Decompressed size" column [below](#sizes)), is checked against a
 pinned SHA256 on every load, and is deleted and recreated if it does not match. To copy a cache
 to an offline machine, copying the `.bin.xz` files is enough; with only the `.bin` files, a model
-loads offline too. `PYMECARI_MMAP=0` turns this off. See
+loads offline too (when memory-mapped loading is on). `PYMECARI_MMAP=0` turns this off. See
 [API.md](API.md#model-loading) and [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
 
 ```python

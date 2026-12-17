@@ -64,17 +64,27 @@ Contents:
 
 ```
 src/pymecari/
-  __init__.py   public API: reading(), pronunciation(), accent(), g2p(), analyze(), re-exports
-  analyzer.py   Analyzer (with-statement, analyze_batch, close) and the shared per-model analyzers
-  _native.py    ctypes loader + NativeEngine (the only module that touches ctypes)
-  _convert.py   native JSON -> types (byte -> str offsets, accent phrases); no ctypes, unit-testable
-  models.py     model specs, download, SHA256 verification, cache, inter-process file lock
-  types.py      frozen dataclasses (AnalysisResult, Token, PronPart, AccentPhrase, ModelInfo)
-  phonemes.py   kana -> phonemes, piper-plus prosody symbols (see PIPER_PLUS.md)
-  errors.py     exception hierarchy
-  _lib/         built native library (not in git)
+  __init__.py      public API: reading(), pronunciation(), accent(), g2p(), analyze(), re-exports
+  analyzer.py      Analyzer (with-statement, analyze_batch / analyze_iter / *_batch, analyze_with,
+                   foreign_to_kana, close) and the shared per-model analyzers
+  _native.py       ctypes loader + NativeEngine (the only module that calls the library; analyzer.py
+                   only creates the ctypes cancel flag)
+  _convert.py      native JSON -> types (byte -> str offsets, accent phrases); no ctypes, unit-testable
+  _markup.py       forced readings and user dictionaries -> mcorpus markup (ReadingOverride, UserDictionary)
+  aligner.py       PronAligner (upstream pronunciation aligner, an auxiliary model)
+  models.py        model specs, download, SHA256 verification, cache, inter-process file lock, .bin for mmap
+  types.py         frozen dataclasses (AnalysisResult, Token, PronPart, AccentPhrase, ModelInfo, ...)
+  phonemes.py      kana -> phonemes, piper-plus prosody symbols (see PIPER_PLUS.md)
+  errors.py        exception hierarchy
+  cli.py           `pymecari` command (preprocess / analyze / download / info)
+  __main__.py      `python -m pymecari`
+  _result_cache.py SQLite cache for `pymecari preprocess --cache`
+  _lib/            built native library (not in git)
   py.typed
 ```
+
+`_markup.py`, `aligner.py`, `cli.py`, `__main__.py` and `_result_cache.py` are in
+pymecari 0.2.0 or later.
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).
@@ -121,6 +131,11 @@ with pymecari.Analyzer("prons_pitch") as a:   # resolve model -> read bytes -> m
   ("`<path>` has ABI version N, but this pymecari expects 1; reinstall pymecari
   or rebuild the native library"). A missing symbol is also a
   `NativeLibraryError`.
+- Functions added in later ABI minor versions are used only when
+  `mecari_capi_abi_minor_version()` is high enough (see [§3](#3-c-abi)). With an
+  older library (e.g. one selected with `PYMECARI_NATIVE_LIB`), pymecari falls
+  back to the older calls with the same output, or raises for features that
+  need the newer library.
 - Every returned buffer is copied into Python `bytes` / `str` and released with
   `mecari_free()` in a `finally` block, so no native pointer escapes into user
   code. On failure a partially produced output buffer is freed too.
@@ -135,13 +150,15 @@ Why a C ABI + ctypes rather than an extension module:
 | Hand-written CPython C API | High maintenance cost and not reusable from other languages. |
 
 Analysis results cross the boundary as JSON generated on the C++ side and
-parsed with `json.loads`. The design assumption is that this costs on the order
-of tens of microseconds per sentence, small compared with inference.
-<!-- TODO(verify): measure JSON serialization + json.loads overhead per sentence and link docs/BENCHMARKS.md. -->
+parsed with `json.loads`. Measured per sentence: about 91 µs for the JSON
+decode and 194–258 µs to build the result dataclasses, against 1.3–3.3 ms of
+native analysis (WSL2, one machine; [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §2.2).
+This Python work holds the GIL. For readings only, the `pron` output format
+skips JSON (`output="pron"`, `reading_batch()`; pymecari 0.2.0 or later).
 
-Support for each Python version / platform is 🚧 Being verified; see
+CPython 3.11–3.15 and the free-threaded builds 3.13t / 3.14t / 3.15t are ✅
+verified by the wheel install tests on all six platforms; see
 [PLATFORMS.md](PLATFORMS.md).
-<!-- TODO(verify): fill from CI results (3.11/3.12/3.13/3.14, 3.13t/3.14t on Linux x86_64/aarch64, macOS arm64/x86_64, Windows x86_64). -->
 
 ## 3. C ABI
 
@@ -159,28 +176,51 @@ signatures; this section summarizes its rules.
   that the caller releases with `mecari_free()`. On success it is set to NULL.
 - No function writes to stdout/stderr or aborts on bad input.
 
-Functions (ABI v1):
+Functions of ABI v1. This is the complete list (the same names as
+`native/mecari_capi.def`). Minor versions only add functions; a binding checks
+`mecari_capi_abi_minor_version()` before it uses them. A library older than
+minor 1 does not have that symbol (minor 0). pymecari 0.1.0 shipped minor 0;
+pymecari 0.2.0 ships minor 4.
 
-| Function | Purpose |
-|---|---|
-| `mecari_capi_abi_version()` | ABI version of the loaded library. |
-| `mecari_build_info()` | Static JSON describing the build (ABI version, native version, upstream commit, compiler, whether ICU data is embedded). **Not** freed by the caller. |
-| `mecari_engine_create()` / `mecari_engine_destroy()` | Create an engine from model bytes (`.bin.xz` or raw `.bin`); destroy it. |
-| `mecari_engine_info_json()` | `has_pitch_accent`, `pron_type`, `model_kind` of the loaded model. |
-| `mecari_engine_analyze_json()` | Normalize + analyze + (pitch models) predict accents; tokens mapped back onto the original text. Same pipeline as the upstream web demo, without the debug lattice / visualization JSON. |
-| `mecari_engine_analyze_corpus()` | The official `mecari_analyze_main` CLI pipeline, serialized as `mcorpus` or `ltsv`. Used for byte-exact compatibility tests against the official CLI. |
-| `mecari_normalize()` | Mecari input normalization (`NormalizeAndRewrite`). |
-| `mecari_split_moras_json()`, `mecari_count_moras()`, `mecari_is_special_pron()` | Mora utilities. |
-| `mecari_free()` | Release any buffer returned by the library. |
+| Minor | Function | Purpose |
+|---|---|---|
+| 0 | `mecari_capi_abi_version()` | ABI version of the loaded library (`1`). |
+| 0 | `mecari_build_info()` | Static JSON describing the build (ABI version, native version, upstream commit, compiler, whether ICU data is embedded). **Not** freed by the caller. |
+| 0 | `mecari_engine_create()` / `mecari_engine_destroy()` | Create an engine from model bytes (`.bin.xz` or raw `.bin`); destroy it. |
+| 0 | `mecari_engine_info_json()` | `has_pitch_accent`, `pron_type`, `model_kind` of the loaded model. |
+| 0 | `mecari_engine_analyze_json()` | Normalize + analyze + (pitch models) predict accents; tokens mapped back onto the original text. Same pipeline as the upstream web demo, without the debug lattice / visualization JSON. |
+| 0 | `mecari_engine_analyze_corpus()` | The official `mecari_analyze_main` CLI pipeline, serialized as `mcorpus` or `ltsv`. Used for byte-exact compatibility tests against the official CLI. |
+| 0 | `mecari_normalize()` | Mecari input normalization (`NormalizeAndRewrite`). |
+| 0 | `mecari_split_moras_json()`, `mecari_count_moras()`, `mecari_is_special_pron()` | Mora utilities. |
+| 0 | `mecari_free()` | Release any buffer returned by the library. |
+| 1 | `mecari_capi_abi_minor_version()` | Minor version of the loaded library. |
+| 1 | `mecari_engine_analyze()` | Same analysis as `mecari_engine_analyze_json()` with an output format: `MECARI_OUTPUT_JSON` (the same JSON), `MECARI_OUTPUT_COMPACT_JSON` (arrays, code point offsets and moras precomputed), `MECARI_OUTPUT_PRON` (plain text reading / pronunciation). |
+| 1 | `mecari_engine_analyze_batch()` | Many texts in one call on native threads of that call (joined before it returns), results in input order, a status per item, an optional cancel flag. Returns a `MecariBatch*`. |
+| 1 | `mecari_batch_view()` / `mecari_batch_destroy()` | Read a batch result (statuses, offsets, one byte buffer); release it. |
+| 2 | `mecari_engine_create_ex()` | `mecari_engine_create()` with flags. `MECARI_CREATE_NO_COPY` uses an 8-byte aligned raw `.bin` (e.g. a memory mapping) in place; see [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md). |
+| 3 | `mecari_engine_analyze_markup()` | Analysis with forced readings / accents given as one line of upstream's mcorpus markup (the constraints of the CLI's `--apply_markup_constraints`). Flag `MECARI_MARKUP_IGNORE_ACCENT`. |
+| 3 | `mecari_engine_analyze_markup_corpus()` | The official CLI's `mcorpus` / `ltsv` output for the same markup (compatibility tests). |
+| 4 | `mecari_engine_foreign_to_kana()` | Upstream's Latin-to-kana model embedded in the analysis model, per word (`MECARI_NOT_FOUND` for tenji). |
+| 4 | `mecari_pron_aligner_create()` / `mecari_pron_aligner_destroy()` | Pronunciation aligner from `mecari_pron_aligner.bin` (flags `0` or `MECARI_CREATE_NO_COPY`). |
+| 4 | `mecari_pron_aligner_align()` / `mecari_pron_aligner_to_pron()` | Character alignment of a surface and its reading (`MECARI_ALIGN_ROBUST`); reading to pronunciation guided by the spelling (`MECARI_TO_PRON_TENJI`). |
+
+The header is the specification (argument order, formats, error cases). A
+`MecariPronAligner*` follows the same rules as a `MecariEngine*`: immutable
+after creation, safe to share between threads, never destroyed while calls are
+in flight.
 
 **Memory ownership**
 
 | Data | Owner | Release |
 |---|---|---|
-| Input text / model bytes passed to the library | Caller | Caller may free immediately after the call returns. `mecari_engine_create()` **copies** the model bytes. |
+| Input text / model bytes passed to the library | Caller | Caller may free immediately after the call returns: `mecari_engine_create()` **copies** the model bytes. **Exception:** with `MECARI_CREATE_NO_COPY` (`mecari_engine_create_ex()`, `mecari_pron_aligner_create()`) and a raw, 8-byte aligned FlatBuffer, the library uses the bytes in place; the caller keeps them alive and unchanged until the engine / aligner is destroyed. XZ input is always decompressed into memory the library owns. |
 | `out_json`, `out`, `err_msg` buffers | Caller (after the call) | `mecari_free()` — never the C runtime's `free()`, which may belong to a different CRT on Windows. |
+| `MecariBatch*` and its views | Caller | `mecari_batch_destroy()` (**not** `mecari_free()`). Views from `mecari_batch_view()` are valid until then. |
 | `mecari_build_info()` string | Library (static) | Do **not** free. |
-| `MecariEngine*` | Caller | `mecari_engine_destroy()` exactly once (NULL is a no-op). |
+| `MecariEngine*` / `MecariPronAligner*` | Caller | `mecari_engine_destroy()` / `mecari_pron_aligner_destroy()` exactly once (NULL is a no-op). |
+
+Notes for other bindings (uMecari / Unity, WebAssembly) are in
+[PERFORMANCE_PLAN.md §6](PERFORMANCE_PLAN.md).
 
 Memory held by an engine is roughly the decompressed model plus the analyzer's
 working structures. RSS per model is measured in [BENCHMARKS.md](BENCHMARKS.md).
@@ -189,8 +229,9 @@ working structures. RSS per model is measured in [BENCHMARKS.md](BENCHMARKS.md).
 **Versioning.** `MECARI_CAPI_ABI_VERSION` (currently `1`) is bumped on **any**
 incompatible change of the header **or** of the JSON schema, and the Python
 side's `EXPECTED_ABI_VERSION` is bumped in the same change. Compatible additions
-(a new optional JSON field, a new function) do not bump the ABI version;
-bindings must ignore unknown JSON fields.
+(a new optional JSON field, a new function) do not bump the ABI version; new
+functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `4`). Bindings must
+ignore unknown JSON fields.
 <!-- TODO(verify): agree on this rule in docs/design/python_api_contract.md; the header only says "bumped on any incompatible change". -->
 
 **Exported symbols.** Only `mecari_*` symbols are exported:
@@ -218,6 +259,9 @@ ICU user). The wheel workflow checks dependencies and exports with
   upstream web demo (`mecari_web_demo_core`). Compared with the demo: no debug
   lattice / visualization JSON, the pronunciation aligner as a separate handle, a single model per
   engine, JSON serialization, and input validation for untrusted text.
+- `native/src/batch.{h,cc}` runs `mecari_engine_analyze_batch()`: a pool of
+  `std::thread`s created and joined inside the call, results written in input
+  order into one buffer with per-item statuses (ABI minor 1).
 - One-time process initialization (`EnsureLibraryInitialized()`, safe from many
   threads) silences Abseil logging (the C ABI never writes to stdout/stderr;
   Abseil is linked privately, so the host process is unaffected) and registers
@@ -252,10 +296,13 @@ different versions of abseil / gloop / subako_nlp than upstream tests against.
    `native/UPSTREAM_COMMIT` and must match the submodule HEAD. In an sdist (no
    git) the tree is copied instead.
 2. **Apply `patches/*.patch` in lexical (name) order** with `git apply -p1`, or
-   with a small built-in unified-diff applier when git is not available. The
-   patches are the minimum needed for portability (macOS, Windows/clang-cl,
-   old Linux headers) and one Windows-only correctness fix; what each one does
-   and why is in [patches/README.md](../patches/README.md).
+   with a small built-in unified-diff applier when git is not available. There
+   are six patches: portability (macOS, Windows/clang-cl, old Linux headers,
+   Android Bionic; 0001–0004), one Windows-only correctness fix (0005), and a
+   lookup cache that speeds up inference without changing the output (0006; it
+   patches gloop and subako_nlp through files in the workspace `ci/` directory
+   and `MODULE.bazel`). What each one does and why is in
+   [patches/README.md](../patches/README.md).
 3. **Overlay `native/`** onto `build/ws/pymecari_native/`, so it becomes one
    more package of the upstream workspace, and generate `src/build_info.h`
    (package version, upstream commit).
@@ -339,14 +386,18 @@ The `tenji` model is not an officially supported target of pymecari
 - ctypes releases the GIL while a foreign function runs, so `analyze()` calls
   from several threads run truly in parallel. Only the Python-side work
   (encoding, `json.loads`, dataclass construction) holds the GIL.
-- `Analyzer.analyze_batch(texts, num_threads=...)` uses this to analyze a list
-  of texts on a thread pool sharing one engine (default: the number of usable
-  CPUs, at most 32; `num_threads=1` runs in the calling thread). Throughput by
-  thread count is in [BENCHMARKS.md](BENCHMARKS.md).
-  <!-- TODO(verify): link concrete analyze_batch scaling numbers. -->
-- On free-threaded CPython (3.13t / 3.14t) there is no GIL at all; the same
-  engine-level guarantees apply. 🚧 Being verified
-  <!-- TODO(verify): run the thread-safety tests on a free-threaded interpreter and record results. -->
+- `Analyzer.analyze_batch()`, `analyze_iter()` and the `*_batch()` shortcuts
+  analyze many texts with one engine. With ABI minor 1 or later they call
+  `mecari_engine_analyze_batch()`, so the analysis runs on native threads
+  without the GIL; with an older library they use a Python thread pool. The
+  default thread count is the number of usable CPUs (CPU affinity, cgroup
+  limit, `PYMECARI_NUM_THREADS`). Throughput by thread count is measured in
+  [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §2.4 and §3.
+- On free-threaded CPython (3.13t / 3.14t / 3.15t) there is no GIL at all; the
+  same engine-level guarantees apply. ✅ The wheel install tests run the
+  integration tests, including the threading tests, on these interpreters on
+  all six platforms, and check that the GIL stays disabled
+  ([PLATFORMS.md](PLATFORMS.md#python-versions)).
 
 ## 8. Error handling
 

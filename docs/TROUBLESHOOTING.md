@@ -40,7 +40,7 @@ pymecari ships a native shared library inside the wheel, under `pymecari/_lib/`:
 
 | Cause | Fix |
 |---|---|
-| Unsupported platform: pip fell back to a source distribution or installed a wheel for another platform, so the library is missing. | Check the supported platforms in [PLATFORMS.md](PLATFORMS.md). All platforms are 🚧 being verified. <!-- TODO(verify): final list of wheel platforms --> |
+| Unsupported platform: pip fell back to a source distribution or installed a wheel for another platform, so the library is missing. | Check which platforms have wheels in [PLATFORMS.md](PLATFORMS.md). |
 | Installed from a git checkout without building. The library is not in git. | Build it with `python scripts/build_native.py` (see [BUILDING.md](BUILDING.md)). |
 | You want to use a custom build. | Point pymecari at it: `export PYMECARI_NATIVE_LIB=/path/to/libmecari_capi.so` |
 
@@ -59,15 +59,17 @@ a different pymecari version, or a stale library was left in `src/pymecari/_lib/
 
 **Causes and fixes.**
 
-- Python architecture: use 64-bit (x86_64) Python. 🚧 Being verified.
-  <!-- TODO(verify): Windows x86_64 wheel; Windows arm64 status -->
-- Missing runtime DLLs: the DLL is intended to need no extra runtime DLLs (🚧 being verified).
-  <!-- TODO(verify): Windows DLL runtime dependencies (MSVC runtime?) from the dumpbin check -->
+- Python architecture: use a 64-bit Python (x86_64 or arm64). 32-bit Python has no wheel. See
+  [PLATFORMS.md](PLATFORMS.md).
+- Missing runtime DLLs: the DLL is built with the MSVC runtime linked statically (see
+  [BUILDING.md](BUILDING.md), Windows), so it should need no VC++ redistributable. 🚧 Not yet
+  checked on a clean Windows machine.
+  <!-- TODO(verify): Windows DLL runtime dependencies from a dumpbin check on a clean machine -->
 - Antivirus: check that antivirus software did not quarantine `mecari_capi.dll`.
 - Paths with non-ASCII characters: 🚧 being verified.
   <!-- TODO(verify): loading from a non-ASCII site-packages path on Windows -->
 
-See [PLATFORMS.md](PLATFORMS.md) for the current Windows status.
+See [PLATFORMS.md](PLATFORMS.md) for the Windows status.
 
 ### macOS: library blocked by Gatekeeper
 
@@ -82,8 +84,7 @@ xattr -dr com.apple.quarantine /path/to/site-packages/pymecari/_lib
 
 ### Alpine Linux / musl: no wheel
 
-**Cause.** musllinux wheels are not provided. ❌ Not supported.
-<!-- TODO(verify): confirm no musllinux wheel is planned -->
+**Cause.** musllinux wheels are not provided. ❌ Not supported (see [PLATFORMS.md](PLATFORMS.md)).
 
 **Fix.** You can try building from source (see [BUILDING.md](BUILDING.md)); this is untested.
 
@@ -96,7 +97,7 @@ Models are downloaded from `https://github.com/google/mecari/releases/download/m
 | Cause | Fix |
 |---|---|
 | No internet access, or a firewall blocks GitHub. | Download the file on another machine and place it in the cache, or use `Analyzer(model_path=...)`. See [MODELS.md](MODELS.md#offline-and-air-gapped-use). |
-| You are behind a proxy. | Set `HTTPS_PROXY` (and `HTTP_PROXY`) as usual. <!-- TODO(verify): the downloader honors standard proxy environment variables --> |
+| You are behind a proxy. | Set `HTTPS_PROXY` (and `HTTP_PROXY`) as usual. The downloader uses `urllib.request.urlopen` with the default opener, which reads these variables. 🚧 Not yet tested behind a real proxy. <!-- TODO(verify): download through a real proxy --> |
 | `PYMECARI_MODEL_BASE_URL` uses a scheme other than `http`, `https` or `file`. | Fix the URL. |
 | `download_model(force=True)` was called in offline mode. | Unset `PYMECARI_OFFLINE` / pass `offline=False`, or drop `force=True`. |
 | Timed out waiting for the download lock (another process is downloading the same model). | Wait for the other process to finish, then retry. |
@@ -138,18 +139,22 @@ sources.
 
 ### High memory use when loading a model
 
-**Cause.** Models are XZ-compressed and decompressed in memory when an `Analyzer` is created. Each
-`Analyzer` holds its own copy of the model.
+**Cause.** With a native library of C ABI v1 minor 2 or later (pymecari 0.2.0 or later), a model
+loaded by name is memory-mapped from an uncompressed `.bin` in the cache, and processes share it.
+pymecari falls back to decompressing the `.bin.xz` into memory, one copy per `Analyzer`, when that
+is not possible: `PYMECARI_MMAP=0`, a cache directory that is not writable, an older native
+library, or `model_path=` pointing at a `.bin.xz`. How it works: [API.md](API.md#model-loading).
 
 **Fix.**
 
+- Keep memory-mapped loading on: leave `PYMECARI_MMAP` unset and use a writable cache (or give a
+  raw `.bin` with `model_path=`).
 - Reuse one `Analyzer` (it is thread-safe) or the module-level functions, which share one
   analyzer per model, instead of creating many.
 - Use a model without `pitch` if you do not need accents (they are smaller).
 - Call `close()` (or use `with`) when done.
 
-Measured load memory per model is 🚧 being verified (see [BENCHMARKS.md](BENCHMARKS.md)).
-<!-- TODO(verify): peak and resident memory per model -->
+Measured load time and memory: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
 
 ### I cannot find (or want to move) the model cache
 
@@ -160,6 +165,8 @@ print(pymecari.model_path("prons_pitch"))
 ```
 
 Set `PYMECARI_CACHE_DIR` to move it. The layout is described in [MODELS.md](MODELS.md#cache).
+The cache also keeps an uncompressed `.bin` next to each `.bin.xz` (17–29 MB each, see
+[MODELS.md](MODELS.md#sizes)); `PYMECARI_MMAP=0` stops pymecari from making them.
 
 ### The `tenji` model does not work as expected
 
@@ -223,9 +230,8 @@ NUL characters are accepted.
 
 **Cause.** Mecari requires a **Clang** C++20 toolchain (its dependency Gloop is Clang-only).
 
-**Fix.** Install Clang and make sure Bazel picks it up (e.g. `CC=clang CXX=clang++`). See
-[BUILDING.md](BUILDING.md).
-<!-- TODO(verify): exact toolchain setup per OS (clang-cl on Windows?) -->
+**Fix.** Install Clang and make sure Bazel picks it up (e.g. `CC=clang CXX=clang++`; on Windows,
+LLVM's `clang-cl`). The setup per OS is in [BUILDING.md](BUILDING.md).
 
 ### `bazelisk` not found / wrong Bazel version
 

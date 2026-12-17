@@ -26,9 +26,11 @@ library is 🚧 being verified.
 | Source | <https://github.com/google/mecari> |
 | License text | `third_party/mecari/LICENSE` |
 
-Mecari is "not an official Google Product" (upstream README). pymecari applies small build patches
-from `patches/` to an extracted copy of the upstream tree; the upstream source itself is unchanged
-in the repository.
+Mecari is "not an official Google Product" (upstream README). pymecari applies small patches from
+`patches/` to an extracted copy of the upstream tree at build time (build portability, a Windows
+correctness fix in subako_nlp, and a lookup cache in subako_nlp / gloop; see `patches/README.md`).
+The patched files are those of the components named here; the upstream source in
+`third_party/mecari` is unchanged in the repository.
 
 ### Mecari models (not redistributed)
 

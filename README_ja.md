@@ -134,6 +134,9 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 
 ## ドキュメント
 
+下の文書と、ドキュメント文字列から作ったリファレンスは、サイトとしても公開しています:
+<https://ayutaz.github.io/pymecari/>。
+
 | ドキュメント | 内容 |
 |---|---|
 | [docs/API.md](docs/API.md) | Python API リファレンス。全フィールド、位置、アクセント、例外、環境変数（英語） |

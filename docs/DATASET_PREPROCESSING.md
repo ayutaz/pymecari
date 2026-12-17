@@ -3,7 +3,8 @@
 pymecari（Google Mecari の**非公式**コミュニティ Python バインディング）で、TTS や ASR のデータセットを
 前処理するときの使い方です。速度とメモリの実測値は [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) にあります。
 
-<!-- TODO(verify): この文書の API は perf/phase0-1-baseline ブランチで実装中。リリース前に版と実測値を入れる。 -->
+この文書の API（`analyze_iter`、`*_batch`、`pymecari` コマンド）は pymecari 0.2.0 以降で使えます。
+実測値はどれも、下に書いた 1 台のマシン（WSL2）で測ったものです。
 
 ## 1. どの API を使うか
 

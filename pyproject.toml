@@ -41,7 +41,10 @@ pymecari = "pymecari.cli:main"
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [project.urls]
-# The pymecari repository URL is not decided yet; only the upstream project is listed.
+Homepage = "https://github.com/ayutaz/pymecari"
+Documentation = "https://ayutaz.github.io/pymecari/"
+Changelog = "https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md"
+Issues = "https://github.com/ayutaz/pymecari/issues"
 Upstream = "https://github.com/google/mecari"
 
 # --------------------------------------------------------------------------- setuptools

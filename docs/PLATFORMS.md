@@ -33,7 +33,8 @@ native library dependencies.
 
 ## Install test
 
-Same run, 20 jobs = 5 platforms × CPython 3.11 / 3.12 / 3.13 / 3.14.
+Same run, 20 jobs = 5 platforms × CPython 3.11 / 3.12 / 3.13 / 3.14. That was the first run; since
+PR #27 every wheel is tested on 3.11–3.15 and 3.13t–3.15t (see [Python versions](#python-versions)).
 
 Runner images: Ubuntu 26.04 x86_64 via `ubuntu-latest`, Ubuntu 24.04 arm64, macOS 15 arm64, macOS 15 x86_64,
 Windows Server 2025.
@@ -53,7 +54,10 @@ In that environment it:
 3. repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache,
 4. checks that `PYMECARI_OFFLINE=1` with an empty cache raises `ModelNotFoundError`.
 
-<!-- TODO(verify): the Linux wheels carry manylinux_2_27 / 2_28 tags, but the install tests ran only on Ubuntu 26.04 (x86_64) and 24.04 (aarch64) runners; test on an older glibc distribution. -->
+The CI install tests run only on Ubuntu 26.04 (x86_64) and 24.04 (aarch64). Older glibc
+(2.28, Rocky / AlmaLinux 8) was checked by hand; see
+[the manual checks](#linux-distributions-and-python-versions-manual-checks).
+<!-- TODO(verify): an older glibc distribution in CI; arm64 hardware with glibc 2.28 (only QEMU so far). -->
 <!-- TODO(verify): the macOS wheels target macOS 11.0, but the install tests ran only on macOS 15 runners. -->
 
 ### Windows arm64
