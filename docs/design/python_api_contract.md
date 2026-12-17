@@ -182,3 +182,32 @@ Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
   an older native library raises `PymecariError`.
 - `analyze_markup_corpus` is byte-identical to the official CLI with
   `--input_format=corpus --apply_markup_constraints` (`scripts/compare_markup_with_cli.py`).
+
+## Additions for auxiliary models (2026-12-17, ABI v1 minor 4)
+
+Native (`pymecari._native`), available when `abi_minor_version() >= 4`:
+
+```python
+def has_aux_api() -> bool
+class NativeEngine:
+    def foreign_to_kana(self, text: str) -> list[dict[str, Any]]   # [{"surface", "pron" | None}]
+class NativePronAligner:                                          # mecari_pron_aligner_*
+    def __init__(self, data: bytes | bytearray | memoryview) -> None
+    def align(self, surface: str, pron: str, *, robust: bool = False) -> dict[str, Any]
+    def to_pron(self, surface: str, reading: str, *, for_tenji: bool = False) -> str
+    def close(self) -> None
+```
+
+Models: `pymecari.models.AUX_MODELS = {"pron_aligner": ModelSpec(...)}`; `ModelSpec.kind`
+(`"analyzer"` for `MODELS`, `"pron_aligner"`). `resolve_model` and the cache functions accept aux
+names; `Analyzer` raises `ValueError` for them before touching the cache.
+
+Public:
+
+```python
+Analyzer.foreign_to_kana(text: str) -> list[tuple[str, str | None]]
+pymecari.PronAligner(*, model_path=None, offline=None)            # pymecari.aligner
+PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
+PronAligner.to_pron(surface, reading, *, for_tenji=False) -> str
+pymecari.PronAlignment(surface, pron, pairs: tuple[tuple[str, str], ...], cost: int | None)  # types
+```

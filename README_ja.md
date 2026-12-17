@@ -81,6 +81,7 @@ pymecari analyze "今日はいい天気です。"
 - ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
 - テキストの一部に読みとアクセントを指定でき、ユーザー辞書も使えます（`Analyzer.analyze_with`、`UserDictionary`、`--user-dict`）。上流の制約付き解析を使います（[API](docs/API.md#forced-readings-and-user-dictionaries)）。
+- 上流の補助モデルを使えます。単語と読みの文字単位の対応付けと、読みから発音への変換（`PronAligner`）、外来語のかな変換（`Analyzer.foreign_to_kana`）です（[API](docs/API.md#auxiliary-models)）。
 
 ## モデルとオフライン利用
 
@@ -159,8 +160,7 @@ pymecari の問題は <https://github.com/ayutaz/pymecari/issues> に報告し�
 - **品詞と原形は出力しません。** Mecari は発音とピッチアクセントの推定器であり、
   形態素解析器ではありません。品詞が必要な場合は MeCab や Sudachi などを使ってください。
 - トークンの区切りは Mecari の短単位で、他の形態素解析器の区切りとは違うことがあります。
-- ユーザー辞書や読みの強制指定はまだありません（[docs/ROADMAP.md](docs/ROADMAP.md) 参照）。
-- `tenji` モデルと補助モデル（`mecari_pron_aligner.bin`、`mecari_foreign_to_kana.bin`）はサポートしません。
+- `tenji` モデルはサポートしません。
 - 上流が述べているとおり、すべてのモデルは東京の標準語を対象にしています。
 
 ## ライセンスと帰属
