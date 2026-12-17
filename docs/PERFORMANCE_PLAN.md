@@ -110,7 +110,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | A07 | Hugging Face Datasets 連携サンプル | ⏸ |
 | A08 | 処理済みデータのキャッシュ | ⏸ |
 | A09 | 未知文に対する精度評価の拡充 | 🚧 JSUT basic5000 と自作の hard_readings で、読みとアクセントを評価済み（[BENCHMARKS.md](BENCHMARKS.md)）。学習データと重ならない評価セットの追加は未着手 |
-| A10 | CI による性能退行検知 | 🚧 `benchmark.yml`（main への push と手動実行）で計測は動いている。しきい値による退行の検知は未実装（`benchmark.yml` を変える PR #13 のマージ後に行う） |
+| A10 | CI による性能退行検知 | 🚧 `benchmark.yml` に `regression` ジョブを追加。基準の wheel と測る wheel を同じランナーで交互に測り（`benchmarks/ab_regress.py`）、時間の比の中央値が 1.25 を超えたら失敗にする。WSL で 2 つの開発版 wheel を使い、スクリプトが最後まで動くことを確認（24 時間試験と同時に動かしたので数値は記録しない）。CI での初回の結果は main への次の push で確かめる |
 | A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | 🚧 3.13t / 3.14t / 3.15t で、インストールと推論を手動で確認（Linux x86_64、[PLATFORMS.md](PLATFORMS.md)）。CI には未追加 |
 | A12 | 既存ライブラリ・他実装との比較 | 🚧 pyopenjtalk / pyopenjtalk-plus との速度・メモリ・精度の比較（3 OS、[BENCHMARKS.md](BENCHMARKS.md)）。ほかの実装との比較は未着手 |
 

@@ -1,0 +1,239 @@
+"""Performance regression check: two pymecari builds, measured alternately on one machine.
+
+Shared CI runners differ in CPU, neighbour load and turbo state from run to run, so
+absolute numbers of two runs cannot be compared. This script installs a baseline wheel
+and a candidate wheel into two venvs on the same runner and measures them in
+alternating rounds (A B, B A, A B, ...). Each round runs a fresh process per build
+(model load and warm-up excluded) and records:
+
+- ``single``: seconds for ``Analyzer.analyze`` over the sentences, one at a time
+  (``--single-repeat`` passes)
+- ``batch``: seconds for ``Analyzer.reading_batch`` over the sentences repeated
+  (``--batch-threads`` native threads)
+
+The verdict uses the median over rounds of ``candidate / baseline`` time per metric.
+A metric fails only when that ratio exceeds ``1 + --threshold`` (default 0.25): small
+differences are noise on shared runners and are reported, not judged.
+
+    python benchmarks/ab_regress.py --baseline old.whl --candidate new.whl \\
+        --out benchmarks/results/ab_regress.json
+
+Standard library only. Exit status: 0 ok, 1 regression, 2 usage / setup error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import venv
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _common import REPO_ROOT, environment_info
+
+SENTENCES_TSV = REPO_ROOT / "tests" / "data" / "test_sentences.tsv"
+METRICS = ("single", "batch")
+
+# Runs inside each venv; prints one JSON line. argv: sentences file, model, repeat, threads.
+_WORKER = r"""
+import json, sys, time
+import pymecari
+path, model, repeat, threads = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+single_repeat = int(sys.argv[5])
+texts = [t for t in open(path, encoding="utf-8").read().split("\n") if t]
+a = pymecari.Analyzer(model)
+for t in texts[:50]:
+    a.analyze(t)
+a.reading_batch(texts, num_threads=threads)
+t0 = time.perf_counter()
+for _ in range(single_repeat):
+    for t in texts:
+        a.analyze(t)
+single = time.perf_counter() - t0
+many = texts * repeat
+t0 = time.perf_counter()
+out = a.reading_batch(many, num_threads=threads)
+batch = time.perf_counter() - t0
+assert len(out) == len(many)
+print(json.dumps({"single": single, "batch": batch, "version": pymecari.__version__,
+                  "texts": len(texts), "batch_texts": len(many)}))
+"""
+
+
+def load_sentences(path: Path) -> list[str]:
+    """Texts of tests/data/test_sentences.tsv (escapes not decoded: any text will do)."""
+    out: list[str] = []
+    header = False
+    for line in path.read_text(encoding="utf-8").split("\n"):
+        if not line or line.startswith("#"):
+            continue
+        if not header:
+            header = True
+            continue
+        cols = line.split("\t")
+        if len(cols) >= 3 and "\\" not in cols[2]:  # noqa: PLR2004
+            out.append(cols[2])
+    return out
+
+
+def make_venv(root: Path, wheel: Path) -> Path:
+    venv.EnvBuilder(with_pip=True, clear=True).create(root)
+    py = root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    subprocess.run(
+        [
+            str(py),
+            "-m",
+            "pip",
+            "install",
+            "-q",
+            "--no-cache-dir",
+            "--disable-pip-version-check",
+            str(wheel),
+        ],
+        check=True,
+    )
+    return py
+
+
+def run_once(py: Path, texts_file: Path, args: argparse.Namespace) -> dict[str, Any]:
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)
+    env.pop("PYMECARI_NATIVE_LIB", None)
+    out = subprocess.run(
+        [
+            str(py),
+            "-I",
+            "-c",
+            _WORKER,
+            str(texts_file),
+            args.model,
+            str(args.batch_repeat),
+            str(args.batch_threads),
+            str(args.single_repeat),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=tempfile.gettempdir(),
+    )
+    result: dict[str, Any] = json.loads(out.stdout.strip().splitlines()[-1])
+    return result
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--baseline", type=Path, required=True, help="baseline wheel (.whl)")
+    ap.add_argument("--candidate", type=Path, required=True, help="candidate wheel (.whl)")
+    ap.add_argument("--model", default="prons_pitch")
+    ap.add_argument("--rounds", type=int, default=6, help="rounds (each measures both builds)")
+    ap.add_argument("--single-repeat", type=int, default=3, help="passes over the texts (single)")
+    ap.add_argument("--batch-repeat", type=int, default=20, help="copies of the texts (batch)")
+    ap.add_argument("--batch-threads", type=int, default=2)
+    ap.add_argument("--threshold", type=float, default=0.25)
+    ap.add_argument("--work-dir", type=Path, default=None)
+    ap.add_argument("--out", type=Path, default=None, help="JSON report (Markdown next to it)")
+    args = ap.parse_args()
+    for w in (args.baseline, args.candidate):
+        if not w.is_file():
+            print(f"ab_regress: {w} not found", file=sys.stderr)
+            return 2
+    if args.rounds < 2:  # noqa: PLR2004
+        print("ab_regress: --rounds must be >= 2", file=sys.stderr)
+        return 2
+
+    work = args.work_dir or Path(tempfile.mkdtemp(prefix="ab-regress-"))
+    work.mkdir(parents=True, exist_ok=True)
+    texts_file = work / "texts.txt"
+    texts = load_sentences(SENTENCES_TSV)
+    texts_file.write_text("\n".join(texts) + "\n", encoding="utf-8")
+    builds = {
+        "baseline": make_venv(work / "venv-baseline", args.baseline),
+        "candidate": make_venv(work / "venv-candidate", args.candidate),
+    }
+    # One unmeasured run each: model download / decompression happens here.
+    for py in builds.values():
+        run_once(py, texts_file, args)
+
+    rounds: list[dict[str, Any]] = []
+    for i in range(args.rounds):
+        order = ("baseline", "candidate") if i % 2 == 0 else ("candidate", "baseline")
+        r = {name: run_once(builds[name], texts_file, args) for name in order}
+        r["order"] = list(order)
+        rounds.append(r)
+        print(
+            f"round {i + 1}: "
+            + ", ".join(f"{m} {r['candidate'][m] / r['baseline'][m]:.3f}" for m in METRICS),
+            flush=True,
+        )
+
+    verdict: dict[str, Any] = {}
+    failed = []
+    for m in METRICS:
+        ratios = [r["candidate"][m] / r["baseline"][m] for r in rounds]
+        med = statistics.median(ratios)
+        bad = med > 1 + args.threshold
+        verdict[m] = {
+            "median_ratio": med,
+            "min_ratio": min(ratios),
+            "max_ratio": max(ratios),
+            "baseline_median_s": statistics.median(r["baseline"][m] for r in rounds),
+            "candidate_median_s": statistics.median(r["candidate"][m] for r in rounds),
+            "regression": bad,
+        }
+        if bad:
+            failed.append(m)
+
+    report = {
+        "environment": environment_info(),
+        "settings": {
+            "model": args.model,
+            "rounds": args.rounds,
+            "texts": len(texts),
+            "single_repeat": args.single_repeat,
+            "batch_repeat": args.batch_repeat,
+            "batch_threads": args.batch_threads,
+            "threshold": args.threshold,
+            "baseline_wheel": args.baseline.name,
+            "candidate_wheel": args.candidate.name,
+        },
+        "verdict": verdict,
+        "rounds": rounds,
+        "regression": bool(failed),
+        "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    lines = [
+        "| metric | baseline (median s) | candidate (median s) "
+        "| candidate / baseline (median, min–max) | verdict |",
+        "|---|---:|---:|---:|---|",
+    ]
+    for m in METRICS:
+        v = verdict[m]
+        lines.append(
+            f"| {m} | {v['baseline_median_s']:.3f} | {v['candidate_median_s']:.3f} | "
+            f"{v['median_ratio']:.3f} ({v['min_ratio']:.3f}–{v['max_ratio']:.3f}) | "
+            f"{'❌ slower than +' + format(args.threshold, '.0%') if v['regression'] else 'ok'} |"
+        )
+    md = "\n".join(lines) + "\n"
+    print(md)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        args.out.with_suffix(".md").write_text(md, encoding="utf-8")
+    if failed:
+        print(f"ab_regress: regression in {', '.join(failed)}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
