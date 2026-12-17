@@ -22,9 +22,8 @@ and Windows (x64, arm64), so no compiler is needed. Each [GitHub Release](https:
 carries the same files and a `SHA256SUMS.txt`.
 To build from source instead, see [docs/BUILDING.md](docs/BUILDING.md) (needs Bazel via bazelisk, and clang).
 
-Python: CPython 3.11–3.14 ✅ (verified by the install tests, standard GIL builds).
-Free-threaded builds (`3.13t` / `3.14t`) 🚧 not tested yet.
-<!-- TODO(verify): add free-threaded CPython to the install-test matrix. -->
+Python: CPython 3.11–3.15 and the free-threaded builds `3.13t` / `3.14t` / `3.15t` ✅ (verified by the install
+tests on all six platforms; the GIL stays disabled). See [docs/PLATFORMS.md](docs/PLATFORMS.md#python-versions).
 
 ## Quick start
 
@@ -56,6 +55,14 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
+From the command line (large files, in order, resumable):
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
+pymecari preprocess corpus.txt -o out.jsonl --resume   # continue after an interruption
+pymecari analyze "今日はいい天気です。"
+```
+
 The outputs above were produced with the `models-20261212` models by a local macOS arm64 build.
 The first call downloads the model (about 15–26 MB compressed) into the cache.
 Easy to get wrong: `start`/`end` are Python `str` (code point) offsets and `byte_start`/`byte_end` are UTF-8 byte
@@ -70,8 +77,10 @@ Every field is described in [docs/API.md](docs/API.md).
   with character **and** UTF-8 byte offsets into both the original and the normalized text.
 - Automatic model download with SHA256 verification, a local cache and an offline mode.
 - ICU data is embedded in the native library, so results do not depend on the ICU version of your OS.
-- The GIL is released during native calls, so `Analyzer.analyze_batch` can use threads.
+- The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads, and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
+- Forced readings and accents on spans of a text, and user dictionaries (`Analyzer.analyze_with`, `UserDictionary`, `--user-dict`), using upstream's constrained analysis ([API](docs/API.md#forced-readings-and-user-dictionaries)).
+- Upstream's auxiliary models: character-level alignment of a word and its reading, reading-to-pronunciation conversion (`PronAligner`), and foreign words to kana (`Analyzer.foreign_to_kana`) ([API](docs/API.md#auxiliary-models)).
 
 ## Models and offline use
 
@@ -88,13 +97,16 @@ Every field is described in [docs/API.md](docs/API.md).
 - `import pymecari` never touches the network. Downloads happen on first analysis or via `pymecari.download_model()`.
 - `PYMECARI_CACHE_DIR` sets the cache, `PYMECARI_OFFLINE=1` forbids downloads, and
   `pymecari.Analyzer(model_path=...)` loads a local file.
+- On first load, an uncompressed copy of the model is kept next to the `.bin.xz` and memory-mapped
+  afterwards: faster loading, and processes share the model's memory (`PYMECARI_MMAP=0` turns
+  this off). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading); measurements: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 - Cache layout, hashes, mirrors and air-gapped setups: [docs/MODELS.md](docs/MODELS.md).
 
 ## Supported platforms
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.14) | Matches official CLI |
+| Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.15, 3.13t–3.15t) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
@@ -122,12 +134,17 @@ All tables, runner hardware, memory and caveats: [docs/BENCHMARKS.md](docs/BENCH
 
 ## Documentation
 
+The documents below, plus a reference generated from the docstrings, are also published as a site:
+<https://ayutaz.github.io/pymecari/>.
+
 | Document | Contents |
 |---|---|
 | [docs/API.md](docs/API.md) | Python API reference: every field, offsets, accents, errors, environment variables |
 | [docs/MODELS.md](docs/MODELS.md) | Models, sizes, hashes, cache and offline use |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Supported platforms and the evidence behind each mark |
-| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy (Japanese) |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy; model loading and large datasets (Japanese) |
+| [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
+| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Colab / Jupyter quickstart (`colab_quickstart.ipynb`; 🚧 runs locally; needs pymecari 0.2.0 or later; not yet run on Colab) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |
@@ -144,8 +161,7 @@ issues that also reproduce with the official Mecari CLI belong upstream.
 - **No part-of-speech tags, no lemmas.** Mecari predicts pronunciation and pitch accent; it is not a
   morphological analyzer. Use MeCab, Sudachi, etc. if you need POS.
 - Token boundaries are Mecari's short-unit words and may differ from other tokenizers.
-- No user dictionary or forced readings yet (see [docs/ROADMAP.md](docs/ROADMAP.md), Japanese).
-- The `tenji` model and the auxiliary models (`mecari_pron_aligner.bin`, `mecari_foreign_to_kana.bin`) are not supported.
+- The `tenji` model is not supported.
 - All models target Tokyo Standard Japanese (標準語), as stated upstream.
 
 ## License and attribution
@@ -156,11 +172,3 @@ issues that also reproduce with the official Mecari CLI belong upstream.
 - **Mecari models** — published by Google under the Apache License 2.0. Downloaded at runtime, not redistributed in the wheel.
 - Statically linked third-party code (abseil, ICU, protobuf, ...): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - "Google" and "Mecari" are used only to identify the upstream project. This project is not an official Google product.
-
-## Related projects
-
-Thanks to everyone who brought Mecari to other environments:
-
-- [prj-beatrice/pymecari-readings](https://github.com/prj-beatrice/pymecari-readings) — CPython extension embedding the `readings` model.
-- [nmori/mecari-csharp](https://github.com/nmori/mecari-csharp) — a full C# port of Mecari for .NET.
-- [kofuk/mecari-go](https://github.com/kofuk/mecari-go) — upstream Mecari compiled to WebAssembly, run from Go via wazero.

@@ -10,7 +10,7 @@ affiliated with the Mecari authors.
 | Problem | Where |
 |---|---|
 | Installation, wheels, the Python API, model download/cache, crashes in the binding | [pymecari issues](https://github.com/ayutaz/pymecari/issues) |
-| A wrong reading / pronunciation / accent that the **official** Mecari CLI or [web demo](https://google.github.io/mecari/) also produces | Upstream: [google/mecari](https://github.com/google/mecari). pymecari runs the official core unmodified, so it cannot fix model output. |
+| A wrong reading / pronunciation / accent that the **official** Mecari CLI or [web demo](https://google.github.io/mecari/) also produces | Upstream: [google/mecari](https://github.com/google/mecari). pymecari runs the official core with small build / portability / speed patches ([patches/README.md](patches/README.md)) that keep its output identical to the official CLI on Linux, so it cannot fix model output. |
 
 If you are not sure, open a pymecari issue with the input text, the model name and
 `pymecari.__version__`; we will help route it.

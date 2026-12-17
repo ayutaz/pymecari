@@ -576,3 +576,95 @@ def test_concurrent_downloads_multiprocessing(server: FakeServer) -> None:
 
 def _fields(spec: ModelSpec) -> dict[str, object]:
     return {f: getattr(spec, f) for f in ModelSpec.__dataclass_fields__}
+
+
+# --------------------------------------------------------------------------- uncompressed cache
+
+
+RAW = bytes(range(256)) * 400  # stands in for an uncompressed FlatBuffer
+
+
+def _xz_spec(server: FakeServer, raw: bytes = RAW, *, bin_sha256: str | None = None) -> ModelSpec:
+    import lzma
+
+    body = lzma.compress(raw, check=lzma.CHECK_CRC64)
+    spec = server.spec(body, "tinyxz")
+    spec = ModelSpec(
+        **{
+            **_fields(spec),
+            "bin_size": len(raw),
+            "bin_sha256": bin_sha256 or hashlib.sha256(raw).hexdigest(),
+        }
+    )
+    server.add(spec, Route(body))
+    return spec
+
+
+def test_pinned_bin_hashes_for_release_models() -> None:
+    for name in ("readings", "readings_pitch", "prons", "prons_pitch"):
+        spec = models.MODELS[name]
+        assert spec.bin_size is not None
+        assert spec.bin_size > spec.size
+        assert spec.bin_sha256 is not None
+        assert len(spec.bin_sha256) == 64
+    assert models.MODELS["tenji"].bin_sha256 is None
+    assert models.bin_path("prons").name == "mecari_prons.bin"
+
+
+def test_ensure_model_bin_creates_and_reuses(server: FakeServer) -> None:
+    spec = _xz_spec(server)
+    path = models.ensure_model_bin(spec)
+    assert path is not None
+    assert path == models.bin_path(spec)
+    assert path.read_bytes() == RAW
+    assert server.count(spec) == 1
+    assert not list(path.parent.glob("*.tmp"))
+    mtime = path.stat().st_mtime_ns
+    assert models.ensure_model_bin(spec, offline=True) == path
+    assert path.stat().st_mtime_ns == mtime  # not rewritten
+    models.model_path(spec).unlink()  # the .bin alone is enough
+    assert models.ensure_model_bin(spec, offline=True) == path
+
+
+def test_ensure_model_bin_hash_mismatch_returns_none(server: FakeServer) -> None:
+    spec = _xz_spec(server, bin_sha256="0" * 64)
+    assert models.ensure_model_bin(spec) is None
+    assert not models.bin_path(spec).exists()
+    assert not list(models.bin_path(spec).parent.glob("*.tmp"))
+    assert models.model_path(spec).is_file()  # the .bin.xz stays usable
+
+
+def test_ensure_model_bin_without_pinned_hash(server: FakeServer) -> None:
+    spec = server.spec(BODY, "nopin")
+    assert models.ensure_model_bin(spec) is None
+    assert server.count(spec) == 0
+
+
+def test_ensure_model_bin_offline_missing_raises(server: FakeServer) -> None:
+    spec = _xz_spec(server)
+    with pytest.raises(ModelNotFoundError):
+        models.ensure_model_bin(spec, offline=True)
+
+
+@pytest.mark.parametrize(
+    "alias", ["pron_aligner", "mecari_pron_aligner", "mecari_pron_aligner.bin"]
+)
+def test_resolve_aux_model(alias: str) -> None:
+    spec = models.resolve_model(alias)
+    assert spec is models.AUX_MODELS["pron_aligner"]
+    assert spec.kind == "pron_aligner"
+    assert spec.filename == "mecari_pron_aligner.bin"
+    assert spec.size == 556696
+    assert spec.url.endswith(f"/{models.MODEL_RELEASE}/mecari_pron_aligner.bin")
+    assert all(s.kind == "analyzer" for s in models.MODELS.values())
+
+
+def test_analyzer_rejects_aux_model_before_loading(monkeypatch: pytest.MonkeyPatch) -> None:
+    import pymecari
+
+    def no_download(*_a: object, **_k: object) -> None:
+        raise AssertionError("must not fetch")
+
+    monkeypatch.setattr(models, "ensure_model", no_download)
+    with pytest.raises(ValueError, match="auxiliary model"):
+        pymecari.Analyzer("pron_aligner")

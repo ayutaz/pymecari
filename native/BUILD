@@ -68,6 +68,7 @@ cc_library(
     deps = [
         "//mecari:corpus_cc_proto",
         "//mecari:corpus_to_ltsv",
+        "//mecari:detokenizer",
         "//mecari:input_normalization",
         "//mecari:japanese_analyzer_linear",
         "//mecari:japanese_analyzer_linear_pron_only",
@@ -89,7 +90,12 @@ cc_library(
         "//mecari:special_prons",
         "//mecari:util",
         "//mecari/pitch_accent:japanese_accent_feature_extractor_cc_fbs",
+        "//mecari/foreign_script/foreign_to_kana",
         "//mecari/pitch_accent:japanese_accent_label",
+        "//mecari/pron_converter:pron_aligner",
+        "//mecari/pron_converter:pron_aligner_data",
+        "//mecari/pron_converter:pron_converter",
+        "@abseil-cpp//absl/base",
         "@abseil-cpp//absl/base:log_severity",
         "@abseil-cpp//absl/functional:overload",
         "@abseil-cpp//absl/log:globals",
@@ -107,6 +113,20 @@ cc_library(
 )
 
 cc_library(
+    name = "batch",
+    srcs = ["src/batch.cc"],
+    hdrs = ["src/batch.h"],
+    copts = PYMECARI_COPTS,
+    deps = [
+        ":engine",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_library(
     name = "capi_impl",
     srcs = [
         "src/build_info.h",
@@ -115,6 +135,7 @@ cc_library(
     copts = PYMECARI_COPTS,
     local_defines = ["MECARI_CAPI_BUILD"],
     deps = [
+        ":batch",
         ":capi_header",
         ":engine",
         "//mecari:japanese_moras",
@@ -139,9 +160,29 @@ cc_binary(
         # control. Hide them so the export table is exactly the C ABI.
         "-Wl,-z,start-stop-visibility=hidden",
     ] + select({
+        # Static C++ runtime (--config=pymecari_static_cxx, Linux wheels).
+        # Bazel links with the C driver (CC=clang), which never adds -lstdc++
+        # itself, so `-static-libstdc++` would be ignored ("argument unused
+        # during compilation"). libstdc++ comes from the autoconfigured
+        # toolchain's link_libs instead (BAZEL_LINKLIBS, default -lstdc++:-lm),
+        # emitted after these linkopts as
+        # `-Wl,--push-state,-as-needed -lstdc++ -Wl,--pop-state`. So:
+        #   * name libstdc++.a explicitly: it defines every C++ runtime symbol
+        #     first, and the later as-needed -lstdc++ adds no NEEDED entry;
+        #   * -static-libgcc makes the driver link libgcc.a/libgcc_eh.a instead
+        #     of libgcc_s.so (the unwinder libstdc++.a needs);
+        #   * --exclude-libs hides every symbol of the runtime archives. The
+        #     version script already keeps only mecari_* global; this also
+        #     covers symbols the linker adds outside it. Not `ALL`: it would
+        #     hide mecari_* too whenever :capi_impl is linked as an archive.
+        # The copy of libstdc++ inside the library then cannot clash with
+        # another libstdc++ in the process (ctypes loads it into arbitrary
+        # Python processes). Needs libstdc++.a for the GCC installation clang
+        # selects (manylinux_2_28: gcc-toolset-N-libstdc++-devel, preinstalled).
         ":static_cxx": [
-            "-static-libstdc++",
             "-static-libgcc",
+            "-l:libstdc++.a",
+            "-Wl,--exclude-libs,libstdc++.a:libgcc.a:libgcc_eh.a",
         ],
         "//conditions:default": [],
     }),

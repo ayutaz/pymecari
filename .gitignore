@@ -18,5 +18,6 @@ bazel-*
 .venv/
 /benchmarks/results/
 /benchmarks/data/downloads/
+/benchmarks/data/generated/
 .DS_Store
 /src/pymecari/_version.py

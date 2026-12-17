@@ -6,14 +6,12 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
-    # Nothing in docs/ is built, tested or packaged (no required checks depend on this).
-    paths-ignore:
+    # Markdown and docs/ only: nothing to build or test (no required checks depend on this).
+    paths-ignore: &docs-only
+      - "**.md"
       - "docs/**"
-      - "CHANGELOG.md"
-      - "CONTRIBUTING.md"
-      - "CLAUDE.md"
-      - "THIRD_PARTY_NOTICES.md"
+  pull_request:
+    paths-ignore: *docs-only
   workflow_dispatch:
 
 permissions:
@@ -139,7 +137,7 @@ jobs:
         run: |
           py=python
           if [[ -x /opt/python/cp312-cp312/bin/python ]]; then py=/opt/python/cp312-cp312/bin/python; fi
-          "$py" scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch
+          "$py" scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch pron_aligner
           # $PWD, not github.workspace: inside a container the latter is the host path.
           echo "MECARI_TEST_MODEL_DIR=$PWD/.model-cache/models/models-20261212" >> "$GITHUB_ENV"
       - name: Build native library + native gtest
@@ -157,14 +155,29 @@ jobs:
           extra-config: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
           bazelrc: ${{ vars.PYMECARI_LINUX_BAZELRC }}
       - name: Inspect native library (static C++ runtime, glibc symbol versions)
+        env:
+          EXTRA_CONFIG: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
         run: |
           lib=src/pymecari/_lib/libmecari_capi.so
+          ls -l "$lib"
           readelf -d "$lib" | grep NEEDED
           echo "max GLIBC:   $(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
           echo "max GLIBCXX: $(objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -Vu | tail -1)"
-          # --config=pymecari_static_cxx links libstdc++/libgcc statically.
-          if readelf -d "$lib" | grep -q 'libstdc++\.so'; then
-            echo "::warning title=static_cxx::libstdc++.so is still NEEDED with pymecari_static_cxx"
+          # Compilers recorded in .comment (the GCC entry is the statically linked libstdc++/libgcc).
+          readelf -p .comment "$lib" | sed -n 's/^ *\[ *[0-9a-f]*\] *//p' | sort -u
+          # --config=pymecari_static_cxx links libstdc++ and libgcc statically (native/BUILD):
+          # neither may be NEEDED, and no GLIBCXX_/CXXABI_ symbol version may be referenced.
+          if [[ " $EXTRA_CONFIG " == *" pymecari_static_cxx "* ]]; then
+            rc=0
+            if readelf -d "$lib" | grep -Eq 'NEEDED.*\[(libstdc\+\+|libgcc_s)\.so'; then
+              echo "::error title=static_cxx::libstdc++ / libgcc_s is NEEDED with pymecari_static_cxx"
+              rc=1
+            fi
+            if objdump -T "$lib" | grep -Eq '(GLIBCXX|CXXABI)_[0-9]'; then
+              echo "::error title=static_cxx::GLIBCXX_/CXXABI_ symbol versions are referenced"
+              rc=1
+            fi
+            exit "$rc"
           fi
       - name: Fail on skipped native gtests
         run: |

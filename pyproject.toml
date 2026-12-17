@@ -10,7 +10,7 @@ dynamic = ["version"]
 description = "Unofficial Python bindings for Google Mecari (Japanese reading, pronunciation and pitch accent analyzer). Not an official Google product."
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/*"]
 requires-python = ">=3.11"
 dependencies = []
 keywords = ["mecari", "japanese", "nlp", "g2p", "pitch-accent", "tts", "reading", "pronunciation"]
@@ -28,15 +28,23 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
     "Topic :: Text Processing :: Linguistic",
     "Typing :: Typed",
 ]
+
+[project.scripts]
+pymecari = "pymecari.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [project.urls]
-# The pymecari repository URL is not decided yet; only the upstream project is listed.
+Homepage = "https://github.com/ayutaz/pymecari"
+Documentation = "https://ayutaz.github.io/pymecari/"
+Changelog = "https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md"
+Issues = "https://github.com/ayutaz/pymecari/issues"
 Upstream = "https://github.com/google/mecari"
 
 # --------------------------------------------------------------------------- setuptools

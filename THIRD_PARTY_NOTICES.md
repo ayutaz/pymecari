@@ -10,10 +10,15 @@ build, its license and where the license text comes from.
 
 Status of this document: the list is derived from the upstream `MODULE.bazel` (Mecari commit
 `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`) and from the license files of the pinned upstream
-versions, checked on 2026-12-15. The exact set of libraries that ends up linked into the shared
-library is 🚧 being verified.
-<!-- TODO(verify): run `bazel cquery 'deps(//pymecari_native:mecari_capi)' --output=package` in build/ws
-     and reconcile this list (add anything missing, move anything not linked to "Not distributed"). -->
+versions, checked on 2026-12-15. On 2026-12-17 the dependency graph of the shared library
+(`bazel cquery 'deps(//pymecari_native:mecari_capi)'`) and the symbols of the built Linux x86_64
+library (`nm`, pymecari with patches 0001-0006) were checked against this list: every component of
+section 2 is in the graph, and the section 3 libraries that are in the graph (TCMalloc, zlib,
+BoringSSL, googletest) have no symbols in the library.
+🚧 The symbol check covers the Linux x86_64 build only.
+<!-- TODO(verify): repeat the symbol check for the macOS and Windows builds. -->
+
+Every wheel ships the full license texts: see section 4.
 
 ## 1. Mecari (upstream)
 
@@ -26,9 +31,11 @@ library is 🚧 being verified.
 | Source | <https://github.com/google/mecari> |
 | License text | `third_party/mecari/LICENSE` |
 
-Mecari is "not an official Google Product" (upstream README). pymecari applies small build patches
-from `patches/` to an extracted copy of the upstream tree; the upstream source itself is unchanged
-in the repository.
+Mecari is "not an official Google Product" (upstream README). pymecari applies small patches from
+`patches/` to an extracted copy of the upstream tree at build time (build portability, a Windows
+correctness fix in subako_nlp, and a lookup cache in subako_nlp / gloop; see `patches/README.md`).
+The patched files are those of the components named here; the upstream source in
+`third_party/mecari` is unchanged in the repository.
 
 ### Mecari models (not redistributed)
 
@@ -47,7 +54,7 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 |---|---|---|---|---|
 | Abseil C++ | `20260817.0`, overridden to commit `eff33cfb3b55efb344cd6f82cbebde6335c0175c` | Apache-2.0 | <https://github.com/abseil/abseil-cpp> | [LICENSE](https://github.com/abseil/abseil-cpp/blob/20260817.0/LICENSE) |
 | Gloop | commit `a6633c520b1324de046a5b55cd3662aaa20e379f` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/abseil/gloop> | [LICENSE](https://github.com/abseil/gloop/blob/a6633c520b1324de046a5b55cd3662aaa20e379f/LICENSE) |
-| Subako NLP | commit `28bdd875011570306442d9a08feae1bf45266dcf` | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/28bdd875011570306442d9a08feae1bf45266dcf/LICENSE) |
+| Subako NLP | commit `28bdd875011570306442d9a08feae1bf45266dcf` (+ pymecari patches) | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/28bdd875011570306442d9a08feae1bf45266dcf/LICENSE) |
 | Protocol Buffers | `37.0` | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf> | [LICENSE](https://github.com/protocolbuffers/protobuf/blob/v37.0/LICENSE) |
 | FlatBuffers | `25.12.19` (BCR `25.12.19.bcr.1`) | Apache-2.0 | <https://github.com/google/flatbuffers> | [LICENSE](https://github.com/google/flatbuffers/blob/v25.12.19/LICENSE) |
 | ICU (ICU4C) | `78.2` (BCR `78.2.bcr.3`, with upstream `ci/icu_asan_odr.patch`) | Unicode-3.0, plus the third-party terms in ICU's LICENSE (see below) | <https://github.com/unicode-org/icu> | [LICENSE](https://github.com/unicode-org/icu/blob/release-78.2/LICENSE) |
@@ -56,6 +63,7 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 | marisa-trie | `0.3.1` (BCR `0.3.1.bcr.2`) | BSD-2-Clause OR LGPL-2.1-or-later — **pymecari uses it under BSD-2-Clause** | <https://github.com/s-yata/marisa-trie> | [COPYING.md](https://github.com/s-yata/marisa-trie/blob/v0.3.1/COPYING.md) |
 | XZ Utils — liblzma | `5.4.5` (BCR `5.4.5.bcr.9`, with upstream `ci/xz_emscripten.patch`) | Public domain (liblzma in 5.4.x; see note) | <https://github.com/tukaani-project/xz> | [COPYING](https://github.com/tukaani-project/xz/blob/v5.4.5/COPYING) |
 | libunibreak | `8.0` | Zlib | <https://github.com/adah1972/libunibreak> | [LICENCE](https://github.com/adah1972/libunibreak/blob/libunibreak_8_0/LICENCE) |
+| GCC runtime: libstdc++, libgcc (`libgcc.a`, `libgcc_eh.a`) — **Linux wheels only** | from the newest gcc-toolset in the `manylinux_2_28` image, the GCC installation clang selects (`--config=pymecari_static_cxx`, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-overlay-build)) | GPL-3.0-or-later WITH GCC-exception-3.1 | <https://gcc.gnu.org/> | [GCC Runtime Library Exception 3.1](https://www.gnu.org/licenses/gcc-exception-3.1.html) |
 | LLVM libc++ / libc++abi (if statically linked) | toolchain-dependent | Apache-2.0 WITH LLVM-exception | <https://github.com/llvm/llvm-project> | [libcxx/LICENSE.TXT](https://github.com/llvm/llvm-project/blob/main/libcxx/LICENSE.TXT) |
 
 <!-- TODO(verify): whether protobuf is linked into mecari_capi (only needed for the mcorpus/ltsv CLI-compat path?). -->
@@ -76,6 +84,11 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
   0BSD happened in XZ Utils 5.6.0). Only liblzma is linked; the xz command-line tools, the LGPL getopt
   replacement and the GPL scripts are not built into pymecari. The COPYING file of 5.4.5 is shipped for reference.
   If the pinned version is ever bumped to 5.6 or later, update this entry to 0BSD.
+- **GCC runtime (Linux wheels).** libstdc++ and libgcc are GPL-3.0-or-later with the GCC Runtime
+  Library Exception 3.1, which permits distributing the resulting object code (the "Target Code") under
+  terms of our choice; the exception attaches no notice condition. It is listed here for transparency.
+  The runtime's symbols are hidden (not exported) from `libmecari_capi.so`.
+  <!-- TODO(verify): record the exact gcc-toolset / libstdc++ version per architecture (the `.comment` section printed by ci.yml). -->
 - **xxHash.** The library (`xxhash.c` / `xxhash.h`) is BSD-2-Clause. The `xxhsum` command-line tool
   (GPL-2.0) is not built or shipped.
 - **Gloop** contains its own implementations of CityHash / FarmHash-style / Murmur hashes under
@@ -89,8 +102,8 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 
 These appear in the Bazel dependency graph but, as far as we can tell, are **not** linked into the
 shipped library (build tooling, dev-only dependencies, or Gloop dependencies not reached by Mecari).
-🚧 Being verified with `bazel cquery`.
-<!-- TODO(verify): confirm none of these are linked; move any that are to section 2. -->
+Checked on 2026-12-17 for the Linux x86_64 build: TCMalloc, zlib, BoringSSL and googletest are in the
+`bazel cquery` graph but none of their symbols is in the library (`nm`). 🚧 macOS / Windows not checked.
 
 | Component | Why it is in the graph | License |
 |---|---|---|
@@ -104,17 +117,21 @@ Python runtime dependencies: none (`dependencies = []` in `pyproject.toml`).
 
 ## 4. License files shipped in the wheel
 
-Policy (🚧 being implemented):
-<!-- TODO(verify): pyproject.toml currently has license-files = ["LICENSE"]; add THIRD_PARTY_NOTICES.md and licenses/*. -->
+Since pymecari 0.2.0, every wheel and the sdist carry the license texts:
 
-1. The repository keeps the full license text of every component in section 2 under `licenses/`,
-   one file per component, named `licenses/<component>-<LICENSE file name>`, e.g.
-   `licenses/abseil-cpp-LICENSE`, `licenses/icu-LICENSE`, `licenses/marisa-trie-COPYING.md`
-   (BSD-2-Clause part), `licenses/xz-COPYING`, `licenses/libunibreak-LICENCE`,
-   `licenses/llvm-libcxx-LICENSE.TXT`, plus `licenses/mecari-LICENSE` for upstream Mecari.
-2. The texts are taken from the **exact pinned versions** (preferably copied from the Bazel external
-   repositories after a build, so a version bump cannot silently leave a stale text behind).
-3. The wheel includes `LICENSE`, `THIRD_PARTY_NOTICES.md` and every file in `licenses/` through
-   `license-files` in `pyproject.toml` (PEP 639), so they land in `*.dist-info/licenses/`.
-4. Any change to `MODULE.bazel` pins, to `patches/`, or to the submodule commit must update this file
+1. `licenses/` in the repository holds the full license text of every component in section 2, plus
+   `licenses/mecari-LICENSE` for upstream Mecari: one file per component, named
+   `licenses/<component>-<license file name>` (e.g. `licenses/abseil-cpp-LICENSE`,
+   `licenses/icu-LICENSE`, `licenses/marisa-trie-COPYING.md`, `licenses/xz-COPYING`,
+   `licenses/libunibreak-LICENCE`).
+2. The texts were copied on 2026-12-17 from the Bazel external repositories of a build, i.e. from the
+   **exact pinned versions** in `MODULE.bazel`.
+3. `license-files` in `pyproject.toml` (PEP 639) lists `LICENSE`, `THIRD_PARTY_NOTICES.md` and
+   `licenses/*`, so they land in `*.dist-info/licenses/` of every wheel; `MANIFEST.in` adds them to
+   the sdist. `scripts/ci/check_wheel.py` fails the wheel build if any of them is missing.
+4. Not shipped: the GCC runtime (Linux wheels) is used under the GCC Runtime Library Exception, which
+   asks for no notice in the binary; the C++ runtime of macOS (system libc++) and Windows (MSVC
+   runtime) is not one of the components above. 🚧 Whether libc++ is statically linked anywhere is
+   still being verified (see section 2).
+5. Any change to `MODULE.bazel` pins, to `patches/`, or to the submodule commit must update this file
    and `licenses/` in the same change. Release checklist: [docs/RELEASING.md](docs/RELEASING.md).

@@ -22,9 +22,8 @@ Windows（x64、arm64）向けのビルド済み wheel があるので、コン�
 [GitHub の Release](https://github.com/ayutaz/pymecari/releases) にも、同じファイルと `SHA256SUMS.txt` を添付しています。
 ソースからビルドする場合は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください（bazelisk 経由の Bazel と clang が必要です）。
 
-Python: CPython 3.11〜3.14 ✅（インストールテストで検証済み。通常の GIL あり版）。
-free-threaded 版（`3.13t` / `3.14t`）は 🚧 まだテストしていません。
-<!-- TODO(verify): free-threaded 版の CPython をインストールテストに加える。 -->
+Python: CPython 3.11〜3.15 と free-threaded 版の `3.13t` / `3.14t` / `3.15t` ✅（6 種類すべての wheel のインストールテストで検証済み。GIL は無効のまま）。
+詳しくは [docs/PLATFORMS.md](docs/PLATFORMS.md#python-versions)（英語）を参照してください。
 
 ## クイックスタート
 
@@ -56,6 +55,14 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
     results = analyzer.analyze_batch(["一文目。", "二文目。"], num_threads=4)
 ```
 
+コマンドラインからも使えます（大きなファイルを順序どおりに処理し、中断しても再開できます）。
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
+pymecari preprocess corpus.txt -o out.jsonl --resume   # 中断したところから再開
+pymecari analyze "今日はいい天気です。"
+```
+
 上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
 初回の呼び出しで、モデル（圧縮時で約 15〜26 MB）をキャッシュへダウンロードします。
 間違えやすい点: `start`/`end` は Python の `str` の位置（コードポイント単位）、`byte_start`/`byte_end` は UTF-8 のバイト位置です
@@ -70,8 +77,10 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
   元のテキストと正規化後のテキストのそれぞれについて、文字位置**と** UTF-8 バイト位置が付きます。
 - モデルを自動でダウンロードし、SHA256 で検証します。ローカルキャッシュとオフライン動作にも対応します。
 - ICU データをネイティブライブラリに埋め込んでいます。OS の ICU の版によって結果が変わりません。
-- ネイティブ呼び出し中は GIL を解放するので、`Analyzer.analyze_batch` はスレッドを使えます。
+- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
+- テキストの一部に読みとアクセントを指定でき、ユーザー辞書も使えます（`Analyzer.analyze_with`、`UserDictionary`、`--user-dict`）。上流の制約付き解析を使います（[API](docs/API.md#forced-readings-and-user-dictionaries)）。
+- 上流の補助モデルを使えます。単語と読みの文字単位の対応付けと、読みから発音への変換（`PronAligner`）、外来語のかな変換（`Analyzer.foreign_to_kana`）です（[API](docs/API.md#auxiliary-models)）。
 
 ## モデルとオフライン利用
 
@@ -88,13 +97,16 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 - `import pymecari` ではネットワーク通信をしません。ダウンロードは初回の解析時か `pymecari.download_model()` のときです。
 - `PYMECARI_CACHE_DIR` でキャッシュの場所を、`PYMECARI_OFFLINE=1` でダウンロードの禁止を指定できます。
   `pymecari.Analyzer(model_path=...)` で手元のファイルも読み込めます。
+- 初回の読み込み時に、展開済みのモデルを `.bin.xz` の隣に保存し、以後はメモリマップで読み込みます。
+  読み込みが速くなり、複数のプロセスでモデルのメモリを共有できます（`PYMECARI_MMAP=0` で無効）。
+  仕組みは [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading)（英語）、実測は [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 - キャッシュの構造、ハッシュ、ミラー、ネットワークの無い環境での使い方: [docs/MODELS.md](docs/MODELS.md)（英語）。
 
 ## 対応プラットフォーム
 
 凡例: ✅ 検証済み / 🚧 検証中 / ❌ 非対応
 
-| プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.14） | 公式 CLI との一致 |
+| プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.15、3.13t〜3.15t） | 公式 CLI との一致 |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
@@ -122,12 +134,17 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 
 ## ドキュメント
 
+下の文書と、ドキュメント文字列から作ったリファレンスは、サイトとしても公開しています:
+<https://ayutaz.github.io/pymecari/>。
+
 | ドキュメント | 内容 |
 |---|---|
 | [docs/API.md](docs/API.md) | Python API リファレンス。全フィールド、位置、アクセント、例外、環境変数（英語） |
 | [docs/MODELS.md](docs/MODELS.md) | モデル、サイズ、ハッシュ、キャッシュ、オフライン利用（英語） |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | 対応プラットフォームと、各マークの根拠（英語） |
-| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度 |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度、モデルの読み込みと大量データ |
+| [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | 数百万件の前処理。CLI、ストリーミング、複数プロセス、HPC |
+| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Colab / Jupyter のクイックスタート（`colab_quickstart.ipynb`。🚧 ローカルでは動作確認済み。pymecari 0.2.0 以降が必要。Colab ではまだ動かしていない） |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | piper-plus 向けの音素と韻律記号 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | よくある問題（英語） |
 | [docs/BUILDING.md](docs/BUILDING.md) | ソースからのビルド（英語） |
@@ -144,8 +161,7 @@ pymecari の問題は <https://github.com/ayutaz/pymecari/issues> に報告し�
 - **品詞と原形は出力しません。** Mecari は発音とピッチアクセントの推定器であり、
   形態素解析器ではありません。品詞が必要な場合は MeCab や Sudachi などを使ってください。
 - トークンの区切りは Mecari の短単位で、他の形態素解析器の区切りとは違うことがあります。
-- ユーザー辞書や読みの強制指定はまだありません（[docs/ROADMAP.md](docs/ROADMAP.md) 参照）。
-- `tenji` モデルと補助モデル（`mecari_pron_aligner.bin`、`mecari_foreign_to_kana.bin`）はサポートしません。
+- `tenji` モデルはサポートしません。
 - 上流が述べているとおり、すべてのモデルは東京の標準語を対象にしています。
 
 ## ライセンスと帰属
@@ -156,11 +172,3 @@ pymecari の問題は <https://github.com/ayutaz/pymecari/issues> に報告し�
 - **Mecari のモデル** — Google が Apache License 2.0 で公開しているものです。実行時にダウンロードし、wheel では再配布しません。
 - 静的リンクしている第三者のコード（abseil、ICU、protobuf など）: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - 「Google」「Mecari」の名称は上流プロジェクトを指すためだけに使っています。本プロジェクトは Google の公式プロダクトではありません。
-
-## 関連プロジェクト
-
-Mecari をさまざまな環境で使えるようにしてきた方々に感謝します。
-
-- [prj-beatrice/pymecari-readings](https://github.com/prj-beatrice/pymecari-readings) — `readings` モデルを埋め込んだ CPython 拡張です。
-- [nmori/mecari-csharp](https://github.com/nmori/mecari-csharp) — Mecari を C# に全面移植した .NET 向けの実装です。
-- [kofuk/mecari-go](https://github.com/kofuk/mecari-go) — 上流の Mecari を WebAssembly にビルドし、Go から wazero で実行します。

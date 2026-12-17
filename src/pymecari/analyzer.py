@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import contextlib
+import ctypes
+import hashlib
+import itertools
+import json
+import mmap
 import os
 import threading
-from collections.abc import Callable, Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as _FutureTimeout
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol, cast
 
-from . import _native, models
-from ._convert import build_result
-from .errors import ModelNotFoundError, PymecariError
-from .types import AccentPhrase, AnalysisResult, ModelInfo
+from . import _markup, _native, models
+from ._convert import build_result, build_result_compact
+from .errors import AnalysisError, ModelNotFoundError, PymecariError
+from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
 
 __all__ = ["Analyzer"]
 
@@ -24,6 +32,28 @@ class _Engine(Protocol):
     def info(self) -> dict[str, Any]: ...
     def analyze(self, text: str) -> dict[str, Any]: ...
     def close(self) -> None: ...
+
+
+class _BatchEngine(_Engine, Protocol):
+    """An engine with the ABI minor >= 1 functions (NativeEngine with a new library)."""
+
+    def analyze_raw(self, text: str, output_format: int) -> bytes: ...
+    def analyze_many(
+        self,
+        texts: Sequence[str],
+        output_format: int,
+        *,
+        num_threads: int,
+        cancel: ctypes.c_int32 | None = None,
+    ) -> tuple[list[int], list[bytes]]: ...
+
+
+class _MarkupEngine(_BatchEngine, Protocol):
+    """An engine with the ABI minor >= 3 markup functions."""
+
+    def analyze_markup_raw(
+        self, markup: str, output_format: int, *, ignore_accent: bool = False
+    ) -> bytes: ...
 
 
 @lru_cache(maxsize=65536)
@@ -49,9 +79,58 @@ def _model_name_from_path(path: Path) -> str:
     return name.removeprefix("mecari_")
 
 
+def _cgroup_cpu_limit() -> int | None:
+    """CPU limit of a cgroup v2 container (``cpu.max``), rounded up; None if unlimited/unknown."""
+    try:
+        with open("/sys/fs/cgroup/cpu.max", encoding="ascii") as f:
+            quota, period = f.read().split()[:2]
+    except (OSError, ValueError):
+        return None
+    if quota == "max":
+        return None
+    try:
+        q, p = int(quota), int(period)
+    except ValueError:
+        return None
+    return max(1, -(-q // p)) if q > 0 and p > 0 else None
+
+
+def usable_cpu_count() -> int:
+    """CPUs this process may use: ``PYMECARI_NUM_THREADS`` if set, else the CPU
+    affinity mask (``os.process_cpu_count`` / ``sched_getaffinity``: Slurm, taskset,
+    cpusets) capped by a cgroup v2 CPU quota (``docker --cpus``)."""
+    env = os.environ.get("PYMECARI_NUM_THREADS", "").strip()
+    if env:
+        try:
+            value = int(env)
+        except ValueError:
+            value = 0
+        if value >= 1:
+            return value
+    if hasattr(os, "process_cpu_count"):
+        cpus = os.process_cpu_count()
+    elif hasattr(os, "sched_getaffinity"):
+        cpus = len(os.sched_getaffinity(0))
+    else:
+        cpus = os.cpu_count()
+    limit = _cgroup_cpu_limit()
+    if limit is not None and cpus:
+        cpus = min(cpus, limit)
+    return max(1, cpus or 1)
+
+
 def _default_num_threads(n_items: int) -> int:
-    cpus = os.process_cpu_count() if hasattr(os, "process_cpu_count") else os.cpu_count()
-    return max(1, min(32, cpus or 1, n_items))
+    return max(1, min(32, usable_cpu_count(), n_items))
+
+
+def _check_num_threads(num_threads: object) -> None:
+    if isinstance(num_threads, bool) or not isinstance(num_threads, int) or num_threads < 1:
+        raise ValueError(f"num_threads must be a positive int, got {num_threads!r}")
+
+
+_Output = Literal["result", "pron"]
+#: Texts per native batch call in analyze_iter() when batch_size is None.
+DEFAULT_BATCH_SIZE = 1024
 
 
 class Analyzer:
@@ -77,18 +156,34 @@ class Analyzer:
         max_decompressed_bytes: int = 0,
     ) -> None:
         self._engine: _Engine | None = None
+        engine: _native.NativeEngine | None = None
         if model_path is None:
             spec = models.resolve_model(model)
-            path = models.ensure_model(spec, offline=offline)
+            if spec.kind != "analyzer":
+                raise ValueError(
+                    f"{spec.name!r} is an auxiliary model, not an analysis model"
+                    + (" (use pymecari.PronAligner)" if spec.kind == "pron_aligner" else "")
+                )
             name, sha256 = spec.name, spec.sha256
+            if _use_mmap():
+                loaded = _engine_from_bin(spec, offline, max_decompressed_bytes)
+                if loaded is not None:
+                    engine, path = loaded
+            if engine is None:
+                path = models.ensure_model(spec, offline=offline)
         else:
             path = Path(model_path)
             if not path.is_file():
                 raise ModelNotFoundError(f"model file not found: {path}")
             name, sha256 = _model_name_from_path(path), None
-        data = path.read_bytes()
-        engine = _native.NativeEngine(data, max_decompressed_bytes=max_decompressed_bytes)
-        del data
+            if _use_mmap() and path.stat().st_size > 0 and not _is_xz_file(path):
+                engine = _native.NativeEngine(
+                    _map_file(path), max_decompressed_bytes=max_decompressed_bytes, no_copy=True
+                )
+        if engine is None:
+            data = path.read_bytes()
+            engine = _native.NativeEngine(data, max_decompressed_bytes=max_decompressed_bytes)
+            del data
         self._init_from_engine(engine, name=name, sha256=sha256, path=str(path))
 
     @classmethod
@@ -118,6 +213,9 @@ class Analyzer:
     ) -> None:
         self._engine = engine
         self._split_moras: Callable[[str], Sequence[str]] = split_moras or _cached_split_moras
+        # Native output formats + batch API (ABI v1 minor >= 1). Test fakes and
+        # older libraries use the JSON path.
+        self._fast = bool(getattr(engine, "has_batch_api", False)) and split_moras is None
         info = engine.info()
         self._model_info = ModelInfo(
             name=name,
@@ -169,16 +267,172 @@ class Analyzer:
         engine = self._engine
         if engine is None:
             raise PymecariError("the analyzer is closed")
+        if self._fast:
+            raw_bytes = cast(_BatchEngine, engine).analyze_raw(text, _native.OUTPUT_COMPACT_JSON)
+            return build_result_compact(json.loads(raw_bytes), text, self._model_info)
         raw = engine.analyze(text)
         return build_result(raw, text, self._model_info, self._split_moras)
+
+    def analyze_with(
+        self,
+        text: str,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
+        *,
+        dictionary: _markup.UserDictionary | None = None,
+    ) -> AnalysisResult:
+        """Analyze ``text`` with pronunciations forced on some spans.
+
+        ``overrides`` are :class:`ReadingOverride` (or ``(start, end, pron[,
+        accent_type])`` tuples) with ``str`` offsets into ``text``; ``dictionary``
+        adds the matches of a :class:`UserDictionary` (an explicit override wins
+        where both cover the same characters). Every other token keeps the
+        pronunciation of the ordinary analysis, and accents (pitch models) are
+        predicted again around the forced spans. Without any override this is
+        :meth:`analyze`.
+
+        A span inside a token splits it: the rest of that token is analyzed on its
+        own. The text must not contain line breaks when there are overrides
+        (analyze each line separately). Needs a native library with C ABI v1
+        minor >= 3. Raises :class:`ValueError` for invalid or overlapping spans.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        base = self.analyze(text)
+        built = self._constrained_markup(text, base, overrides, dictionary)
+        if built is None:
+            return base
+        markup, index = built
+        engine = cast(_MarkupEngine, self._engine)
+        raw = json.loads(engine.analyze_markup_raw(markup, _native.OUTPUT_COMPACT_JSON))
+        if raw[0] != base.normalized_text:
+            raise AnalysisError(
+                "internal error: the constrained analysis normalized the text differently"
+            )
+        remapped = _markup.remap_compact(raw, text, index)
+        return build_result_compact(remapped, text, self._model_info)
+
+    def foreign_to_kana(self, text: str) -> list[tuple[str, str | None]]:
+        """Kana for each space- or tab-delimited word of ``text`` (mostly Latin script).
+
+        Upstream's foreign_to_kana model, embedded in every released analysis
+        model but ``tenji`` (e.g. ``"emperor"`` -> ``"えんぺらー"``). Returns
+        ``(word, kana)`` pairs in order; ``kana`` is ``None`` when the model finds
+        no conversion. The analysis already uses this model for foreign words;
+        this calls it on its own. Needs a native library with C ABI v1 minor >= 4.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not _native.has_aux_api() or not hasattr(engine, "foreign_to_kana"):
+            raise PymecariError("foreign_to_kana needs a native library with C ABI v1 minor >= 4")
+        words = engine.foreign_to_kana(text)
+        return [(str(w["surface"]), None if w["pron"] is None else str(w["pron"])) for w in words]
+
+    def to_markup(
+        self,
+        text: str,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
+        *,
+        dictionary: _markup.UserDictionary | None = None,
+    ) -> str:
+        """The mcorpus markup line :meth:`analyze_with` analyzes for these arguments.
+
+        Every token is annotated (overrides with the given pronunciation, the
+        rest with the pronunciation of the ordinary analysis); it can be given
+        to :meth:`analyze_markup` or to the official CLI
+        (``--input_format=corpus --apply_markup_constraints``).
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        base = self.analyze(text)
+        built = self._constrained_markup(text, base, overrides, dictionary, require_spans=False)
+        assert built is not None
+        return built[0]
+
+    def _constrained_markup(
+        self,
+        text: str,
+        base: AnalysisResult,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]],
+        dictionary: _markup.UserDictionary | None,
+        *,
+        require_spans: bool = True,
+    ) -> tuple[str, list[int]] | None:
+        spans = _markup.normalize_overrides(text, overrides)
+        if dictionary is not None:
+            taken = [(o.start, o.end) for o in spans]
+            spans.extend(
+                o
+                for o in _markup.normalize_overrides(text, dictionary.find(text))
+                if not any(o.start < e and s < o.end for s, e in taken)
+            )
+            spans.sort(key=lambda o: (o.start, o.end))
+        if not spans and require_spans:
+            return None
+        if "\n" in text or "\r" in text:
+            # Normalization keeps line breaks, the markup cannot contain them.
+            raise ValueError(
+                "overrides need a single-line text (normalization keeps line breaks, "
+                "which the constrained analysis cannot represent); analyze each line separately"
+            )
+        if self._engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not self._fast or not _native.has_markup_api():
+            raise PymecariError(
+                "constrained analysis needs a native library with C ABI v1 minor >= 3 "
+                "(mecari_engine_analyze_markup)"
+            )
+        units = _markup.build_units(
+            text,
+            base.tokens,
+            spans,
+            self.analyze,
+            pitch=self._model_info.has_pitch_accent,
+            split_moras=self._split_moras,
+        )
+        units = _markup.make_consistent(text, units, _native.normalize)
+        return _markup.build_markup(text, units, _native.normalize)
+
+    def analyze_markup(self, markup: str, *, ignore_accent: bool = False) -> AnalysisResult:
+        """Analyze one line of Mecari's mcorpus markup with its annotations as constraints.
+
+        Low-level: see ``mecari_engine_analyze_markup`` in ``mecari_capi.h`` and
+        upstream ``mecari/mcorpus/README.md``. The annotated spans keep their
+        pronunciations (and accents, unless ``ignore_accent``); the rest of the
+        text is analyzed around them. :meth:`analyze_with` builds such markup
+        from ``str`` offsets. ``result.text`` is the text of the markup
+        (annotations and escapes removed, whitespace before an annotated span
+        reduced to one space); offsets refer to it. ``ignore_accent`` drops the
+        accent annotations (``--ignore_markup_pitch_accent``).
+        """
+        if not isinstance(markup, str):
+            raise TypeError(f"markup must be str, not {type(markup).__name__}")
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not self._fast or not _native.has_markup_api():
+            raise PymecariError(
+                "analyze_markup needs a native library with C ABI v1 minor >= 3 "
+                "(mecari_engine_analyze_markup)"
+            )
+        raw = json.loads(
+            cast(_MarkupEngine, engine).analyze_markup_raw(
+                markup, _native.OUTPUT_COMPACT_JSON, ignore_accent=ignore_accent
+            )
+        )
+        return build_result_compact(raw, _markup.text_of_compact(raw), self._model_info)
 
     def analyze_batch(
         self, texts: Iterable[str], *, num_threads: int | None = None
     ) -> list[AnalysisResult]:
         """Analyze many texts in parallel; results are in input order.
 
-        ``num_threads=None`` uses the number of usable CPUs (at most 32);
-        ``1`` runs sequentially in the calling thread.
+        ``num_threads=None`` uses the number of usable CPUs (at most 32; see
+        :func:`usable_cpu_count`); ``1`` runs in the calling thread. The whole
+        input and every result are kept in memory: for large inputs use
+        :meth:`analyze_iter`.
         """
         items = list(texts)
         for i, t in enumerate(items):
@@ -186,23 +440,179 @@ class Analyzer:
                 raise TypeError(f"texts[{i}] must be str, not {type(t).__name__}")
         if num_threads is None:
             num_threads = _default_num_threads(len(items))
-        elif isinstance(num_threads, bool) or not isinstance(num_threads, int) or num_threads < 1:
-            raise ValueError(f"num_threads must be a positive int, got {num_threads!r}")
+        else:
+            _check_num_threads(num_threads)
         num_threads = min(num_threads, max(1, len(items)))
+        if self._fast:
+            size = _pipeline_batch_size(len(items))
+            return list(self._iter_native(iter(items), num_threads, size, "result", "raise"))
         if num_threads == 1:
             return [self.analyze(t) for t in items]
         with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
             return list(pool.map(self.analyze, items))
 
+    def analyze_iter(
+        self,
+        texts: Iterable[str],
+        *,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+        output: _Output = "result",
+        on_error: Literal["raise", "return"] = "raise",
+    ) -> Iterator[Any]:
+        """Analyze a stream of texts; yield results lazily, in input order.
+
+        Memory stays bounded by ``batch_size`` (texts per native call, default
+        1024): at most two batches are in flight (one being analyzed on
+        ``num_threads`` native threads while the previous one is turned into
+        Python objects), whatever the input length. ``texts`` may be any
+        iterable, e.g. a generator reading a file.
+
+        ``output="result"`` yields :class:`AnalysisResult`; ``"pron"`` yields
+        only the reading/pronunciation string (much cheaper).
+
+        ``on_error="raise"`` raises the error of the first failing text (after
+        yielding the results before it); ``"return"`` yields the
+        :class:`AnalysisError` in its place and goes on. Closing the generator
+        early (``break``) or an exception (e.g. ``KeyboardInterrupt``) cancels
+        the work that has not started.
+        """
+        if output not in ("result", "pron"):
+            raise ValueError(f"output must be 'result' or 'pron', got {output!r}")
+        if on_error not in ("raise", "return"):
+            raise ValueError(f"on_error must be 'raise' or 'return', got {on_error!r}")
+        if num_threads is None:
+            num_threads = _default_num_threads(1 << 30)
+        else:
+            _check_num_threads(num_threads)
+        if batch_size is None:
+            batch_size = DEFAULT_BATCH_SIZE
+        elif isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+            raise ValueError(f"batch_size must be a positive int, got {batch_size!r}")
+        if self._fast:
+            return self._iter_native(iter(texts), num_threads, batch_size, output, on_error)
+        return self._iter_fallback(iter(texts), num_threads, batch_size, output, on_error)
+
+    def _iter_fallback(
+        self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
+    ) -> Iterator[Any]:
+        """analyze_iter() without the native batch API (older library / test fakes)."""
+        while chunk := list(itertools.islice(it, batch_size)):
+            for i, t in enumerate(chunk):
+                if not isinstance(t, str):
+                    raise TypeError(f"texts[{i}] must be str, not {type(t).__name__}")
+            if on_error == "raise":
+                results: list[Any] = self.analyze_batch(chunk, num_threads=num_threads)
+            else:
+                results = []
+                for t in chunk:
+                    try:
+                        results.append(self.analyze(t))
+                    except AnalysisError as exc:
+                        results.append(exc)
+            for r in results:
+                yield r.pron if output == "pron" and isinstance(r, AnalysisResult) else r
+
+    def _iter_native(
+        self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
+    ) -> Iterator[Any]:
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        fmt = _native.OUTPUT_PRON if output == "pron" else _native.OUTPUT_COMPACT_JSON
+        info = self._model_info
+        cancel = ctypes.c_int32(0)
+        offset = 0  # index of the first text of the next chunk (for messages)
+
+        def next_chunk() -> list[str]:
+            chunk = list(itertools.islice(it, batch_size))
+            for i, t in enumerate(chunk):
+                if not isinstance(t, str):
+                    raise TypeError(f"texts[{offset + i}] must be str, not {type(t).__name__}")
+            return chunk
+
+        def run(chunk: list[str]) -> tuple[list[int], list[bytes]]:
+            return cast(_BatchEngine, engine).analyze_many(
+                chunk, fmt, num_threads=num_threads, cancel=cancel
+            )
+
+        # One Python worker thread calls the library (the GIL is released for the
+        # whole native batch); this thread builds results of the previous batch.
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pymecari-batch")
+        pending: deque[tuple[list[str], Future[tuple[list[int], list[bytes]]]]] = deque()
+        try:
+            chunk = next_chunk()
+            if chunk:
+                pending.append((chunk, pool.submit(run, chunk)))
+            while pending:
+                texts_c, fut = pending.popleft()
+                offset += len(texts_c)
+                nxt = next_chunk()
+                if nxt:
+                    pending.append((nxt, pool.submit(run, nxt)))
+                statuses, items = _wait(fut)
+                for t, st, raw in zip(texts_c, statuses, items, strict=True):
+                    if st != 0:
+                        err = _item_error(st, raw)
+                        if on_error == "raise":
+                            raise err
+                        yield err
+                    elif output == "pron":
+                        yield raw.decode("utf-8")
+                    else:
+                        yield build_result_compact(json.loads(raw), t, info)
+        finally:
+            cancel.value = 1
+            for _, fut in pending:
+                fut.cancel()
+            pool.shutdown(wait=True)
+
     # -- shortcuts ------------------------------------------------------------------
+
+    def reading_batch(self, texts: Iterable[str], *, num_threads: int | None = None) -> list[str]:
+        """:meth:`reading` of many texts (in input order), without building full results."""
+        items = list(texts)
+        n = num_threads if num_threads is not None else _default_num_threads(len(items))
+        size = _pipeline_batch_size(len(items))
+        return list(self.analyze_iter(items, num_threads=n, batch_size=size, output="pron"))
+
+    def pronunciation_batch(
+        self, texts: Iterable[str], *, num_threads: int | None = None
+    ) -> list[str]:
+        """Same as :meth:`reading_batch`; meaningful with a ``prons`` model."""
+        return self.reading_batch(texts, num_threads=num_threads)
+
+    def accent_batch(
+        self, texts: Iterable[str], *, num_threads: int | None = None
+    ) -> list[list[AccentPhrase]]:
+        """:meth:`accent` of many texts (in input order)."""
+        return [list(r.accent_phrases) for r in self.analyze_batch(texts, num_threads=num_threads)]
+
+    def g2p_batch(
+        self, texts: Iterable[str], *, kana: bool = False, num_threads: int | None = None
+    ) -> list[list[str]]:
+        """:meth:`g2p` of many texts (in input order)."""
+        from .phonemes import to_phonemes  # noqa: PLC0415
+
+        out: list[list[str]] = []
+        for r in self.analyze_batch(texts, num_threads=num_threads):
+            out.append([_to_katakana(m) for m in r.moras] if kana else list(to_phonemes(r)))
+        return out
 
     def reading(self, text: str) -> str:
         """Hiragana reading/pronunciation of ``text`` (depends on the model type)."""
+        if self._fast:
+            if not isinstance(text, str):
+                raise TypeError(f"text must be str, not {type(text).__name__}")
+            engine = self._engine
+            if engine is None:
+                raise PymecariError("the analyzer is closed")
+            return cast(_BatchEngine, engine).analyze_raw(text, _native.OUTPUT_PRON).decode("utf-8")
         return self.analyze(text).pron
 
     def pronunciation(self, text: str) -> str:
         """Same as :meth:`reading`; meaningful with a ``prons`` model."""
-        return self.analyze(text).pron
+        return self.reading(text)
 
     def accent(self, text: str) -> list[AccentPhrase]:
         """Accent phrases of ``text`` (empty for models without pitch accent)."""
@@ -219,6 +629,78 @@ class Analyzer:
         from .phonemes import to_phonemes  # noqa: PLC0415 - optional, keeps import light
 
         return list(to_phonemes(result))
+
+
+_XZ_MAGIC = b"\xfd7zXZ\x00"
+
+
+def _mmap_enabled() -> bool:
+    """Memory-mapped model loading, unless ``PYMECARI_MMAP`` is 0/false/no/off."""
+    value = os.environ.get("PYMECARI_MMAP", "").strip().lower()
+    return value not in ("0", "false", "no", "off")
+
+
+def _use_mmap() -> bool:
+    if not _mmap_enabled():
+        return False
+    try:
+        return _native.has_no_copy_create()
+    except PymecariError:  # library missing: the normal path reports it
+        return False
+
+
+def _is_xz_file(path: Path) -> bool:
+    with open(path, "rb") as f:
+        return f.read(len(_XZ_MAGIC)) == _XZ_MAGIC
+
+
+def _map_file(path: Path) -> mmap.mmap:
+    """Copy-on-write mapping of a whole file (never written; pages stay shared)."""
+    with open(path, "rb") as f:
+        return mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY)
+
+
+def _engine_from_bin(
+    spec: models.ModelSpec, offline: bool | None, max_decompressed_bytes: int
+) -> tuple[_native.NativeEngine, Path] | None:
+    """Engine over a memory-mapped, SHA-256-checked uncompressed model; None to fall back."""
+    path = models.ensure_model_bin(spec, offline=offline)
+    if path is None:
+        return None
+    try:
+        mapped = _map_file(path)
+    except (OSError, ValueError):
+        return None
+    if hashlib.sha256(mapped).hexdigest() != spec.bin_sha256:
+        mapped.close()
+        with contextlib.suppress(OSError):
+            path.unlink()  # recreated from the .bin.xz next time
+        return None
+    engine = _native.NativeEngine(
+        mapped, max_decompressed_bytes=max_decompressed_bytes, no_copy=True
+    )
+    return engine, path
+
+
+def _pipeline_batch_size(n_items: int) -> int:
+    """Batch size for a list of n texts: at least ~4 batches, so that native analysis of
+    one batch overlaps with building the Python results of the previous one."""
+    return max(64, min(DEFAULT_BATCH_SIZE, -(-n_items // 4)))
+
+
+def _wait(fut: Future[Any]) -> Any:
+    """Future.result() that stays interruptible (Ctrl+C) on every OS."""
+    while True:
+        try:
+            return fut.result(timeout=0.2)
+        except _FutureTimeout:
+            continue
+
+
+def _item_error(status: int, raw: bytes) -> AnalysisError:
+    message = raw.decode("utf-8", errors="replace") or "(no message)"
+    name = _native._STATUS_NAMES.get(status, f"status {status}")
+    return AnalysisError(f"analysis failed [{name}]: {message}", status=status)
 
 
 # --------------------------------------------------------------------------- shared analyzers

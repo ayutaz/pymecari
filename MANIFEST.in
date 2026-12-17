@@ -5,6 +5,8 @@
 # (about 4.5 MB of source; the models are not part of it).
 
 include LICENSE README.md CHANGELOG.md CONTRIBUTING.md pyproject.toml setup.py MANIFEST.in
+include THIRD_PARTY_NOTICES.md
+graft licenses
 
 graft src
 graft native

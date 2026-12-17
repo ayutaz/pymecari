@@ -33,6 +33,7 @@ a model or when you call `pymecari.download_model()`.
 | `PYMECARI_CACHE_DIR` | Cache root (see [Cache](#cache)). |
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables all downloads. A model that is not cached raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download from a mirror instead of the official release (see [below](#download-and-verification)). |
+| `PYMECARI_MMAP` | `0` / `false` / `no` / `off` disables the uncompressed `.bin` cache and memory-mapped loading (see [Cache](#cache)). |
 
 ## Available models
 
@@ -87,17 +88,23 @@ differently in the future. Per the upstream README, the foreign-script-to-kana m
 in all Mecari models **except** `mecari_tenji.bin`, so this model handles Latin-script input
 differently.
 
-### Auxiliary models (not used)
+### Auxiliary models
 
-The upstream release also contains `mecari_pron_aligner.bin` and `mecari_foreign_to_kana.bin`.
-pymecari does not download or use them.
+The upstream release also contains two auxiliary models (C ABI v1 minor 4, pymecari 0.2.0 or later):
+
+| Model | File | Size (bytes) | SHA256 | Used by |
+|---|---|---:|---|---|
+| `pron_aligner` | `mecari_pron_aligner.bin` (raw FlatBuffer, not XZ) | 556,696 | `f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918` | `pymecari.PronAligner`, downloaded on first use |
+| — | `mecari_foreign_to_kana.bin` | 1,885,512 | — | not downloaded: every analysis model but `tenji` embeds the same kind of model, used by `Analyzer.foreign_to_kana` |
+
+`pymecari.models.AUX_MODELS` lists `pron_aligner`; `pymecari download pron_aligner` fetches it.
 
 ## Download and verification
 
 - Models are downloaded over HTTPS from
   `https://github.com/google/mecari/releases/download/models-20261212/`.
 - pymecari pins the expected size and SHA256 of every model in `ModelSpec`
-  (`pymecari.models.MODELS`) and checks every downloaded or cached file against them. A
+  (`pymecari.models.MODELS` and `AUX_MODELS`) and checks every downloaded or cached file against them. A
   mismatch raises `ModelIntegrityError`.
 - A download is written to a temporary file, checked, and moved into place with `os.replace`.
 - Transient network failures (connection errors, timeouts, HTTP 408/425/429 and 5xx) are retried
@@ -113,8 +120,8 @@ pymecari does not download or use them.
 
 ### Checking a file manually
 
-The hashes are intentionally not copied into this document. The authoritative list is the
-official
+The SHA256 of the downloaded `.bin.xz` files is not copied into this document (it is pinned in
+`pymecari.models.MODELS`). The authoritative list is the official
 [`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261212/SHA256SUMS.txt).
 
 ```bash
@@ -131,7 +138,9 @@ Cache directory, in order of precedence:
 2. `$XDG_CACHE_HOME/pymecari` (only if `XDG_CACHE_HOME` is an absolute path)
 3. `%LOCALAPPDATA%\pymecari\Cache` on Windows, `~/.cache/pymecari` elsewhere
 
-<!-- TODO(verify): confirm whether PYMECARI_CACHE_DIR / XDG_CACHE_HOME are honored on Windows before the %LOCALAPPDATA% default -->
+The code checks `PYMECARI_CACHE_DIR` and `XDG_CACHE_HOME` before it looks at the platform, so both
+apply on Windows too (`pymecari.models.cache_dir()`). The unit tests check this order on Linux only.
+<!-- TODO(verify): PYMECARI_CACHE_DIR / XDG_CACHE_HOME precedence on a real Windows run -->
 
 Layout:
 
@@ -142,9 +151,19 @@ Layout:
       mecari_prons_pitch.bin.xz
       mecari_prons_pitch.bin.xz.verified
       mecari_prons_pitch.bin.xz.lock
+      mecari_prons_pitch.bin          # uncompressed copy, made on first load
+      mecari_prons_pitch.bin.lock
       mecari_readings.bin.xz
       ...
 ```
+
+The uncompressed `mecari_<name>.bin` is made from the verified `.bin.xz` the first time a model
+is loaded by name, and memory-mapped from then on (no XZ decompression; processes share it). It
+costs extra disk space (the "Decompressed size" column [below](#sizes)), is checked against a
+pinned SHA256 on every load, and is deleted and recreated if it does not match. To copy a cache
+to an offline machine, copying the `.bin.xz` files is enough; with only the `.bin` files, a model
+loads offline too (when memory-mapped loading is on). `PYMECARI_MMAP=0` turns this off. See
+[API.md](API.md#model-loading) and [ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading).
 
 ```python
 import pymecari
@@ -185,17 +204,19 @@ with Analyzer("prons_pitch", model_path="/opt/models/mecari_prons_pitch.bin.xz")
 
 ## Sizes
 
-Compressed sizes are taken from the GitHub release assets of `models-20261212`.
+Compressed sizes are taken from the GitHub release assets of `models-20261212`; decompressed
+sizes and SHA256 are those of the `.bin` inside each verified `.bin.xz` (pinned in
+`ModelSpec.bin_size` / `bin_sha256`).
 
-| File | Compressed size (bytes) | Decompressed size | Load time | Resident memory |
-|---|---:|---|---|---|
-| `mecari_readings.bin.xz` | 14,992,092 | 🚧 | 🚧 | 🚧 |
-| `mecari_readings_pitch.bin.xz` | 25,918,132 | 🚧 | 🚧 | 🚧 |
-| `mecari_prons.bin.xz` | 15,010,172 | 🚧 | 🚧 | 🚧 |
-| `mecari_prons_pitch.bin.xz` | 25,876,900 | 🚧 | 🚧 | 🚧 |
-| `mecari_tenji.bin.xz` | 12,631,480 | — | — | — |
+| File | Compressed size (bytes) | Decompressed size (bytes) | Decompressed SHA256 |
+|---|---:|---:|---|
+| `mecari_readings.bin.xz` | 14,992,092 | 17,265,192 | `6a76cc2c…69959de50` |
+| `mecari_readings_pitch.bin.xz` | 25,918,132 | 29,469,600 | `0dcbb29c…68df143558` |
+| `mecari_prons.bin.xz` | 15,010,172 | 17,263,472 | `c9977d5c…2e9cd3d8a` |
+| `mecari_prons_pitch.bin.xz` | 25,876,900 | 29,374,808 | `6ca3ca63…6e88281` |
+| `mecari_tenji.bin.xz` | 12,631,480 | — | — |
 
-<!-- TODO(verify): measure decompressed size, load time and RSS per model (see docs/BENCHMARKS.md) and fill in the table -->
+Load time and memory per model: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 
 ## Loading safety
 
@@ -204,7 +225,8 @@ Compressed sizes are taken from the GitHub release assets of `models-20261212`.
 - It verifies the FlatBuffer with `flatbuffers::Verifier` before use. Corrupted or unsupported
   models are rejected with `ModelLoadError` instead of crashing (e.g. a non-model file gives
   `ModelLoadError` with `status == 3`, `INVALID_ARGUMENT`).
-- Model bytes are loaded into memory and verified. Upstream's `japanese_analyzer_file_loader.h`
+- Model bytes are loaded into memory (or memory-mapped from the SHA256-checked uncompressed
+  cache) and verified. Upstream's `japanese_analyzer_file_loader.h`
   (documented upstream as not recommended for production) is not used. See
   [ARCHITECTURE.md](ARCHITECTURE.md).
 

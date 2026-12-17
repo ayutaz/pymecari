@@ -14,6 +14,8 @@
 
 #include "pymecari/mecari_capi.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -21,6 +23,7 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <vector>
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -28,11 +31,20 @@
 #include "absl/strings/string_view.h"
 #include "mecari/japanese_moras.h"
 #include "mecari/special_prons.h"
+#include "pymecari_native/src/batch.h"
 #include "pymecari_native/src/build_info.h"
 #include "pymecari_native/src/engine.h"
 
 struct MecariEngine {
   std::unique_ptr<pymecari::Engine> engine;
+};
+
+struct MecariBatch {
+  pymecari::BatchResult result;
+};
+
+struct MecariPronAligner {
+  std::unique_ptr<pymecari::PronAligner> aligner;
 };
 
 namespace {
@@ -81,6 +93,22 @@ absl::string_view View(const char* text, size_t len) {
 
 bool BadText(const char* text, size_t len) {
   return text == nullptr && len != 0;
+}
+
+bool ParseOutputKind(int output_format, pymecari::Engine::OutputKind* kind) {
+  switch (output_format) {
+    case MECARI_OUTPUT_JSON:
+      *kind = pymecari::Engine::OutputKind::kJson;
+      return true;
+    case MECARI_OUTPUT_COMPACT_JSON:
+      *kind = pymecari::Engine::OutputKind::kCompactJson;
+      return true;
+    case MECARI_OUTPUT_PRON:
+      *kind = pymecari::Engine::OutputKind::kPron;
+      return true;
+    default:
+      return false;
+  }
 }
 
 std::string MakeBuildInfo() {
@@ -134,6 +162,13 @@ const char* mecari_build_info(void) {
 int mecari_engine_create(const uint8_t* data, size_t len,
                          uint64_t max_decompressed_bytes,
                          MecariEngine** out_engine, char** err_msg) {
+  return mecari_engine_create_ex(data, len, max_decompressed_bytes, 0,
+                                 out_engine, err_msg);
+}
+
+int mecari_engine_create_ex(const uint8_t* data, size_t len,
+                            uint64_t max_decompressed_bytes, uint32_t flags,
+                            MecariEngine** out_engine, char** err_msg) {
   ClearErr(err_msg);
   if (out_engine == nullptr) {
     return Fail(MECARI_INVALID_ARGUMENT, "out_engine must not be NULL.",
@@ -143,10 +178,14 @@ int mecari_engine_create(const uint8_t* data, size_t len,
   if (data == nullptr || len == 0) {
     return Fail(MECARI_INVALID_ARGUMENT, "Model buffer is empty.", err_msg);
   }
+  if ((flags & ~MECARI_CREATE_NO_COPY) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
   absl::StatusOr<std::unique_ptr<pymecari::Engine>> engine =
       pymecari::Engine::Create(
           absl::string_view(reinterpret_cast<const char*>(data), len),
-          max_decompressed_bytes);
+          max_decompressed_bytes, /*profile=*/nullptr,
+          /*borrow=*/(flags & MECARI_CREATE_NO_COPY) != 0);
   if (!engine.ok()) return Fail(engine.status(), err_msg);
   auto* handle = new (std::nothrow) MecariEngine{*std::move(engine)};
   if (handle == nullptr) {
@@ -187,6 +226,99 @@ int mecari_engine_analyze_json(const MecariEngine* engine, const char* text,
   return Emit(*json, out_json, out_len, err_msg);
 }
 
+uint32_t mecari_capi_abi_minor_version(void) {
+  return MECARI_CAPI_ABI_MINOR_VERSION;
+}
+
+int mecari_engine_analyze(const MecariEngine* engine, const char* text,
+                          size_t text_len, int output_format, char** out,
+                          size_t* out_len, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(text, text_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "text is NULL.", err_msg);
+  }
+  pymecari::Engine::OutputKind kind;
+  if (!ParseOutputKind(output_format, &kind)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown output_format.", err_msg);
+  }
+  absl::StatusOr<std::string> result =
+      engine->engine->Analyze(View(text, text_len), kind);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
+int mecari_engine_analyze_batch(const MecariEngine* engine,
+                                const char* const* texts,
+                                const size_t* text_lens, size_t n,
+                                int output_format, uint32_t num_threads,
+                                const int32_t* cancel_flag,
+                                MecariBatch** out_batch, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out_batch == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out_batch must not be NULL.",
+                err_msg);
+  }
+  *out_batch = nullptr;
+  if (n > 0 && (texts == nullptr || text_lens == nullptr)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "texts/text_lens must not be NULL.",
+                err_msg);
+  }
+  pymecari::Engine::OutputKind kind;
+  if (!ParseOutputKind(output_format, &kind)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown output_format.", err_msg);
+  }
+  std::vector<absl::string_view> views(n);
+  for (size_t i = 0; i < n; ++i) {
+    if (BadText(texts[i], text_lens[i])) {
+      return Fail(MECARI_INVALID_ARGUMENT,
+                  absl::StrCat("texts[", i, "] is NULL."), err_msg);
+    }
+    views[i] = View(texts[i], text_lens[i]);
+  }
+  auto* batch = new (std::nothrow) MecariBatch;
+  if (batch == nullptr) {
+    return Fail(MECARI_RESOURCE_EXHAUSTED, "Out of memory.", err_msg);
+  }
+  // The flag is a plain int32_t in the C ABI; it is only read here, through
+  // an atomic view (int32_t and std::atomic<int32_t> share size/alignment on
+  // every supported platform).
+  static_assert(sizeof(std::atomic<int32_t>) == sizeof(int32_t));
+  static_assert(std::atomic<int32_t>::is_always_lock_free);
+  const auto* cancel =
+      reinterpret_cast<const std::atomic<int32_t>*>(cancel_flag);
+  pymecari::AnalyzeBatch(*engine->engine, views, kind,
+                         static_cast<int>(std::min<uint32_t>(
+                             num_threads, pymecari::kMaxBatchThreads)),
+                         cancel, &batch->result);
+  *out_batch = batch;
+  return MECARI_OK;
+}
+
+size_t mecari_batch_view(const MecariBatch* batch, const int32_t** statuses,
+                         const uint64_t** offsets, const char** data,
+                         size_t* data_len) {
+  if (batch == nullptr) {
+    if (statuses != nullptr) *statuses = nullptr;
+    if (offsets != nullptr) *offsets = nullptr;
+    if (data != nullptr) *data = nullptr;
+    if (data_len != nullptr) *data_len = 0;
+    return 0;
+  }
+  const pymecari::BatchResult& r = batch->result;
+  if (statuses != nullptr) *statuses = r.status.data();
+  if (offsets != nullptr) *offsets = r.offsets.data();
+  if (data != nullptr) *data = r.data.data();
+  if (data_len != nullptr) *data_len = r.data.size();
+  return r.status.size();
+}
+
+void mecari_batch_destroy(MecariBatch* batch) { delete batch; }
+
 int mecari_engine_analyze_corpus(const MecariEngine* engine, const char* text,
                                  size_t text_len, const char* output_format,
                                  char** out, size_t* out_len, char** err_msg) {
@@ -204,6 +336,159 @@ int mecari_engine_analyze_corpus(const MecariEngine* engine, const char* text,
                                : absl::string_view(output_format);
   absl::StatusOr<std::string> result =
       engine->engine->AnalyzeCorpus(View(text, text_len), format);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
+int mecari_engine_analyze_markup(const MecariEngine* engine,
+                                 const char* markup, size_t markup_len,
+                                 int output_format, uint32_t flags, char** out,
+                                 size_t* out_len, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(markup, markup_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "markup is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_MARKUP_IGNORE_ACCENT) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  pymecari::Engine::OutputKind kind;
+  if (!ParseOutputKind(output_format, &kind)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown output_format.", err_msg);
+  }
+  absl::StatusOr<std::string> result = engine->engine->AnalyzeMarkup(
+      View(markup, markup_len), kind,
+      (flags & MECARI_MARKUP_IGNORE_ACCENT) != 0);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
+int mecari_engine_analyze_markup_corpus(const MecariEngine* engine,
+                                        const char* markup, size_t markup_len,
+                                        const char* output_format,
+                                        uint32_t flags, char** out,
+                                        size_t* out_len, char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(markup, markup_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "markup is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_MARKUP_IGNORE_ACCENT) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  const absl::string_view format =
+      output_format == nullptr ? absl::string_view("mcorpus")
+                               : absl::string_view(output_format);
+  absl::StatusOr<std::string> result = engine->engine->AnalyzeMarkupCorpus(
+      View(markup, markup_len), format,
+      (flags & MECARI_MARKUP_IGNORE_ACCENT) != 0);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out, out_len, err_msg);
+}
+
+int mecari_engine_foreign_to_kana(const MecariEngine* engine,
+                                  const char* text, size_t text_len,
+                                  char** out_json, size_t* out_len,
+                                  char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out_json == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out_json must not be NULL.",
+                err_msg);
+  }
+  *out_json = nullptr;
+  if (BadText(text, text_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "text is NULL.", err_msg);
+  }
+  absl::StatusOr<std::string> result =
+      engine->engine->ForeignToKanaJson(View(text, text_len));
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out_json, out_len, err_msg);
+}
+
+int mecari_pron_aligner_create(const uint8_t* data, size_t len, uint32_t flags,
+                               MecariPronAligner** out, char** err_msg) {
+  ClearErr(err_msg);
+  if (out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "out must not be NULL.", err_msg);
+  }
+  *out = nullptr;
+  if (data == nullptr || len == 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Model buffer is empty.", err_msg);
+  }
+  if ((flags & ~MECARI_CREATE_NO_COPY) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  absl::StatusOr<std::unique_ptr<pymecari::PronAligner>> aligner =
+      pymecari::PronAligner::Create(
+          absl::string_view(reinterpret_cast<const char*>(data), len),
+          /*max_decompressed_bytes=*/0,
+          /*borrow=*/(flags & MECARI_CREATE_NO_COPY) != 0);
+  if (!aligner.ok()) return Fail(aligner.status(), err_msg);
+  auto* handle = new (std::nothrow) MecariPronAligner{*std::move(aligner)};
+  if (handle == nullptr) {
+    return Fail(MECARI_RESOURCE_EXHAUSTED, "Out of memory.", err_msg);
+  }
+  *out = handle;
+  return MECARI_OK;
+}
+
+void mecari_pron_aligner_destroy(MecariPronAligner* aligner) {
+  delete aligner;
+}
+
+int mecari_pron_aligner_align(const MecariPronAligner* aligner,
+                              const char* surface, size_t surface_len,
+                              const char* pron, size_t pron_len,
+                              uint32_t flags, char** out_json, size_t* out_len,
+                              char** err_msg) {
+  ClearErr(err_msg);
+  if (aligner == nullptr || aligner->aligner == nullptr ||
+      out_json == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "aligner/out_json must not be NULL.",
+                err_msg);
+  }
+  *out_json = nullptr;
+  if (BadText(surface, surface_len) || BadText(pron, pron_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "surface/pron is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_ALIGN_ROBUST) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  absl::StatusOr<std::string> result = aligner->aligner->AlignJson(
+      View(surface, surface_len), View(pron, pron_len),
+      (flags & MECARI_ALIGN_ROBUST) != 0);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out_json, out_len, err_msg);
+}
+
+int mecari_pron_aligner_to_pron(const MecariPronAligner* aligner,
+                                const char* surface, size_t surface_len,
+                                const char* reading, size_t reading_len,
+                                uint32_t flags, char** out, size_t* out_len,
+                                char** err_msg) {
+  ClearErr(err_msg);
+  if (aligner == nullptr || aligner->aligner == nullptr || out == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "aligner/out must not be NULL.",
+                err_msg);
+  }
+  *out = nullptr;
+  if (BadText(surface, surface_len) || BadText(reading, reading_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "surface/reading is NULL.", err_msg);
+  }
+  if ((flags & ~MECARI_TO_PRON_TENJI) != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown flags.", err_msg);
+  }
+  absl::StatusOr<std::string> result = aligner->aligner->ToPron(
+      View(surface, surface_len), View(reading, reading_len),
+      (flags & MECARI_TO_PRON_TENJI) != 0);
   if (!result.ok()) return Fail(result.status(), err_msg);
   return Emit(*result, out, out_len, err_msg);
 }

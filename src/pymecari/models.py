@@ -9,6 +9,7 @@ Cache layout::
     <cache_dir()>/models/<MODEL_RELEASE>/<filename>            the model
     <cache_dir()>/models/<MODEL_RELEASE>/<filename>.verified   verification marker (JSON)
     <cache_dir()>/models/<MODEL_RELEASE>/<filename>.lock       inter-process download lock
+    <cache_dir()>/models/<MODEL_RELEASE>/mecari_<name>.bin     uncompressed (ensure_model_bin)
 
 Environment variables (read on every call, never cached):
 
@@ -43,18 +44,22 @@ from typing import Final, Literal
 
 from .errors import (
     ModelDownloadError,
+    ModelError,
     ModelIntegrityError,
     ModelNotFoundError,
 )
 
 __all__ = [
+    "AUX_MODELS",
     "MODELS",
     "MODEL_RELEASE",
     "ModelSpec",
     "PronType",
+    "bin_path",
     "cache_dir",
     "download_model",
     "ensure_model",
+    "ensure_model_bin",
     "is_cached",
     "model_path",
     "resolve_model",
@@ -95,10 +100,23 @@ class ModelSpec:
     url: str
     pron_type: PronType
     has_pitch_accent: bool
+    #: Size and SHA-256 of the uncompressed FlatBuffer (the .bin inside the .bin.xz),
+    #: measured from the verified release files. None: no uncompressed cache.
+    bin_size: int | None = None
+    bin_sha256: str | None = None
+    #: "analyzer" (a model for :class:`pymecari.Analyzer`) or the auxiliary model it
+    #: is ("pron_aligner"); ``pron_type`` / ``has_pitch_accent`` mean nothing for the latter.
+    kind: str = "analyzer"
 
 
-def _spec(
-    name: str, sha256: str, size: int, pron_type: PronType, has_pitch_accent: bool
+def _spec(  # noqa: PLR0913, PLR0917
+    name: str,
+    sha256: str,
+    size: int,
+    pron_type: PronType,
+    has_pitch_accent: bool,
+    bin_size: int | None = None,
+    bin_sha256: str | None = None,
 ) -> ModelSpec:
     filename = f"mecari_{name}.bin.xz"
     return ModelSpec(
@@ -109,6 +127,8 @@ def _spec(
         url=f"{_DEFAULT_BASE_URL}/{filename}",
         pron_type=pron_type,
         has_pitch_accent=has_pitch_accent,
+        bin_size=bin_size,
+        bin_sha256=bin_sha256,
     )
 
 
@@ -121,6 +141,8 @@ MODELS: dict[str, ModelSpec] = {
             14992092,
             "readings",
             False,
+            17265192,
+            "6a76cc2c4a6cdb688419bd7bb43184044a9b3f3076b8ec1b375129269959de50",
         ),
         _spec(
             "readings_pitch",
@@ -128,6 +150,8 @@ MODELS: dict[str, ModelSpec] = {
             25918132,
             "readings",
             True,
+            29469600,
+            "0dcbb29c946e6b5f83867d02d62e5cc07865418eeeee68a2fda38468df143558",
         ),
         _spec(
             "prons",
@@ -135,6 +159,8 @@ MODELS: dict[str, ModelSpec] = {
             15010172,
             "prons",
             False,
+            17263472,
+            "c9977d5cd385e4ff078ad38a9710aef5a62e953dd349d460c422d8b2e9cd3d8a",
         ),
         _spec(
             "prons_pitch",
@@ -142,6 +168,8 @@ MODELS: dict[str, ModelSpec] = {
             25876900,
             "prons",
             True,
+            29374808,
+            "6ca3ca6343233bf4b853f37ec88de5b331ce6fd71e36b84e30372cb6b6e88281",
         ),
         _spec(
             "tenji",
@@ -151,6 +179,24 @@ MODELS: dict[str, ModelSpec] = {
             False,
         ),
     )
+}
+
+
+#: Auxiliary models of the same release (not for :class:`pymecari.Analyzer`).
+#: ``pron_aligner``: :class:`pymecari.PronAligner`. The release's
+#: ``mecari_foreign_to_kana.bin`` is not listed: every analysis model but tenji
+#: embeds it (:meth:`pymecari.Analyzer.foreign_to_kana`).
+AUX_MODELS: dict[str, ModelSpec] = {
+    "pron_aligner": ModelSpec(
+        name="pron_aligner",
+        filename="mecari_pron_aligner.bin",
+        sha256="f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+        size=556696,
+        url=f"{_DEFAULT_BASE_URL}/mecari_pron_aligner.bin",
+        pron_type="prons",
+        has_pitch_accent=False,
+        kind="pron_aligner",
+    ),
 }
 
 
@@ -168,14 +214,14 @@ def resolve_model(name: str | ModelSpec) -> ModelSpec:
         return name
     if not isinstance(name, str):
         raise TypeError(f"model name must be a str or ModelSpec, not {type(name).__name__}")
-    spec = MODELS.get(name)
+    spec = MODELS.get(name) or AUX_MODELS.get(name)
     if spec is not None:
         return spec
-    for candidate in MODELS.values():
-        stem = candidate.filename.removesuffix(".bin.xz")
+    for candidate in (*MODELS.values(), *AUX_MODELS.values()):
+        stem = candidate.filename.removesuffix(".xz").removesuffix(".bin")
         if name in (candidate.filename, stem, stem + ".bin"):
             return candidate
-    known = ", ".join(sorted(MODELS))
+    known = ", ".join([*sorted(MODELS), *sorted(AUX_MODELS)])
     raise ValueError(f"unknown model {name!r}; known models: {known}")
 
 
@@ -205,6 +251,12 @@ def model_path(name: str | ModelSpec = "prons_pitch") -> Path:
     """Return where the model is (or would be) cached."""
     spec = resolve_model(name)
     return cache_dir() / "models" / MODEL_RELEASE / spec.filename
+
+
+def bin_path(name: str | ModelSpec = "prons_pitch") -> Path:
+    """Where the uncompressed copy of the model is (or would be) cached."""
+    path = model_path(name)
+    return path.with_name(path.name.removesuffix(".xz"))
 
 
 def is_cached(name: str | ModelSpec = "prons_pitch") -> bool:
@@ -556,6 +608,64 @@ def ensure_model(
             "are disabled (offline mode / PYMECARI_OFFLINE)"
         )
     return _locked_download(spec, path, force=False, progress=progress)
+
+
+def ensure_model_bin(
+    name: str | ModelSpec = "prons_pitch",
+    *,
+    offline: bool | None = None,
+    progress: bool = False,
+) -> Path | None:
+    """Return the path of the uncompressed model (``mecari_<name>.bin``), creating it once.
+
+    The ``.bin`` is decompressed from the verified ``.bin.xz`` (downloaded if needed,
+    as in :func:`ensure_model`), checked against the pinned size and SHA-256 of the
+    uncompressed FlatBuffer, and written atomically next to it. Loading it with a
+    memory mapping skips XZ decompression and lets processes share one copy of the
+    model (see :class:`pymecari.Analyzer`). The caller must still verify the SHA-256
+    of the bytes it maps (:attr:`ModelSpec.bin_sha256`): this function only checks
+    the size of an existing ``.bin``.
+
+    Returns ``None`` (use the ``.bin.xz``) when the model has no pinned uncompressed
+    hash, the :mod:`lzma` module is missing, or the cache directory is not writable.
+    """
+    spec = resolve_model(name)
+    if spec.bin_size is None or spec.bin_sha256 is None:
+        return None
+    path = bin_path(spec)
+    with contextlib.suppress(OSError):
+        if path.stat().st_size == spec.bin_size:
+            return path
+    xz = ensure_model(spec, offline=offline, progress=progress)
+    try:
+        import lzma  # noqa: PLC0415 - optional in some Python builds
+    except ImportError:
+        return None
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        with _file_lock(path.with_name(path.name + ".lock"), LOCK_TIMEOUT):
+            with contextlib.suppress(OSError):
+                if path.stat().st_size == spec.bin_size:
+                    return path
+            digest = hashlib.sha256()
+            size = 0
+            with lzma.open(xz) as src, open(tmp, "wb") as dst:
+                while chunk := src.read(1 << 20):
+                    size += len(chunk)
+                    if size > spec.bin_size:
+                        break
+                    digest.update(chunk)
+                    dst.write(chunk)
+            if size != spec.bin_size or digest.hexdigest() != spec.bin_sha256:
+                raise ModelIntegrityError(
+                    f"uncompressed {xz.name} does not match the pinned size/SHA-256"
+                )
+            os.replace(tmp, path)
+    except (OSError, ModelError, lzma.LZMAError):
+        return None
+    finally:
+        _unlink_quietly(tmp)
+    return path
 
 
 def download_model(

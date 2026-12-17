@@ -12,7 +12,7 @@ from typing import Any
 from .errors import AnalysisError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, PronPart, Token
 
-__all__ = ["ByteToCharMapper", "build_accent_phrases", "build_result"]
+__all__ = ["ByteToCharMapper", "build_accent_phrases", "build_result", "build_result_compact"]
 
 MoraSplitter = Callable[[str], Sequence[str]]
 
@@ -152,7 +152,7 @@ class _PhraseBuilder:
 
 
 def build_accent_phrases(text: str, tokens: Sequence[Token]) -> tuple[AccentPhrase, ...]:
-    """Group pron parts into accent phrases (see docs/design/accent_semantics.md).
+    """Group pron parts into accent phrases (see docs/ARCHITECTURE.md section 10).
 
     * A part with accent information and ``phrase_start`` opens a new phrase; a
       regular part with no open phrase opens one implicitly.
@@ -249,6 +249,62 @@ def build_result(
         normalized_text=normalized_text,
         tokens=token_tuple,
         trailing_whitespace=str(raw.get("trailing_whitespace", "")),
+        has_pitch_accent=has_pitch,
+        model=model,
+        accent_phrases=phrases,
+    )
+
+
+def build_result_compact(raw: Sequence[Any], text: str, model: ModelInfo) -> AnalysisResult:
+    """Build an :class:`AnalysisResult` from the decoded compact JSON.
+
+    ``raw`` is ``MECARI_OUTPUT_COMPACT_JSON`` (mecari_capi.h): code point
+    offsets and moras are precomputed by the library, so this only creates the
+    objects. Gives the same result as :func:`build_result` on the full JSON.
+    """
+    try:
+        normalized_text, flags, trailing, raw_tokens = raw
+        has_pitch = bool(flags & 2)
+        tokens = tuple(
+            Token(
+                surface=t[0],
+                normalized_surface=t[1],
+                leading_whitespace=t[2],
+                start=t[7],
+                end=t[8],
+                byte_start=t[3],
+                byte_end=t[4],
+                norm_start=t[9],
+                norm_end=t[10],
+                norm_byte_start=t[5],
+                norm_byte_end=t[6],
+                is_semiotic=bool(t[11]),
+                semiotic_type=t[12],
+                pron_parts=tuple(
+                    PronPart(
+                        pron=p[0],
+                        moras=tuple(p[3]),
+                        is_special=bool(p[1] & 1),
+                        is_foreign_script=bool(p[1] & 2),
+                        has_accent=bool(p[1] & 4),
+                        phrase_start=bool(p[1] & 8),
+                        accent_type=p[2] if p[1] & 4 else None,
+                    )
+                    for p in t[13]
+                ),
+            )
+            for t in raw_tokens
+        )
+    except (IndexError, TypeError, ValueError) as exc:
+        raise AnalysisError(
+            f"malformed compact analysis result from the native library: {exc}"
+        ) from exc
+    phrases = build_accent_phrases(text, tokens) if has_pitch else ()
+    return AnalysisResult(
+        text=text,
+        normalized_text=normalized_text,
+        tokens=tokens,
+        trailing_whitespace=trailing,
         has_pitch_accent=has_pitch,
         model=model,
         accent_phrases=phrases,

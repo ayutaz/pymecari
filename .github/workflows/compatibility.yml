@@ -12,6 +12,8 @@ on:
       - "scripts/build_native.py"
       - "scripts/ci/setup_toolchain.sh"
       - "scripts/compare_with_cli.py"
+      - "scripts/compare_markup_with_cli.py"
+      - "src/pymecari/_markup.py"
       - "tests/data/**"
       - "tests/compatibility/**"
       - ".github/workflows/compatibility.yml"
@@ -140,8 +142,25 @@ jobs:
               echo "::error title=compatibility::$m ($MATRIX_ARCH): pymecari output differs from the official CLI (see out/compat-$m.md)"
             fi
             echo "::endgroup::"
+            echo "::group::$m (markup constraints)"
+            if python scripts/compare_markup_with_cli.py \
+                --cli build/bin/mecari_analyze_main \
+                --model "$model" \
+                --json "out/compat-markup-$m.json" \
+                --timeout 600 | tee "out/compat-markup-$m.txt"; then
+              markup_result="OK"
+            else
+              markup_result="FAILED"
+              status=1
+              echo "::error title=compatibility::$m ($MATRIX_ARCH): markup-constrained analysis differs from the official CLI (see out/compat-markup-$m.json)"
+            fi
+            echo "::endgroup::"
             {
-              echo "## $m: $result"
+              echo "## $m: $result (markup constraints: $markup_result)"
+              echo
+              echo '```'
+              cat "out/compat-markup-$m.txt" 2>/dev/null || true
+              echo '```'
               echo
               if [[ -f "out/compat-$m.md" ]]; then head -c 150000 "out/compat-$m.md"; else echo "(no report written)"; fi
               echo

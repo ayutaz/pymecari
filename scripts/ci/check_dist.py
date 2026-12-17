@@ -3,7 +3,7 @@
 
   * one sdist and one wheel per required platform (win_arm64 is optional)
   * every artifact has the same version; with --tag vX.Y.Z it must equal X.Y.Z
-  * wheel METADATA: Name=pymecari, Requires-Python allows 3.11 .. 3.14, a license
+  * wheel METADATA: Name=pymecari, Requires-Python allows 3.11 .. 3.15, a license
     field, a summary; wheel tags py3-none-<platform>, Root-Is-Purelib false
   * the sdist carries no prebuilt native library
   * --write-sha256sums FILE writes ``<sha256>  <name>`` lines for every artifact
@@ -36,7 +36,7 @@ REQUIRED_PLATFORMS = {
     "windows-x64": r"win_amd64",
 }
 OPTIONAL_PLATFORMS = {"windows-arm64": r"win_arm64"}
-SUPPORTED_PYTHONS = ("3.11", "3.12", "3.13", "3.14")
+SUPPORTED_PYTHONS = ("3.11", "3.12", "3.13", "3.14", "3.15")
 
 
 def read_metadata(text: str) -> dict[str, list[str]]:
