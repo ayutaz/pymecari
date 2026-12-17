@@ -19,6 +19,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      baseline-run:
+        description: Run id of a "Build wheels" run whose linux-x86_64 wheel is the regression baseline (default - the latest successful push to main for another commit)
+        required: false
+        default: ""
   schedule:
     - cron: "41 4 * * 0" # weekly, Sunday 04:41 UTC
 
@@ -232,6 +237,125 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark-${{ matrix.wheel }}
+          path: benchmarks/results/
+          if-no-files-found: warn
+          retention-days: 90
+
+  # A10: regression check. Shared runners differ from run to run, so the candidate wheel
+  # is compared with a baseline wheel on the same runner, alternately
+  # (benchmarks/ab_regress.py). Only a median slowdown above 25% fails the job; smaller
+  # differences are reported, not judged.
+  regression:
+    name: Regression check (linux-x86_64, A/B on one runner)
+    needs: [source, wheels]
+    if: >-
+      !cancelled() && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
+      (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # find the baseline run and download its artifacts
+    timeout-minutes: 45
+    env:
+      PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.source.outputs.head-sha }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Find the baseline run
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ needs.source.outputs.head-sha }}
+          REQUESTED: ${{ inputs.baseline-run }}
+        run: |
+          if [[ -n "$REQUESTED" ]]; then
+            [[ "$REQUESTED" =~ ^[0-9]+$ ]] || { echo "::error::baseline-run must be a run id"; exit 1; }
+            echo "run-id=$REQUESTED" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          candidates=$(gh api "repos/$REPO/actions/workflows/build-wheels.yml/runs?branch=main&event=push&status=success&per_page=30" --jq '
+            .workflow_runs[] | select(.head_repository.full_name == env.REPO and .head_sha != env.HEAD_SHA) | .id')
+          for id in $candidates; do
+            if gh api "repos/$REPO/actions/runs/$id/artifacts?per_page=100" \
+                --jq '.artifacts[] | select(.expired | not) | .name' | grep -qx wheel-linux-x86_64; then
+              echo "run-id=$id" >> "$GITHUB_OUTPUT"
+              echo "Baseline: run $id"
+              exit 0
+            fi
+          done
+          echo "::notice::No baseline wheel (an earlier successful push to main with unexpired artifacts); skipping the regression check"
+
+      - name: Download candidate wheel (built by this run)
+        if: steps.baseline.outputs.run-id != '' && needs.source.outputs.run-id == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-linux-x86_64
+          path: _candidate
+
+      - name: Download candidate wheel (from run ${{ needs.source.outputs.run-id }})
+        if: steps.baseline.outputs.run-id != '' && needs.source.outputs.run-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-linux-x86_64
+          path: _candidate
+          run-id: ${{ needs.source.outputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Download baseline wheel (run ${{ steps.baseline.outputs.run-id }})
+        if: steps.baseline.outputs.run-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-linux-x86_64
+          path: _baseline
+          run-id: ${{ steps.baseline.outputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Restore model cache
+        if: steps.baseline.outputs.run-id != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .model-cache
+          key: mecari-models-20261212-${{ hashFiles('scripts/ci/fetch_models.py') }}
+
+      - name: Fetch and verify models (SHA256)
+        if: steps.baseline.outputs.run-id != ''
+        run: python scripts/ci/fetch_models.py --cache-dir .model-cache prons_pitch
+
+      - name: A/B regression check
+        if: steps.baseline.outputs.run-id != ''
+        env:
+          PYMECARI_OFFLINE: "1"
+        run: |
+          python benchmarks/ab_regress.py --baseline _baseline/*.whl --candidate _candidate/*.whl \
+            --out benchmarks/results/ab_regress.json
+
+      - name: Job summary
+        if: always() && steps.baseline.outputs.run-id != ''
+        env:
+          BASELINE: ${{ steps.baseline.outputs.run-id }}
+          HEAD_SHA: ${{ needs.source.outputs.head-sha }}
+        run: |
+          {
+            echo "# Regression check (linux-x86_64)"
+            echo
+            echo "Candidate: commit \`${HEAD_SHA}\`. Baseline: wheel of run ${BASELINE}. Alternating rounds on one runner;"
+            echo "the job fails only when the median candidate / baseline time exceeds 1.25."
+            echo
+            if [[ -f benchmarks/results/ab_regress.md ]]; then cat benchmarks/results/ab_regress.md; else echo "(no result)"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always() && steps.baseline.outputs.run-id != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-regression-linux-x86_64
           path: benchmarks/results/
           if-no-files-found: warn
           retention-days: 90

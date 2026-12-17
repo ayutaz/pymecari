@@ -80,6 +80,7 @@ Every field is described in [docs/API.md](docs/API.md).
 - The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads, and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
 - Forced readings and accents on spans of a text, and user dictionaries (`Analyzer.analyze_with`, `UserDictionary`, `--user-dict`), using upstream's constrained analysis ([API](docs/API.md#forced-readings-and-user-dictionaries)).
+- Upstream's auxiliary models: character-level alignment of a word and its reading, reading-to-pronunciation conversion (`PronAligner`), and foreign words to kana (`Analyzer.foreign_to_kana`) ([API](docs/API.md#auxiliary-models)).
 
 ## Models and offline use
 
@@ -158,8 +159,7 @@ issues that also reproduce with the official Mecari CLI belong upstream.
 - **No part-of-speech tags, no lemmas.** Mecari predicts pronunciation and pitch accent; it is not a
   morphological analyzer. Use MeCab, Sudachi, etc. if you need POS.
 - Token boundaries are Mecari's short-unit words and may differ from other tokenizers.
-- No user dictionary or forced readings yet (see [docs/ROADMAP.md](docs/ROADMAP.md), Japanese).
-- The `tenji` model and the auxiliary models (`mecari_pron_aligner.bin`, `mecari_foreign_to_kana.bin`) are not supported.
+- The `tenji` model is not supported.
 - All models target Tokyo Standard Japanese (標準語), as stated upstream.
 
 ## License and attribution

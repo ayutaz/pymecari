@@ -88,10 +88,16 @@ differently in the future. Per the upstream README, the foreign-script-to-kana m
 in all Mecari models **except** `mecari_tenji.bin`, so this model handles Latin-script input
 differently.
 
-### Auxiliary models (not used)
+### Auxiliary models
 
-The upstream release also contains `mecari_pron_aligner.bin` and `mecari_foreign_to_kana.bin`.
-pymecari does not download or use them.
+The upstream release also contains two auxiliary models (C ABI v1 minor 4):
+
+| Model | File | Size (bytes) | SHA256 | Used by |
+|---|---|---:|---|---|
+| `pron_aligner` | `mecari_pron_aligner.bin` (raw FlatBuffer, not XZ) | 556,696 | `f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918` | `pymecari.PronAligner`, downloaded on first use |
+| — | `mecari_foreign_to_kana.bin` | 1,885,512 | — | not downloaded: every analysis model but `tenji` embeds the same kind of model, used by `Analyzer.foreign_to_kana` |
+
+`pymecari.models.AUX_MODELS` lists `pron_aligner`; `pymecari download pron_aligner` fetches it.
 
 ## Download and verification
 

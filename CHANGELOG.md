@@ -41,6 +41,11 @@ verification is still partly open (see each item and `docs/PERFORMANCE_PLAN.md`)
 - 🚧 `pymecari preprocess --cache FILE` (feat/preprocess-cache): SQLite cache of processed texts,
   keyed by the text's SHA-256 and everything the output depends on (model SHA256, fields, options,
   user dictionary, pymecari / native versions); output is byte-identical to a run without it.
+- 🚧 Auxiliary models (feat/aux-models): C ABI v1 minor 4 adds `mecari_engine_foreign_to_kana` and
+  the pronunciation aligner (`mecari_pron_aligner_create` / `_destroy` / `_align` / `_to_pron`).
+  `pymecari.PronAligner` (`align`, `to_pron`; `mecari_pron_aligner.bin` downloaded on first use,
+  SHA256 pinned in `pymecari.models.AUX_MODELS`), `PronAlignment`, and
+  `Analyzer.foreign_to_kana`. See `docs/API.md#auxiliary-models`.
 
 ## [0.1.0] - 2026-12-16
 

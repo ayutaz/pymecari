@@ -21,6 +21,7 @@ platforms is tracked in [PLATFORMS.md](PLATFORMS.md) (status legend: ✅ Verifie
 - [Accent information](#accent-information)
 - [Errors](#errors-pymecarierrors)
 - [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
+- [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`
 - [Command line](#command-line): `pymecari preprocess`, `analyze`, `download`, `info`
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
@@ -50,6 +51,12 @@ Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 
+# Auxiliary models (C ABI v1 minor 4)
+Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
+pymecari.PronAligner(*, model_path=None, offline=None)
+PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
+PronAligner.to_pron(surface, reading, *, for_tenji=False) -> str
+
 # Text utilities (no model needed)
 pymecari.normalize(text: str, *, for_braille: bool = False) -> str
 pymecari.split_moras(pron: str) -> list[str]
@@ -60,7 +67,7 @@ pymecari.download_model(name: str | ModelSpec = "prons_pitch", *, force: bool = 
                         progress: bool = False, offline: bool | None = None) -> Path
 pymecari.model_path(name: str | ModelSpec = "prons_pitch") -> Path
 pymecari.cache_dir() -> Path
-pymecari.MODELS, pymecari.MODEL_RELEASE
+pymecari.MODELS, pymecari.MODEL_RELEASE   # pymecari.models.AUX_MODELS: auxiliary models
 
 pymecari.__version__: str
 ```
@@ -151,6 +158,7 @@ with Analyzer("prons_pitch") as a:
 | `analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult` | Analyze with pronunciations (and accents) forced on spans. See [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries). |
 | `to_markup(text, overrides=(), *, dictionary=None) -> str` | The mcorpus markup line `analyze_with` analyzes (every token annotated). |
 | `analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult` | Low level: analyze one line of upstream's mcorpus markup with its annotations as constraints. |
+| `foreign_to_kana(text) -> list[tuple[str, str \| None]]` | Kana for each space-delimited word (mostly Latin script), from the model's embedded foreign_to_kana model. See [Auxiliary models](#auxiliary-models). |
 | `model_info -> ModelInfo` (property) | The loaded model. |
 | `closed -> bool` (property) | Whether `close()` was called. |
 | `close() -> None` | Release the native engine. |
@@ -257,6 +265,7 @@ def ensure_model_bin(name: str | ModelSpec = "prons_pitch", *, offline: bool | N
 | `ensure_model` | Returns the path of a verified cached model, downloading it if needed. See below. |
 | `download_model` | Without `force`, same as `ensure_model`. With `force=True`, always downloads again; in offline mode that raises `ModelDownloadError`. |
 | `verify_model` | Raises `ModelNotFoundError` if the file does not exist and `ModelIntegrityError` on a size or SHA256 mismatch. |
+| `AUX_MODELS` | Auxiliary models of the same release: `"pron_aligner"` (`mecari_pron_aligner.bin`, used by `PronAligner`). `resolve_model`, `model_path`, `ensure_model` and `download_model` accept it; `Analyzer` rejects it with `ValueError`. `ModelSpec.kind` is `"analyzer"` for `MODELS` and the model's role for these. |
 | `bin_path` | Where the uncompressed copy (`mecari_<name>.bin`) is (or would be) cached. |
 | `ensure_model_bin` | Creates the uncompressed copy once from the verified `.bin.xz` (checked against the pinned `ModelSpec.bin_size` / `bin_sha256`, written atomically) and returns its path. Returns `None` when the model has no pinned uncompressed hash (`tenji`), the `lzma` module is missing, the cache is not writable or the hash does not match. `Analyzer` calls it; you rarely need to. |
 
@@ -544,6 +553,46 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
   `今日(^こ!んにち)`, see `third_party/mecari/mecari/mcorpus/README.md`). Unannotated text is
   analyzed around the annotated spans. `result.text` is the text of the markup (annotations and
   escapes removed, whitespace before an annotated span reduced to one space).
+
+## Auxiliary models
+
+Two more models of the upstream release, available with a native library with C ABI v1 minor 4.
+
+```python
+import pymecari
+
+a = pymecari.Analyzer("prons_pitch")
+a.foreign_to_kana("emperor world Python")
+# [('emperor', 'えんぺらー'), ('world', 'わーるど'), ('Python', 'ぱいそん')]
+
+with pymecari.PronAligner() as al:      # downloads mecari_pron_aligner.bin (556,696 bytes) once
+    al.align("東京", "とうきょう").pairs    # (('東', 'とう'), ('京', 'きょう'))
+    al.align("武井", "たけー").pairs        # (('武', 'たけ'), ('井', 'ー'))  "ー" first: doubtful
+    al.to_pron("女王", "じょおう")          # 'じょおー'
+    al.to_pron("武井", "たけい")            # 'たけい'
+```
+
+- `Analyzer.foreign_to_kana(text)` runs upstream's foreign-word-to-kana model on its own. It is
+  embedded in every released analysis model except `tenji` (the release's separate
+  `mecari_foreign_to_kana.bin` is not needed), and the analysis already uses it for foreign words.
+  The text is split on spaces and tabs; each word gets its kana, or `None` when the model finds no
+  conversion. Non-`str` input raises `TypeError`; a text that cannot be encoded as UTF-8 raises
+  `AnalysisError`. Thread-safe.
+- `PronAligner` loads upstream's pronunciation aligner (`mecari/pron_converter`). Without
+  `model_path` it uses the cache like the analysis models (SHA256 checked, `offline` /
+  `PYMECARI_OFFLINE` respected, `pymecari download pron_aligner` fetches it); `model_path` loads a
+  local file. A file that is not a valid aligner model raises `ModelLoadError`.
+  - `align(surface, pron, *, robust=False) -> PronAlignment`: character-level alignment. `pairs`
+    joined give back `surface` and `pron`; `cost` (smaller is better) is `None` when no alignment
+    was found, and then `pairs` is the whole input as one pair. `robust=True` also guesses the
+    reading of characters the data does not know from their neighbours
+    (`GetRobustPronAlignment`). A part starting with `ー` marks a doubtful pronunciation.
+  - `to_pron(surface, reading, *, for_tenji=False) -> str`: pronunciation of a hiragana reading,
+    guided by the spelling (long vowels become `ー` only where the spelling allows).
+    `for_tenji=True` uses upstream's rules for braille.
+  - Thread-safe; `close()` (or `with`) releases it.
+- `PronAlignment(surface, pron, pairs, cost)` (frozen, in `pymecari.types`) has `aligned` and
+  `to_dict()`.
 
 ## Command line
 

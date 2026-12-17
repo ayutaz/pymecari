@@ -159,6 +159,11 @@ class Analyzer:
         engine: _native.NativeEngine | None = None
         if model_path is None:
             spec = models.resolve_model(model)
+            if spec.kind != "analyzer":
+                raise ValueError(
+                    f"{spec.name!r} is an auxiliary model, not an analysis model"
+                    + (" (use pymecari.PronAligner)" if spec.kind == "pron_aligner" else "")
+                )
             name, sha256 = spec.name, spec.sha256
             if _use_mmap():
                 loaded = _engine_from_bin(spec, offline, max_decompressed_bytes)
@@ -305,6 +310,25 @@ class Analyzer:
             )
         remapped = _markup.remap_compact(raw, text, index)
         return build_result_compact(remapped, text, self._model_info)
+
+    def foreign_to_kana(self, text: str) -> list[tuple[str, str | None]]:
+        """Kana for each space- or tab-delimited word of ``text`` (mostly Latin script).
+
+        Upstream's foreign_to_kana model, embedded in every released analysis
+        model but ``tenji`` (e.g. ``"emperor"`` -> ``"えんぺらー"``). Returns
+        ``(word, kana)`` pairs in order; ``kana`` is ``None`` when the model finds
+        no conversion. The analysis already uses this model for foreign words;
+        this calls it on its own. Needs a native library with C ABI v1 minor >= 4.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not _native.has_aux_api() or not hasattr(engine, "foreign_to_kana"):
+            raise PymecariError("foreign_to_kana needs a native library with C ABI v1 minor >= 4")
+        words = engine.foreign_to_kana(text)
+        return [(str(w["surface"]), None if w["pron"] is None else str(w["pron"])) for w in words]
 
     def to_markup(
         self,

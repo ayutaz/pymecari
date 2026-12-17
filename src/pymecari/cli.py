@@ -639,7 +639,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
     except PymecariError as exc:
         info["native_error"] = str(exc)
     cached = {}
-    for name in models.MODELS:
+    for name in (*models.MODELS, *models.AUX_MODELS):
         try:
             cached[name] = (
                 str(models.model_path(name)) if models.model_path(name).exists() else None

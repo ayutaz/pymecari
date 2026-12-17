@@ -103,14 +103,14 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 |---|---|---|
 | A01 | ユーザー辞書 | 🚧 `UserDictionary`（表層 → 読み［→ アクセント型］、TSV 読み込み、左優先・最長一致）を A02 の制約として適用。`analyze_with(dictionary=...)` と CLI の `--user-dict`（一致した文だけ解析し直す）。辞書を lattice に足す方式（追加の語に学習済みの重みがない）は採らなかった |
 | A02 | 読み・アクセントの強制指定 | 🚧 C ABI マイナー 3（`mecari_engine_analyze_markup` / `_corpus`）と `Analyzer.analyze_with`。全トークンに読みを付けた mcorpus 記法を制約付きで解析する。公式 CLI（`--apply_markup_constraints`、`--ignore_markup_pitch_accent` の有無）と 4 モデル × mcorpus / LTSV でバイト一致（WSL、テスト文から作った 407〜779 行）。ランダム入力 3 シード × 6,000 文 × 2 モデルで想定外の例外 0 |
-| A03 | `mecari_pron_aligner.bin` 対応 | ⏸ |
+| A03 | `mecari_pron_aligner.bin` 対応 | 🚧 C ABI マイナー 4（`mecari_pron_aligner_*`）と `pymecari.PronAligner`（`align`、`to_pron`）。モデルは初回に取得し SHA256 を検証。gtest と結合テストで、上流 README の例（`千温の`、`武井`、`女王`）と同じ出力を確認（WSL） |
 | A04 | 不正入力・長文・特殊文字への対応強化 | 🚧 シード固定のランダム入力テストを追加（`tests/integration/test_random_inputs.py`）。NUL・制御文字・非文字・私用領域・絵文字・結合文字などを含む。WSL では 3 シード × 2 万件 × 4 モデルで例外 0、不変条件と、一括・ストリーミング・単発の出力の一致を確認 |
 | A05 | 処理中断・エラーからの復旧 | 🚧 CLI のチェックポイントと `--resume`、SIGINT / SIGTERM / SIGKILL からの再開を実測（出力はバイト単位で一致） |
 | A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | ✅ `pymecari preprocess` / `analyze` / `download` / `info`（PR #21） |
 | A07 | Hugging Face Datasets 連携サンプル | ⏸ |
-| A08 | 処理済みデータのキャッシュ | 🚧 `pymecari preprocess --cache FILE`（SQLite、文の SHA-256 と結果に影響する設定をキーにする）。WSL で 15 万行（うち 5 万行が重複）を `pron` と `pron,accent,tokens,prosody` で処理し、キャッシュなし・初回・2 回目の出力がバイト単位で一致することを確認。速度の実測は未記載（24 時間試験と同時に動かしたため） |
+| A08 | 処理済みデータのキャッシュ | 🚧 `pymecari preprocess --cache FILE`（SQLite、文の SHA-256 と結果に影響する設定をキーにする）。WSL で 15 万行（うち 5 万行が重複）を `pron` と `pron,accent,tokens,prosody` で処理し、キャッシュなし・初回・2 回目の出力がバイト単位で一致することを確認。速度（30 万行、異なる文は 120,819 件、8 スレッド、3 回の中央値、WSL）: `--fields pron` はキャッシュなし 118 秒、初回 72 秒、2 回目（全件ヒット）5.0 秒。`pron,accent,tokens,prosody` は 289 秒、364 秒、185 秒（[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md)） |
 | A09 | 未知文に対する精度評価の拡充 | 🚧 JSUT basic5000 と自作の hard_readings で、読みとアクセントを評価済み（[BENCHMARKS.md](BENCHMARKS.md)）。学習データと重ならない評価セットの追加は未着手 |
-| A10 | CI による性能退行検知 | 🚧 `benchmark.yml`（main への push と手動実行）で計測は動いている。しきい値による退行の検知は未実装（`benchmark.yml` を変える PR #13 のマージ後に行う） |
+| A10 | CI による性能退行検知 | 🚧 `benchmark.yml` に `regression` ジョブを追加。基準の wheel と測る wheel を同じランナーで交互に測り（`benchmarks/ab_regress.py`）、時間の比の中央値が 1.25 を超えたら失敗にする。WSL で 2 つの開発版 wheel を使い、スクリプトが最後まで動くことを確認（24 時間試験と同時に動かしたので数値は記録しない）。CI の手動実行（main の wheel を基準）で最後まで動き、判定は ok（[BENCHMARKS.md](BENCHMARKS.md#性能退行の検知ci)）。main への push での自動実行は、このジョブが main に入った後に確かめる |
 | A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | ✅ wheel のインストールテスト（6 種類の wheel）に 3.15 と 3.13t / 3.14t / 3.15t を追加（PR #27）。すべて通過し、import と推論の後も GIL は無効のまま。3.16.0a3 / 3.16.0a3t は参考ジョブ（linux-x86_64）で通過 |
 | A12 | 既存ライブラリ・他実装との比較 | 🚧 pyopenjtalk / pyopenjtalk-plus との速度・メモリ・精度の比較（3 OS、[BENCHMARKS.md](BENCHMARKS.md)）。ほかの実装との比較は未着手 |
 
@@ -121,7 +121,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | B01 | Hugging Face Spaces 向け Gradio デモ | ⏸ |
 | B02 | Colab / Jupyter サンプル | 🚧 `examples/colab_quickstart.ipynb`（1 文、一括、`analyze_iter`、Hugging Face Datasets、CLI）。WSL の Jupyter カーネル（nbclient、Python 3.12.3）で全セルの実行を確認。PyPI の 0.1.0 には `reading_batch` / `analyze_iter` / CLI が無いので、Colab での確認は 0.1.0 の次のリリース後 |
 | B03 | API リファレンスサイト | 🚧 mkdocs（Material）と mkdocstrings で `docs/` とドキュメント文字列からサイトを作る（`mkdocs.yml`、`--strict` でビルド成功を確認、Windows 11 / Python 3.12）。CI（`docs.yml`）で毎回ビルドする。GitHub Pages への公開は、リポジトリ設定で Pages を有効にしてから（変数 `PYMECARI_PAGES`） |
-| B04 | `mecari_foreign_to_kana.bin` 対応 | ⏸ |
+| B04 | `mecari_foreign_to_kana.bin` 対応 | 🚧 別ファイルは使わず、解析モデルに埋め込まれたものを `Analyzer.foreign_to_kana` で単独で呼べるようにした（C ABI マイナー 4、`mecari_engine_foreign_to_kana`）。tenji モデルには無い（NOT_FOUND） |
 | B05 | モデル圧縮・量子化・小型化の調査（出力が変わるので通常の高速化と分けて評価） | ⏸ 上流の README によると、配布モデルは 8 ビットのコードブックに量子化済みで、重みの 25% を刈り込み済み。追加の圧縮は出力が変わるため未着手 |
 | C | `mecari_tenji.bin`、追加学習、学習・評価の Python API、小型派生モデル、用途特化モデル | 将来（[ROADMAP.md](ROADMAP.md)） |
 
@@ -254,7 +254,7 @@ C ABI の追加方針:
 - WebAssembly ではスレッドと mmap を前提にしない（フォールバックを用意する）。
 - uMecari 側で必要になる変更は §6 にまとめる。uMecari リポジトリ自体は変更しない。
 
-## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1〜3）
+## 6. uMecari・他言語のバインディングで必要になる変更（ABI v1 マイナー 1〜4）
 
 uMecari のリポジトリは変更しない。以下は、uMecari 側で取り込むときに必要な作業の覚え書き。
 
@@ -295,3 +295,14 @@ uMecari のリポジトリは変更しない。以下は、uMecari 側で取り�
     変えたい区間だけ読みを差し替えた記法を渡す。オフセットは記法から注釈を除いたテキストに対するものなので、
     呼び出し側で元のテキストへ写し直す（空白の連続は注釈の前で 1 つの空白になる）。手順は `src/pymecari/_markup.py`。
   - C# では記法の特殊文字 `{}()[]<>#\` を `\` でエスケープする。
+- **マイナー 4: 補助モデル（`mecari_engine_foreign_to_kana`、`mecari_pron_aligner_*`）**
+  - `mecari_engine_foreign_to_kana(engine, text, len, &out, &out_len, &err)`: 空白・タブ区切りの語ごとに
+    `[{"surface": ..., "pron": "かな" | null}]` の JSON を返す。初回の呼び出しで変換器を作る（スレッド安全）。tenji モデルでは
+    `MECARI_STATUS_NOT_FOUND`。
+  - `mecari_pron_aligner_create(data, len, flags, &aligner, &err)` は `mecari_pron_aligner.bin`（生の FlatBuffer、
+    XZ も可）から作る。`flags` は `0` か `MECARI_CREATE_NO_COPY`（エンジンと同じく、破棄までバイト列を生かす）。
+    破棄は `mecari_pron_aligner_destroy`。作成後は不変で、複数スレッドから呼べる。
+  - `mecari_pron_aligner_align(aligner, surface, len, pron, len, flags, ...)` は `{"cost": n | null, "alignment": [[s, p], ...]}`、
+    `flags` に `MECARI_ALIGN_ROBUST`。`mecari_pron_aligner_to_pron(..., flags, ...)` は発音の UTF-8 文字列で、
+    `flags` に `MECARI_TO_PRON_TENJI`。出力はどちらも `mecari_free` で解放する。
+  - SHA256 は呼び出し側で確かめる（固定値は `src/pymecari/models.py` の `AUX_MODELS`）。

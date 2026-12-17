@@ -80,6 +80,37 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 - **読みの精度**: JSUT basic5000 では pymecari の文完全一致が 91–92 %（strict）で、pyopenjtalk 72 %、pyopenjtalk-plus 76 % を大きく上回る。ただし下の「学習データとの重複」に注意。自作の難読文（165 文）では pymecari 86–87 %、pyopenjtalk 89 %、pyopenjtalk-plus 92 % で、pymecari が最も低い。
 - **アクセント（JSUT、句末核を平板と同一視）**: 句境界 F1 は pymecari 98.7 / pyopenjtalk 86.6 / pyopenjtalk-plus 91.3、核 F1 は 96.6 / 72.4 / 79.6、句単位の一致率は 94.3 / 59.6 / 67.6 %。読みと同じく、学習データとの重複の可能性がある。
 
+## 性能退行の検知（CI）
+
+`benchmark.yml` の `regression` ジョブ（linux-x86_64）は、測る wheel と基準の wheel（main への直前の push でビルドしたもの。
+手動実行では `baseline-run` で実行 ID を指定できる）を同じランナー上の別々の venv に入れる。そのうえで、
+`benchmarks/ab_regress.py` で両者をラウンドごとに交互に測る（既定 6 ラウンド、A→B と B→A を交互）。
+
+- `single`: テスト文 345 文を `analyze()` で 1 文ずつ 3 周する時間
+- `batch`: 同じ文を 20 倍にして `reading_batch()`（2 スレッド）で処理する時間
+  （`reading_batch` の無い古い wheel では `analyze_batch()` で代用し、結果にどちらを使ったかを記録する）
+
+判定には「測る wheel / 基準」の時間の比の中央値を使い、1.25 を超えたときだけジョブを失敗にする。
+共有ランナーでは数 % の差は誤差なので、比は記録するが判定はしない。
+<!-- TODO(verify): 25% のしきい値は、CI で何度か動かした後の比のばらつきを見て見直す -->
+
+CI での初回の結果（2026-12-17、実行 49949312385、GitHub の ubuntu-24.04 ランナー、手動実行）:
+測る wheel は `ci/perf-regression` ブランチ（develop に近い開発版）、基準は main の wheel（0.0.1.dev61、
+`reading_batch` が無いので `analyze_batch` で測定）。
+
+| 指標 | 基準（中央値 秒） | 測る wheel（中央値 秒） | 比の中央値（最小〜最大、6 ラウンド） | 判定 |
+|---|---:|---:|---:|---|
+| single | 1.070 | 1.023 | 0.963（0.927〜0.971） | ok |
+| batch | 3.981 | 2.700 | 0.684（0.671〜0.689） | ok |
+
+`batch` は API が違う（基準は全文の解析結果、測る wheel は読みだけ）ので、エンジンの速さだけの比較ではない。
+
+ローカルでも同じように使える。
+
+```bash
+python benchmarks/ab_regress.py --baseline old.whl --candidate new.whl --out benchmarks/results/ab.json
+```
+
 ## 結果を読むときの注意
 
 - **学習データとの重複**: 公式 Mecari の学習データは公開されていない。JSUT basic5000 の文は Wikipedia と田中コーパスから取られており、Mecari の学習データと同じ文、または JSUT のラベルそのものを含んでいる可能性を否定できない。JSUT での pymecari の値は、未知の文に対する性能より高く出ている可能性がある。自作の hard_readings で pymecari が OpenJTalk 系を下回っているのは、その裏付けになりうる（ただし文数が少なく、難読語に偏っている）。
