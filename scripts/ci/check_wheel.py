@@ -8,6 +8,8 @@ Checks (all must pass, otherwise exit 1):
   * the WHEEL file lists the same tag and ``Root-Is-Purelib: false``
   * the wheel contains ``pymecari/_lib/<native library>`` for that platform
   * the wheel contains ``pymecari/__init__.py`` and ``pymecari/py.typed``
+  * ``*.dist-info/licenses/`` holds ``LICENSE``, ``THIRD_PARTY_NOTICES.md`` and every file of
+    the repository's ``licenses/`` directory (license texts of the statically linked code)
   * with ``--forbid-vendored-libs``: no ``pymecari.libs/`` / ``.dylibs/`` directory
     (i.e. auditwheel/delocate did not graft any external shared library; the design
     links libc++/ICU/abseil statically, see docs/ROADMAP.md 1.3)
@@ -23,6 +25,15 @@ import sys
 import zipfile
 from email.parser import Parser
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def required_license_files() -> list[str]:
+    """Paths under ``*.dist-info/licenses/`` that every wheel must contain."""
+    texts = sorted(p.name for p in (REPO_ROOT / "licenses").iterdir() if p.is_file())
+    return ["LICENSE", "THIRD_PARTY_NOTICES.md", *(f"licenses/{n}" for n in texts)]
+
 
 WHEEL_NAME_RE = re.compile(
     r"^(?P<name>[A-Za-z0-9_.]+)-(?P<version>[^-]+)(-(?P<build>\d[^-]*))?"
@@ -118,6 +129,15 @@ def check(wheel: Path, expect_platform: str | None, forbid_vendored: bool) -> li
         for required in ("pymecari/__init__.py", "pymecari/py.typed"):
             if required not in names:
                 errors.append(f"{required} is missing from the wheel")
+        lic_dirs = {n.split("/")[0] for n in names if re.match(r"^[^/]+\.dist-info/licenses/", n)}
+        lic_prefix = f"{sorted(lic_dirs)[0]}/licenses/" if len(lic_dirs) == 1 else ""
+        missing = [f for f in required_license_files() if lic_prefix + f not in names]
+        if not lic_prefix:
+            errors.append("the wheel has no *.dist-info/licenses/ directory")
+        elif missing:
+            errors.append(f"license files missing from {lic_prefix}: {missing}")
+        else:
+            print(f"  license files: {len(required_license_files())} in {lic_prefix}")
         vendored = sorted(
             {n.split("/")[0] for n in names if n.split("/")[0].endswith((".libs", ".dylibs"))}
         )

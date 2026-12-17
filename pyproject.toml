@@ -10,7 +10,7 @@ dynamic = ["version"]
 description = "Unofficial Python bindings for Google Mecari (Japanese reading, pronunciation and pitch accent analyzer). Not an official Google product."
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/*"]
 requires-python = ">=3.11"
 dependencies = []
 keywords = ["mecari", "japanese", "nlp", "g2p", "pitch-accent", "tts", "reading", "pronunciation"]

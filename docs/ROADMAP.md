@@ -47,7 +47,6 @@ pymecari は Google の [Mecari](https://github.com/google/mecari) を Python �
 - **Windows arm64**: インストールテストは通っているが、ワークフロー上はまだ試験扱い（失敗しても実行全体は失敗にならない）。
 - **実機・環境**: Raspberry Pi などの arm64 実機（今は QEMU だけ）、Apptainer、HPC / Slurm は未確認（[PLATFORMS.md](PLATFORMS.md)）。
 - **ドキュメントの未検証箇所**: 各ドキュメントの `<!-- TODO(verify): ... -->`。
-- **同梱ライセンス**: 静的リンクしている依存のライセンス文を wheel に同梱する作業が残っている（[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)）。
 
 ### 将来
 

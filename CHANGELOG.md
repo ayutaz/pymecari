@@ -58,6 +58,12 @@ commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`, models `models-20261212`.
   (`benchmarks/ab_regress.py`, baseline and candidate wheels alternately on one runner), and
   `benchmarks/soak.py` (long-running test).
 
+### Fixed
+
+- Wheels and the sdist now carry the license texts of the statically linked third-party code
+  (`licenses/`, `THIRD_PARTY_NOTICES.md`, via `license-files`); 0.1.0 shipped only pymecari's own
+  `LICENSE`. The wheel build checks that every text is present.
+
 ### Changed
 
 - Faster inference (`patches/0006`): subako_nlp's `FeatureIndexer` remembers fingerprint → feature

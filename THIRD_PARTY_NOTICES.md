@@ -10,10 +10,15 @@ build, its license and where the license text comes from.
 
 Status of this document: the list is derived from the upstream `MODULE.bazel` (Mecari commit
 `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`) and from the license files of the pinned upstream
-versions, checked on 2026-12-15. The exact set of libraries that ends up linked into the shared
-library is 🚧 being verified.
-<!-- TODO(verify): run `bazel cquery 'deps(//pymecari_native:mecari_capi)' --output=package` in build/ws
-     and reconcile this list (add anything missing, move anything not linked to "Not distributed"). -->
+versions, checked on 2026-12-15. On 2026-12-17 the dependency graph of the shared library
+(`bazel cquery 'deps(//pymecari_native:mecari_capi)'`) and the symbols of the built Linux x86_64
+library (`nm`, pymecari with patches 0001-0006) were checked against this list: every component of
+section 2 is in the graph, and the section 3 libraries that are in the graph (TCMalloc, zlib,
+BoringSSL, googletest) have no symbols in the library.
+🚧 The symbol check covers the Linux x86_64 build only.
+<!-- TODO(verify): repeat the symbol check for the macOS and Windows builds. -->
+
+Every wheel ships the full license texts: see section 4.
 
 ## 1. Mecari (upstream)
 
@@ -97,8 +102,8 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 
 These appear in the Bazel dependency graph but, as far as we can tell, are **not** linked into the
 shipped library (build tooling, dev-only dependencies, or Gloop dependencies not reached by Mecari).
-🚧 Being verified with `bazel cquery`.
-<!-- TODO(verify): confirm none of these are linked; move any that are to section 2. -->
+Checked on 2026-12-17 for the Linux x86_64 build: TCMalloc, zlib, BoringSSL and googletest are in the
+`bazel cquery` graph but none of their symbols is in the library (`nm`). 🚧 macOS / Windows not checked.
 
 | Component | Why it is in the graph | License |
 |---|---|---|
@@ -112,17 +117,21 @@ Python runtime dependencies: none (`dependencies = []` in `pyproject.toml`).
 
 ## 4. License files shipped in the wheel
 
-Policy (🚧 being implemented):
-<!-- TODO(verify): pyproject.toml currently has license-files = ["LICENSE"]; add THIRD_PARTY_NOTICES.md and licenses/*. -->
+Since pymecari 0.2.0, every wheel and the sdist carry the license texts:
 
-1. The repository keeps the full license text of every component in section 2 under `licenses/`,
-   one file per component, named `licenses/<component>-<LICENSE file name>`, e.g.
-   `licenses/abseil-cpp-LICENSE`, `licenses/icu-LICENSE`, `licenses/marisa-trie-COPYING.md`
-   (BSD-2-Clause part), `licenses/xz-COPYING`, `licenses/libunibreak-LICENCE`,
-   `licenses/llvm-libcxx-LICENSE.TXT`, plus `licenses/mecari-LICENSE` for upstream Mecari.
-2. The texts are taken from the **exact pinned versions** (preferably copied from the Bazel external
-   repositories after a build, so a version bump cannot silently leave a stale text behind).
-3. The wheel includes `LICENSE`, `THIRD_PARTY_NOTICES.md` and every file in `licenses/` through
-   `license-files` in `pyproject.toml` (PEP 639), so they land in `*.dist-info/licenses/`.
-4. Any change to `MODULE.bazel` pins, to `patches/`, or to the submodule commit must update this file
+1. `licenses/` in the repository holds the full license text of every component in section 2, plus
+   `licenses/mecari-LICENSE` for upstream Mecari: one file per component, named
+   `licenses/<component>-<license file name>` (e.g. `licenses/abseil-cpp-LICENSE`,
+   `licenses/icu-LICENSE`, `licenses/marisa-trie-COPYING.md`, `licenses/xz-COPYING`,
+   `licenses/libunibreak-LICENCE`).
+2. The texts were copied on 2026-12-17 from the Bazel external repositories of a build, i.e. from the
+   **exact pinned versions** in `MODULE.bazel`.
+3. `license-files` in `pyproject.toml` (PEP 639) lists `LICENSE`, `THIRD_PARTY_NOTICES.md` and
+   `licenses/*`, so they land in `*.dist-info/licenses/` of every wheel; `MANIFEST.in` adds them to
+   the sdist. `scripts/ci/check_wheel.py` fails the wheel build if any of them is missing.
+4. Not shipped: the GCC runtime (Linux wheels) is used under the GCC Runtime Library Exception, which
+   asks for no notice in the binary; the C++ runtime of macOS (system libc++) and Windows (MSVC
+   runtime) is not one of the components above. 🚧 Whether libc++ is statically linked anywhere is
+   still being verified (see section 2).
+5. Any change to `MODULE.bazel` pins, to `patches/`, or to the submodule commit must update this file
    and `licenses/` in the same change. Release checklist: [docs/RELEASING.md](docs/RELEASING.md).
