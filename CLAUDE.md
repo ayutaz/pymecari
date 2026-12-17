@@ -4,7 +4,7 @@ pymecari は Google の [Mecari](https://github.com/google/mecari)（日本語�
 Python から使うための、**コミュニティによる非公式**バインディングです。Google 公式ではありません。
 リポジトリ: https://github.com/ayutaz/pymecari（Apache-2.0）。
 
-設計の全体像は [docs/ROADMAP.md](docs/ROADMAP.md) と [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を最初に読むこと。
+設計の全体像は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を最初に読むこと。変更履歴は [CHANGELOG.md](CHANGELOG.md)。
 
 ## 構成
 
@@ -20,7 +20,7 @@ patches/                上流に当てる最小パッチ（git archive 後に�
 tests/                  unit / integration / compatibility（公式 CLI との一致）
 benchmarks/             速度・メモリ計測（結果は docs/BENCHMARKS.md）
 examples/               使用例
-docs/                   ドキュメント（design/ は内部の契約）
+docs/                   ドキュメント（利用者向けガイド、BENCHMARKS、開発者向けの ARCHITECTURE / BUILDING / RELEASING、design/ は内部の契約）
 third_party/mecari      上流 google/mecari の git submodule（commit 8c688b8 に固定）
 ```
 
@@ -76,6 +76,5 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 [docs/BUILDING.md](docs/BUILDING.md) / [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) /
 [docs/RELEASING.md](docs/RELEASING.md) / [docs/BENCHMARKS.md](docs/BENCHMARKS.md) /
 [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) / [docs/PLATFORMS.md](docs/PLATFORMS.md) /
-[docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) / [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) /
-[docs/PERFORMANCE_PLAN.md](docs/PERFORMANCE_PLAN.md) / [docs/PERFORMANCE_PROFILE.md](docs/PERFORMANCE_PROFILE.md) /
+[docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) / [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) /
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) / [CONTRIBUTING.md](CONTRIBUTING.md)

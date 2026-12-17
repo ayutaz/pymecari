@@ -36,15 +36,17 @@ The exact list of statically linked libraries and their licenses is kept in
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 <!-- TODO(verify): confirm the final link set with `bazel cquery 'deps(//pymecari_native:mecari_capi)'` and update the box above. -->
 
-This page describes the code as it is. Which platforms and Python versions are
-verified is tracked in [PLATFORMS.md](PLATFORMS.md) and [ROADMAP.md](ROADMAP.md)
-(legend: ✅ Verified / 🚧 Being verified / ❌ Not supported).
+This page describes the code as it is and the design decisions behind it.
+Which platforms and Python versions are verified is tracked in
+[PLATFORMS.md](PLATFORMS.md) (legend: ✅ Verified / 🚧 Being verified /
+❌ Not supported). Changes per release are in [CHANGELOG.md](../CHANGELOG.md).
+Measured numbers (speed, memory, size, accuracy) are in
+[BENCHMARKS.md](BENCHMARKS.md), not here.
 
 Related documents: [API reference](API.md), [Models](MODELS.md),
 [Building from source](BUILDING.md), [Troubleshooting](TROUBLESHOOTING.md),
 [Python API contract](design/python_api_contract.md),
-[Accent semantics](design/accent_semantics.md),
-[Windows native support](design/windows.md),
+[Upstream patches](../patches/README.md),
 [Third-party notices](../THIRD_PARTY_NOTICES.md).
 
 Contents:
@@ -58,7 +60,8 @@ Contents:
 7. [Threading and the GIL](#7-threading-and-the-gil)
 8. [Error handling](#8-error-handling)
 9. [Text, UTF-8 and offsets](#9-text-utf-8-and-offsets)
-10. [Other languages (future)](#10-other-languages-future)
+10. [Accent information and accent phrases](#10-accent-information-and-accent-phrases)
+11. [Other languages](#11-other-languages)
 
 ## 1. Python package
 
@@ -98,6 +101,9 @@ The internal interfaces between these modules are fixed in
 - **No network at import time.** A model is fetched on first analysis or by
   `pymecari.download_model()`. See [MODELS.md](MODELS.md) for the cache
   location, `PYMECARI_OFFLINE` and `PYMECARI_MODEL_BASE_URL`.
+- **Readings, pronunciations and accents only.** Mecari is not a
+  part-of-speech tagger, so pymecari does not add part-of-speech or base-form
+  output.
 
 Lifecycle of one analyzer:
 
@@ -152,7 +158,7 @@ Why a C ABI + ctypes rather than an extension module:
 Analysis results cross the boundary as JSON generated on the C++ side and
 parsed with `json.loads`. Measured per sentence: about 91 µs for the JSON
 decode and 194–258 µs to build the result dataclasses, against 1.3–3.3 ms of
-native analysis (WSL2, one machine; [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §2.2).
+native analysis (WSL2, one machine; see [BENCHMARKS.md](BENCHMARKS.md)).
 This Python work holds the GIL. For readings only, the `pron` output format
 skips JSON (`output="pron"`, `reading_batch()`; pymecari 0.2.0 or later).
 
@@ -197,7 +203,7 @@ pymecari 0.2.0 ships minor 4.
 | 1 | `mecari_engine_analyze()` | Same analysis as `mecari_engine_analyze_json()` with an output format: `MECARI_OUTPUT_JSON` (the same JSON), `MECARI_OUTPUT_COMPACT_JSON` (arrays, code point offsets and moras precomputed), `MECARI_OUTPUT_PRON` (plain text reading / pronunciation). |
 | 1 | `mecari_engine_analyze_batch()` | Many texts in one call on native threads of that call (joined before it returns), results in input order, a status per item, an optional cancel flag. Returns a `MecariBatch*`. |
 | 1 | `mecari_batch_view()` / `mecari_batch_destroy()` | Read a batch result (statuses, offsets, one byte buffer); release it. |
-| 2 | `mecari_engine_create_ex()` | `mecari_engine_create()` with flags. `MECARI_CREATE_NO_COPY` uses an 8-byte aligned raw `.bin` (e.g. a memory mapping) in place; see [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md). |
+| 2 | `mecari_engine_create_ex()` | `mecari_engine_create()` with flags. `MECARI_CREATE_NO_COPY` uses an 8-byte aligned raw `.bin` (e.g. a memory mapping) in place; see [§6](#memory-mapped-model-cache). |
 | 3 | `mecari_engine_analyze_markup()` | Analysis with forced readings / accents given as one line of upstream's mcorpus markup (the constraints of the CLI's `--apply_markup_constraints`). Flag `MECARI_MARKUP_IGNORE_ACCENT`. |
 | 3 | `mecari_engine_analyze_markup_corpus()` | The official CLI's `mcorpus` / `ltsv` output for the same markup (compatibility tests). |
 | 4 | `mecari_engine_foreign_to_kana()` | Upstream's Latin-to-kana model embedded in the analysis model, per word (`MECARI_NOT_FOUND` for tenji). |
@@ -220,7 +226,7 @@ in flight.
 | `MecariEngine*` / `MecariPronAligner*` | Caller | `mecari_engine_destroy()` / `mecari_pron_aligner_destroy()` exactly once (NULL is a no-op). |
 
 Notes for other bindings (uMecari / Unity, WebAssembly) are in
-[PERFORMANCE_PLAN.md §6](PERFORMANCE_PLAN.md).
+[§11](#11-other-languages).
 
 Memory held by an engine is roughly the decompressed model plus the analyzer's
 working structures. RSS per model is measured in [BENCHMARKS.md](BENCHMARKS.md).
@@ -339,6 +345,25 @@ Options: `--with-cli` also builds the official CLI
 (ICU data); it only builds on Linux. `--test` runs the native gtest suite
 (`//pymecari_native/tests:all`).
 
+Bazel is pinned to 9.x to match upstream CI. Platform-specific build notes
+(including Windows and clang-cl) are in
+[BUILDING.md](BUILDING.md#platform-notes) and
+[patches/README.md](../patches/README.md).
+
+### Wheels
+
+- The wheel is built with setuptools. The `bdist_wheel` tag is overridden to
+  `py3-none-<platform>`, so the wheel is not mistaken for pure Python.
+- One wheel per platform serves every supported CPython version, because the
+  library does not use the Python ABI ([§2](#2-ctypes-binding)).
+- Linux wheels are built in a pinned `manylinux_2_28` container and repaired
+  with `auditwheel`; macOS wheels with `delocate`. On every platform
+  `scripts/ci/check_native_deps.py` checks the library's dependencies and
+  exported symbols (`dumpbin /dependents` on Windows).
+- The install tests run each wheel on every supported Python version,
+  including the free-threaded builds. Release steps are in
+  [RELEASING.md](RELEASING.md).
+
 ## 6. Model loading
 
 Model files come from the internet, so the loader treats them as untrusted:
@@ -353,7 +378,9 @@ Model files come from the internet, so the loader treats them as untrusted:
    raw `.bin` larger than the cap is rejected with `MECARI_RESOURCE_EXHAUSTED`)
    and the XZ decoder memory limit is fixed at 256 MiB, so a malicious archive
    cannot exhaust memory. XZ integrity-check (CRC) failures are rejected.
-3. **Aligned copy.** The FlatBuffer is copied into an 8-byte aligned buffer.
+3. **Aligned copy.** The FlatBuffer is copied into an 8-byte aligned buffer,
+   unless the caller passes `MECARI_CREATE_NO_COPY` with an aligned raw `.bin`
+   (see [below](#memory-mapped-model-cache)).
 4. **Verification.** `flatbuffers::Verifier` checks the buffer for the model's
    identifier, then the engine checks that the required tables are present.
    Truncated, non-FlatBuffer, unknown-identifier and structurally broken models,
@@ -372,6 +399,80 @@ run before anything else touches the data.
 
 The `tenji` model is not an officially supported target of pymecari
 (experimental at most).
+
+### Memory-mapped model cache
+
+pymecari 0.2.0 or later loads named models through an uncompressed cache and a
+memory mapping. This needs a library with ABI minor 2 or later and is on by
+default.
+
+1. **Create the `.bin` once.** The first load decompresses the verified
+   `.bin.xz` with Python's `lzma` into `mecari_<name>.bin` next to it in the
+   cache (`pymecari.models.ensure_model_bin()`). Its size and SHA256 must match
+   the values pinned in the code (`ModelSpec.bin_size` / `bin_sha256`). The
+   file is written to a temporary name and then renamed, so a broken file is
+   never left behind.
+2. **Map and check on every load.** The `.bin` is opened with `mmap`
+   (`ACCESS_COPY`, `MAP_PRIVATE` on Linux), and its SHA256 is checked against
+   the pinned value **on every load**. A `.bin` that does not match is deleted;
+   that load reads the `.bin.xz` instead, and the next load rebuilds the `.bin`.
+3. **Use the bytes in place.** `mecari_engine_create_ex(...,
+   MECARI_CREATE_NO_COPY)` lets the native side use the mapped bytes without a
+   copy. The FlatBuffers Verifier still runs.
+4. **Unmap after destroy.** The mapping is closed after the engine is destroyed.
+
+Without the mapping, every process reads the whole `.bin.xz`, decompresses it
+in native code (most of the start-up time) and copies the result into an
+aligned buffer. Each process then holds its own copy of the model, and during
+loading the decompression buffer and the copy exist at the same time. With
+the mapping there is no XZ decompression and no copy, and all processes share
+one copy of the model in the page cache. Most of the remaining start-up time is
+the SHA256 check of the `.bin`. The output does not change:
+`tests/integration/test_model_mmap.py` and the gtest `CreateNoCopyMatchesXz`
+compare the output of all four models with the output after loading from XZ.
+Measured start-up time and memory are in [BENCHMARKS.md](BENCHMARKS.md).
+
+**Safety.**
+
+- **No check is skipped.** The `.bin.xz` is checked with SHA256 as at download
+  time, the `.bin` is checked with SHA256 on every load, and the native
+  FlatBuffers Verifier runs as before.
+- **Alignment.** The model's FlatBuffer needs 8-byte alignment
+  (`force_align: 8`). A mapping starts at a page boundary, so it is aligned. If
+  a caller passes an unaligned address, the native side copies the bytes instead
+  (no error).
+- **No writes.** Upstream's inference code reads the model buffer as views and
+  does not write to it (from reading upstream at the pinned commit). The
+  mapping is copy-on-write anyway, so the file cannot change.
+- **Replacing a mapped file.** Rewriting or truncating a `.bin` in place while
+  a process maps it can crash that process (`SIGBUS` on Linux). The cache
+  replaces files by rename, so it is not affected. A raw `.bin` passed with
+  `model_path=` is mapped too; to replace it, write a new file and rename it.
+- **Fallback.** pymecari reads the `.bin.xz` the old way when the `lzma` module
+  is missing, the cache is not writable, the model has no pinned `.bin` hash
+  (`tenji`) or the library is older than ABI minor 2. `PYMECARI_MMAP=0` forces
+  the old way.
+
+**Usage notes.**
+
+- **Disk space.** The cache grows by one `.bin` per model; see
+  [MODELS.md](MODELS.md#sizes).
+- **Offline copies.** Copying only the `.bin.xz` is enough: the `.bin` is
+  created on first load if the cache is writable. Copy the `.bin` too to skip
+  that step. For read-only shared storage (for example on HPC systems), create
+  the `.bin` elsewhere first, e.g.
+  `python -c "import pymecari.models as m; m.ensure_model_bin('prons_pitch')"`,
+  and copy both files.
+- **Many processes.** Each process maps the same `.bin`, so the physical memory
+  of the model is shared. This works the same with `fork`, `spawn` and
+  `forkserver`; a child process does not need an engine created before the
+  fork. Ways to parallelize are in
+  [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md).
+
+**C ABI.** The mechanism uses `mecari_engine_create_ex()` and
+`MECARI_CREATE_NO_COPY` (ABI minor 2). The ownership rule (keep the bytes alive
+and unchanged until the engine is destroyed) is in [§3](#3-c-abi); notes for
+other languages are in [§11](#11-other-languages).
 
 ## 7. Threading and the GIL
 
@@ -392,7 +493,7 @@ The `tenji` model is not an officially supported target of pymecari
   without the GIL; with an older library they use a Python thread pool. The
   default thread count is the number of usable CPUs (CPU affinity, cgroup
   limit, `PYMECARI_NUM_THREADS`). Throughput by thread count is measured in
-  [PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §2.4 and §3.
+  [BENCHMARKS.md](BENCHMARKS.md).
 - On free-threaded CPython (3.13t / 3.14t / 3.15t) there is no GIL at all; the
   same engine-level guarantees apply. ✅ The wheel install tests run the
   integration tests, including the threading tests, on these interpreters on
@@ -464,17 +565,227 @@ PymecariError
   with `AnalysisError` (`status` `None`) before reaching the native check.
   Embedded NUL is passed through (inputs carry an explicit length).
 - Accent fields: `accent_type == 0` (flat / no nucleus) and `None` (no accent
-  information) are different; see [design/accent_semantics.md](design/accent_semantics.md).
+  information) are different; see [§10](#10-accent-information-and-accent-phrases).
 
-## 10. Other languages (future)
+## 10. Accent information and accent phrases
+
+Pitch models (`readings_pitch`, `prons_pitch`) attach accent labels to each
+pronunciation part of a token. `_convert.py` builds `AccentPhrase` objects from
+them. Upstream paths below are relative to `third_party/mecari/mecari/` at the
+pinned commit.
+
+### Fields of a pronunciation part
+
+The JSON of `mecari_engine_analyze_json()` has `pron_parts[*]` per token
+(`PronPart` in Python):
+
+| Field | Meaning |
+|---|---|
+| `pron` | Pronunciation of the part (one upstream subnode). Special values: `sil…` (pause), `*` (unknown), `∅` (empty). |
+| `is_special` | `true` for `∅`, `*` and `sil…`. |
+| `has_accent` | The part has an accent label. `false` for special parts, for a `pron` longer than 31 moras (93 bytes), for a `pron` without kana, and for every part of a model without pitch. |
+| `phrase_start` | The part starts an accent phrase. |
+| `accent_type` | Position of the fall **inside this part**: the number of moras from the start of the part (1-based) after which the pitch falls. `0` means no fall in this part. It is **not** a position in the phrase. Moras are counted like upstream's `LengthInMora` (kana and `ー` only). |
+
+When `has_accent` is `false`, the JSON still has `accent_type: 0`, which means
+nothing; Python sets `PronPart.accent_type` to `None`.
+
+What upstream guarantees:
+
+- **At most one fall per phrase.** The Viterbi transitions forbid a second one.
+- **Parts after the fall** come out as `phrase_start=false, accent_type=0`
+  (upstream state `AfterDownPitch`). They look the same as parts before the
+  fall; the difference is only whether the fall has already appeared in the
+  phrase. The part that contains the fall can have `phrase_start=false` and
+  `accent_type > 0`.
+- **`sil…` and `*` end a phrase.** The next labeled part always starts a new
+  phrase.
+- **`∅` is invisible.** It neither ends a phrase nor counts in the boundary
+  rules.
+- **Unlabeled parts are skipped.** Viterbi skips parts without a label (such as
+  `∅` or a part over 31 moras), so a phrase can continue across them.
+- **A phrase can start inside a token.** Labels are per part, and one token can
+  merge several lattice nodes (e.g. `㈱` → `株式会社`).
+
+### Building `AccentPhrase`
+
+1. A model without pitch gives `accent_phrases == ()`.
+2. Walk the parts of all tokens in order.
+   - `sil…` / `*`: close the current phrase. The part is not added.
+   - `∅` (or an empty `pron`): skip it. The phrase stays open.
+   - Any other part: if it has `has_accent` and `phrase_start`, close the
+     current phrase and open a new one. If no phrase is open, open one
+     implicitly (the first labeled part may lack `phrase_start`).
+3. Count the kana moras of each part **separately**. Splitting the joined
+   `pron` would be wrong: upstream's `AppendAsMoras` attaches a small kana at
+   the start of a part to the last mora of the previous part, which shifts the
+   count by one.
+4. The first part with `has_accent` and `accent_type = t > 0` sets the nucleus:
+   moras of the earlier parts of the phrase + `min(t, moras of this part)`.
+   Later nuclei are ignored.
+5. A part with `has_accent=false` that has kana moras and comes before any
+   nucleus marks the phrase as unknown: the pitch could have fallen there.
+6. When the phrase closes, its `accent_type` is:
+   - `None` if no part had `has_accent`, or the phrase was marked unknown;
+   - `0` (flat, *heiban*) if there was no nucleus;
+   - `k` (1 ≤ k ≤ `len(moras)`) otherwise: the pitch falls after the k-th mora
+     of the phrase.
+
+The other fields:
+
+- `pron` joins the `pron` of the added parts (non-kana characters are kept).
+  `moras` keeps only the kana moras, so `len(moras)` is the phrase length.
+- `token_indices` is the contiguous range from the first to the last token that
+  added a part. A token with only `∅` inside that range is included; tokens with
+  only `∅` / `sil…` outside it (e.g. punctuation) are not.
+- `start = tokens[first].start`, `end = tokens[last].end`,
+  `text = text[start:end]`. The first token's leading whitespace is not
+  included; whitespace between tokens is.
+- When a phrase starts inside a token, that token belongs to both phrases. Both
+  `text` values contain its whole surface, and the `[start, end)` ranges
+  overlap. The C ABI does not map parts to the surface, so the surface cannot
+  be split.
+
+`pymecari.phonemes` follows the same rules and emits no `[` / `]` for a phrase
+whose `accent_type` is `None`.
+
+Examples (`^` = `phrase_start`, number = `accent_type`):
+
+| Parts | Phrases | `accent_type` |
+|---|---|---|
+| `^ぐれぶ(2)`, `さん(0)` | ぐれぶさん | 2 |
+| `^どくたー(0)`, `かー(1)` | どくたーかー | 4 + 1 = 5 |
+| `^きょう(1)`, `sil-s` (、), `^いい(1)` | きょう / いい | 1 / 1 |
+
+### `accent_type`: `0` versus `None`
+
+- `PronPart.accent_type`: `None` means the part has no label; `0` means the
+  part has a label and no fall inside it.
+- `AccentPhrase.accent_type`: `None` means the accent is unknown; `0` means the
+  phrase is flat.
+
+Do not treat `None` as `0`.
+
+### Upstream evidence
+
+- `pitch_accent/japanese_accent_label.h` (`EncodeAccentLabel`) and
+  `pitch_accent/japanese_accent_state.h`: the number of states depends on the
+  mora count of **the subnode**; `AfterDownPitch` and `CanTransitionTo` allow
+  one fall per phrase.
+- `pitch_accent/japanese_accent_feature_extractor.cc` (`InitFeatureVectors`):
+  candidates are per subnode. `ん`, `ー` and `っ` cannot carry the fall
+  (`IsPossibleDownPitchMora` in `japanese_allowed_accent_labels.cc`).
+- `corpus/fix_ja_sentence_accents.cc` (`FixOutOfBoundsAccents`,
+  `ShiftAccentLeft`) and `tools/fixup_corpus_prons_main.cc`: the upper bound of
+  `type` is the mora count of the part.
+- `importers/convert_mozc_dic_main.cc` (`AssignLexicalAccentWithMecari`):
+  upstream computes the absolute position as the sum of `LengthInMora` of the
+  earlier non-special subnodes plus `type`. pymecari does the same, counted from
+  the start of the phrase.
+- `pitch_accent/japanese_allowed_accent_labels.cc`
+  (`ShouldConsiderPitchAccent`, `IsSilPron`,
+  `JapaneseAccentPhraseBeginRuleIterator`): which parts get labels and the
+  phrase boundary rules.
+- `web_demo/mecari_web_demo_core.cc` (`AppendSubnodePronParts`,
+  `ExtractTokens`): how labels are written to JSON and how lattice nodes are
+  merged into one token. `web_demo/ruby_renderer.ts` also marks the fall per
+  part.
+
+### Open points
+
+- ✅ The integration tests check the `AccentPhrase` invariants on every result
+  (`check_accent_phrases` in `tests/integration/conftest.py`): contiguous
+  `token_indices`, `text` / `start` / `end` matching the input, kana-only
+  `moras`, `accent_type` is `None` or in `0..len(moras)`, and neighbors overlap
+  by at most one token.
+- ✅ In a sentence with a word over 31 moras, only that word's part has no
+  label, the sentence stays one phrase, and the phrase gets `None`
+  (`tests/integration/test_phonemes_models.py`).
+- 🚧 Three cases have not been found in real model output yet: a part with
+  `accent_type > 0` and `phrase_start=false`, a phrase start inside a token, and
+  a phrase that spans a `∅`.
+  <!-- TODO(verify): find these three cases in real model output and record them. -->
+- 🚧 A second nucleus does not occur in predictions. With markup constraints
+  (`Analyzer.analyze_with`, `mecari_engine_analyze_markup()`), annotated accents
+  are mixed with predicted ones, so it cannot be ruled out; the first nucleus
+  is used.
+- Out of scope: the pitch of the first mora, and special handling when the
+  nucleus is followed by `ん`, `ー` or `っ`. Only `accent_type` is returned.
+
+## 11. Other languages
 
 The C ABI is deliberately language-neutral. Rust (`bindgen` / hand-written
 `extern "C"`), Go (cgo) and C# / Unity (P/Invoke, `[DllImport("mecari_capi")]`)
-bindings can load the very same shared library and follow the same rules:
+bindings can load the very same shared library. pymecari itself ships only the
+Python binding; other bindings live in their own projects.
 
-- check `mecari_capi_abi_version()` before use;
-- release every returned buffer with `mecari_free()`;
-- share one engine across threads, never destroy it while calls are in flight;
-- treat offsets as UTF-8 bytes and convert to the host language's string units.
+**What pymecari keeps stable for them.**
 
-These bindings are out of scope for now (see [ROADMAP](ROADMAP.md), phase 6).
+- The C++ internals (`engine.{h,cc}`) are separate from the public C ABI;
+  `mecari_capi.h` is the contract.
+- Changes are additive where possible (new functions in a new minor version).
+  The JSON API stays. An incompatible change bumps `MECARI_CAPI_ABI_VERSION`
+  ([§3](#3-c-abi)).
+- The header documents memory ownership (who calls `mecari_free()`) and the
+  thread safety of each function.
+- The C ABI does not require threads or `mmap`, for targets such as
+  WebAssembly: `num_threads=1` runs a batch on the calling thread, and models
+  can always be loaded from bytes.
+
+**Rules for every binding.**
+
+- Check `mecari_capi_abi_version()` before use.
+- Release every returned buffer with `mecari_free()`.
+- Share one engine across threads; never destroy it while calls are in flight.
+- Treat offsets as UTF-8 bytes and convert to the host language's string units
+  ([§9](#9-text-utf-8-and-offsets)).
+
+**Adopting ABI v1 minors 1–4.** The function list, output formats and
+ownership are in [§3](#3-c-abi) and the header; they are not repeated here.
+
+- **Nothing breaks.** The twelve minor-0 functions and the JSON schema are
+  unchanged (still ABI v1), so an existing binding keeps working.
+- **Detect features.** An old library has no `mecari_capi_abi_minor_version`
+  symbol. Load it dynamically (`dlsym` / `GetProcAddress` / catch
+  `EntryPointNotFoundException` in P/Invoke), or check
+  `mecari_capi_abi_version() == 1` and then whether the symbol exists. A value
+  of N or more means the functions up to minor N are available.
+- **Use the right release function.** A batch result is released with
+  `mecari_batch_destroy()`, not `mecari_free()`. Pointers from
+  `mecari_batch_view()` are valid only until then.
+- **Batches and threads.** `mecari_engine_analyze_batch()` creates its threads
+  inside the call and joins them before it returns.
+  - Called from Unity's main thread, it blocks until the batch ends. Call it
+    from a worker thread (e.g. `Task.Run`) and cancel with `cancel_flag` (a
+    pinned `int32`).
+  - On WebAssembly without threads, pass `num_threads=1`; only the calling
+    thread does the work. 🚧 Whether the library builds for WebAssembly without
+    threads has not been checked. <!-- TODO(verify): wasm build -->
+- **Character offsets.** The offsets of `MECARI_OUTPUT_COMPACT_JSON` are in
+  code points. C# / Unity strings are UTF-16, so positions shift in text with
+  surrogate pairs. Compute UTF-16 positions from the byte offsets if needed.
+- **Loading without a copy** (`MECARI_CREATE_NO_COPY`, for the engine and the
+  pronunciation aligner). Keep the bytes alive and unchanged until destroy.
+  - In Unity, open the `.bin` with `MemoryMappedFile` and pass the pointer of
+    its `SafeMemoryMappedViewHandle`, or read it into a persistent
+    `NativeArray<byte>`; this avoids holding the model both as a managed
+    `byte[]` and in native memory. A `byte[]` pinned with `GCHandle` must stay
+    pinned until destroy.
+  - Files inside a compressed APK (Android `StreamingAssets`) cannot be mapped.
+    Extract them to persistent storage first, then map them.
+    🚧 <!-- TODO(verify): implementation and measurement in uMecari -->
+  - A raw `.bin` has no CRC, so check its SHA256 in the caller. The pinned
+    values are `bin_sha256` and `AUX_MODELS` in `src/pymecari/models.py` and in
+    [MODELS.md](MODELS.md#sizes).
+- **Forced readings** (minor 3). The input is one line of upstream's mcorpus
+  markup; CR and LF are not allowed. Escape the markup characters
+  `` {}()[]<>#\ `` with `\`. To change the reading of only part of a text, do as
+  `Analyzer.analyze_with` does: analyze normally, give every token its reading,
+  and replace only the target span in the markup. Offsets refer to the markup
+  text with the annotations removed; mapping them back to the original text is
+  the caller's job (runs of whitespace before an annotation become one space).
+  See `src/pymecari/_markup.py`.
+- **Auxiliary models** (minor 4). `mecari_engine_foreign_to_kana()` returns
+  `MECARI_NOT_FOUND` for the `tenji` model. The pronunciation aligner needs
+  `mecari_pron_aligner.bin`, a separate file of the model release that the
+  caller downloads and passes in.

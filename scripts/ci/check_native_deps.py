@@ -11,7 +11,7 @@
             which CPython itself ships next to python.exe.
 
 Exported symbols are also listed; anything other than ``mecari_*`` is reported as a
-warning (``--strict-exports`` turns it into an error). See docs/ROADMAP.md 1.3.
+warning (``--strict-exports`` turns it into an error). See docs/ARCHITECTURE.md section 5.
 
 Stdlib only (no pefile / pyelftools) so it runs in any CI image.
 """

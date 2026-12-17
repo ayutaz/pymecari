@@ -99,7 +99,7 @@ pymecari analyze "今日はいい天気です。"
   `pymecari.Analyzer(model_path=...)` で手元のファイルも読み込めます。
 - 初回の読み込み時に、展開済みのモデルを `.bin.xz` の隣に保存し、以後はメモリマップで読み込みます。
   読み込みが速くなり、複数のプロセスでモデルのメモリを共有できます（`PYMECARI_MMAP=0` で無効）。
-  詳細は [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md)。
+  仕組みは [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading)（英語）、実測は [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 - キャッシュの構造、ハッシュ、ミラー、ネットワークの無い環境での使い方: [docs/MODELS.md](docs/MODELS.md)（英語）。
 
 ## 対応プラットフォーム
@@ -142,9 +142,8 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 | [docs/API.md](docs/API.md) | Python API リファレンス。全フィールド、位置、アクセント、例外、環境変数（英語） |
 | [docs/MODELS.md](docs/MODELS.md) | モデル、サイズ、ハッシュ、キャッシュ、オフライン利用（英語） |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | 対応プラットフォームと、各マークの根拠（英語） |
-| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度 |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度、モデルの読み込みと大量データ |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | 数百万件の前処理。CLI、ストリーミング、複数プロセス、HPC |
-| [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | モデルの mmap 読み込みと、その実測 |
 | [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Colab / Jupyter のクイックスタート（`colab_quickstart.ipynb`。🚧 ローカルでは動作確認済み。pymecari 0.2.0 以降が必要。Colab ではまだ動かしていない） |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | piper-plus 向けの音素と韻律記号 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | よくある問題（英語） |

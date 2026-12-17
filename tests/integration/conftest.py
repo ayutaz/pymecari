@@ -109,7 +109,7 @@ def _needs_phrase(part: PronPart) -> bool:
 
 
 def check_accent_phrases(result: AnalysisResult, text: str) -> None:
-    """Invariants of AccentPhrase (docs/design/accent_semantics.md).
+    """Invariants of AccentPhrase (docs/ARCHITECTURE.md section 10).
 
     Pauses (sil*, *) close a phrase and belong to no phrase; tokens made only of
     ∅ outside a phrase belong to none. A phrase may start inside a token, so two

@@ -432,7 +432,7 @@ phrase-level value.
 Pauses (`sil*`, `*`) end a phrase and belong to no phrase. `∅` parts belong to no phrase but do
 not end it. If a phrase boundary falls inside a token, that token appears in both phrases'
 `token_indices` and their `[start, end)` ranges overlap. See
-[design/accent_semantics.md](design/accent_semantics.md) for the full algorithm.
+[ARCHITECTURE.md](ARCHITECTURE.md#10-accent-information-and-accent-phrases) for the full algorithm.
 
 ### `ModelInfo`
 
@@ -688,7 +688,7 @@ later), `Analyzer` loads a model by name like this:
 The analysis output is the same either way. What changes is load time and memory: no XZ
 decompression, and processes that load the same model share one copy of it in the page cache.
 `model_info.path` names the file that was loaded (the `.bin` or the `.bin.xz`); `model_info.sha256`
-is always the `.bin.xz` hash of the release. Measurements: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
+is always the `.bin.xz` hash of the release. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading); measurements: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 
 A raw `.bin` given with `model_path=` is memory-mapped too (with no SHA256 check, like any
 `model_path` file).

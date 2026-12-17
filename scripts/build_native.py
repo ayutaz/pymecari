@@ -14,7 +14,7 @@
 # limitations under the License.
 """Builds the pymecari native library (mecari_capi) with Bazel.
 
-Steps (docs/ROADMAP.md 1.2):
+Steps (docs/ARCHITECTURE.md section 5):
 
 1. Export the pinned upstream submodule (third_party/mecari) with
    ``git archive`` into ``build/ws``. In an sdist (no git, or

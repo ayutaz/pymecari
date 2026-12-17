@@ -99,7 +99,7 @@ Every field is described in [docs/API.md](docs/API.md).
   `pymecari.Analyzer(model_path=...)` loads a local file.
 - On first load, an uncompressed copy of the model is kept next to the `.bin.xz` and memory-mapped
   afterwards: faster loading, and processes share the model's memory (`PYMECARI_MMAP=0` turns
-  this off). See [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md).
+  this off). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading); measurements: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 - Cache layout, hashes, mirrors and air-gapped setups: [docs/MODELS.md](docs/MODELS.md).
 
 ## Supported platforms
@@ -142,9 +142,8 @@ The documents below, plus a reference generated from the docstrings, are also pu
 | [docs/API.md](docs/API.md) | Python API reference: every field, offsets, accents, errors, environment variables |
 | [docs/MODELS.md](docs/MODELS.md) | Models, sizes, hashes, cache and offline use |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Supported platforms and the evidence behind each mark |
-| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy (Japanese) |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy; model loading and large datasets (Japanese) |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
-| [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | Memory-mapped model loading and its measurements (Japanese) |
 | [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Colab / Jupyter quickstart (`colab_quickstart.ipynb`; 🚧 runs locally; needs pymecari 0.2.0 or later; not yet run on Colab) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |

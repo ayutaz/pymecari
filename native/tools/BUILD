@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Developer tools (not shipped in wheels). See docs/PERFORMANCE_PROFILE.md.
+# Developer tools (not shipped in wheels). Results: docs/BENCHMARKS.md.
 
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 

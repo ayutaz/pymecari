@@ -15,8 +15,7 @@ pymecari is an **unofficial**, community-maintained Python binding for
 Throughput, streaming and model-memory work, a command line, forced readings and user
 dictionaries, and the auxiliary models. C ABI version 1 (minor 4, additions only), upstream Mecari
 commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`, models `models-20261212`.
-🚧 marks items whose verification is still partly open (see each item and
-`docs/PERFORMANCE_PLAN.md`).
+🚧 marks items whose verification is still partly open (see each item and `docs/PLATFORMS.md`).
 
 ### Added
 
@@ -29,12 +28,12 @@ commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`, models `models-20261212`.
   `mecari_engine_analyze` (JSON / compact JSON / pron output) and `mecari_engine_analyze_batch`
   (native threads, per-item status, cancel flag); `Analyzer.analyze_iter` (streaming),
   `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch`, `PYMECARI_NUM_THREADS`.
-  The existing JSON output is unchanged. See `docs/PERFORMANCE_PLAN.md`.
+  The existing JSON output is unchanged. Measurements: `docs/BENCHMARKS.md`.
 - 🚧 Faster model loading and shared model memory (perf/mmap-init): C ABI v1 minor 2 adds
   `mecari_engine_create_ex` with `MECARI_CREATE_NO_COPY`. `Analyzer` keeps an uncompressed,
   SHA256-pinned `mecari_<name>.bin` next to the `.bin.xz` and memory-maps it (`PYMECARI_MMAP=0`
   disables); `pymecari.models.bin_path` / `ensure_model_bin`; `ModelSpec.bin_size` / `bin_sha256`.
-  See `docs/MEMORY_OPTIMIZATION.md`.
+  See `docs/ARCHITECTURE.md` (model loading) and `docs/BENCHMARKS.md`.
 - 🚧 Forced readings and user dictionaries (feat/markup-constraints): C ABI v1 minor 3 adds
   `mecari_engine_analyze_markup` and `mecari_engine_analyze_markup_corpus` (upstream's mcorpus
   markup as path constraints, as `--apply_markup_constraints`). `Analyzer.analyze_with(text,
@@ -72,7 +71,7 @@ commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`, models `models-20261212`.
   `IteratorAt`. Output is unchanged (byte-identical on 20,000 texts, 4 models, JSON / pron, 1 and 8
   threads). Measured on WSL: single thread `prons_pitch` −31 %, `prons` −28 %; Python `analyze()`
   `prons_pitch` −28 %; native batch with 24 threads +32 %; peak RSS +5.7 MiB
-  (`docs/PERFORMANCE_PROFILE.md` §5.1).
+  (`docs/BENCHMARKS.md`).
 
 ## [0.1.0] - 2026-12-16
 

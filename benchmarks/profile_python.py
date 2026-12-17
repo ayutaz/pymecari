@@ -11,7 +11,7 @@ Splits the work pymecari does per text into:
   phonemes    phonemes.to_phonemes(result)   (only what g2p() adds)
 
 The C++ share of ``native`` is measured separately by the ``mecari_profile``
-tool (docs/PERFORMANCE_PROFILE.md); native - C++ total = ctypes overhead.
+tool (results in docs/BENCHMARKS.md); native - C++ total = ctypes overhead.
 
   PYTHONPATH=src python benchmarks/profile_python.py --model prons_pitch \
       --input benchmarks/data/generated/synth-10k.txt --out result.json

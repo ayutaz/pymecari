@@ -17,7 +17,7 @@ pymecari.pronunciation("今日は良い天気です。")  # 'きょーわよい�
 ```
 
 Source, issues and the README: <https://github.com/ayutaz/pymecari>.
-Changes per version: [CHANGELOG](../CHANGELOG.md).
+Changes per version: [CHANGELOG](../CHANGELOG.md). Plans and open work: [GitHub issues](https://github.com/ayutaz/pymecari/issues).
 
 ## Which page to read
 
@@ -39,19 +39,13 @@ Pages marked (Japanese) are written in Japanese; the others are in English.
 
 | Page | Read it for |
 |---|---|
-| [Benchmarks](BENCHMARKS.md) (Japanese) | Speed, memory and accuracy compared with other libraries, and how they are measured |
-| [Memory](MEMORY_OPTIMIZATION.md) (Japanese) | Memory-mapped model loading: how it works, how safe it is, measurements |
-| [Profile](PERFORMANCE_PROFILE.md) (Japanese) | Detailed measurements behind each optimization (threads, stages, perf, sanitizers) |
-| [Plan](PERFORMANCE_PLAN.md) (Japanese) | The performance and large-scale work: task list and status |
+| [Benchmarks](BENCHMARKS.md) (Japanese) | Speed, memory and accuracy compared with other libraries; thread scaling, model loading, large datasets and the 0.2.0 optimizations; how everything is measured |
 
 ### Contributing and internals
 
 | Page | Read it for |
 |---|---|
 | [Building](BUILDING.md) | Building the native library and wheels from source |
-| [Architecture](ARCHITECTURE.md) | How the package, the C ABI and the native engine fit together |
-| [Roadmap](ROADMAP.md) (Japanese) | Design decisions and what is next |
+| [Architecture](ARCHITECTURE.md) | Design decisions; how the package, the C ABI, the native engine and model loading fit together; accent phrases; notes for other-language bindings |
 | [Releasing](RELEASING.md) | How a version is published (maintainers) |
 | [Python API contract](design/python_api_contract.md) | The internal contract between modules |
-| [Accent semantics](design/accent_semantics.md) (Japanese) | How accent phrases are built from the native output |
-| [Windows notes](design/windows.md) (Japanese) | How the Windows build was made to work |

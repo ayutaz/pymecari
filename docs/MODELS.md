@@ -163,7 +163,7 @@ costs extra disk space (the "Decompressed size" column [below](#sizes)), is chec
 pinned SHA256 on every load, and is deleted and recreated if it does not match. To copy a cache
 to an offline machine, copying the `.bin.xz` files is enough; with only the `.bin` files, a model
 loads offline too (when memory-mapped loading is on). `PYMECARI_MMAP=0` turns this off. See
-[API.md](API.md#model-loading) and [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
+[API.md](API.md#model-loading) and [ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading).
 
 ```python
 import pymecari
@@ -216,7 +216,7 @@ sizes and SHA256 are those of the `.bin` inside each verified `.bin.xz` (pinned 
 | `mecari_prons_pitch.bin.xz` | 25,876,900 | 29,374,808 | `6ca3ca63…6e88281` |
 | `mecari_tenji.bin.xz` | 12,631,480 | — | — |
 
-Load time and memory per model: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
+Load time and memory per model: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 
 ## Loading safety
 

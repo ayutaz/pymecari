@@ -12,7 +12,7 @@ Checks (all must pass, otherwise exit 1):
     the repository's ``licenses/`` directory (license texts of the statically linked code)
   * with ``--forbid-vendored-libs``: no ``pymecari.libs/`` / ``.dylibs/`` directory
     (i.e. auditwheel/delocate did not graft any external shared library; the design
-    links libc++/ICU/abseil statically, see docs/ROADMAP.md 1.3)
+    links libc++/ICU/abseil statically, see docs/ARCHITECTURE.md section 5)
 
 Stdlib only.
 """

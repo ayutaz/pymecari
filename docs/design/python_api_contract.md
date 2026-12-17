@@ -129,7 +129,7 @@ an unknown `style`.
 ## Notes fixed after implementation (2026-12-15)
 
 - `pron` is **hiragana for all four models** (prons models write long vowels with `ー` and particles as わ/お).
-  Special prons (`sil-*`, `*`, `∅`) are excluded from readings, moras and phrases. See `docs/design/accent_semantics.md`.
+  Special prons (`sil-*`, `*`, `∅`) are excluded from readings, moras and phrases. See `docs/ARCHITECTURE.md` §10.
 - Additions: `models.resolve_model`, `ensure_model(name, *, offline=None, progress=False)`,
   `download_model(..., offline=None)`, env `PYMECARI_MODEL_BASE_URL`, `get_shared_analyzer` / `close_shared_analyzers`,
   `PymecariError.status`, `NativeEngine.closed`. `ModelNotFoundError` also subclasses `FileNotFoundError`.
@@ -138,7 +138,7 @@ an unknown `style`.
   (e.g. over upstream's accent limit) comes before the nucleus; a nucleus found only after it is not
   used. `phonemes.MoraProsody` follows the same rule: `accent_type: int | None` and
   `high: bool | None` (`None` = unknown; `a1` is then the heiban formula as a placeholder), and
-  `to_prosody_symbols` emits no `[` / `]` for such phrases. See `docs/design/accent_semantics.md`.
+  `to_prosody_symbols` emits no `[` / `]` for such phrases. See `docs/ARCHITECTURE.md` §10.
 
 ## Additions for throughput (2026-12-17, ABI v1 minor 1)
 

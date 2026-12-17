@@ -154,7 +154,7 @@ library, or `model_path=` pointing at a `.bin.xz`. How it works: [API.md](API.md
 - Use a model without `pitch` if you do not need accents (they are smaller).
 - Call `close()` (or use `with`) when done.
 
-Measured load time and memory: [MEMORY_OPTIMIZATION.md](MEMORY_OPTIMIZATION.md).
+Measured load time and memory: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 
 ### I cannot find (or want to move) the model cache
 
