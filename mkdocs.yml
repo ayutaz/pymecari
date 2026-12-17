@@ -1,0 +1,87 @@
+# API reference site (B03). Build: python -m mkdocs build --strict
+# Unofficial community project; not affiliated with Google.
+site_name: pymecari (unofficial)
+site_description: Unofficial community Python binding for Google Mecari (Japanese reading, pronunciation and pitch accent)
+repo_url: https://github.com/ayutaz/pymecari
+repo_name: ayutaz/pymecari
+edit_uri: edit/develop/docs/
+docs_dir: docs
+site_dir: build/site
+copyright: pymecari is Apache-2.0. Mecari is Copyright Google LLC, Apache-2.0. Not an official Google product.
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+      # GitHub-style anchors (keeps Japanese headings), so the same links work on GitHub.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+plugins:
+  - search
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: false
+            show_root_heading: true
+            show_signature_annotations: true
+            separate_signature: true
+            members_order: source
+            docstring_style: sphinx
+            filters: ["!^_"]
+            merge_init_into_class: true
+
+# Links to files outside docs/ (README, examples, sources) point at the repository.
+hooks:
+  - scripts/mkdocs_hooks.py
+
+validation:
+  omitted_files: warn
+  absolute_links: info
+  unrecognized_links: info
+  anchors: warn
+  not_found: warn
+
+nav:
+  - Home: index.md
+  - Guide:
+      - API overview: API.md
+      - Dataset preprocessing: DATASET_PREPROCESSING.md
+      - Models: MODELS.md
+      - piper-plus: PIPER_PLUS.md
+      - Platforms: PLATFORMS.md
+      - Troubleshooting: TROUBLESHOOTING.md
+      - Building: BUILDING.md
+  - Reference:
+      - pymecari: reference/pymecari.md
+      - Analyzer: reference/analyzer.md
+      - Types: reference/types.md
+      - Models: reference/models.md
+      - Phonemes: reference/phonemes.md
+      - Errors: reference/errors.md
+  - Performance:
+      - Benchmarks: BENCHMARKS.md
+      - Memory: MEMORY_OPTIMIZATION.md
+      - Profile (Japanese): PERFORMANCE_PROFILE.md
+      - Plan (Japanese): PERFORMANCE_PLAN.md
+  - Project:
+      - Architecture: ARCHITECTURE.md
+      - Roadmap (Japanese): ROADMAP.md
+      - Releasing: RELEASING.md
+      - Python API contract: design/python_api_contract.md
+      - Accent semantics: design/accent_semantics.md
+      - Windows notes: design/windows.md
