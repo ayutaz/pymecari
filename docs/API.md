@@ -576,6 +576,7 @@ is part of the checkpoint settings).
 | `--overwrite` / `--keep-checkpoint` | Replace an existing output / keep the checkpoint when done. |
 | `--on-error fail\|skip\|record` | A text that cannot be analyzed stops the run (default), is dropped, or is written with an `error` field. |
 | `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N records; report progress to stderr every SEC seconds; texts per native batch. |
+| `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 
 - Output order equals input order; an empty text line is still one record.
 - Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) writes a checkpoint and exits with status
