@@ -57,10 +57,12 @@ verification is still partly open (see each item and `docs/PERFORMANCE_PLAN.md`)
 ### Changed
 
 - Faster inference (`patches/0006`): subako_nlp's `FeatureIndexer` remembers fingerprint → feature
-  number lookups in a 2 MiB table per indexer shared by all threads (relaxed atomic 64-bit entries).
-  Output is unchanged (byte-identical on 20,000 texts, 4 models, 1 and 8 threads). Measured on WSL:
-  single thread `prons_pitch` −27 %, `prons` −21 %; native batch with 24 threads +37 %; peak RSS
-  +5.6 MiB (`docs/PERFORMANCE_PROFILE.md` §5.1).
+  number lookups in a 2 MiB table per indexer shared by all threads (relaxed atomic 64-bit entries),
+  and a miss uses a new one-step `elias_fano::Decoder::Find` (gloop) instead of `LowerBound` +
+  `IteratorAt`. Output is unchanged (byte-identical on 20,000 texts, 4 models, JSON / pron, 1 and 8
+  threads). Measured on WSL: single thread `prons_pitch` −31 %, `prons` −28 %; Python `analyze()`
+  `prons_pitch` −28 %; native batch with 24 threads +32 %; peak RSS +5.7 MiB
+  (`docs/PERFORMANCE_PROFILE.md` §5.1).
 
 ## [0.1.0] - 2026-12-16
 
