@@ -759,6 +759,189 @@ TEST_P(PerModelTest, MarkupConstraints) {
   mecari_engine_destroy(engine);
 }
 
+// ------------------------------------------------------------------------
+// Auxiliary models (minor 4).
+
+CallResult ForeignToKana(const MecariEngine* engine, const std::string& text) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_foreign_to_kana(engine, text.data(), text.size(),
+                                               &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
+CallResult Align(const MecariPronAligner* a, const std::string& surface,
+                 const std::string& pron, uint32_t flags = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_pron_aligner_align(a, surface.data(), surface.size(),
+                                           pron.data(), pron.size(), flags,
+                                           &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
+CallResult ToPron(const MecariPronAligner* a, const std::string& surface,
+                  const std::string& reading, uint32_t flags = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_pron_aligner_to_pron(a, surface.data(), surface.size(),
+                                             reading.data(), reading.size(),
+                                             flags, &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
+TEST(CapiTest, AuxModelArguments) {
+  EXPECT_GE(mecari_capi_abi_minor_version(), 4u);
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  EXPECT_EQ(mecari_engine_foreign_to_kana(nullptr, "a", 1, &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  err = nullptr;
+  MecariPronAligner* a = nullptr;
+  EXPECT_EQ(mecari_pron_aligner_create(nullptr, 0, 0, &a, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(a, nullptr);
+  mecari_free(err);
+  err = nullptr;
+  const std::string junk(64, 'x');
+  EXPECT_EQ(mecari_pron_aligner_create(
+                reinterpret_cast<const uint8_t*>(junk.data()), junk.size(), 0,
+                &a, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(a, nullptr);
+  mecari_free(err);
+  err = nullptr;
+  EXPECT_EQ(mecari_pron_aligner_create(
+                reinterpret_cast<const uint8_t*>(junk.data()), junk.size(), 8u,
+                &a, &err),
+            MECARI_INVALID_ARGUMENT);  // unknown flag
+  mecari_free(err);
+  EXPECT_EQ(Align(nullptr, "a", "a").rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(ToPron(nullptr, "a", "a").rc, MECARI_INVALID_ARGUMENT);
+  mecari_pron_aligner_destroy(nullptr);  // no-op
+}
+
+TEST_P(PerModelTest, ForeignToKana) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+  CallResult r = ForeignToKana(engine, "emperor  world");
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_NE(r.out.find("\"surface\":\"emperor\",\"pron\":\""),
+            std::string::npos)
+      << r.out;
+  EXPECT_NE(r.out.find("\"surface\":\"world\""), std::string::npos) << r.out;
+  EXPECT_EQ(r.out.find("\"pron\":null"), std::string::npos) << r.out;
+  r = ForeignToKana(engine, "");
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_EQ(r.out, "[]");
+  EXPECT_EQ(ForeignToKana(engine, std::string("\xff", 1)).rc,
+            MECARI_INVALID_ARGUMENT);
+  // Odd inputs: OK (possibly with null prons) or an error, never a crash.
+  for (const std::string& s :
+       {std::string("今日は"), std::string("\t\t"), std::string("a\nb"),
+        std::string("123 !!! ---"), std::string("x") + std::string(1, '\0'),
+        std::string(300, 'a'), std::string("é́́́"), std::string("😀 ok")}) {
+    r = ForeignToKana(engine, s);
+    EXPECT_TRUE(r.rc == MECARI_OK || r.rc == MECARI_INVALID_ARGUMENT ||
+                r.rc == MECARI_NOT_FOUND)
+        << r.rc << " " << r.err;
+  }
+  // Concurrent first use builds the converter once.
+  MecariEngine* fresh = nullptr;
+  ASSERT_EQ(Create(*xz, &fresh).rc, MECARI_OK);
+  std::vector<std::thread> threads;
+  std::vector<std::string> outs(8);
+  for (int t = 0; t < 8; ++t) {
+    threads.emplace_back(
+        [&, t] { outs[t] = ForeignToKana(fresh, "emperor").out; });
+  }
+  for (auto& th : threads) th.join();
+  for (const auto& o : outs) EXPECT_EQ(o, outs[0]);
+  mecari_engine_destroy(fresh);
+  mecari_engine_destroy(engine);
+}
+
+TEST(CapiModelTest, PronAligner) {
+  const std::string dir = ModelDir();
+  std::optional<std::string> data =
+      dir.empty() ? std::nullopt : ReadFile(dir + "/mecari_pron_aligner.bin");
+  if (!data.has_value()) {
+    GTEST_SKIP() << "MECARI_TEST_MODEL_DIR/mecari_pron_aligner.bin missing";
+  }
+  MecariPronAligner* a = nullptr;
+  char* err = nullptr;
+  ASSERT_EQ(mecari_pron_aligner_create(
+                reinterpret_cast<const uint8_t*>(data->data()), data->size(),
+                0, &a, &err),
+            MECARI_OK)
+      << (err ? err : "");
+  CallResult r = Align(a, "東京", "とうきょう");
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_NE(
+      r.out.find("\"alignment\":[[\"東\",\"とう\"],[\"京\",\"きょう\"]]"),
+      std::string::npos)
+      << r.out;
+  EXPECT_EQ(r.out.find("\"cost\":null"), std::string::npos) << r.out;
+  r = Align(a, "千温の", "ちはるの", MECARI_ALIGN_ROBUST);
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_NE(r.out.find("[\"温\",\"はる\"]"), std::string::npos) << r.out;
+  r = Align(a, "東京", "xyz");
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_NE(r.out.find("\"cost\":null"), std::string::npos) << r.out;
+  r = ToPron(a, "武井", "たけい");
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_EQ(r.out, "たけい");
+  r = ToPron(a, "女王", "じょおう");
+  ASSERT_EQ(r.rc, MECARI_OK) << r.err;
+  EXPECT_EQ(r.out, "じょおー");
+  EXPECT_EQ(ToPron(a, "女王", "じょおう", MECARI_TO_PRON_TENJI).rc, MECARI_OK);
+  EXPECT_EQ(ToPron(a, "a", "b", 4u).rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(Align(a, std::string("\xff", 1), "a").rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(Align(a, "a", std::string("\xc3", 1)).rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(Align(a, "a", "b", 2u).rc, MECARI_INVALID_ARGUMENT);
+  const std::vector<std::pair<std::string, std::string>> odd = {
+      {"", ""},
+      {"", "あ"},
+      {"東", ""},
+      {"ーーー", "ーーー"},
+      {std::string(200, 'a'), std::string(200, 'b')},
+      {"😀", "えもじ"},
+      {"東京", "とうきょうとうきょう"}};
+  for (const auto& [s, p] : odd) {
+    for (uint32_t f : {0u, MECARI_ALIGN_ROBUST}) {
+      r = Align(a, s, p, f);
+      EXPECT_EQ(r.rc, MECARI_OK) << s << "/" << p << ": " << r.err;
+    }
+    r = ToPron(a, s, p);
+    EXPECT_TRUE(r.rc == MECARI_OK || r.rc == MECARI_INVALID_ARGUMENT)
+        << r.err;
+  }
+  // NO_COPY on an 8-byte aligned copy gives the same results.
+  std::vector<uint64_t> aligned((data->size() + 7) / 8);
+  std::memcpy(aligned.data(), data->data(), data->size());
+  MecariPronAligner* b = nullptr;
+  ASSERT_EQ(mecari_pron_aligner_create(
+                reinterpret_cast<const uint8_t*>(aligned.data()),
+                data->size(), MECARI_CREATE_NO_COPY, &b, &err),
+            MECARI_OK);
+  EXPECT_EQ(Align(b, "東京", "とうきょう").out,
+            Align(a, "東京", "とうきょう").out);
+  mecari_pron_aligner_destroy(b);
+  b = nullptr;
+  // A truncated file is rejected by the verifier.
+  EXPECT_EQ(mecari_pron_aligner_create(
+                reinterpret_cast<const uint8_t*>(data->data()),
+                data->size() / 2, 0, &b, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(b, nullptr);
+  mecari_free(err);
+  mecari_pron_aligner_destroy(a);
+}
+
 }  // namespace
-
-

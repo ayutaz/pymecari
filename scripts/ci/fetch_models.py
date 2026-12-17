@@ -52,8 +52,14 @@ MODELS: dict[str, tuple[str, str, int]] = {
         "f1babe0c5485d2df452e35390e4ceded6cd8b7457612b8beac3858b14745cb2e",
         12631480,
     ),
+    # Auxiliary model (pymecari.PronAligner); raw FlatBuffer, not XZ.
+    "pron_aligner": (
+        "mecari_pron_aligner.bin",
+        "f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+        556696,
+    ),
 }
-DEFAULT_SET = ("readings", "readings_pitch", "prons", "prons_pitch")
+DEFAULT_SET = ("readings", "readings_pitch", "prons", "prons_pitch", "pron_aligner")
 
 
 def sha256_of(path: Path) -> str:

@@ -153,12 +153,52 @@ class Engine {
       absl::string_view markup, absl::string_view format,
       bool ignore_markup_accent) const;
 
+  // Converts each space/tab-delimited word of `text` with upstream's
+  // foreign_to_kana model embedded in the analysis model (all released models
+  // but tenji). Returns a JSON array of {"surface": s, "pron": p | null}
+  // objects (null when the model has no path for the word). The converter is
+  // built on first use. NotFound when the model has no embedded data.
+  absl::StatusOr<std::string> ForeignToKanaJson(absl::string_view text) const;
+
  private:
   struct Impl;
   Engine(Kind kind, mecari::PronType pron_type, std::unique_ptr<Impl> impl);
 
   Kind kind_;
   mecari::PronType pron_type_;
+  std::unique_ptr<Impl> impl_;
+};
+
+// Upstream's pronunciation aligner (mecari_pron_aligner.bin, a
+// PronAlignerDataFbs FlatBuffer): character-level alignment of a surface and
+// its pronunciation, and reading-to-pronunciation conversion
+// (mecari/pron_converter). Immutable after Create(); thread-safe.
+class PronAligner {
+ public:
+  // `bytes`: XZ-compressed or raw FlatBuffer. `borrow` as in Engine::Create.
+  static absl::StatusOr<std::unique_ptr<PronAligner>> Create(
+      absl::string_view bytes, uint64_t max_decompressed_bytes, bool borrow);
+  ~PronAligner();
+  PronAligner(const PronAligner&) = delete;
+  PronAligner& operator=(const PronAligner&) = delete;
+
+  bool borrows_model_bytes() const;
+
+  // {"cost": n | null, "alignment": [[surface, pron], ...]} (cost null: no
+  // alignment found, the whole input is one unaligned pair). `robust`:
+  // GetRobustPronAlignment (predicts unknown kanji from their neighbours).
+  absl::StatusOr<std::string> AlignJson(absl::string_view surface,
+                                        absl::string_view pron,
+                                        bool robust) const;
+
+  // japanese_pron_converter::ToPron(data, surface, reading, mode).
+  absl::StatusOr<std::string> ToPron(absl::string_view surface,
+                                     absl::string_view reading,
+                                     bool for_tenji) const;
+
+ private:
+  struct Impl;
+  explicit PronAligner(std::unique_ptr<Impl> impl);
   std::unique_ptr<Impl> impl_;
 };
 
