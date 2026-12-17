@@ -22,9 +22,8 @@ Windows（x64、arm64）向けのビルド済み wheel があるので、コン�
 [GitHub の Release](https://github.com/ayutaz/pymecari/releases) にも、同じファイルと `SHA256SUMS.txt` を添付しています。
 ソースからビルドする場合は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください（bazelisk 経由の Bazel と clang が必要です）。
 
-Python: CPython 3.11〜3.14 ✅（インストールテストで検証済み。通常の GIL あり版）。
-free-threaded 版（`3.13t` / `3.14t`）は 🚧 まだテストしていません。
-<!-- TODO(verify): free-threaded 版の CPython をインストールテストに加える。 -->
+Python: CPython 3.11〜3.15 と free-threaded 版の `3.13t` / `3.14t` / `3.15t` ✅（6 種類すべての wheel のインストールテストで検証済み。GIL は無効のまま）。
+詳しくは [docs/PLATFORMS.md](docs/PLATFORMS.md#python-versions)（英語）を参照してください。
 
 ## クイックスタート
 
@@ -107,7 +106,7 @@ pymecari analyze "今日はいい天気です。"
 
 凡例: ✅ 検証済み / 🚧 検証中 / ❌ 非対応
 
-| プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.14） | 公式 CLI との一致 |
+| プラットフォーム | wheel のプラットフォームタグ | wheel のビルド | インストールテスト（Python 3.11〜3.15、3.13t〜3.15t） | 公式 CLI との一致 |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |
 | Linux aarch64 | `manylinux_2_27_aarch64.manylinux_2_28_aarch64` | ✅ | ✅ | ✅ |
@@ -143,7 +142,7 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度 |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | 数百万件の前処理。CLI、ストリーミング、複数プロセス、HPC |
 | [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | モデルの mmap 読み込みと、その実測 |
-| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`） |
+| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Colab / Jupyter のクイックスタート（`colab_quickstart.ipynb`。🚧 ローカルでは動作確認済み、Colab では PyPI 公開後に確認） |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | piper-plus 向けの音素と韻律記号 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | よくある問題（英語） |
 | [docs/BUILDING.md](docs/BUILDING.md) | ソースからのビルド（英語） |

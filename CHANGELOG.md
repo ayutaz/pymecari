@@ -59,6 +59,9 @@ release and are still being implemented and verified (🚧).
   `Analyzer.to_markup` / `analyze_markup`, and `--user-dict` for `pymecari preprocess` / `analyze`.
   The corpus output matches the official CLI byte for byte on the test sentences (compatibility
   workflow). See `docs/API.md`.
+- 🚧 `pymecari preprocess --cache FILE` (feat/preprocess-cache): SQLite cache of processed texts,
+  keyed by the text's SHA-256 and everything the output depends on (model SHA256, fields, options,
+  user dictionary, pymecari / native versions); output is byte-identical to a run without it.
 - 🚧 Auxiliary models (feat/aux-models): C ABI v1 minor 4 adds `mecari_engine_foreign_to_kana` and
   the pronunciation aligner (`mecari_pron_aligner_create` / `_destroy` / `_align` / `_to_pron`).
   `pymecari.PronAligner` (`align`, `to_pron`; `mecari_pron_aligner.bin` downloaded on first use,

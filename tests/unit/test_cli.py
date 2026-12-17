@@ -247,3 +247,93 @@ def test_bad_user_dict_is_a_usage_error(
     assert cli.main(["analyze", "あい", "--user-dict", str(bad)]) == 2
     assert "--user-dict" in capsys.readouterr().err
     assert not out.exists()
+
+
+# --------------------------------------------------------------------------- --cache
+
+
+@pytest.fixture
+def counting_fake(monkeypatch: pytest.MonkeyPatch, make_analyzer: Callable[..., Any]) -> list[str]:
+    """Fake analyzer that records every text it analyzes."""
+    seen: list[str] = []
+
+    def delay(text: str) -> None:
+        seen.append(text)
+        if text == "BAD":
+            raise AnalysisError("bad text", status=3)
+
+    def factory(model: str = "prons_pitch", **_: Any) -> Any:
+        return make_analyzer(model, delay=delay)
+
+    monkeypatch.setattr(cli, "Analyzer", factory)
+    return seen
+
+
+def _run(src: Path, out: Path, *extra: str) -> int:
+    return cli.main(["preprocess", str(src), "-o", str(out), "--overwrite", *extra])
+
+
+def test_cache_reuses_results(
+    tmp_path: Path, counting_fake: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    texts = [f"あ{i % 7}" for i in range(50)] + ["", "いう"]
+    src = tmp_path / "in.txt"
+    src.write_text("\n".join(texts) + "\n", encoding="utf-8")
+    cache = tmp_path / "c" / "cache.sqlite"
+    args = ("--cache", str(cache), "--batch-size", "2", "--fields", "pron,moras")
+
+    assert _run(src, tmp_path / "plain.jsonl", "--fields", "pron,moras") == 0
+    counting_fake.clear()
+    assert _run(src, tmp_path / "cold.jsonl", *args) == 0
+    assert len(counting_fake) == len(texts)  # duplicates in one chunk are analyzed twice
+    assert "cache: 0 hits" in capsys.readouterr().err
+    counting_fake.clear()
+    assert _run(src, tmp_path / "warm.jsonl", *args) == 0
+    assert counting_fake == []
+    assert f"cache: {len(texts)} hits, 0 misses" in capsys.readouterr().err
+
+    plain = (tmp_path / "plain.jsonl").read_bytes()
+    assert (tmp_path / "cold.jsonl").read_bytes() == plain
+    assert (tmp_path / "warm.jsonl").read_bytes() == plain
+
+
+def test_cache_namespaces_and_errors(tmp_path: Path, counting_fake: list[str]) -> None:
+    src = tmp_path / "in.txt"
+    src.write_text("あ\nBAD\nい\n", encoding="utf-8")
+    cache = tmp_path / "cache.sqlite"
+    out = tmp_path / "out.jsonl"
+    assert _run(src, out, "--cache", str(cache), "--on-error", "record") == 0
+    counting_fake.clear()
+    # Errors are not cached; other fields are another namespace.
+    assert _run(src, out, "--cache", str(cache), "--on-error", "record") == 0
+    assert counting_fake == ["BAD"]
+    counting_fake.clear()
+    assert _run(src, out, "--cache", str(cache), "--fields", "moras") == 1  # BAD fails
+    assert "あ" in counting_fake
+    counting_fake.clear()
+    assert _run(src, out, "--cache", str(cache), "--model", "readings", "--on-error", "skip") == 0
+    assert "あ" in counting_fake
+
+
+def test_cache_with_csv_and_partial_runs(tmp_path: Path, counting_fake: list[str]) -> None:
+    src = tmp_path / "in.csv"
+    src.write_text("id,text\n" + "".join(f"{i},か{i}\n" for i in range(30)), encoding="utf-8")
+    cache = tmp_path / "cache.sqlite"
+    assert _run(src, tmp_path / "plain.csv") == 0
+    assert _run(src, tmp_path / "a.csv", "--cache", str(cache), "--limit", "10") == 0
+    counting_fake.clear()
+    out = tmp_path / "b.csv"
+    assert _run(src, out, "--cache", str(cache), "--batch-size", "4") == 0
+    assert counting_fake == [f"か{i}" for i in range(10, 30)]  # the first 10 came from the cache
+    assert out.read_bytes() == (tmp_path / "plain.csv").read_bytes()
+
+
+def test_bad_cache_path_is_a_usage_error(
+    tmp_path: Path, counting_fake: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    src = tmp_path / "in.txt"
+    src.write_text("あ\n", encoding="utf-8")
+    bad = tmp_path / "not-a-db"
+    bad.write_bytes(b"this is not sqlite" * 100)
+    assert _run(src, tmp_path / "o.jsonl", "--cache", str(bad)) == 2
+    assert "--cache" in capsys.readouterr().err

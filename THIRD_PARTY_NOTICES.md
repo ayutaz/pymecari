@@ -56,6 +56,7 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 | marisa-trie | `0.3.1` (BCR `0.3.1.bcr.2`) | BSD-2-Clause OR LGPL-2.1-or-later — **pymecari uses it under BSD-2-Clause** | <https://github.com/s-yata/marisa-trie> | [COPYING.md](https://github.com/s-yata/marisa-trie/blob/v0.3.1/COPYING.md) |
 | XZ Utils — liblzma | `5.4.5` (BCR `5.4.5.bcr.9`, with upstream `ci/xz_emscripten.patch`) | Public domain (liblzma in 5.4.x; see note) | <https://github.com/tukaani-project/xz> | [COPYING](https://github.com/tukaani-project/xz/blob/v5.4.5/COPYING) |
 | libunibreak | `8.0` | Zlib | <https://github.com/adah1972/libunibreak> | [LICENCE](https://github.com/adah1972/libunibreak/blob/libunibreak_8_0/LICENCE) |
+| GCC runtime: libstdc++, libgcc (`libgcc.a`, `libgcc_eh.a`) — **Linux wheels only** | from the newest gcc-toolset in the `manylinux_2_28` image, the GCC installation clang selects (`--config=pymecari_static_cxx`, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-overlay-build)) | GPL-3.0-or-later WITH GCC-exception-3.1 | <https://gcc.gnu.org/> | [GCC Runtime Library Exception 3.1](https://www.gnu.org/licenses/gcc-exception-3.1.html) |
 | LLVM libc++ / libc++abi (if statically linked) | toolchain-dependent | Apache-2.0 WITH LLVM-exception | <https://github.com/llvm/llvm-project> | [libcxx/LICENSE.TXT](https://github.com/llvm/llvm-project/blob/main/libcxx/LICENSE.TXT) |
 
 <!-- TODO(verify): whether protobuf is linked into mecari_capi (only needed for the mcorpus/ltsv CLI-compat path?). -->
@@ -76,6 +77,11 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
   0BSD happened in XZ Utils 5.6.0). Only liblzma is linked; the xz command-line tools, the LGPL getopt
   replacement and the GPL scripts are not built into pymecari. The COPYING file of 5.4.5 is shipped for reference.
   If the pinned version is ever bumped to 5.6 or later, update this entry to 0BSD.
+- **GCC runtime (Linux wheels).** libstdc++ and libgcc are GPL-3.0-or-later with the GCC Runtime
+  Library Exception 3.1, which permits distributing the resulting object code (the "Target Code") under
+  terms of our choice; the exception attaches no notice condition. It is listed here for transparency.
+  The runtime's symbols are hidden (not exported) from `libmecari_capi.so`.
+  <!-- TODO(verify): record the exact gcc-toolset / libstdc++ version per architecture (the `.comment` section printed by ci.yml). -->
 - **xxHash.** The library (`xxhash.c` / `xxhash.h`) is BSD-2-Clause. The `xxhsum` command-line tool
   (GPL-2.0) is not built or shipped.
 - **Gloop** contains its own implementations of CityHash / FarmHash-style / Murmur hashes under

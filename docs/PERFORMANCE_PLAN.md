@@ -95,7 +95,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | S10 | ストリーミングバッチ（`analyze_iter`、有界キュー、順序保持） | ✅ `analyze_iter`（PR #19） | S03 |
 | S11 | マルチプロセスの最適化（fork / spawn / forkserver、モデル共有） | 🚧 K プロセス × T スレッドを実測（[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4、`benchmarks/bench_multiprocess.py`）。全結果は 4×6 で 3,161 件/秒（1×24 の +36%）。分け方の手順を文書化 | S05, S07 |
 | S12 | 大規模データセットのベンチマーク（10^3〜10^7 文） | 🚧 100 万文（1 プロセス、366.5 s、最大 RSS 144 MiB）と 1,000 万文（4 プロセス、3,866 s、各プロセスの最大 RSS 約 100 MiB）を `pymecari preprocess` で処理し、エラー 0（WSL、[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) §4.0）。他の CPU・OS は未計測 | S01 |
-| S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | 🚧 gtest（バッチ API・NO_COPY・4 モデルを含む 26 件）が ASan / UBSan / TSan で通過、警告 0（WSL、clang 18）。24 時間試験は未実施 | S03, S10 |
+| S13 | 長時間稼働・メモリ安定性（ASan / LSan / UBSan / TSan、24 時間試験） | 🚧 gtest（バッチ API・NO_COPY・4 モデルを含む 26 件）が ASan / UBSan / TSan で通過、警告 0（WSL、clang 18）。24 時間試験は途中で停止（8,069 秒、1,383 万文、エラー 0、出力ハッシュ 69/69 一致、RSS は 30 分以降 139〜141 MiB で横ばい。実行環境のメモリ不足で停止。[PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §6）。24 時間は未達 | S03, S10 |
 
 ### 優先度 A（機能・品質）
 
@@ -108,10 +108,10 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | A05 | 処理中断・エラーからの復旧 | 🚧 CLI のチェックポイントと `--resume`、SIGINT / SIGTERM / SIGKILL からの再開を実測（出力はバイト単位で一致） |
 | A06 | JSONL / TSV / CSV 一括変換 CLI（`pymecari preprocess`） | ✅ `pymecari preprocess` / `analyze` / `download` / `info`（PR #21） |
 | A07 | Hugging Face Datasets 連携サンプル | ⏸ |
-| A08 | 処理済みデータのキャッシュ | ⏸ |
+| A08 | 処理済みデータのキャッシュ | 🚧 `pymecari preprocess --cache FILE`（SQLite、文の SHA-256 と結果に影響する設定をキーにする）。WSL で 15 万行（うち 5 万行が重複）を `pron` と `pron,accent,tokens,prosody` で処理し、キャッシュなし・初回・2 回目の出力がバイト単位で一致することを確認。速度の実測は未記載（24 時間試験と同時に動かしたため） |
 | A09 | 未知文に対する精度評価の拡充 | 🚧 JSUT basic5000 と自作の hard_readings で、読みとアクセントを評価済み（[BENCHMARKS.md](BENCHMARKS.md)）。学習データと重ならない評価セットの追加は未着手 |
 | A10 | CI による性能退行検知 | 🚧 `benchmark.yml`（main への push と手動実行）で計測は動いている。しきい値による退行の検知は未実装（`benchmark.yml` を変える PR #13 のマージ後に行う） |
-| A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | 🚧 3.13t / 3.14t / 3.15t で、インストールと推論を手動で確認（Linux x86_64、[PLATFORMS.md](PLATFORMS.md)）。CI には未追加 |
+| A11 | Python 3.13t / 3.14t / 3.15t（free-threaded）対応 | ✅ wheel のインストールテスト（6 種類の wheel）に 3.15 と 3.13t / 3.14t / 3.15t を追加（PR #27）。すべて通過し、import と推論の後も GIL は無効のまま。3.16.0a3 / 3.16.0a3t は参考ジョブ（linux-x86_64）で通過 |
 | A12 | 既存ライブラリ・他実装との比較 | 🚧 pyopenjtalk / pyopenjtalk-plus との速度・メモリ・精度の比較（3 OS、[BENCHMARKS.md](BENCHMARKS.md)）。ほかの実装との比較は未着手 |
 
 ### 優先度 B / C
@@ -119,8 +119,8 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | ID | 内容 | 状態 |
 |---|---|---|
 | B01 | Hugging Face Spaces 向け Gradio デモ | ⏸ |
-| B02 | Colab / Jupyter サンプル | ⏸ |
-| B03 | API リファレンスサイト | ⏸ |
+| B02 | Colab / Jupyter サンプル | 🚧 `examples/colab_quickstart.ipynb`（1 文、一括、`analyze_iter`、Hugging Face Datasets、CLI）。WSL の Jupyter カーネル（nbclient、Python 3.12.3）で全セルの実行を確認。`pip install pymecari` のセルは PyPI 公開後に Colab で確認する |
+| B03 | API リファレンスサイト | 🚧 mkdocs（Material）と mkdocstrings で `docs/` とドキュメント文字列からサイトを作る（`mkdocs.yml`、`--strict` でビルド成功を確認、Windows 11 / Python 3.12）。CI（`docs.yml`）で毎回ビルドする。GitHub Pages への公開は、リポジトリ設定で Pages を有効にしてから（変数 `PYMECARI_PAGES`） |
 | B04 | `mecari_foreign_to_kana.bin` 対応 | 🚧 別ファイルは使わず、解析モデルに埋め込まれたものを `Analyzer.foreign_to_kana` で単独で呼べるようにした（C ABI マイナー 4、`mecari_engine_foreign_to_kana`）。tenji モデルには無い（NOT_FOUND） |
 | B05 | モデル圧縮・量子化・小型化の調査（出力が変わるので通常の高速化と分けて評価） | ⏸ 上流の README によると、配布モデルは 8 ビットのコードブックに量子化済みで、重みの 25% を刈り込み済み。追加の圧縮は出力が変わるため未着手 |
 | C | `mecari_tenji.bin`、追加学習、学習・評価の Python API、小型派生モデル、用途特化モデル | 将来（[ROADMAP.md](ROADMAP.md)） |

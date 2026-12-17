@@ -29,7 +29,7 @@ dependency overrides apply unchanged.
  Mecari C++ core     third_party/mecari (git submodule, pinned 8c688b865ea15adec1c7d8a7454d5dee6aa8ea95)
                      + statically linked deps: abseil, gloop, subako_nlp, flatbuffers,
                        ICU (+ embedded data slice), xz/liblzma, re2, xxhash, marisa-trie,
-                       libunibreak, libc++, ...
+                       libunibreak, libstdc++/libgcc (Linux), ...
 ```
 
 The exact list of statically linked libraries and their licenses is kept in
@@ -130,7 +130,7 @@ Why a C ABI + ctypes rather than an extension module:
 
 | Option | Decision |
 |---|---|
-| **C ABI + ctypes (chosen)** | The native library does not depend on the Python ABI, so one `py3-none-<platform>` wheel per platform can serve CPython 3.11–3.14, including free-threaded builds. The same `.so` / `.dylib` / `.dll` can be reused from Rust, Go and C# (Unity). ctypes releases the GIL for the duration of each foreign call. |
+| **C ABI + ctypes (chosen)** | The native library does not depend on the Python ABI, so one `py3-none-<platform>` wheel per platform can serve CPython 3.11–3.15, including free-threaded builds. The same `.so` / `.dylib` / `.dll` can be reused from Rust, Go and C# (Unity). ctypes releases the GIL for the duration of each foreign call. |
 | pybind11 / nanobind | Needs one wheel per Python version (nanobind's stable-ABI mode requires 3.12+). Exception-centric designs fit badly with an upstream built with `-fno-exceptions`. Not reusable from other languages. |
 | Hand-written CPython C API | High maintenance cost and not reusable from other languages. |
 
@@ -198,8 +198,9 @@ bindings must ignore unknown JSON fields.
 (`native/mecari_capi.lds`) on Linux or an exported-symbols list
 (`native/exported_symbols_macos.txt`) on macOS, and `__declspec(dllexport)` (via `MECARI_CAPI_BUILD`) with
 `native/mecari_capi.def` on Windows. `scripts/build_native.py` refuses to build
-when the `.def` file and the header disagree. libc++, ICU, abseil and the other
-C++ dependencies are linked statically, so the library does not clash with other
+when the `.def` file and the header disagree. ICU, abseil and the other
+C++ dependencies (and, in the Linux wheels, libstdc++ and libgcc) are linked
+statically, so the library does not clash with other
 copies of them in the same Python process (e.g. PyTorch, TensorFlow or another
 ICU user). The wheel workflow checks dependencies and exports with
 `scripts/ci/check_native_deps.py --strict-exports` (`readelf` / `otool` /
@@ -260,13 +261,26 @@ different versions of abseil / gloop / subako_nlp than upstream tests against.
    (package version, upstream commit).
 4. **Configure Bazel**: write `build/ws/.bazelversion` (`9.x`) and append a
    `try-import` of `pymecari_native/pymecari.bazelrc` to the upstream
-   `.bazelrc`. It defines `--config=pymecari_static_cxx` (meant to link the C++
-   runtime statically on Linux; the Linux wheels are built with it) and links the
-   MSVC runtime statically on Windows. Known issue: with clang the Linux wheels
-   still need `libstdc++.so.6` (clang reports `-static-libstdc++` as unused);
-   auditwheel accepts them because the GLIBCXX versions used (up to 3.4.21) are
-   within the manylinux_2_27 / 2_28 policy.
-   <!-- TODO(verify): make pymecari_static_cxx effective with clang (link-time flag), then check that libstdc++.so.6 is no longer NEEDED. -->
+   `.bazelrc`. It defines `--config=pymecari_static_cxx`, which links the C++
+   runtime statically into the Linux library (the Linux wheels are built with
+   it), and links the MSVC runtime statically on Windows.
+   Bazel links with the C driver (`CC=clang`), which ignores `-static-libstdc++`
+   and gets `-lstdc++` from the toolchain's `link_libs` (as-needed, after the
+   target's linkopts). So the `:static_cxx` linkopts in `native/BUILD` name
+   `libstdc++.a` explicitly (the later `-lstdc++` then adds no `NEEDED` entry),
+   add `-static-libgcc`, and hide the runtime archives' symbols with
+   `--exclude-libs` (on top of the version script, which exports only
+   `mecari_*`), so the bundled libstdc++ cannot clash with another libstdc++ in
+   the Python process. `libstdc++.a` is the one of the gcc-toolset that clang
+   selects in the `manylinux_2_28` image (preinstalled). ✅ Verified on
+   x86_64 and aarch64 (Build wheels run 49805999011): `NEEDED` is
+   `libpthread.so.0, libm.so.6, libdl.so.2, libc.so.6, ld-linux-*` (no
+   `libstdc++.so.6` / `libgcc_s.so.1`, no `GLIBCXX_` / `CXXABI_` versions);
+   the library grows by about 0.8 MB (x86_64 5,818,824 → 6,638,248 bytes,
+   aarch64 5,991,768 → 6,841,024 bytes) and the wheel by about 0.27 MB; the
+   install tests (Python 3.11–3.14, 504 tests each) pass on both.
+   `ci.yml` and `scripts/ci/check_native_deps.py` fail if the C++ runtime is
+   linked dynamically again.
 5. **Build** `bazelisk build --config=opt //pymecari_native:mecari_capi` in
    `build/ws` (the alias picks the `.so` / `.dylib` / `.dll` target for the OS).
    Upstream's `.bazelrc` and `MODULE.bazel` overrides apply unchanged.
