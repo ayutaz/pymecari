@@ -9,7 +9,8 @@ alternating rounds (A B, B A, A B, ...). Each round runs a fresh process per bui
 - ``single``: seconds for ``Analyzer.analyze`` over the sentences, one at a time
   (``--single-repeat`` passes)
 - ``batch``: seconds for ``Analyzer.reading_batch`` over the sentences repeated
-  (``--batch-threads`` native threads)
+  (``--batch-threads`` native threads; builds without it use ``analyze_batch``, and
+  the report says which)
 
 The verdict uses the median over rounds of ``candidate / baseline`` time per metric.
 A metric fails only when that ratio exceeds ``1 + --threshold`` (default 0.25): small
@@ -49,9 +50,15 @@ path, model, repeat, threads = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(s
 single_repeat = int(sys.argv[5])
 texts = [t for t in open(path, encoding="utf-8").read().split("\n") if t]
 a = pymecari.Analyzer(model)
+if hasattr(a, "reading_batch"):
+    readings = lambda xs: a.reading_batch(xs, num_threads=threads)
+    batch_api = "reading_batch"
+else:  # builds before reading_batch: the closest equivalent
+    readings = lambda xs: [r.pron for r in a.analyze_batch(xs, num_threads=threads)]
+    batch_api = "analyze_batch"
 for t in texts[:50]:
     a.analyze(t)
-a.reading_batch(texts, num_threads=threads)
+readings(texts)
 t0 = time.perf_counter()
 for _ in range(single_repeat):
     for t in texts:
@@ -59,11 +66,11 @@ for _ in range(single_repeat):
 single = time.perf_counter() - t0
 many = texts * repeat
 t0 = time.perf_counter()
-out = a.reading_batch(many, num_threads=threads)
+out = readings(many)
 batch = time.perf_counter() - t0
 assert len(out) == len(many)
 print(json.dumps({"single": single, "batch": batch, "version": pymecari.__version__,
-                  "texts": len(texts), "batch_texts": len(many)}))
+                  "texts": len(texts), "batch_texts": len(many), "batch_api": batch_api}))
 """
 
 
@@ -106,7 +113,7 @@ def run_once(py: Path, texts_file: Path, args: argparse.Namespace) -> dict[str, 
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
     env.pop("PYMECARI_NATIVE_LIB", None)
-    out = subprocess.run(
+    out = subprocess.run(  # noqa: PLW1510 - the status is checked below, with stderr
         [
             str(py),
             "-I",
@@ -118,12 +125,14 @@ def run_once(py: Path, texts_file: Path, args: argparse.Namespace) -> dict[str, 
             str(args.batch_threads),
             str(args.single_repeat),
         ],
-        check=True,
         capture_output=True,
         text=True,
         env=env,
         cwd=tempfile.gettempdir(),
     )
+    if out.returncode != 0:
+        sys.stderr.write(out.stderr)
+        raise SystemExit(f"ab_regress: the benchmark failed in {py} (exit {out.returncode})")
     result: dict[str, Any] = json.loads(out.stdout.strip().splitlines()[-1])
     return result
 
