@@ -103,12 +103,12 @@ python -m build --wheel
 
 The wheel contains the native library, so it is platform-specific but
 Python-version-independent: it is tagged `py3-none-<platform>` (one wheel per
-platform serves CPython 3.11–3.14).
+platform serves CPython 3.11–3.15 and the free-threaded builds).
 
 Release wheels are built by `.github/workflows/build-wheels.yml` (called by
 `release.yml` without the Bazel cache). Each wheel is checked with
 `scripts/ci/check_wheel.py` and `scripts/ci/check_native_deps.py --strict-exports`,
-then install-tested on Python 3.11–3.14.
+then install-tested on Python 3.11–3.15 and 3.13t–3.15t.
 
 | Wheel | Runner | Build environment | Post-processing |
 |---|---|---|---|
