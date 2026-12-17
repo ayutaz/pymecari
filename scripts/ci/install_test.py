@@ -137,6 +137,17 @@ def main() -> int:
         cwd=scratch,
     )
 
+    # Free-threaded CPython: importing and using pymecari must not re-enable the GIL.
+    check_gil = (
+        "import sys, sysconfig\n"
+        "if sysconfig.get_config_var('Py_GIL_DISABLED'):\n"
+        "    import pymecari\n"
+        "    pymecari.reading('今日は良い天気です。')\n"
+        "    assert not sys._is_gil_enabled(), 'importing pymecari re-enabled the GIL'\n"
+        "    print('free-threaded: GIL stays disabled')\n"
+    )
+    sh([py, "-I", "-X", "utf8", "-c", check_gil], env=env, cwd=scratch)
+
     # 4. pytest from the test checkout (no src/ there, so pymecari resolves to site-packages)
     if not args.no_pytest:
         integ = tests_root / "tests" / "integration"
