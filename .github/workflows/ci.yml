@@ -6,14 +6,12 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
-    # Nothing in docs/ is built, tested or packaged (no required checks depend on this).
-    paths-ignore:
+    # Markdown and docs/ only: nothing to build or test (no required checks depend on this).
+    paths-ignore: &docs-only
+      - "**.md"
       - "docs/**"
-      - "CHANGELOG.md"
-      - "CONTRIBUTING.md"
-      - "CLAUDE.md"
-      - "THIRD_PARTY_NOTICES.md"
+  pull_request:
+    paths-ignore: *docs-only
   workflow_dispatch:
 
 permissions:
