@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     Invariants = Callable[[AnalysisResult, str], None]
 
 PITCH_MODELS = ("readings_pitch", "prons_pitch")
-DATA = Path(__file__).resolve().parents[1] / "data" / "test_sentences.tsv"
 
 
 @pytest.fixture(autouse=True)
@@ -31,19 +30,9 @@ def _needs_markup_api() -> None:
 
 
 def _sentences() -> list[str]:
-    import importlib.util
-    import sys
+    import golden_outputs  # tests/integration, shipped with the install test
 
-    script = Path(__file__).resolve().parents[2] / "scripts" / "compare_with_cli.py"
-    if not script.is_file():
-        pytest.skip("scripts/compare_with_cli.py is not available")
-    spec = importlib.util.spec_from_file_location("_compare_with_cli", script)
-    assert spec is not None
-    assert spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return [s.text for s in mod.load_sentences(DATA)]
+    return [text for _sid, text in golden_outputs.load_sentences()]
 
 
 def test_no_override_is_analyze(analyzer: Analyzer) -> None:
