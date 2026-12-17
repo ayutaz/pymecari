@@ -54,6 +54,14 @@ verification is still partly open (see each item and `docs/PERFORMANCE_PLAN.md`)
   (`benchmarks/ab_regress.py`, baseline and candidate wheels alternately on one runner), and
   `benchmarks/soak.py` (long-running test).
 
+### Changed
+
+- Faster inference (`patches/0006`): subako_nlp's `FeatureIndexer` remembers fingerprint → feature
+  number lookups in a 2 MiB table per indexer shared by all threads (relaxed atomic 64-bit entries).
+  Output is unchanged (byte-identical on 20,000 texts, 4 models, 1 and 8 threads). Measured on WSL:
+  single thread `prons_pitch` −27 %, `prons` −21 %; native batch with 24 threads +37 %; peak RSS
+  +5.6 MiB (`docs/PERFORMANCE_PROFILE.md` §5.1).
+
 ## [0.1.0] - 2026-12-16
 
 First release on PyPI (six wheels and the sdist). The tag `v0.1.1` has documentation changes

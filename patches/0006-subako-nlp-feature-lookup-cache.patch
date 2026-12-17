@@ -1,0 +1,105 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+index 44f3c61..7d038f7 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -111,7 +111,11 @@ git_override(
+     # pymecari: fix an argument evaluation order dependency in the hamlex
+     # entry decoder that misdecodes dictionary entries with clang-cl (Windows).
+     patch_strip = 1,
+-    patches = ["//ci:subako_nlp_entry_decoder_eval_order.patch"],
++    patches = [
++        "//ci:subako_nlp_entry_decoder_eval_order.patch",
++        # pymecari: memoize FeatureIndexer fingerprint lookups (shared table).
++        "//ci:subako_nlp_feature_lookup_cache.patch",
++    ],
+     remote = "https://github.com/google/subako-nlp.git",
+ )
+ 
+diff --git a/ci/BUILD b/ci/BUILD
+index 16906c0..80024ae 100644
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -26,6 +26,7 @@ exports_files([
+     "gloop_windows.patch",
+     "icu_asan_odr.patch",
+     "subako_nlp_entry_decoder_eval_order.patch",
++    "subako_nlp_feature_lookup_cache.patch",
+     "tcmalloc_emscripten.patch",
+     "tcmalloc_portable.patch",
+     "xz_emscripten.patch",
+diff --git a/ci/subako_nlp_feature_lookup_cache.patch b/ci/subako_nlp_feature_lookup_cache.patch
+new file mode 100755
+index 0000000..fe66b1c
+--- /dev/null
++++ b/ci/subako_nlp_feature_lookup_cache.patch
+@@ -0,0 +1,70 @@
++diff --git a/subako_nlp/structured_perceptron/feature_indexer.cc b/subako_nlp/structured_perceptron/feature_indexer.cc
++index 89dcecf..8c45267 100644
++--- a/subako_nlp/structured_perceptron/feature_indexer.cc
+++++ b/subako_nlp/structured_perceptron/feature_indexer.cc
++@@ -16,6 +16,8 @@
++ 
++ #include <algorithm>
++ #include <cstddef>
+++#include <cstdint>
+++#include <cstdlib>
++ #include <iterator>
++ #include <memory>
++ #include <new>
++@@ -38,18 +40,55 @@ namespace subako_nlp {
++ 
++ namespace {
++ 
+++// pymecari: the Elias-Fano lookup in `idFromFingerprint` (two selects and a
+++// binary search over the model) dominates inference time, and the same
+++// fingerprints come back again and again, within a text and across texts. The
+++// result only depends on the immutable indexer and the fingerprint, so it is
+++// memoized in a direct-mapped table shared by all threads. Each entry is one
+++// 64-bit word, `fingerprint << 32 | id`, read and written with relaxed atomic
+++// operations: a reader sees either a complete entry or none, and a lost or
+++// overwritten entry only costs another lookup. The returned value is always the
+++// one the lookup gives. Fingerprint 0 is not cached (an all-zero word is an
+++// empty entry). The table is allocated with calloc, so untouched pages cost no
+++// memory; without it (allocation failure) every call does the lookup.
++ class FeatureIndexerImpl final : public FeatureIndexer {
++  public:
++   explicit FeatureIndexerImpl(const FeatureIndexerData* feature_indexer_data)
++-      : FeatureIndexer(feature_indexer_data) {}
+++      : FeatureIndexer(feature_indexer_data),
+++        cache_(static_cast<std::uint64_t*>(
+++            std::calloc(kCacheEntries, sizeof(std::uint64_t)))) {}
+++  ~FeatureIndexerImpl() override { std::free(cache_); }
+++  FeatureIndexerImpl(const FeatureIndexerImpl&) = delete;
+++  FeatureIndexerImpl& operator=(const FeatureIndexerImpl&) = delete;
++ 
++   // Returns IndexedFloatFeature::kInvalidIndex if the key is unknown.
++   IndexedFloatFeature::IndexType idFromFingerprint(
++       IndexedFloatFeature::IndexType fp) const override {
+++    if (cache_ == nullptr || fp == 0) return Lookup(fp);
+++    std::uint64_t* slot =
+++        &cache_[(fp * std::uint32_t{0x9E3779B1}) >> (32 - kCacheBits)];
+++    const std::uint64_t entry = __atomic_load_n(slot, __ATOMIC_RELAXED);
+++    if (static_cast<IndexedFloatFeature::IndexType>(entry >> 32) == fp) {
+++      return static_cast<IndexedFloatFeature::IndexType>(entry);
+++    }
+++    const IndexedFloatFeature::IndexType id = Lookup(fp);
+++    __atomic_store_n(slot, std::uint64_t{fp} << 32 | id, __ATOMIC_RELAXED);
+++    return id;
+++  }
+++
+++ private:
+++  static constexpr int kCacheBits = 18;  // 2 MiB per indexer
+++  static constexpr std::size_t kCacheEntries = std::size_t{1} << kCacheBits;
+++  static_assert(sizeof(IndexedFloatFeature::IndexType) == 4);
+++
+++  IndexedFloatFeature::IndexType Lookup(
+++      IndexedFloatFeature::IndexType fp) const {
++     const auto idx = decoder_->LowerBound(fp);
++     if (idx < decoder_->size() && *decoder_->IteratorAt(idx) == fp) return idx;
++     return IndexedFloatFeature::kInvalidIndex;
++   }
+++
+++  std::uint64_t* const cache_;
++ };
++ 
++ }  // namespace

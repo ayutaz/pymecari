@@ -47,7 +47,7 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 |---|---|---|---|---|
 | Abseil C++ | `20260817.0`, overridden to commit `eff33cfb3b55efb344cd6f82cbebde6335c0175c` | Apache-2.0 | <https://github.com/abseil/abseil-cpp> | [LICENSE](https://github.com/abseil/abseil-cpp/blob/20260817.0/LICENSE) |
 | Gloop | commit `a6633c520b1324de046a5b55cd3662aaa20e379f` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/abseil/gloop> | [LICENSE](https://github.com/abseil/gloop/blob/a6633c520b1324de046a5b55cd3662aaa20e379f/LICENSE) |
-| Subako NLP | commit `28bdd875011570306442d9a08feae1bf45266dcf` | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/28bdd875011570306442d9a08feae1bf45266dcf/LICENSE) |
+| Subako NLP | commit `28bdd875011570306442d9a08feae1bf45266dcf` (+ pymecari patches) | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/28bdd875011570306442d9a08feae1bf45266dcf/LICENSE) |
 | Protocol Buffers | `37.0` | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf> | [LICENSE](https://github.com/protocolbuffers/protobuf/blob/v37.0/LICENSE) |
 | FlatBuffers | `25.12.19` (BCR `25.12.19.bcr.1`) | Apache-2.0 | <https://github.com/google/flatbuffers> | [LICENSE](https://github.com/google/flatbuffers/blob/v25.12.19/LICENSE) |
 | ICU (ICU4C) | `78.2` (BCR `78.2.bcr.3`, with upstream `ci/icu_asan_odr.patch`) | Unicode-3.0, plus the third-party terms in ICU's LICENSE (see below) | <https://github.com/unicode-org/icu> | [LICENSE](https://github.com/unicode-org/icu/blob/release-78.2/LICENSE) |
