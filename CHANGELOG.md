@@ -46,6 +46,13 @@ verification is still partly open (see each item and `docs/PERFORMANCE_PLAN.md`)
   `pymecari.PronAligner` (`align`, `to_pron`; `mecari_pron_aligner.bin` downloaded on first use,
   SHA256 pinned in `pymecari.models.AUX_MODELS`), `PronAlignment`, and
   `Analyzer.foreign_to_kana`. See `docs/API.md#auxiliary-models`.
+- Python 3.15 and the free-threaded builds 3.13t / 3.14t / 3.15t are in the wheel install tests on all
+  six platforms (the GIL stays disabled); classifiers `Python :: 3.15` and `Free Threading :: 2 - Beta`.
+  3.16 pre-releases run in an informational job.
+- 🚧 Docs and tooling: an API reference site (mkdocs, `mkdocs.yml`; GitHub Pages deployment is off until
+  enabled), `examples/colab_quickstart.ipynb`, a performance-regression job in `benchmark.yml`
+  (`benchmarks/ab_regress.py`, baseline and candidate wheels alternately on one runner), and
+  `benchmarks/soak.py` (long-running test).
 
 ## [0.1.0] - 2026-12-16
 
