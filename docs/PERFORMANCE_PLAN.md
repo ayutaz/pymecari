@@ -52,7 +52,7 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 | Phase | 内容 | 状態 |
 |---|---|---|
 | 0 | 現状調査・未実装項目の確認・計画（この文書） | ✅ |
-| 1 | ベースライン測定・プロファイリング・メモリ分析 | 🚧 C++ の段階別の内訳（S01）が未計測 |
+| 1 | ベースライン測定・プロファイリング・メモリ分析 | ✅ |
 | 2 | C++ 推論・マルチスレッド・モデルロードの最適化 | 🚧 S03 / S05〜S09 は ✅。S02（PGO は未計測）と S04 が残り |
 | 3 | マルチプロセス・ストリーミング・大規模データ処理 | 🚧 S10 は ✅。S11〜S13 が残り（24 時間試験は未完了） |
 | 4 | 機能拡張（ユーザー辞書、CLI）・品質改善 | 🚧 A06 / A11 は ✅。ほかは実装済みで検証中、または未着手 |
@@ -85,8 +85,8 @@ pymecari（Google Mecari の**非公式**コミュニティ Python バインデ�
 
 | ID | 内容 | 状態 | 依存 |
 |---|---|---|---|
-| S01 | プロファイリング（段階別の内訳、perf） | 🚧 Python 側の内訳とスレッドスケーリングを実測（PERFORMANCE_PROFILE.md §2）。C++ の段階別は未計測 | — |
-| S02 | C++ 推論の高速化（O3 / LTO / PGO / 確保の削減 / バッファ再利用） | 🚧 `-O3` / `-march=x86-64-v3` / ThinLTO を同条件でビルドして A/B。出力は 4 通りとも一致、速度は `-O3`・v3 で差なし、ThinLTO は中央値 +3.9%（WSL、6 往復）で採用見送り（[PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §5）。PGO と確保の削減は未着手 | S01 |
+| S01 | プロファイリング（段階別の内訳、perf） | ✅ Python 側の内訳とスレッドスケーリング（PERFORMANCE_PROFILE.md §2）、C++ の段階別の内訳と perf（§5.1）を実測。推論の時間の約 6 割は、特徴量の fingerprint から番号への検索（gloop の Elias-Fano） | — |
+| S02 | C++ 推論の高速化（O3 / LTO / PGO / 確保の削減 / バッファ再利用） | 🚧 `-O3` / `-march=x86-64-v3` / ThinLTO を同条件でビルドして A/B。出力は 4 通りとも一致、速度は `-O3`・v3 で差なし、ThinLTO は中央値 +3.9%（WSL、6 往復）で採用見送り（[PERFORMANCE_PROFILE.md](PERFORMANCE_PROFILE.md) §5）。特徴量検索の結果の共有キャッシュと 1 回で済む検索（`patches/0006`）で、1 スレッドは `prons_pitch` −31%、`prons` −28%、Python の `analyze()` は `prons_pitch` で平均 −28%、一括処理は 24 スレッドで +32%（出力は完全一致、§5.1）。単文 −50% には未達。PGO と確保の削減は未着手 | S01 |
 | S03 | ネイティブバッチ API（C++ 側のスレッドプール） | ✅ `mecari_engine_analyze_batch`（PR #19 で develop に統合、gtest・6 プラットフォームの wheel テスト） | S01, S08 |
 | S04 | マルチスレッド性能の最大化（1〜32 スレッド、既定値の設計） | 🚧 1〜32 スレッドを実測（PERFORMANCE_PROFILE.md）。既定は使える CPU 数（affinity・cgroup・`PYMECARI_NUM_THREADS`） | S03 |
 | S05 | mmap によるモデルロード | ✅ PR #20 で develop に統合。WSL・Windows で 4 モデルの出力一致（CI の Windows x64 / arm64 でも mmap のテストが通過） | S06 |
