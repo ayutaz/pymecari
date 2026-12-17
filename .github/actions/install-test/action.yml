@@ -1,4 +1,4 @@
-name: Install test (Python 3.11–3.14)
+name: Install test (Python 3.11–3.15, 3.13t–3.15t)
 description: >-
   Install a built pymecari wheel into a clean venv for every supported Python in turn and
   run the integration tests without any compiler on PATH (scripts/ci/install_test.py).
@@ -16,7 +16,7 @@ inputs:
     required: true
   model-cache:
     description: >-
-      'true' to restore (and save on a miss) the shared model cache for Python 3.12-3.14,
+      'true' to restore (and save on a miss) the shared model cache for Python 3.12 and later,
       'read-only' to restore it only (release builds), 'false' to skip it
     default: "true"
 
@@ -61,9 +61,33 @@ runs:
       with:
         python-version: "3.14"
         update-environment: false
+    - name: Set up Python 3.15
+      id: py315
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.15"
+        update-environment: false
+    - name: Set up Python 3.13t
+      id: py313t
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.13t"
+        update-environment: false
+    - name: Set up Python 3.14t
+      id: py314t
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.14t"
+        update-environment: false
+    - name: Set up Python 3.15t
+      id: py315t
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.15t"
+        update-environment: false
 
     # Python 3.11 starts with an empty model cache of its own, so pymecari's own
-    # download + SHA256 verification path runs on every OS; 3.12-3.14 share this one.
+    # download + SHA256 verification path runs on every OS; the others share this one.
     # Only SHA256-verified model files are cached (pymecari re-verifies them), never
     # build outputs; release runs restore it read-only.
     - name: Restore model cache # zizmor: ignore[cache-poisoning]
@@ -88,6 +112,10 @@ runs:
         PY312: ${{ steps.py312.outputs.python-path }}
         PY313: ${{ steps.py313.outputs.python-path }}
         PY314: ${{ steps.py314.outputs.python-path }}
+        PY315: ${{ steps.py315.outputs.python-path }}
+        PY313T: ${{ steps.py313t.outputs.python-path }}
+        PY314T: ${{ steps.py314t.outputs.python-path }}
+        PY315T: ${{ steps.py315t.outputs.python-path }}
         WHEEL: ${{ inputs.name }}
         WHEEL_DIR: ${{ inputs.wheel-dir }}
       run: |
@@ -98,8 +126,9 @@ runs:
           echo "| Python | interpreter | result |"
           echo "|---|---|---|"
         } >> "$GITHUB_STEP_SUMMARY"
-        for v in 3.11 3.12 3.13 3.14; do
+        for v in 3.11 3.12 3.13 3.14 3.15 3.13t 3.14t 3.15t; do
           var="PY${v/./}"
+          var="${var/t/T}"  # 3.13t -> PY313T (bash 3.2 on macOS has no ${x^^})
           py="${!var}"
           if [[ "$v" == "3.11" ]]; then
             cache="$RUNNER_TEMP/model-cache-empty-$v"
