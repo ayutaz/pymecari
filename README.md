@@ -142,7 +142,7 @@ All tables, runner hardware, memory and caveats: [docs/BENCHMARKS.md](docs/BENCH
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy (Japanese) |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
 | [docs/MEMORY_OPTIMIZATION.md](docs/MEMORY_OPTIMIZATION.md) | Memory-mapped model loading and its measurements (Japanese) |
-| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Colab / Jupyter quickstart (`colab_quickstart.ipynb`; 🚧 runs locally; on Colab from the release after 0.1.0, which lacks the batch and streaming APIs it uses) |
+| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Colab / Jupyter quickstart (`colab_quickstart.ipynb`; 🚧 runs locally; needs pymecari 0.2.0 or later; not yet run on Colab) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |

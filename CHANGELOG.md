@@ -10,9 +10,13 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-Changes on `develop` since 0.1.0. They are not in a release yet; 🚧 marks items whose
-verification is still partly open (see each item and `docs/PERFORMANCE_PLAN.md`).
-<!-- TODO(verify): move each item to a release section only after it is released -->
+## [0.2.0] - 2026-12-17
+
+Throughput, streaming and model-memory work, a command line, forced readings and user
+dictionaries, and the auxiliary models. C ABI version 1 (minor 4, additions only), upstream Mecari
+commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`, models `models-20261212`.
+🚧 marks items whose verification is still partly open (see each item and
+`docs/PERFORMANCE_PLAN.md`).
 
 ### Added
 
@@ -116,5 +120,6 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/commits/develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.2.0...develop
+[0.2.0]: https://github.com/ayutaz/pymecari/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ayutaz/pymecari/releases/tag/v0.1.0
