@@ -11,7 +11,9 @@ verify, draft GitHub Release and the PyPI upload ✅. The TestPyPI path (manual 
 not publish anything: its Release run failed because a wheel job was cancelled by hand. v0.2.0 was
 published on 2026-12-17
 ([Release run 50125198379](https://github.com/ayutaz/pymecari/actions/runs/50125198379)) after the
-`pypi` environment was approved.
+`pypi` environment was approved. v0.2.1 (upstream `00416d6`, models `models-20261217`) was
+published on 2026-12-18
+([Release run 50210168139](https://github.com/ayutaz/pymecari/actions/runs/50210168139)) the same way.
 
 ## Versioning
 
