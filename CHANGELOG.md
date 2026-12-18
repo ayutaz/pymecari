@@ -10,6 +10,32 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Changed
+
+- `pymecari preprocess`: checkpoints (format 2) record everything the output depends on: the model's
+  SHA-256 and release (for `--model-path`, the file's own SHA-256), the pymecari version, the native
+  library build (version, upstream commit, ABI minor version), the user dictionary's SHA-256, the input
+  file and the output options. `--resume` refuses any difference and lists it, so a run interrupted
+  before a model or library update can no longer be continued with the new one (it used to check only
+  the model name and options). Checkpoints written by 0.2.x (format 1) are refused for the same reason;
+  finish them with the version that started them or start over. A damaged checkpoint is now a usage
+  error (status 2) instead of a traceback.
+- `pymecari preprocess --limit` counts records from the start of the output, and a run that stopped at
+  its limit can be extended with a larger `--limit` and `--resume` (with `--keep-checkpoint`). A limit
+  smaller than the records already processed is refused.
+- `pymecari preprocess` without `--resume` deletes an old checkpoint of the same output first, so a
+  stale checkpoint can no longer be resumed against the new output.
+
+### Added
+
+- `pymecari preprocess` writes `<output>.meta.json` when a run completes: record and error counts
+  and the same settings as the checkpoint (model SHA-256, versions, options). `--no-meta` turns it off.
+
+### Fixed
+
+- `pymecari preprocess --resume` kept the error count of the resumed part only; it now continues
+  from the checkpoint's count.
+
 ## [0.2.1] - 2026-12-18
 
 Follows upstream Mecari commit `00416d6d72baf77b68d848cb88bb68dd93cab6fe` and the model release
