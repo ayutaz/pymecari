@@ -38,7 +38,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import IO, Any, cast
 
-from . import _arrow_io, models
+from . import _arrow_io, _cpu, models
 from ._markup import UserDictionary
 from ._result_cache import ResultCache, text_key
 from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
@@ -935,6 +935,8 @@ def _int_or_zero(data: dict[str, Any], key: str) -> int:
 
 
 def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
+    # Set when this process runs one shard of a --workers run (see _parallel.WorkerContext).
+    worker = getattr(args, "worker", None)
     input_path = Path(args.input)
     output = Path(args.output)
     in_fmt = _detect_format(input_path, args.format)
@@ -981,6 +983,27 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         settings = _preprocess_settings(args, in_fmt, out_fmt, fields, user_dict_sha256)
     except (OSError, ValueError) as exc:
         _err(str(exc))
+        return 2
+    if worker is not None:
+        settings["input"]["shard"] = worker.identity()
+
+    from . import _parallel  # noqa: PLC0415
+
+    if getattr(args, "shards", None) is not None and getattr(args, "workers", None) is None:
+        _err("--shards needs --workers")
+        return 2
+    if getattr(args, "workers", None) is not None:
+        return _parallel.run(
+            args,
+            input_path=input_path,
+            output=output,
+            in_fmt=in_fmt,
+            out_fmt=out_fmt,
+            settings=settings,
+        )
+    conflict = _parallel.single_run_conflict(args, output) if worker is None else None
+    if conflict:
+        _err(conflict)
         return 2
     compression: str = settings["input"]["compression"]
 
@@ -1054,7 +1077,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             in_schema = source.schema
             records = source.records(start.value[4], bad)
         else:
-            f_in = _open_binary(input_path, compression, stack)
+            f_in = (
+                stack.enter_context(worker.open_input(input_path))
+                if worker is not None
+                else _open_binary(input_path, compression, stack)
+            )
             if arrow_out and in_fmt == "jsonl":
                 sample, lines = _jsonl_sample(input_path, compression, f_in, args.text_field)
                 in_schema = _arrow_io.jsonl_schema(sample, args.text_field)
@@ -1119,7 +1146,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                     output.parent.mkdir(parents=True, exist_ok=True)
                     f_out = open(output, "wb")  # noqa: SIM115
             if truncate_to is None:
-                h = writer.header()
+                h = writer.header() if worker is None or worker.write_header else b""
                 f_out.write(h)
                 pos = _Position(0, len(h), 0, 0)
             out = f_out
@@ -1182,6 +1209,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             else _plain_source(analyzer, counted, **iter_args)
         )
         stop = _StopRequest()
+        if worker is not None:
+            worker.attach(stop)
         since_ckpt = 0
         t0 = last_report = time.monotonic()
         try:
@@ -1216,8 +1245,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                         now = time.monotonic()
                         if now - last_report >= args.progress:
                             n, _, errors, _, _ = pos.value
-                            rate = (n - skip) / (now - t0)
-                            _info(f"{n:,} records ({rate:,.0f}/s, {errors} errors)")
+                            if worker is not None:
+                                worker.progress(pos.value)
+                            else:
+                                rate = (n - skip) / (now - t0)
+                                _info(f"{n:,} records ({rate:,.0f}/s, {errors} errors)")
                             last_report = now
                     if stop.signum is not None:
                         break
@@ -1366,6 +1398,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
         "python": sys.version.split()[0],
         "cache_dir": str(models.cache_dir()),
         "usable_cpus": usable_cpu_count(),
+        "cpu": _cpu.cpu_report(),
     }
     try:
         info["native"] = _native.build_info()
@@ -1415,6 +1448,20 @@ def _add_model_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "-t", "--threads", type=int, default=0, help="threads (default: usable CPUs, max 32)"
     )
+
+
+def _positive_int(value: str) -> int:
+    try:
+        n = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {value!r}") from None
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be positive: {value!r}")
+    return n
+
+
+def _workers_arg(value: str) -> int | str:
+    return "auto" if value == "auto" else _positive_int(value)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1504,6 +1551,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--progress", type=float, default=0, metavar="SEC", help="report progress every SEC s"
+    )
+    p.add_argument(
+        "--workers",
+        type=_workers_arg,
+        default=None,
+        metavar="N|auto",
+        help="split the input into shards processed by N worker processes, then merge "
+        "(same output as one process); auto: from the usable CPUs (see pymecari info)",
+    )
+    p.add_argument(
+        "--shards",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="with --workers: number of shards (default: the number of workers)",
     )
     _add_model_args(p)
     p.set_defaults(func=_cmd_preprocess)
