@@ -70,6 +70,14 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 - Mecari は品詞推定器ではない。品詞・原形を出す機能を足さない。
 - README.md と README_ja.md は同じ内容に保つ。
 
+## Claude Code の skill
+
+`.claude/skills/` に、作業の進め方をまとめた skill がある。該当する作業の前に読むこと。
+
+- `pymecari-dev-workflow` — ブランチと PR、CI、WSL でのビルドと検証、ドキュメントのルール
+- `pymecari-upstream-update` — 上流 Mecari の新しいコミット・モデルへの追従
+- `pymecari-release` — 版の決め方、リリース手順、PyPI の承認、告知文
+
 ## 関連ドキュメント
 
 [README.md](README.md) / [docs/API.md](docs/API.md) / [docs/MODELS.md](docs/MODELS.md) /
