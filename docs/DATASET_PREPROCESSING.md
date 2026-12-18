@@ -57,12 +57,16 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent,phonemes --prog
 pymecari preprocess data.jsonl -o out.jsonl --text-field sentence      # 他のキーはそのまま残る
 pymecari preprocess data.csv -o out.csv --fields pron,moras            # CSV/TSV は列を足して出力
 pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断したところから再開
+pymecari preprocess data.parquet -o out.parquet --fields pron,accent   # Parquet（pyarrow が必要、§3.1）
+pymecari preprocess data.jsonl.gz -o out.jsonl                         # gzip / zstd で圧縮した入力
 ```
 
 | オプション | 意味 |
 |---|---|
-| `--format auto\|txt\|jsonl\|csv\|tsv` | 入力形式。`auto` は拡張子で決める（`.jsonl`・`.ndjson`・`.csv`・`.tsv`、それ以外は 1 行 1 文のテキスト） |
-| `--output-format jsonl\|csv\|tsv` | 出力形式。既定は、CSV/TSV の入力ならその形式、それ以外は JSONL |
+| `--format auto\|txt\|jsonl\|csv\|tsv\|parquet\|arrow` | 入力形式。`auto` は拡張子で決める（`.jsonl`・`.ndjson`・`.csv`・`.tsv`・`.parquet`・`.pq`・`.arrow`・`.feather`・`.ipc`・`.arrows`、それ以外は 1 行 1 文のテキスト。`in.jsonl.gz` は JSONL） |
+| `--output-format jsonl\|csv\|tsv\|parquet\|arrow` | 出力形式。既定は出力ファイルの拡張子（`.jsonl`・`.csv`・`.tsv`・`.parquet`・`.arrow`・`.feather` など）で決め、分からなければ CSV/TSV/Parquet/Arrow の入力ならその形式、それ以外は JSONL |
+| `--compression auto\|none\|gzip\|zstd` | テキスト入力（TXT・JSONL・CSV・TSV）の圧縮。既定 `auto` は先頭のバイトで判定する。zstd は Python 3.14 以降の標準ライブラリか `zstandard`（`pip install "pymecari[zstd]"`）を使う |
+| `--row-group-size N` | Parquet の行グループ（Arrow IPC ならレコードバッチ）の行数（既定 10,000）。Parquet / Arrow の出力だけに効く |
 | `--text-field` | JSONL のキー、または CSV/TSV の列名（既定 `text`） |
 | `--fields` | 出力する項目: `pron`・`moras`・`accent`（アクセント句）・`phonemes`・`prosody`（`*_pitch` モデルのみ）・`normalized`・`tokens`。`pron` だけなら、軽い経路（結果オブジェクトを作らない）で処理する |
 | `--checkpoint-every N` | N 件ごとに出力を fsync し、`<出力>.ckpt.json` に処理済みの件数・出力のバイト数・実行の設定を書く（既定 10,000） |
@@ -85,9 +89,9 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
 - 書き込みのエラー（ディスクの空き不足、マウントの切断、権限）は、メッセージを出して終了コード 1 で止まる。最後のチェックポイントは有効なので、原因を直して `--resume` で続けられる。どの終わり方でも、ファイル・スレッド・モデル・キャッシュの DB は解放する。
 - チェックポイントのたびに、入力ファイルのサイズと更新時刻を開始時と比べる。処理中に入力が変わったら、終了コード 1 で止める（新旧の内容が混ざるため、最初からやり直す）。
 - 完了したらチェックポイントを消す（残すには `--keep-checkpoint`）。
-- 再開の条件（チェックポイント形式 2、pymecari 0.3.0 以降）: チェックポイントには、入力ファイル（パス・サイズ・更新時刻・形式・`--text-field`）、
-  出力の設定（形式・`--fields`・`--prosody-style`・`--on-error`）、モデル（名前・リリース・SHA-256。`--model-path` ならファイルの SHA-256）、
-  ユーザー辞書の SHA-256、pymecari の版、ネイティブライブラリの版と上流コミット（`build_info()`）を記録する。
+- 再開の条件（チェックポイント形式 2、pymecari 0.3.0 以降）: チェックポイントには、入力ファイル（パス・サイズ・更新時刻・形式・圧縮・`--text-field`）、
+  出力の設定（形式・`--fields`・`--prosody-style`・`--on-error`、Parquet / Arrow なら `--row-group-size`）、モデル（名前・リリース・SHA-256。`--model-path` ならファイルの SHA-256）、
+  ユーザー辞書の SHA-256、pymecari の版、ネイティブライブラリの版と上流コミット（`build_info()`）、Parquet / Arrow を使うなら pyarrow の版を記録する。
   `--resume` はこれを今の実行と比べ、1 つでも違えば拒否する。モデルの新しいリリースや、同じパスに置き換えたモデルファイル、
   pymecari の更新の前後で出力が混ざることはない。`--threads`・`--batch-size`・`--checkpoint-every`・`--progress`・`--cache` は出力を変えないので、変えて再開してよい。
 - 0.2.x のチェックポイント（形式 1）は拒否する。モデルの SHA-256 やライブラリの版を記録していないため、版の違う出力が混ざるおそれがある。
@@ -130,6 +134,80 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
 - 速度は Python 側の出力処理（JSON の組み立てと書き込み）で頭打ちになる。これより速くするには、入力を分けて複数プロセスで処理する（§4）。
 
 `pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所を表示する。
+
+### 3.1 Parquet / Arrow と圧縮された入力
+
+Parquet と Arrow IPC（`.arrow`・`.feather` のファイル形式。入力はストリーム形式 `.arrows` も可）を直接読み書きできる。
+pyarrow が必要（`pip install "pymecari[parquet]"`、`[arrow]` も同じ）。pyarrow は、これらの形式を使うときに初めて読み込む。
+`pip install pymecari` だけなら追加の依存はなく、pyarrow が無いままこれらの形式を指定すると、インストール方法を示して終了コード 2 で止まる。
+
+```bash
+pip install "pymecari[parquet]"
+pymecari preprocess data.parquet -o out.parquet --fields pron,moras,accent
+pymecari preprocess data.parquet -o out.jsonl          # Parquet → JSONL
+pymecari preprocess corpus.jsonl.gz -o out.parquet     # 圧縮 JSONL → Parquet
+pymecari preprocess data.parquet -o out.parquet --resume
+```
+
+- **入力**: レコードバッチ（Parquet は行グループ）ごとに読み、ファイル全体は読み込まない。メモリは入力の行グループの大きさと
+  `--row-group-size` で決まり、ファイルの大きさにはよらない。Parquet は標準入力から読めない（フッターを読むため）。Arrow IPC のストリームは標準入力から読める。
+- **列と型**: 入力の列はすべて、順序・型・null・入れ子（list、struct など）・列とスキーマのメタデータを保ったまま出力する。
+  テキストの列は文字列型（`string`・`large_string`・`string_view`、その辞書型）であること。テキストが null の行は壊れた入力レコードとして
+  `--on-input-error` に従う（`row N: field 'text' is null`）。出力する項目と同じ名前の列は、CSV と同じく `--replace-fields` が無ければ拒否し、あれば元の列を除いて生成した列を末尾に置く。
+- **生成する列の型**:
+
+  | 項目 | Arrow の型 |
+  |---|---|
+  | `pron`・`normalized_text`・`error` | `string`（`error` は解析できた行では null） |
+  | `moras`・`phonemes`・`prosody` | `list<string>` |
+  | `accent_phrases` | `list<struct<pron: string, accent_type: int32, mora_count: int32>>`（`accent_type` は null になりうる。0 は平板） |
+  | `tokens` | `list<struct<…>>`。欄は `Token.to_dict()` と同じ順（オフセットは `int32`、`semiotic_type` は null になりうる）。`pron_parts` は `list<struct<pron, moras: list<string>, is_special, is_foreign_script, has_accent, phrase_start, accent_type: int32>>` |
+
+  `--on-error record` で解析できなかった行は、生成する列が null で、`error` に理由が入る。
+- **Arrow IPC の出力**: IPC ファイル形式は 1 つの列に辞書を 1 つしか持てないので、辞書型（dictionary）の列は値の型に戻して書く。Parquet の出力は辞書型のまま。
+- **JSONL / CSV / TXT → Parquet / Arrow**: TXT は `text`、CSV/TSV はヘッダーの列（すべて文字列。列が足りない行は null）。
+  JSONL は**先頭 1,000 件**から列と型を決める（キーの初出順。整数と小数が混ざれば double、先頭 1,000 件で常に null のキーは string）。
+  それより後のレコードに、決めた列に無いキーや、型の違う値（例: 整数の列に文字列）があると、壊れた入力レコードとして `--on-input-error` に従う。
+  リストやオブジェクトの中身の型の違いは、出力を書くときに分かり、その行を示して止まる（終了コード 2）。
+  先頭 1,000 件の中で型が混ざっているキーは、1 つの列にできないので最初に止まる。そうしたデータは JSONL のまま出力するか、型を決めてから Parquet に変換する。
+  テキスト入力の不正な UTF-8（孤立したサロゲート）は Arrow の文字列にできないので、U+FFFD に置き換える。
+- **Parquet / Arrow → JSONL / CSV**: JSON に無い型は文字列にする（日付・時刻は ISO 8601、Decimal は 10 進の文字列、バイナリは base64）。
+  CSV では文字列のリストを空白区切り、それ以外の入れ子の値を JSON で書く（生成する列と同じ）。
+- **圧縮された入力**: TXT・JSONL・CSV・TSV は gzip（標準ライブラリ）と zstd で圧縮されていてもよい。既定では先頭のバイトで判定する（拡張子は見ない）。
+  出力の圧縮には対応しない（`-o out.jsonl.gz` は拒否する）。圧縮して保存するなら Parquet を使うか、`-o -` の出力を `gzip` などに渡す（標準出力では再開できない）。
+
+#### Parquet / Arrow の出力と再開の仕組み
+
+Parquet はファイルの末尾にフッター（行グループの一覧）を書く形式で、テキストのように途中まで切り詰めて追記することができない。そこで次のようにしている。
+
+1. 出力は、まず `<出力>.parts/` に Arrow IPC ストリームの部分ファイル（`part-000000.arrows`、…）として書く。
+   部分ファイルは `*.tmp` に書き、チェックポイントのたびに閉じて fsync し、名前を変えて確定する。
+2. チェックポイント（`<出力>.ckpt.json`）には、確定した部分ファイルの名前・行数・バイト数と、出力の行数（`output_rows`）、
+   Parquet / Arrow の入力なら入力の行数（`input_rows`、null で落とした行を含む）を書く。
+3. 完了したら、部分ファイルを順に読んで `<出力>.tmp` に書き、名前を変えて `<出力>` にする。このとき行グループ（Arrow はレコードバッチ）を、
+   ちょうど `--row-group-size` 行ずつに組み直す。各列は 1 つの連続した配列にコピーしてから書く。
+   そのため、出力ファイルの中身は、どこで中断したか（部分ファイルの切れ目）によらず、行の内容だけで決まる。
+4. 完了後は、部分ファイルとチェックポイントを消す。`--keep-checkpoint` なら両方を残す（`--limit` を増やして続けるため。ディスクは出力のほぼ倍を使う）。
+
+再開（`--resume`）するときは次のようにする。
+
+- チェックポイントに載った部分ファイルの有無とバイト数を確かめ、それより後に書かれたもの（確定前に落ちた `*.tmp` や、名前を変えた直後にチェックポイントを書く前に落ちたもの）を消して、続きの番号から書く。
+  出力を読み直すことはない。
+- 入力は、チェックポイントの `input_rows` 行目から読む。Parquet は、それより前の行グループをフッターの行数だけで飛ばし、中身を読まない
+  （行グループの途中からなら、その行グループだけ読んで先頭を捨てる）。Arrow IPC はレコードバッチ単位で飛ばす（圧縮されたバッチは展開される）。
+  圧縮されたテキスト入力は、バイト位置で飛べないので、先頭から展開して件数を数え直す（解析はしない）。
+- 完了したチェックポイントがあり、組み立ての途中で止まっていた（`"assembled": false`）場合は、組み立てだけをやり直す。
+- 出力の行グループの大きさ（`--row-group-size`）と pyarrow の版もチェックポイントの設定に入る（出力のバイト列が変わるため）。違えば再開を拒否する。
+
+確かめたこと:
+
+- ユニットテスト（偽のエンジン）で、行グループの途中・境界を含む 4 か所で中断（`KeyboardInterrupt`、SIGINT、SIGTERM）して再開した出力が、
+  中断しなかった出力とバイト単位で一致した（Parquet・Arrow・JSONL の出力）。書き込みエラー・組み立て中の中断・残った部分ファイルも確かめた。
+- 実際のライブラリと `prons_pitch` で、2 万行の Parquet（行グループ 3,000 行）を `--fields pron,moras,accent,prosody` で処理し、
+  SIGINT で止めて再開した出力と、SIGKILL で強制終了して再開した出力が、中断しなかった出力とバイト単位で一致した。
+  同じ内容の gzip 圧縮 JSONL から作った Parquet、Parquet から作った JSONL とも、生成した列の値が一致した
+  （2026-12-19、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、pyarrow 26.0.1）。
+  <!-- TODO(verify): Parquet / Arrow の入出力の速度とメモリは未計測。 -->
 
 ## 4. 複数プロセス
 
@@ -257,3 +335,20 @@ python examples/hf_datasets.py corpus.txt --num-proc 4 --out out.parquet
 - 確認した環境: Ubuntu 24.04（WSL2）、AMD Ryzen 9 5900X、Python 3.12.3、datasets 5.2.0。
   合成コーパスの 9,974 行を `--num-proc 4` で処理し、`pron` が `reading_batch` と全件一致しました。
   アクセント型も、先頭の 500 行で `analyze_batch` と一致しました。
+
+`pymecari preprocess` でチェックポイントと再開を使いたい場合は、データセットを Parquet に書き出してから処理し、結果を読み込み直します
+（pymecari は `datasets` に依存しません）。
+
+```python
+from datasets import Dataset, load_dataset
+
+ds = load_dataset("some/dataset", split="train")
+ds.to_parquet("train.parquet")
+# $ pymecari preprocess train.parquet -o train.mecari.parquet --fields pron,accent --resume
+out = Dataset.from_parquet("train.mecari.parquet")   # 元の列 + pron・accent_phrases
+```
+
+- 入力の列はそのまま残り、入力のスキーマのメタデータ（`datasets` の `huggingface` キー）も残す。
+  列が増えても、`Dataset.from_parquet` は足した列を含めて読める（`accent_phrases` は `List({'pron', 'accent_type': int32, 'mora_count': int32})`）。
+- 確認した環境: WSL2 Ubuntu 24.04、Python 3.12.3、datasets 5.2.0、pyarrow 26.0.1。`Dataset.from_dict` で作った 50 行を
+  `to_parquet` → `pymecari preprocess --fields pron,accent` → `Dataset.from_parquet` の順に処理し、元の列と生成した列が読めることを確かめた（2026-12-19）。
