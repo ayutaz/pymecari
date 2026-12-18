@@ -30,9 +30,9 @@ The official CLI (``mecari_analyze_main``) is timed on the whole corpus in one
 process (model load included) and on one line (model load only); the difference is
 its analysis time. It runs on its own thread pool (no thread option): its CPU
 utilisation (CPU time / wall time) is reported next to it. OpenJTalk systems (in their
-own venvs) are
-timed per sentence for ``g2p(kana=True)`` and ``extract_fullcontext`` — different
-outputs than Mecari's, so they are reported in separate tables, never as one ranking.
+own venvs) are timed per sentence for ``g2p(kana=True)`` and ``extract_fullcontext``
+— different outputs than Mecari's, so they are reported in separate tables, never as
+one ranking.
 
 Results: ``compare_versions.json`` and ``compare_versions.md`` in ``--out``.
 """
