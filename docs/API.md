@@ -637,7 +637,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 
 | Command | What it does |
 |---|---|
-| `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV or TSV file (or `-` for stdin) in order, writing JSONL / CSV / TSV with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
+| `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV, TSV (gzip / zstd compressed too), Parquet or Arrow IPC file (or `-` for stdin) in order, writing JSONL / CSV / TSV / Parquet / Arrow with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
 | `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner` only when named). `-q/--quiet` hides the progress output. |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs, the cache location and which models (auxiliary ones included) are cached. |
@@ -652,8 +652,10 @@ is part of the checkpoint settings).
 
 | Option | Meaning |
 |---|---|
-| `--format auto\|txt\|jsonl\|csv\|tsv` | Input format; `auto` uses the extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`; anything else is text). |
-| `--output-format jsonl\|csv\|tsv` | Output format; defaults to the input format for CSV / TSV, JSONL otherwise. |
+| `--format auto\|txt\|jsonl\|csv\|tsv\|parquet\|arrow` | Input format; `auto` uses the extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`, `.parquet`, `.pq`, `.arrow`, `.feather`, `.ipc`, `.arrows`; `in.jsonl.gz` is JSONL; anything else is text). |
+| `--output-format jsonl\|csv\|tsv\|parquet\|arrow` | Output format; defaults to the output file's extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`, `.parquet`, `.pq`, `.arrow`, `.feather`, `.ipc`), else to the input format for CSV / TSV / Parquet / Arrow input, else JSONL. Compressed output names (`.gz`, `.zst`, ...) are refused. |
+| `--compression auto\|none\|gzip\|zstd` | Compression of text input (TXT / JSONL / CSV / TSV). `auto` (default) detects gzip and zstd from the first bytes. zstd uses `compression.zstd` (Python 3.14+) or the `zstandard` package (`pip install "pymecari[zstd]"`). |
+| `--row-group-size N` | Rows per Parquet row group / Arrow record batch of a Parquet / Arrow output (default 10,000). |
 | `--text-field NAME` | JSONL key or CSV / TSV column with the text (default `text`). Other keys / columns are kept. |
 | `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`. Default `pron`. `pron` alone uses the light `reading_batch` path. (`analyze` takes the same names, or `full` for the whole `to_dict()`; its default is `full`.) |
 | `--prosody-style piper-plus\|espnet` | Style of the `prosody` field (`to_prosody_symbols(style=...)`). Default `piper-plus`. `analyze` always uses `piper-plus`. |
@@ -692,14 +694,18 @@ What counts as an analysis error and as a malformed input record:
 | CSV / TSV | a row without the text column, or with more columns than the header | `--on-input-error` |
 | CSV / TSV | broken quoting, or a field longer than `csv.field_size_limit()` (131,072 characters): the following rows cannot be trusted | always stops (status 2) |
 | CSV / TSV | the text column missing from, or repeated in, the header; repeated column names with JSONL output | always stops (status 2) |
+| Parquet / Arrow | a `null` text | `--on-input-error` |
+| Parquet / Arrow | no text column, a text column that is not a string type, duplicate column names | always stops (status 2) |
+| JSONL with Parquet / Arrow output | a key that is not in the schema inferred from the first 1,000 records, or a top-level value of another type | `--on-input-error` |
+| JSONL with Parquet / Arrow output | a nested value that does not fit the inferred type, or a key with values of different types within the first 1,000 records | always stops (status 2) |
 
 Blank lines are not records in JSONL and in CSV / TSV with several columns; in text input, and in a
 one-column CSV / TSV, a blank line is an empty text. Invalid UTF-8 inside a JSONL string is kept: the
 original bytes are written back to the output.
 
 Checkpoints and the metadata file (checkpoint format 2, pymecari 0.3.0 and later): the `settings` object
-records the input (`path`, `size`, `mtime_ns`, `format`, `text_field`), the output (`format`, `fields`,
-`prosody_style`, `on_error`), the model (`name`, `file` for `--model-path`, `release`, `sha256`), the user
+records the input (`path`, `size`, `mtime_ns`, `format`, `compression`, `text_field`), the output (`format`,
+`fields`, `prosody_style`, `on_error`, and `row_group_size` for Parquet / Arrow), the model (`name`, `file` for `--model-path`, `release`, `sha256`), the user
 dictionary's `user_dict_sha256`, the `pymecari` version and the `native` library (`build`: the
 `build_info()` JSON with its version and upstream commit; `abi_minor_version`). `--resume` compares it with
 the current run and refuses any difference; `--threads`, `--batch-size`, `--checkpoint-every`,
@@ -713,6 +719,48 @@ the current run and refuses any difference; `--threads`, `--batch-size`, `--chec
   continued with a larger `--limit` (or none) and `--resume` if the checkpoint was kept
   (`--keep-checkpoint`); a smaller limit than the records already processed is refused.
 - A run without `--resume` deletes the old checkpoint and metadata file of the same output first.
+
+### Parquet and Arrow IPC
+
+Parquet and Arrow IPC files (the `.arrow` / `.feather` file format; Arrow IPC streams, `.arrows`, as input
+too) need pyarrow: `pip install "pymecari[parquet]"` (`[arrow]` is the same). It is imported only when
+one of these formats is used; without it the run stops with status 2 and the install command. Parquet
+input must be a file (its footer is read first); Parquet / Arrow output must be a file, not stdout.
+
+- Input is read record batch by record batch (Parquet: row group by row group), never as a whole file.
+  Every input column is written back in order with its type, nulls, nested values and field / schema
+  metadata. The text column must have a string type (`string`, `large_string`, `string_view`, or a
+  dictionary of one); a `null` text is a malformed record (`--on-input-error`). Columns named like an
+  output field follow `--replace-fields`, as for CSV (replaced columns are dropped; generated columns
+  come last).
+- Generated columns: `pron`, `normalized_text`, `error`: `string`; `moras`, `phonemes`, `prosody`:
+  `list<string>`; `accent_phrases`: `list<struct<pron: string, accent_type: int32, mora_count: int32>>`
+  (`accent_type` may be null; `0` is heiban); `tokens`: `list<struct<...>>` with the fields of
+  `Token.to_dict()` in that order (offsets `int32`), its `pron_parts` a
+  `list<struct<pron: string, moras: list<string>, is_special: bool, is_foreign_script: bool,
+  has_accent: bool, phrase_start: bool, accent_type: int32>>`. With `--on-error record`, a text that
+  cannot be analyzed has nulls in the generated columns and its message in `error`.
+- TXT input becomes a `text` column, CSV / TSV columns become strings (a missing cell is null). For JSONL
+  input the columns and their types are inferred from the first 1,000 records (keys in order of first
+  appearance; integers and floats mixed become `double`; a key that is `null` in all of them becomes
+  `string`). Later records with another key or a top-level value of another type are malformed records
+  (`--on-input-error`). Invalid UTF-8 in text input becomes U+FFFD (Arrow strings are UTF-8).
+- Parquet / Arrow values written to JSONL / CSV: dates and times as ISO 8601 strings, decimals as
+  strings, binary as base64.
+- Arrow IPC output decodes dictionary-encoded columns to their value type (the IPC file format allows
+  one dictionary per column); Parquet output keeps them.
+- Resuming: the output is staged in `<output>.parts/` as Arrow IPC stream files, one per checkpoint
+  (written as `*.tmp`, fsync'ed, renamed). The checkpoint lists them (`parts`, with their rows and bytes)
+  with `output_rows` and, for Parquet / Arrow input, `input_rows`. `--resume` removes parts written after
+  the checkpoint and continues; it does not read the output again, and it starts reading Parquet input at
+  `input_rows`, skipping the row groups before it from the footer metadata. When the run completes, the
+  parts are assembled into `<output>` (through `<output>.tmp`) in row groups of exactly `--row-group-size`
+  rows, so the file is byte-identical to the one of an uninterrupted run; then the parts and the checkpoint
+  are deleted (`--keep-checkpoint` keeps both, so a larger `--limit` can continue later; this takes about
+  the output's size again). A completed run whose assembly was interrupted is assembled by `--resume`.
+  `row_group_size` and the pyarrow version are part of the checkpoint settings.
+- Compressed text input is read through gzip / zstd; `--resume` decompresses and counts it again up to
+  the checkpoint (no byte offset into a compressed stream is used).
 
 Examples and throughput: [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) (Japanese).
 

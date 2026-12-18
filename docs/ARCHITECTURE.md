@@ -82,6 +82,7 @@ src/pymecari/
   cli.py           `pymecari` command (preprocess / analyze / download / info)
   __main__.py      `python -m pymecari`
   _result_cache.py SQLite cache for `pymecari preprocess --cache`
+  _arrow_io.py     Parquet / Arrow IPC input and output of `preprocess` (optional pyarrow, imported lazily)
   _lib/            built native library (not in git)
   py.typed
 ```

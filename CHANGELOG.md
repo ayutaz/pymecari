@@ -25,6 +25,9 @@ pymecari is an **unofficial**, community-maintained Python binding for
   smaller than the records already processed is refused.
 - `pymecari preprocess` without `--resume` deletes an old checkpoint of the same output first, so a
   stale checkpoint can no longer be resumed against the new output.
+- `pymecari preprocess` chooses the output format from the output file's extension (`.jsonl`, `.csv`,
+  `.tsv`, `.parquet`, `.arrow`, ...) when `--output-format` is not given; before, `-o out.csv` with text or
+  JSONL input wrote JSONL. Output names with a compression suffix (`.gz`, `.zst`, ...) are refused.
 
 ### Added
 
@@ -36,6 +39,21 @@ pymecari is an **unofficial**, community-maintained Python binding for
   reported and counted (`input_errors` in the checkpoint and metadata).
 - `pymecari preprocess --replace-fields`: allow input keys / columns named like an output field and
   replace them; without it such inputs are now refused instead of being silently overwritten.
+- `pymecari preprocess` reads and writes Parquet and Arrow IPC files (`--format` / `--output-format
+  parquet|arrow`, from `.parquet`, `.arrow`, `.feather`, ...; Arrow IPC streams as input). pyarrow is an
+  optional dependency, `pip install "pymecari[parquet]"` (or `[arrow]`), imported only when these formats
+  are used. Input is read batch by batch; every input column keeps its type, nulls, nesting and metadata,
+  and the generated fields get Arrow types (`list<string>`, `list<struct<...>>`, ...). JSONL / CSV / TXT
+  can be converted to Parquet / Arrow (a JSONL schema is inferred from the first 1,000 records) and back.
+- Resumable Parquet / Arrow output: rows are written to part files in `<output>.parts/` at each
+  checkpoint and assembled into `<output>` in row groups of `--row-group-size` rows (default 10,000) when
+  the run completes, so a resumed run gives the same file, byte for byte, as an uninterrupted one.
+  `--resume` continues after the last committed part without reading the output again and skips the
+  Parquet row groups before the checkpoint from the footer metadata.
+- `pymecari preprocess` reads gzip- and zstd-compressed TXT / JSONL / CSV / TSV input (`--compression`,
+  detected from the first bytes by default). zstd uses `compression.zstd` on Python 3.14+, else the
+  optional `zstandard` package (`pip install "pymecari[zstd]"`). Resuming decompresses the input again
+  up to the checkpoint.
 
 ### Fixed
 
