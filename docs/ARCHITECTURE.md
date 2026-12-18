@@ -83,12 +83,14 @@ src/pymecari/
   __main__.py      `python -m pymecari`
   _result_cache.py SQLite cache for `pymecari preprocess --cache`
   _arrow_io.py     Parquet / Arrow IPC input and output of `preprocess` (optional pyarrow, imported lazily)
+  _parallel.py     `pymecari preprocess --workers`: shards, worker processes (spawn), manifest, merge
+  _cpu.py          CPU budget: affinity, cgroup v2 / v1 quota, workers x threads
   _lib/            built native library (not in git)
   py.typed
 ```
 
 `_markup.py`, `aligner.py`, `cli.py`, `__main__.py` and `_result_cache.py` are in
-pymecari 0.2.0 or later.
+pymecari 0.2.0 or later; `_parallel.py` and `_cpu.py` are new in the next release.
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).
@@ -493,7 +495,7 @@ other languages are in [§11](#11-other-languages).
   `mecari_engine_analyze_batch()`, so the analysis runs on native threads
   without the GIL; with an older library they use a Python thread pool. The
   default thread count is the number of usable CPUs (CPU affinity, cgroup
-  limit, `PYMECARI_NUM_THREADS`). Throughput by thread count is measured in
+  v2 / v1 CPU quota, `PYMECARI_NUM_THREADS`). Throughput by thread count is measured in
   [BENCHMARKS.md](BENCHMARKS.md).
 - On free-threaded CPython (3.13t / 3.14t / 3.15t) there is no GIL at all; the
   same engine-level guarantees apply. ✅ The wheel install tests run the

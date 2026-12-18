@@ -169,8 +169,8 @@ Notes:
   after creation, so one `Analyzer` can be shared between threads.
 - `analyze_batch` / `analyze_iter`: `num_threads=None` uses the number of usable CPUs (at most 32;
   `analyze_batch` also uses no more threads than there are texts): `PYMECARI_NUM_THREADS` if set,
-  otherwise the CPU affinity mask capped by a cgroup v2 CPU quota
-  (`pymecari.analyzer.usable_cpu_count()` returns this number). `1` runs in the calling thread.
+  otherwise the CPU affinity mask capped by the cgroup CPU quota (v2 or v1; see
+  [CPU budget](#cpu-budget); `pymecari.analyzer.usable_cpu_count()` returns this number). `1` runs in the calling thread.
   Other values must be positive integers (`ValueError` otherwise). A non-`str` item raises
   `TypeError`.
 - With a native library that has the batch API (C ABI v1 minor 1 or later, shipped with
@@ -640,7 +640,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV, TSV (gzip / zstd compressed too), Parquet or Arrow IPC file (or `-` for stdin) in order, writing JSONL / CSV / TSV / Parquet / Arrow with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
 | `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner` only when named). `-q/--quiet` hides the progress output. |
-| `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs, the cache location and which models (auxiliary ones included) are cached. |
+| `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads`,
 `--user-dict TSV` (a [user dictionary](#forced-readings-and-user-dictionaries) file,
@@ -668,6 +668,8 @@ is part of the checkpoint settings).
 | `--replace-fields` | Allow input keys / columns named like an output field (`pron`, `moras`, `accent_phrases`, `phonemes`, `prosody`, `normalized_text`, `tokens`, and `error` with `--on-error record`) and replace them. Without it such inputs are refused (status 2), so a generated value never silently replaces an original one. |
 | `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch. |
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
+| `--workers N\|auto` | Split the input into shards and process them with N worker processes, then concatenate the parts into the output: byte-identical to a single-process run, in the same order. `auto` picks N from the [CPU budget](#cpu-budget). `-t/--threads` is then per worker (default: the budget divided by N, at most 32). Uncompressed TXT / JSONL / CSV / TSV only. See [Worker processes](#worker-processes-preprocess---workers). |
+| `--shards N` | With `--workers`: number of shards (default: the number of workers). More shards than workers balance uneven shards and make each resumable unit smaller. |
 
 - Output order equals input order; an empty text line is still one record.
 - Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) stops the run after the record being
@@ -764,6 +766,76 @@ input must be a file (its footer is read first); Parquet / Arrow output must be 
 
 Examples and throughput: [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) (Japanese).
 
+### Worker processes (`preprocess --workers`)
+
+`pymecari preprocess INPUT -o OUTPUT --workers N` splits one input file into shards (contiguous
+ranges of records), runs each shard in a worker process with the single-process code above, and
+merges the parts. The output and `<output>.meta.json` match a single-process run (the metadata adds a
+`parallel` object with the shards, workers and threads).
+
+- **Shards.** TXT and JSONL are split by byte offsets: for each target offset `k * size / N`, the file
+  is read from there to the next newline, so a shard always starts at a line start (no pass over the
+  whole file). CSV / TSV fields may contain quoted newlines, so their boundaries are found by parsing
+  the file once from the start with the same `csv` settings as `preprocess` (up to the last
+  boundary); every worker reads the header and then its own byte range. A shard is never empty, so a
+  small file gets fewer shards. Line numbers in a worker's messages count from the start of its shard.
+- **Workers** are started with the `spawn` method (Linux, macOS and Windows alike). The parent fetches
+  the model and its uncompressed `.bin` once; each worker memory-maps it, so the model's pages are
+  shared (with `PYMECARI_MMAP=0` every worker decompresses its own copy). Messages of a worker are
+  prefixed with `shard K/N`.
+- **Files.** `<output>.parts/` holds `manifest.json` (format `_parallel.PARTS_VERSION` = 1: the
+  run's settings, every shard's byte range, status, counts and error, written atomically by the
+  parent only), one part file per shard with its own checkpoint (format 2, whose settings add
+  `input.shard`: the shard's index and byte range, so a part is never resumed against another range),
+  and lock files. When all shards are complete the parts are concatenated in order into the output
+  (through a temporary file, then renamed: the disk needs room for the parts and the output at the
+  end), `<output>.meta.json` is written, and `<output>.parts/` is deleted unless `--keep-checkpoint`.
+- **Resume.** `--resume` reads the manifest, refuses any difference of the settings (as for a
+  checkpoint), and runs only the shards that are not complete (each continues from its own
+  checkpoint). `--workers` and `--threads` may change; the shards cannot. A damaged manifest or part
+  checkpoint is refused (status 2); `--overwrite` starts over. A run started without `--workers`
+  is resumed without it, and the other way round.
+- **No duplicate work.** The parent holds an OS lock on `<output>.parts/lock` (a second run on the
+  same output is refused) and every worker one on its part. OS locks are released when a process
+  dies, so a killed run never leaves a stale lock.
+- **Signals and failures.** SIGINT / SIGTERM to the parent are passed to the workers, which stop at a
+  record boundary and write a checkpoint; the parent exits with 130 / 143. A second signal stops them
+  at once (their checkpoints stay consistent). If the parent dies, its workers notice and stop the
+  same way. A worker that fails (analysis error with `--on-error fail`, malformed input, a crash or a
+  kill) stops the run: the other workers stop at a checkpoint, the manifest records the error, the
+  parent exits with the worker's status (2 for usage / input errors, else 1), and `--resume` continues
+  after the problem is fixed.
+- **Progress.** With `--progress SEC` the parent prints the records of all workers, records/s, the
+  fraction of the input read, an ETA (from bytes read per second in this run) and the shards done.
+- Not combined with (status 2, with the reason): stdin input, stdout output, `--limit`, compressed
+  input (`--compression gzip|zstd`, or gzip / zstd detected by `auto`: a compressed file has no byte
+  offsets into its text, so it cannot be split into shards; decompress it first), and Parquet / Arrow
+  input or output (row groups and a file footer instead of concatenable bytes, and their output is
+  staged in the same `<output>.parts/` directory; splitting Parquet input by row group is not
+  implemented yet). `--cache` may be shared by the workers.
+- On Linux and macOS each worker is in its own process group, so Ctrl+C reaches the parent only. If a
+  script calls `pymecari.cli.main()` with `--workers`, the usual `spawn` rule applies: guard the
+  script's entry point with `if __name__ == "__main__":`.
+
+### CPU budget
+
+The usable CPUs (`pymecari.analyzer.usable_cpu_count()`, `usable_cpus` / `cpu.usable` in
+`pymecari info`) are `PYMECARI_NUM_THREADS` if set, else the CPU affinity mask
+(`os.process_cpu_count()` / `sched_getaffinity`: Slurm, taskset, cpusets), capped by the CPU quota of
+the process's cgroup rounded up: cgroup v2 `cpu.max` or cgroup v1 `cpu.cfs_quota_us` /
+`cpu.cfs_period_us`, the smallest along the cgroup's path (`docker --cpus`, Kubernetes limits,
+systemd `CPUQuota`). `pymecari info` shows the parts under `cpu`: `os_cpu_count`, `affinity`,
+`cgroup_quota` (in CPUs, `null` if unlimited), `PYMECARI_NUM_THREADS`, `usable`, `default_threads`
+(`num_threads=None`, at most 32) and `preprocess_workers_auto`.
+
+`preprocess --workers auto` uses `max(1, usable // 6)` workers (or `usable // --threads`) and splits the
+usable CPUs evenly between them (at most 32 threads each). Six threads per worker comes from one
+measurement (24 logical CPUs, where 4 workers x 6 threads was the fastest split for full results;
+[DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) section 4); other machines are not measured.
+<!-- TODO(verify): the auto split on machines other than the 24-CPU WSL2 host. -->
+When workers x threads exceeds the usable CPUs, `preprocess` prints a warning (oversubscription) and
+runs anyway. The Python API's defaults are unchanged.
+
 ## Model loading
 
 With a native library of C ABI v1 minor 2 or later (`mecari_engine_create_ex`, pymecari 0.2.0 or
@@ -795,7 +867,7 @@ Do not modify a model file in place while an `Analyzer` uses it: replace it with
 | `PYMECARI_CACHE_DIR` | Cache root (takes precedence over `$XDG_CACHE_HOME/pymecari`, then `%LOCALAPPDATA%\pymecari\Cache` on Windows or `~/.cache/pymecari` elsewhere). `XDG_CACHE_HOME` is used only if it is an absolute path. |
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables downloads; a missing model raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download models from this base URL instead of the official GitHub release (`<base>/<filename>`). `http`, `https` and `file` URLs are allowed. The pinned SHA256 is still verified, so a mirror must serve identical files. |
-| `PYMECARI_NUM_THREADS` | Default thread count for `num_threads=None` (a positive integer). |
+| `PYMECARI_NUM_THREADS` | Default thread count for `num_threads=None` (a positive integer); also the CPU budget of `preprocess --workers auto`. |
 | `PYMECARI_MMAP` | `0` / `false` / `no` / `off` turns off memory-mapped model loading (see [Model loading](#model-loading)). |
 | `PYMECARI_NATIVE_LIB` | Path of the native library to load instead of the one in the package (for development and custom builds). |
 

@@ -6,7 +6,7 @@ description: pymecari で変更を入れるときの進め方（作業ブラン�
 # pymecari の開発の進め方
 
 pymecari は Google Mecari の**非公式**・コミュニティ製 Python バインディング（ayutaz/pymecari）。
-まず `CLAUDE.md`（守るべきルール）と `docs/ARCHITECTURE.md` を読む。ここには、そこに書いていない「進め方」と「はまりどころ」だけを書く。
+まず `AGENTS.md`（守るべきルール）と `docs/ARCHITECTURE.md` を読む。ここには、そこに書いていない「進め方」と「はまりどころ」だけを書く。
 
 ## ブランチと PR
 
@@ -44,7 +44,7 @@ macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時�
   - 同期は `rsync -a --delete --exclude _lib/ --exclude __pycache__/ "$W/src/" "$D/src/"` のように、スクリプト内で引用符付きのパスを使う。
 - 長いビルドや計測は `run_in_background` で動かし、完了の通知を待つ。
 
-## ドキュメントのルール（CLAUDE.md の補足）
+## ドキュメントのルール（AGENTS.md の補足）
 
 - 数値（速度・メモリ・サイズ・精度）は実測値だけ。測った環境（OS、CPU、Python、モデルの版）を併記する。
   過去の測定記録（BENCHMARKS.md の表、PIPER_PLUS.md の実測）は、当時の版のまま残す。書き換えるのは測り直したときだけ。

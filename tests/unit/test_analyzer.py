@@ -263,25 +263,21 @@ def test_usable_cpu_count_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cgroup_cpu_limit_parsing(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
-    import builtins
+    from pymecari import _cpu
 
-    real_open = builtins.open
-
-    def fake(content: str) -> Callable[..., Any]:
-        def _open(path: Any, *args: Any, **kwargs: Any) -> Any:
-            if str(path) == "/sys/fs/cgroup/cpu.max":
-                f = tmp_path / "cpu.max"
-                f.write_text(content, encoding="ascii")
-                return real_open(f, *args, **kwargs)
-            return real_open(path, *args, **kwargs)
-
-        return _open
-
-    monkeypatch.setattr(builtins, "open", fake("max 100000\n"))
-    assert analyzer_mod._cgroup_cpu_limit() is None
-    monkeypatch.setattr(builtins, "open", fake("250000 100000\n"))
-    assert analyzer_mod._cgroup_cpu_limit() == 3
-    monkeypatch.setattr(builtins, "open", fake("50000 100000\n"))
-    assert analyzer_mod._cgroup_cpu_limit() == 1
-    monkeypatch.setattr(builtins, "open", fake("garbage"))
-    assert analyzer_mod._cgroup_cpu_limit() is None
+    root = tmp_path / "cgroup"
+    root.mkdir()
+    proc = tmp_path / "cgroup.proc"
+    proc.write_text("0::/\n", encoding="ascii")
+    for content, expected in (
+        ("max 100000\n", None),
+        ("250000 100000\n", 3),
+        ("50000 100000\n", 1),
+        ("garbage", None),
+    ):
+        (root / "cpu.max").write_text(content, encoding="ascii")
+        assert _cpu.cgroup_cpu_limit(root, proc) == expected
+    # usable_cpu_count() caps the affinity mask with it
+    monkeypatch.delenv("PYMECARI_NUM_THREADS", raising=False)
+    monkeypatch.setattr(analyzer_mod, "_cgroup_cpu_limit", lambda: 1)
+    assert analyzer_mod.usable_cpu_count() == 1

@@ -5,7 +5,7 @@ description: 上流 google/mecari の新しいコミットやモデルのリリ�
 
 # 上流 Mecari への追従
 
-CLAUDE.md のルール「submodule の SHA を勝手に動かさない。上流の更新は専用の変更で、互換テストの結果と一緒に行う」に従い、
+AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流の更新は専用の変更で、互換テストの結果と一緒に行う」に従い、
 **この作業だけの作業ブランチ**（例: `chore/upstream-models-YYYYMMDD`）で行う。進め方の基本は `pymecari-dev-workflow` skill。
 0.2.1 で `8c688b8` / `models-20261212` から `00416d6` / `models-20261217` に上げたときの手順。
 
@@ -110,11 +110,11 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
     CI の `scripts/ci/assert_no_skips.py` は skip を失敗扱いにするが、xfail（JUnit の `<skipped type="pytest.xfail">`）は数えない
     （0.2.1 で対応。それ以前のコミットでは xfail もエラーになる）。
   - CHANGELOG の「Output changes」に、文の数と良くなった例・悪くなった例を書く。
-- 上流のモデルの不具合は、上流に issue を立てず、報告文を用意してユーザーに渡す（CLAUDE.md）。
+- 上流のモデルの不具合は、上流に issue を立てず、報告文を用意してユーザーに渡す（AGENTS.md）。
 
 ## 6. ドキュメント
 
-- 現状を表す箇所は新しい値にする: `CLAUDE.md`（構成の submodule の行）、`docs/BUILDING.md`、`docs/ARCHITECTURE.md`、`docs/MODELS.md`（版、サイズ表）、
+- 現状を表す箇所は新しい値にする: `AGENTS.md`（構成の submodule の行）、`docs/BUILDING.md`、`docs/ARCHITECTURE.md`、`docs/MODELS.md`（版、サイズ表）、
   `docs/API.md`、`docs/design/python_api_contract.md`、`docs/TROUBLESHOOTING.md`、`docs/RELEASING.md`、`THIRD_PARTY_NOTICES.md`、README 2 つ、
   `tests/data/README.md`（golden を生成した環境）。
 - **過去の測定記録は書き換えない**（BENCHMARKS.md の表、PIPER_PLUS.md の実測、README のベンチマーク。測った版が書いてある）。
