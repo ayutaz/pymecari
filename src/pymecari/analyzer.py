@@ -297,8 +297,25 @@ class Analyzer:
         """
         if not isinstance(text, str):
             raise TypeError(f"text must be str, not {type(text).__name__}")
-        base = self.analyze(text)
-        built = self._constrained_markup(text, base, overrides, dictionary)
+        return self._analyze_with(text, self.analyze(text), overrides, dictionary)
+
+    def _analyze_with(
+        self,
+        text: str,
+        base: AnalysisResult,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
+        dictionary: _markup.UserDictionary | None = None,
+        *,
+        matches: list[ReadingOverride] | None = None,
+    ) -> AnalysisResult:
+        """:meth:`analyze_with` from an existing ``analyze(text)`` result.
+
+        ``base`` must be this analyzer's ordinary analysis of ``text`` (the CLI
+        passes the result it already has, so a sentence with dictionary matches
+        is not analyzed twice). ``matches`` are ``dictionary.find(text)`` when the
+        caller has them already.
+        """
+        built = self._constrained_markup(text, base, overrides, dictionary, matches=matches)
         if built is None:
             return base
         markup, index = built
@@ -351,7 +368,7 @@ class Analyzer:
         assert built is not None
         return built[0]
 
-    def _constrained_markup(
+    def _constrained_markup(  # noqa: PLR0913
         self,
         text: str,
         base: AnalysisResult,
@@ -359,16 +376,22 @@ class Analyzer:
         dictionary: _markup.UserDictionary | None,
         *,
         require_spans: bool = True,
+        matches: list[ReadingOverride] | None = None,
     ) -> tuple[str, list[int]] | None:
         spans = _markup.normalize_overrides(text, overrides)
-        if dictionary is not None:
-            taken = [(o.start, o.end) for o in spans]
-            spans.extend(
-                o
-                for o in _markup.normalize_overrides(text, dictionary.find(text))
-                if not any(o.start < e and s < o.end for s, e in taken)
-            )
-            spans.sort(key=lambda o: (o.start, o.end))
+        if matches is None and dictionary is not None:
+            matches = dictionary.find(text)
+        if matches:
+            if spans:
+                taken = [(o.start, o.end) for o in spans]
+                found = _markup.normalize_overrides(text, matches)
+                spans.extend(
+                    o for o in found if not any(o.start < e and s < o.end for s, e in taken)
+                )
+                spans.sort(key=lambda o: (o.start, o.end))
+            else:
+                # find() returns valid, sorted, non-overlapping overrides.
+                spans = _markup.normalize_overrides(text, matches)
         if not spans and require_spans:
             return None
         if "\n" in text or "\r" in text:

@@ -337,3 +337,33 @@ def test_bad_cache_path_is_a_usage_error(
     bad.write_bytes(b"this is not sqlite" * 100)
     assert _run(src, tmp_path / "o.jsonl", "--cache", str(bad)) == 2
     assert "--cache" in capsys.readouterr().err
+
+
+def test_user_dict_reuses_the_full_result() -> None:
+    from pymecari import UserDictionary
+    from pymecari.types import AnalysisResult
+
+    calls: list[Any] = []
+    full = object.__new__(AnalysisResult)
+    forced = object.__new__(AnalysisResult)
+
+    class _Stub:
+        def analyze(self, text: str) -> AnalysisResult:
+            calls.append(("analyze", text))
+            return full
+
+        def _analyze_with(
+            self, text: str, base: AnalysisResult, *, matches: list[Any]
+        ) -> AnalysisResult:
+            calls.append(("with", base is full, [(m.start, m.end) for m in matches]))
+            return forced
+
+    d = UserDictionary({"京都": "きょーと"})
+    stub: Any = _Stub()
+    # Full result: no second ordinary analysis.
+    assert cli._with_user_dict(stub, d, "東京都と京都", full) is forced
+    assert calls == [("with", True, [(1, 3), (4, 6)])]
+    calls.clear()
+    # No match: the result is returned untouched, nothing analyzed.
+    assert cli._with_user_dict(stub, d, "大阪", full) is full
+    assert calls == []
