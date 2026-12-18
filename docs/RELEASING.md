@@ -8,8 +8,10 @@ Status: v0.1.0 was published with this workflow on 2026-12-16
 ([Release run 49806552062](https://github.com/ayutaz/pymecari/actions/runs/49806552062)): build and
 verify, draft GitHub Release and the PyPI upload ✅. The TestPyPI path (manual run with
 `publish-testpypi`) has not been run yet 🚧. The tag `v0.1.1` (documentation changes only) did
-not publish anything: its Release run failed because a wheel job was cancelled by hand. 0.2.0 is
-the next release.
+not publish anything: its Release run failed because a wheel job was cancelled by hand. v0.2.0 was
+published on 2026-12-17
+([Release run 50125198379](https://github.com/ayutaz/pymecari/actions/runs/50125198379)) after the
+`pypi` environment was approved.
 
 ## Versioning
 
@@ -20,7 +22,7 @@ the next release.
 - The version comes from the git tag through setuptools-scm (`dynamic = ["version"]` in
   `pyproject.toml`; tag `v0.1.0` → `0.1.0`). There is nothing to bump by hand.
 - It is independent of the C ABI version (`MECARI_CAPI_ABI_VERSION`), the upstream Mecari
-  commit and the model release (`models-20261212`). Record all three in the release notes.
+  commit and the model release (`models-20261217`). Record all three in the release notes.
 
 ## One-time setup
 
@@ -88,8 +90,8 @@ Before tagging:
      [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi)).
    - The patches in `patches/` (list them if they changed since the last release).
    - Upstream Mecari commit (`third_party/mecari`, currently
-     `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`).
-   - Model release (`MODEL_RELEASE = "models-20261212"` in `src/pymecari/models.py`) and
+     `00416d6d72baf77b68d848cb88bb68dd93cab6fe`).
+   - Model release (`MODEL_RELEASE = "models-20261217"` in `src/pymecari/models.py`) and
      the pinned SHA256 values.
 4. The platform table and benchmark numbers in the README contain only verified results.
 5. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the bundled license files match

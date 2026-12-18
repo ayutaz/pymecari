@@ -5,7 +5,7 @@ index 31f9ccd..137b916 100644
 @@ -105,6 +105,10 @@ git_override(
  git_override(
      module_name = "subako_nlp",
-     commit = "28bdd875011570306442d9a08feae1bf45266dcf",
+     commit = "c02a6f39035a1172ad12bc27c2e1301d6f01fe2b",
 +    # pymecari: fix an argument evaluation order dependency in the hamlex
 +    # entry decoder that misdecodes dictionary entries with clang-cl (Windows).
 +    patch_strip = 1,

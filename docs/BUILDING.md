@@ -47,7 +47,7 @@ python -c "import pymecari; print(pymecari.__version__)"
 - The first call that needs a model downloads it (about 15–26 MB per model) to
   the cache directory. To stay offline, see [MODELS.md](MODELS.md).
 - `third_party/mecari` is pinned to upstream commit
-  `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`. Do not move it as part of an
+  `00416d6d72baf77b68d848cb88bb68dd93cab6fe`. Do not move it as part of an
   unrelated change.
 
 ## What `build_native.py` does

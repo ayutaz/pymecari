@@ -92,7 +92,7 @@ xattr -dr com.apple.quarantine /path/to/site-packages/pymecari/_lib
 
 ### `ModelDownloadError`
 
-Models are downloaded from `https://github.com/google/mecari/releases/download/models-20261212/`.
+Models are downloaded from `https://github.com/google/mecari/releases/download/models-20261217/`.
 
 | Cause | Fix |
 |---|---|
@@ -107,7 +107,7 @@ Models are downloaded from `https://github.com/google/mecari/releases/download/m
 **Cause.** `PYMECARI_OFFLINE=1` (or `offline=True`) is set and the model is not in the cache.
 
 **Fix.** Download it first while online (`pymecari.download_model("prons_pitch")`), or place the
-file at `<cache>/models/models-20261212/<file>`.
+file at `<cache>/models/models-20261217/<file>`.
 
 ### `ModelIntegrityError`
 
