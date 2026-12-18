@@ -11,6 +11,9 @@ product.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import TypeVar
+
 from . import errors, models, types
 from ._markup import UserDictionary
 from ._native import count_moras, normalize, split_moras
@@ -87,26 +90,43 @@ __all__ = [
 ]
 
 
+_T = TypeVar("_T")
+_SHARED_ATTEMPTS = 3
+
+
+def _with_shared(model: str, call: Callable[[Analyzer], _T]) -> _T:
+    """``call(shared analyzer for model)``; if :func:`close_shared_analyzers` closed that
+    analyzer while the call was starting (another thread), retry with a new one."""
+    for attempt in range(_SHARED_ATTEMPTS):
+        analyzer = get_shared_analyzer(model)
+        try:
+            return call(analyzer)
+        except PymecariError:
+            if not analyzer.closed or attempt == _SHARED_ATTEMPTS - 1:
+                raise
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
 def reading(text: str) -> str:
     """Hiragana reading of ``text`` (model ``readings``), e.g. ``きょうは``."""
-    return get_shared_analyzer("readings").analyze(text).pron
+    return _with_shared("readings", lambda a: a.analyze(text).pron)
 
 
 def pronunciation(text: str) -> str:
     """Hiragana pronunciation of ``text`` (model ``prons``), e.g. ``きょーわ``."""
-    return get_shared_analyzer("prons").analyze(text).pron
+    return _with_shared("prons", lambda a: a.analyze(text).pron)
 
 
 def accent(text: str) -> list[AccentPhrase]:
     """Accent phrases of ``text`` (model ``prons_pitch``)."""
-    return list(get_shared_analyzer("prons_pitch").analyze(text).accent_phrases)
+    return _with_shared("prons_pitch", lambda a: list(a.analyze(text).accent_phrases))
 
 
 def g2p(text: str, *, kana: bool = False) -> list[str]:
     """Phonemes of ``text`` (model ``prons_pitch``); katakana moras with ``kana=True``."""
-    return get_shared_analyzer("prons_pitch").g2p(text, kana=kana)
+    return _with_shared("prons_pitch", lambda a: a.g2p(text, kana=kana))
 
 
 def analyze(text: str, *, model: str = "prons_pitch") -> AnalysisResult:
     """Full structured analysis of ``text`` with a shared analyzer for ``model``."""
-    return get_shared_analyzer(model).analyze(text)
+    return _with_shared(model, lambda a: a.analyze(text))
