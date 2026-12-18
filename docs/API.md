@@ -657,17 +657,35 @@ is part of the checkpoint settings).
 | `--text-field NAME` | JSONL key or CSV / TSV column with the text (default `text`). Other keys / columns are kept. |
 | `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`. Default `pron`. `pron` alone uses the light `reading_batch` path. (`analyze` takes the same names, or `full` for the whole `to_dict()`; its default is `full`.) |
 | `--prosody-style piper-plus\|espnet` | Style of the `prosody` field (`to_prosody_symbols(style=...)`). Default `piper-plus`. `analyze` always uses `piper-plus`. |
-| `--checkpoint-every N` | Every N records, fsync the output and write `<output>.ckpt.json` (records done, output bytes). Default 10,000. |
-| `--resume` | Continue from the checkpoint. Refused if the input file (path, size, mtime) or the settings changed. Output written after the checkpoint is truncated. |
-| `--overwrite` / `--keep-checkpoint` | Replace an existing output / keep the checkpoint when done. |
+| `--checkpoint-every N` | Every N records, fsync the output and write `<output>.ckpt.json` (records done, output bytes, and the run's settings: see below). Default 10,000. |
+| `--resume` | Continue from the checkpoint. Refused (status 2, listing what differs) if anything the output depends on changed: the input file (path, size, mtime), the model (its SHA-256: a newer model release or another file at the same `--model-path` is refused), the pymecari version, the native library build, the user dictionary (SHA-256) or an output option. Output written after the checkpoint is truncated. |
+| `--overwrite` / `--keep-checkpoint` | Replace an existing output (and discard its old checkpoint) / keep the checkpoint when done. |
+| `--no-meta` | Do not write `<output>.meta.json` when the run completes (record count, error count and the same settings as the checkpoint). |
 | `--on-error fail\|skip\|record` | A text that cannot be analyzed stops the run (default), is dropped, or is written with an `error` field. |
-| `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N records; report progress to stderr every SEC seconds; texts per native batch. |
+| `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch. |
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 
 - Output order equals input order; an empty text line is still one record.
 - Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) writes a checkpoint and exits with status
   130 / 143; run again with `--resume`. A SIGKILL leaves the last checkpoint, which `--resume` also uses.
 - Exit status: 0 success, 1 analysis or model error, 2 usage or input error, 130 / 143 interrupted.
+
+Checkpoints and the metadata file (checkpoint format 2, pymecari 0.3.0 and later): the `settings` object
+records the input (`path`, `size`, `mtime_ns`, `format`, `text_field`), the output (`format`, `fields`,
+`prosody_style`, `on_error`), the model (`name`, `file` for `--model-path`, `release`, `sha256`), the user
+dictionary's `user_dict_sha256`, the `pymecari` version and the `native` library (`build`: the
+`build_info()` JSON with its version and upstream commit; `abi_minor_version`). `--resume` compares it with
+the current run and refuses any difference; `--threads`, `--batch-size`, `--checkpoint-every`,
+`--progress` and `--cache` do not change the output and may differ.
+
+- Checkpoints of pymecari 0.2.x (format 1) are refused: they do not record the model checksum or the
+  library versions, so a resumed run could mix outputs of two versions. Finish such a run with the
+  pymecari version that started it, or delete the checkpoint and the output and start over. A damaged
+  checkpoint is also refused (status 2).
+- `--limit` counts input records from the start of the output. A run that stopped at its limit can be
+  continued with a larger `--limit` (or none) and `--resume` if the checkpoint was kept
+  (`--keep-checkpoint`); a smaller limit than the records already processed is refused.
+- A run without `--resume` deletes the old checkpoint and metadata file of the same output first.
 
 Examples and throughput: [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) (Japanese).
 

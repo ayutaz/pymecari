@@ -44,7 +44,10 @@ __all__ = ["main"]
 FIELDS = ("pron", "moras", "accent", "phonemes", "prosody", "normalized", "tokens")
 INPUT_FORMATS = ("txt", "jsonl", "csv", "tsv")
 OUTPUT_FORMATS = ("jsonl", "csv", "tsv")
-CHECKPOINT_VERSION = 1
+#: Format of ``<output>.ckpt.json`` (1: pymecari 0.2.x, refused when resuming).
+CHECKPOINT_VERSION = 2
+#: Format of ``<output>.meta.json``.
+META_VERSION = 1
 
 # --------------------------------------------------------------------------- input
 
@@ -226,24 +229,84 @@ def _checkpoint_path(output: Path) -> Path:
     return output.with_name(output.name + ".ckpt.json")
 
 
-def _fingerprint(input_path: Path, settings: dict[str, Any]) -> dict[str, Any]:
-    st = input_path.stat()
-    blob = json.dumps(settings, sort_keys=True).encode("utf-8")
-    return {
-        "input": str(input_path.resolve()),
-        "input_size": st.st_size,
-        "input_mtime_ns": st.st_mtime_ns,
-        "settings_sha256": hashlib.sha256(blob).hexdigest(),
-    }
+def _meta_path(output: Path) -> Path:
+    return output.with_name(output.name + ".meta.json")
 
 
-def _write_checkpoint(path: Path, data: dict[str, Any]) -> None:
+def _write_json_atomic(path: Path, data: dict[str, Any]) -> None:
+    """Write ``data`` to ``path`` through a temporary file, fsync'ed, then renamed."""
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    _fsync_dir(path.parent)
+
+
+def _fsync_dir(path: Path) -> None:
+    """Make a rename in ``path`` durable (POSIX; a no-op where directories cannot be opened)."""
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+class _CheckpointError(PymecariError):
+    """A checkpoint that cannot be used to resume this run."""
+
+
+_OLD_CHECKPOINT = (
+    "{path} was written by pymecari 0.2.x or older (checkpoint format 1). That format "
+    "does not record the model checksum or the pymecari / native library versions, so "
+    "resuming could mix outputs of different versions. Finish the run with the pymecari "
+    "version that started it, or delete the checkpoint and the output to start over"
+)
+
+
+def _load_checkpoint(path: Path) -> dict[str, Any]:
+    """Read and validate a checkpoint (format :data:`CHECKPOINT_VERSION`)."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:  # ValueError: bad JSON or bad UTF-8
+        raise _CheckpointError(f"cannot read {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise _CheckpointError(f"{path} is not a pymecari checkpoint")
+    version = data.get("checkpoint_version")
+    settings = data.get("settings")
+    if version is None and isinstance(settings, dict) and settings.get("version") == 1:
+        raise _CheckpointError(_OLD_CHECKPOINT.format(path=path))
+    if version != CHECKPOINT_VERSION:
+        newer = isinstance(version, int) and version > CHECKPOINT_VERSION
+        raise _CheckpointError(
+            f"{path} has checkpoint format {version!r}"
+            + (" (written by a newer pymecari)" if newer else "")
+            + f"; this pymecari reads format {CHECKPOINT_VERSION}"
+        )
+    if not isinstance(settings, dict):
+        raise _CheckpointError(f"{path} is damaged (no settings)")
+    for key in ("records", "output_bytes", "errors"):
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise _CheckpointError(f"{path} is damaged ({key} = {value!r})")
+    return data
+
+
+def _differences(old: Any, new: Any, prefix: str = "") -> list[str]:
+    """Human-readable list of the values that differ between two settings dicts."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        out: list[str] = []
+        for key in sorted(set(old) | set(new), key=str):
+            name = f"{prefix}.{key}" if prefix else str(key)
+            out += _differences(old.get(key), new.get(key), name)
+        return out
+    return [] if old == new else [f"{prefix}: {old!r} -> {new!r}"]
 
 
 # --------------------------------------------------------------------------- preprocess
@@ -273,7 +336,7 @@ def _with_user_dict(
     return forced.pron if isinstance(result, str) else forced
 
 
-def _file_sha256(path: str) -> str:
+def _file_sha256(path: str | Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -290,23 +353,52 @@ def _native_build_info() -> dict[str, Any] | None:
         return None
 
 
-def _cache_settings(args: argparse.Namespace, settings: dict[str, Any]) -> dict[str, Any]:
-    """Everything the cached values depend on (the cache namespace)."""
+def _native_abi_minor() -> int | None:
+    from . import _native  # noqa: PLC0415
+
+    try:
+        return _native.abi_minor_version()
+    except PymecariError:
+        return None
+
+
+def _package_version() -> str:
     from . import __version__  # noqa: PLC0415
 
-    model = (
-        _file_sha256(args.model_path)
-        if args.model_path
-        else models.resolve_model(args.model).sha256
-    )
+    return __version__
+
+
+def _model_identity(args: argparse.Namespace) -> dict[str, Any]:
+    """Name, release and SHA-256 of the model the run uses (raises OSError / ValueError)."""
+    if args.model_path:
+        path = Path(args.model_path)
+        if not path.is_file():
+            raise OSError(f"model file not found: {path}")
+        # The file's own checksum: replacing the file at the same path is detected.
+        return {"name": None, "file": path.name, "release": None, "sha256": _file_sha256(path)}
+    spec = models.resolve_model(args.model)  # cached models are verified against this
+    if spec.kind != "analyzer":
+        raise ValueError(f"{spec.name!r} is an auxiliary model, not an analysis model")
+    return {"name": spec.name, "file": None, "release": models.MODEL_RELEASE, "sha256": spec.sha256}
+
+
+def _input_identity(input_path: Path) -> dict[str, Any]:
+    if str(input_path) == "-":
+        return {"path": "-"}
+    st = input_path.stat()
+    return {"path": str(input_path.resolve()), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+
+
+def _cache_settings(settings: dict[str, Any]) -> dict[str, Any]:
+    """Everything the cached values depend on (the cache namespace; same as in 0.2.x)."""
     return {
         "cache_version": 1,
-        "pymecari": __version__,
-        "native": _native_build_info(),
-        "model_sha256": model,
-        "fields": settings["fields"],
-        "prosody_style": settings["prosody_style"],
-        "user_dict_sha256": settings.get("user_dict_sha256"),
+        "pymecari": settings["pymecari"],
+        "native": settings["native"]["build"],
+        "model_sha256": settings["model"]["sha256"],
+        "fields": settings["output"]["fields"],
+        "prosody_style": settings["output"]["prosody_style"],
+        "user_dict_sha256": settings["user_dict_sha256"],
     }
 
 
@@ -371,6 +463,73 @@ def _cached_source(
                 close()
 
 
+def _preprocess_settings(
+    args: argparse.Namespace,
+    in_fmt: str,
+    out_fmt: str,
+    fields: list[str],
+    user_dict_sha256: str | None,
+) -> dict[str, Any]:
+    """Everything the output depends on. A checkpoint resumes only with equal settings.
+
+    Raises ``OSError`` / ``ValueError`` for a missing input or model file or an
+    unknown model name.
+    """
+    return {
+        "checkpoint_version": CHECKPOINT_VERSION,
+        "input": {
+            **_input_identity(Path(args.input)),
+            "format": in_fmt,
+            "text_field": args.text_field,
+        },
+        "output": {
+            "format": out_fmt,
+            "fields": fields,
+            "prosody_style": args.prosody_style,
+            "on_error": args.on_error,
+        },
+        "model": _model_identity(args),
+        "user_dict_sha256": user_dict_sha256,
+        "pymecari": _package_version(),
+        "native": {"build": _native_build_info(), "abi_minor_version": _native_abi_minor()},
+    }
+
+
+#: Most setting differences listed when a checkpoint is refused.
+_SHOWN_DIFFERENCES = 12
+
+
+def _resume_point(
+    ckpt_path: Path, settings: dict[str, Any], limit: int | None
+) -> dict[str, Any] | None:
+    """The checkpoint to resume from, or ``None`` when the run is already complete.
+
+    Raises :class:`_CheckpointError` when the checkpoint is damaged, old, or was
+    written with other settings (input file, model, library versions, options).
+    """
+    ckpt = _load_checkpoint(ckpt_path)
+    changed = _differences(ckpt["settings"], settings)
+    if changed:
+        shown = "\n  ".join(changed[:_SHOWN_DIFFERENCES])
+        if len(changed) > _SHOWN_DIFFERENCES:
+            shown += "\n  ..."
+        raise _CheckpointError(
+            f"{ckpt_path} was written for a different input file, model, library version "
+            f"or options:\n  {shown}\n"
+            "rerun with the same ones, or delete the checkpoint and the output to start over"
+        )
+    records = int(ckpt["records"])
+    if limit is not None and limit < records:
+        raise _CheckpointError(
+            f"--limit {limit} is smaller than the {records:,} records already processed"
+        )
+    if ckpt.get("complete") is True and (
+        ckpt.get("input_exhausted") is True or (limit is not None and limit <= records)
+    ):
+        return None
+    return ckpt
+
+
 def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
     input_path = Path(args.input)
     output = Path(args.output)
@@ -389,41 +548,34 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     except (OSError, ValueError) as exc:
         _err(f"--user-dict: {exc}")
         return 2
+    try:
+        settings = _preprocess_settings(args, in_fmt, out_fmt, fields, user_dict_sha256)
+    except (OSError, ValueError) as exc:
+        _err(str(exc))
+        return 2
 
-    settings = {
-        "version": CHECKPOINT_VERSION,
-        "model": args.model,
-        "model_path": args.model_path,
-        "fields": fields,
-        "format": in_fmt,
-        "output_format": out_fmt,
-        "text_field": args.text_field,
-        "on_error": args.on_error,
-        "prosody_style": args.prosody_style,
-    }
-    if user_dict_sha256 is not None:
-        settings["user_dict_sha256"] = user_dict_sha256
+    is_file = str(output) != "-"
     ckpt_path = _checkpoint_path(output)
+    meta_path = _meta_path(output)
     skip = 0
+    errors = 0
     truncate_to: int | None = None
-    fingerprint = _fingerprint(input_path, settings) if str(input_path) != "-" else {}
     if args.resume and ckpt_path.exists():
-        ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
-        if ckpt.get("fingerprint") != fingerprint:
-            _err(
-                f"{ckpt_path} was written for a different input file or different options; "
-                "rerun with the same options, or delete it (and the output) to start over"
-            )
+        try:
+            ckpt = _resume_point(ckpt_path, settings, args.limit)
+        except _CheckpointError as exc:
+            _err(str(exc))
             return 2
-        if ckpt.get("complete"):
-            _info(f"{output} is already complete ({ckpt['records']} records)")
+        if ckpt is None:
+            _info(f"{output} is already complete (see {ckpt_path})")
             return 0
         skip = int(ckpt["records"])
+        errors = int(ckpt["errors"])
         truncate_to = int(ckpt["output_bytes"])
         if not output.exists() or output.stat().st_size < truncate_to:
             _err(f"{output} is shorter than its checkpoint; delete both to start over")
             return 2
-    elif output.exists() and str(output) != "-" and not args.overwrite:
+    elif output.exists() and is_file and not args.overwrite:
         hint = " (or --resume to continue)" if ckpt_path.exists() else ""
         _err(f"{output} exists; use --overwrite{hint}")
         return 2
@@ -436,13 +588,18 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     cache: ResultCache | None = None
     if args.cache:
         try:
-            cache = ResultCache(args.cache, _cache_settings(args, settings))
+            cache = ResultCache(args.cache, _cache_settings(settings))
         except (OSError, sqlite3.Error) as exc:
             _err(f"--cache {args.cache}: {exc}")
             analyzer.close()
             return 2
     num_threads = args.threads or None
     pron_only = fields == ["pron"]
+    if is_file:
+        # A stale checkpoint or metadata file of an earlier run must not outlive this one.
+        if truncate_to is None:
+            ckpt_path.unlink(missing_ok=True)
+        meta_path.unlink(missing_ok=True)
 
     f_in = _open_binary(input_path)
     try:
@@ -465,7 +622,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             records = itertools.islice(records, max(0, args.limit - skip))
 
         writer = _Writer(out_fmt, in_fmt, header, _output_keys(fields), args.on_error == "record")
-        if str(output) == "-":
+        if not is_file:
             f_out: IO[bytes] = sys.stdout.buffer
             out_bytes = 0
         elif truncate_to is not None:
@@ -483,28 +640,28 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             out_bytes += len(h)
 
         done = skip
-        errors = 0
         written_since_ckpt = 0
         t0 = last_report = time.monotonic()
-        is_file = str(output) != "-"
 
-        def checkpoint(complete: bool = False) -> None:
+        def checkpoint(complete: bool = False, input_exhausted: bool = False) -> None:
             if cache is not None:
                 cache.flush()  # before the checkpoint, so resumed runs find these entries
             if not is_file:
                 return
             f_out.flush()
             os.fsync(f_out.fileno())
-            _write_checkpoint(
+            _write_json_atomic(
                 ckpt_path,
                 {
-                    "fingerprint": fingerprint,
+                    "checkpoint_version": CHECKPOINT_VERSION,
                     "settings": settings,
                     "records": done,
                     "output_bytes": out_bytes,
                     "errors": errors,
+                    "limit": args.limit,
                     "complete": complete,
-                    "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    "input_exhausted": input_exhausted,
+                    "updated": _utc_now(),
                 },
             )
 
@@ -544,7 +701,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                         continue
                     values = {"error": str(result)}
                 else:
-                    values = _field_values(result, fields, settings)
+                    values = _field_values(result, fields, settings["output"])
                     if cache is not None and key is not None:
                         cache.put(key, values)
                 data = writer.record(rec, text, values)
@@ -566,9 +723,24 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             checkpoint()
             _info(f"interrupted after {done:,} records; rerun with --resume to continue")
             return 143 if isinstance(exc, _Terminated) else 130
-        checkpoint(complete=True)
+        input_exhausted = args.limit is None or done < args.limit
+        checkpoint(complete=True, input_exhausted=input_exhausted)
         if is_file:
             f_out.close()
+            if args.meta:
+                _write_json_atomic(
+                    meta_path,
+                    {
+                        "pymecari_preprocess_meta": META_VERSION,
+                        "output": str(output.resolve()),
+                        "records": done,
+                        "errors": errors,
+                        "limit": args.limit,
+                        "input_exhausted": input_exhausted,
+                        "settings": settings,
+                        "finished": _utc_now(),
+                    },
+                )
             if not args.keep_checkpoint:
                 ckpt_path.unlink(missing_ok=True)
         elapsed = time.monotonic() - t0
@@ -586,6 +758,10 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         if cache is not None:
             cache.close()
         analyzer.close()
+
+
+def _utc_now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 # --------------------------------------------------------------------------- other commands
@@ -707,6 +883,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--resume", action="store_true", help="continue from the checkpoint")
     p.add_argument("--overwrite", action="store_true", help="replace an existing output")
     p.add_argument("--keep-checkpoint", action="store_true", help="keep the checkpoint when done")
+    p.add_argument(
+        "--no-meta",
+        dest="meta",
+        action="store_false",
+        help="do not write <output>.meta.json (model, versions and options of the run)",
+    )
     p.add_argument(
         "--on-error",
         choices=("fail", "skip", "record"),

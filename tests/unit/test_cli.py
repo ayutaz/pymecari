@@ -337,3 +337,251 @@ def test_bad_cache_path_is_a_usage_error(
     bad.write_bytes(b"this is not sqlite" * 100)
     assert _run(src, tmp_path / "o.jsonl", "--cache", str(bad)) == 2
     assert "--cache" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- checkpoint provenance
+
+
+def _interrupted_run(
+    tmp_path: Path, use_fake: Callable[..., None], *extra: str, n: int = 30, at: int = 17
+) -> tuple[Path, Path, list[str]]:
+    """Start a run that is interrupted at record ``at``; return (input, output, args)."""
+    src = tmp_path / "in.txt"
+    src.write_text("".join(f"文{i}\n" for i in range(n)), encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+    args = [
+        "preprocess",
+        str(src),
+        "-o",
+        str(out),
+        "--batch-size",
+        "2",
+        "--checkpoint-every",
+        "3",
+        *extra,
+    ]
+    use_fake(interrupt_at=f"文{at}")
+    assert cli.main(args) == 130
+    use_fake()
+    return src, out, args
+
+
+def _clean_output(tmp_path: Path, src: Path, *extra: str) -> bytes:
+    clean = tmp_path / "clean.jsonl"
+    assert cli.main(["preprocess", str(src), "-o", str(clean), "--overwrite", *extra]) == 0
+    return clean.read_bytes()
+
+
+def test_checkpoint_records_model_and_versions(
+    tmp_path: Path, use_fake: Callable[..., None]
+) -> None:
+    from pymecari import __version__, models
+
+    _interrupted_run(tmp_path, use_fake, "--fields", "pron,moras")
+    ckpt = json.loads((tmp_path / "out.jsonl.ckpt.json").read_text(encoding="utf-8"))
+    assert ckpt["checkpoint_version"] == cli.CHECKPOINT_VERSION
+    s = ckpt["settings"]
+    assert s["model"] == {
+        "name": "prons_pitch",
+        "file": None,
+        "release": models.MODEL_RELEASE,
+        "sha256": models.MODELS["prons_pitch"].sha256,
+    }
+    assert s["pymecari"] == __version__
+    assert set(s["native"]) == {"build", "abi_minor_version"}
+    assert s["output"]["fields"] == ["pron", "moras"]
+    assert s["input"]["format"] == "txt"
+    assert s["input"]["size"] > 0
+    assert ckpt["records"] > 0
+    assert ckpt["complete"] is False
+
+
+_CHANGES = {
+    "model": "model.sha256",
+    "pymecari": "pymecari:",
+    "native": "native.build",
+    "options": "output.prosody_style",
+}
+
+
+@pytest.mark.parametrize("change", sorted(_CHANGES))
+def test_resume_refuses_other_model_library_or_options(
+    tmp_path: Path,
+    use_fake: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    change: str,
+) -> None:
+    import dataclasses
+
+    from pymecari import models
+
+    _, out, args = _interrupted_run(tmp_path, use_fake, "--fields", "pron,prosody")
+    before = out.read_bytes()
+    if change == "model":  # e.g. pymecari upgraded to a newer model release
+        spec = dataclasses.replace(models.MODELS["prons_pitch"], sha256="0" * 64)
+        monkeypatch.setitem(models.MODELS, "prons_pitch", spec)
+    elif change == "pymecari":
+        monkeypatch.setattr(cli, "_package_version", lambda: "99.0.0")
+    elif change == "native":
+        monkeypatch.setattr(cli, "_native_build_info", lambda: {"version": "99.0.0"})
+    else:
+        args += ["--prosody-style", "espnet"]
+    capsys.readouterr()
+    assert cli.main([*args, "--resume"]) == 2
+    assert _CHANGES[change] in capsys.readouterr().err
+    assert out.read_bytes() == before  # nothing written
+
+
+def test_resume_refuses_replaced_model_file(
+    tmp_path: Path, use_fake: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    model = tmp_path / "my_model.bin"
+    model.write_bytes(b"model v1")
+    _, _, args = _interrupted_run(tmp_path, use_fake, "--model-path", str(model))
+    model.write_bytes(b"model v2")  # same path, other contents
+    capsys.readouterr()
+    assert cli.main([*args, "--resume"]) == 2
+    assert "model.sha256" in capsys.readouterr().err
+    model.write_bytes(b"model v1")
+    assert cli.main([*args, "--resume"]) == 0
+
+
+def test_resume_refuses_changed_user_dict(
+    tmp_path: Path, use_fake: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    udict = tmp_path / "dict.tsv"
+    udict.write_text("猫\tねこ\n", encoding="utf-8")  # not in the input
+    _, _, args = _interrupted_run(tmp_path, use_fake, "--user-dict", str(udict))
+    udict.write_text("猫\tにゃん\n", encoding="utf-8")
+    capsys.readouterr()
+    assert cli.main([*args, "--resume"]) == 2
+    assert "user_dict_sha256" in capsys.readouterr().err
+
+
+def test_resume_refuses_changed_input(
+    tmp_path: Path, use_fake: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    src, _, args = _interrupted_run(tmp_path, use_fake)
+    with open(src, "a", encoding="utf-8") as f:
+        f.write("追加\n")
+    capsys.readouterr()
+    assert cli.main([*args, "--resume"]) == 2
+    assert "input.size" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("cache", [False, True])
+def test_resumed_output_equals_uninterrupted_output(
+    tmp_path: Path, use_fake: Callable[..., None], cache: bool
+) -> None:
+    extra = ["--fields", "pron,moras,accent"]
+    if cache:
+        extra += ["--cache", str(tmp_path / "cache.sqlite")]
+    src, out, args = _interrupted_run(tmp_path, use_fake, *extra, n=40, at=29)
+    assert cli.main([*args, "--resume"]) == 0
+    assert out.read_bytes() == _clean_output(tmp_path, src, "--fields", "pron,moras,accent")
+
+
+def test_old_and_damaged_checkpoints_are_refused(
+    tmp_path: Path, use_fake: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, _, args = _interrupted_run(tmp_path, use_fake)
+    ckpt = tmp_path / "out.jsonl.ckpt.json"
+    v1 = {
+        "fingerprint": {"input": "x", "settings_sha256": "y"},
+        "settings": {"version": 1, "model": "prons_pitch", "fields": ["pron"]},
+        "records": 3,
+        "output_bytes": 10,
+    }
+    for content, message in [
+        (json.dumps(v1), "checkpoint format 1"),
+        ('{"records": 3, "out', "cannot read"),
+        (b"\xff\xfe".decode("latin-1"), "cannot read"),
+        (json.dumps({"checkpoint_version": 99}), "newer pymecari"),
+        ("[]", "not a pymecari checkpoint"),
+    ]:
+        good = ckpt.read_bytes()
+        ckpt.write_text(content, encoding="utf-8")
+        capsys.readouterr()
+        assert cli.main([*args, "--resume"]) == 2, content
+        assert message in capsys.readouterr().err
+        ckpt.write_bytes(good)
+    data = json.loads(ckpt.read_text(encoding="utf-8"))
+    data["records"] = -1
+    ckpt.write_text(json.dumps(data), encoding="utf-8")
+    assert cli.main([*args, "--resume"]) == 2
+    assert "damaged" in capsys.readouterr().err
+
+
+def test_limit_and_resume(tmp_path: Path, use_fake: Callable[..., None]) -> None:
+    use_fake()
+    src = tmp_path / "in.txt"
+    src.write_text("".join(f"文{i}\n" for i in range(12)), encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+    args = ["preprocess", str(src), "-o", str(out), "--keep-checkpoint"]
+    assert cli.main([*args, "--limit", "5"]) == 0
+    assert len(_lines(out)) == 5
+    ckpt = json.loads((tmp_path / "out.jsonl.ckpt.json").read_text(encoding="utf-8"))
+    assert (ckpt["complete"], ckpt["input_exhausted"], ckpt["records"]) == (True, False, 5)
+    # The same or a smaller limit: nothing to do / refused.
+    assert cli.main([*args, "--limit", "5", "--resume"]) == 0
+    assert cli.main([*args, "--limit", "3", "--resume"]) == 2
+    assert len(_lines(out)) == 5
+    # A larger limit, then no limit, continue the same output.
+    assert cli.main([*args, "--limit", "8", "--resume"]) == 0
+    assert len(_lines(out)) == 8
+    assert cli.main([*args, "--resume"]) == 0
+    assert out.read_bytes() == _clean_output(tmp_path, src)
+    ckpt = json.loads((tmp_path / "out.jsonl.ckpt.json").read_text(encoding="utf-8"))
+    assert (ckpt["complete"], ckpt["input_exhausted"], ckpt["records"]) == (True, True, 12)
+    assert cli.main([*args, "--resume"]) == 0  # already complete
+    # A limit larger than the input reads it to the end.
+    assert cli.main([*args, "--overwrite", "--limit", "100"]) == 0
+    ckpt = json.loads((tmp_path / "out.jsonl.ckpt.json").read_text(encoding="utf-8"))
+    assert (ckpt["input_exhausted"], ckpt["records"]) == (True, 12)
+
+
+def test_metadata_file(tmp_path: Path, use_fake: Callable[..., None]) -> None:
+    use_fake()
+    src = tmp_path / "in.txt"
+    src.write_text("あ\nBAD\nい\n", encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+    args = ["preprocess", str(src), "-o", str(out), "--on-error", "record"]
+    assert cli.main(args) == 0
+    meta = json.loads((tmp_path / "out.jsonl.meta.json").read_text(encoding="utf-8"))
+    assert meta["pymecari_preprocess_meta"] == cli.META_VERSION
+    assert (meta["records"], meta["errors"], meta["input_exhausted"]) == (3, 1, True)
+    assert meta["settings"]["output"]["on_error"] == "record"
+    assert meta["settings"]["model"]["name"] == "prons_pitch"
+    # --overwrite replaces it; --no-meta removes the stale one and writes none.
+    assert cli.main([*args, "--overwrite", "--no-meta"]) == 0
+    assert not (tmp_path / "out.jsonl.meta.json").exists()
+
+
+def test_fresh_run_discards_a_stale_checkpoint(
+    tmp_path: Path, use_fake: Callable[..., None]
+) -> None:
+    src, out, args = _interrupted_run(tmp_path, use_fake)
+    ckpt = tmp_path / "out.jsonl.ckpt.json"
+    assert ckpt.exists()
+    use_fake(interrupt_at="文3")  # interrupted before the first periodic checkpoint
+    assert cli.main([*args, "--overwrite"]) == 130
+    data = json.loads(ckpt.read_text(encoding="utf-8"))
+    assert data["records"] < 3  # the checkpoint of the new run, not the old one
+    use_fake()
+    assert cli.main([*args, "--resume"]) == 0
+    assert out.read_bytes() == _clean_output(tmp_path, src)
+
+
+def test_resume_restores_error_count(tmp_path: Path, use_fake: Callable[..., None]) -> None:
+    src = tmp_path / "in.txt"
+    src.write_text("BAD\nあ\nい\nう\nBAD\nえ\n", encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+    args = ["preprocess", str(src), "-o", str(out), "--on-error", "record"]
+    args += ["--batch-size", "1", "--checkpoint-every", "1"]
+    use_fake(interrupt_at="う")
+    assert cli.main(args) == 130
+    use_fake()
+    assert cli.main([*args, "--resume"]) == 0
+    meta = json.loads((tmp_path / "out.jsonl.meta.json").read_text(encoding="utf-8"))
+    assert meta["errors"] == 2
