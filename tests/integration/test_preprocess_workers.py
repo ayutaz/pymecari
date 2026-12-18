@@ -89,9 +89,12 @@ def test_workers_output_is_identical(tmp_path: Path, fmt: str) -> None:
 
 def test_workers_stop_and_resume(tmp_path: Path) -> None:
     src = tmp_path / "in.txt"
-    src.write_text("\n".join(_corpus(3000)) + "\n", encoding="utf-8")
+    # Large enough that no shard can finish between the first checkpoint and the stop
+    # (3,000 lines did on a fast runner: every shard was done before SIGTERM arrived).
+    src.write_text("\n".join(_corpus(12000)) + "\n", encoding="utf-8")
     single = tmp_path / "single.jsonl"
-    r = _preprocess(str(src), "-o", str(single), "-t", "1")
+    # The reference: the output does not depend on the thread count.
+    r = _preprocess(str(src), "-o", str(single), "-t", "4")
     assert r.returncode == 0, r.stderr
 
     out = tmp_path / "out.jsonl"
