@@ -938,6 +938,13 @@ python benchmarks/run_all.py --out benchmarks/results --quick
 python benchmarks/bench_pymecari.py   --out benchmarks/results [--wheel dist/pymecari-*.whl]
 python benchmarks/compare_openjtalk.py --out benchmarks/results
 python benchmarks/eval_accuracy.py     --out benchmarks/results --datasets hard,jsut
+
+# free-threaded との比較（Linux / macOS。GIL あり・なしのインタプリタを交互に。uv python install 3.14 3.14t で入る）
+PYTHONPATH=src python benchmarks/bench_freethreaded.py run --python python3.14,python3.14t \
+    --corpus benchmarks/data/generated/synth-10000.txt --limit 1500 \
+    --out-json benchmarks/results/ft-3.14.json --out-md benchmarks/results/ft-3.14.md
+PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
+    --corpus benchmarks/data/generated/synth-10000.txt --out-json benchmarks/results/ft-micro.json
 ```
 
 - 出力: `benchmarks/results/`（git 管理外）に `*.json`（全数値と環境情報）と `*.md`（表）。
