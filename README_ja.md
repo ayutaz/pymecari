@@ -128,6 +128,10 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 - **速度:** pyopenjtalk のほうが速いです。1 文あたりの p50 は pymecari の 8〜12 分の 1、読み込みは 6〜15 倍速いです。
   Linux x86_64（`ubuntu-24.04`、Intel Xeon 6975P-C、4 vCPU）での pymecari の p50 は、0.315 ms（テキスト → カタカナ発音）と
   0.767 ms（テキスト → アクセント付きの発音）でした。
+- **同じマシンでの 0.1.0 → 0.2.0**（WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X（24 論理 CPU）、Python 3.12.3、
+  2026-12-19）: 24 スレッドの `reading_batch` は 1,554 → 10,257 文/秒（`prons`）、1,245 → 5,401 文/秒（`prons_pitch`）で、
+  同じマシンの公式 CLI とほぼ同じ速さです。2 回目以降のモデルの読み込みは 0.56〜0.88 秒 → 0.05〜0.07 秒です（pyopenjtalk は 0.09 秒）。
+  上の値は、これらの変更より前に測ったものです。
 - **精度（JSUT basic5000 の文完全一致）:** pymecari `prons_pitch` 90.98 %、pyopenjtalk 71.54 %、
   pyopenjtalk-plus 75.64 %。一方、このプロジェクトで作った難読文 165 文（hard_readings）では、pymecari が 4 つの中で**最も低い**です。
   Mecari の学習データは公開されていないため、JSUT の値は未知の文での精度より高く出ているかもしれません。
