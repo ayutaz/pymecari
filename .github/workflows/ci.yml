@@ -82,6 +82,8 @@ jobs:
       # Every version runs even if an earlier one failed; the step fails at the end.
       - name: pytest tests/unit on Python 3.11–3.14 (no native library)
         env:
+          # pyarrow / zstandard come from requirements-unit.txt: their tests must run here.
+          PYMECARI_TEST_REQUIRE_ARROW: "1"
           PY311: ${{ steps.py311.outputs.python-path }}
           PY312: ${{ steps.py312.outputs.python-path }}
           PY313: ${{ steps.py313.outputs.python-path }}
@@ -98,7 +100,8 @@ jobs:
             ok=1
             "$py" -m venv "$venv" || ok=0
             if (( ok )); then
-              "$venv/bin/python" -m pip install -q -r scripts/ci/requirements-test.txt || ok=0
+              "$venv/bin/python" -m pip install -q -r scripts/ci/requirements-test.txt \
+                -r scripts/ci/requirements-unit.txt || ok=0
               "$venv/bin/python" -m pip install -q --no-deps -e . || ok=0
               "$venv/bin/python" -m pytest -p no:cacheprovider tests/unit || ok=0
             fi
