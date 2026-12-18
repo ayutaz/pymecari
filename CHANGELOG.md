@@ -12,6 +12,14 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Changed
 
+- `pymecari preprocess --user-dict` / `pymecari analyze --user-dict`: a sentence with a dictionary match is
+  no longer analyzed twice (the constrained analysis reuses the result already computed). Same output;
+  1.5–1.7x faster with `--fields` that need full results (20,000 sentences, `prons_pitch`, WSL2 Ryzen 9
+  5900X, docs/BENCHMARKS.md). `--fields pron` is unchanged.
+- `UserDictionary.find()` looks a candidate up once per distinct surface length instead of comparing every
+  surface with the same first character, and building a dictionary no longer re-sorts per entry: with
+  100,000 entries sharing a few first characters, building 6.1 s -> 0.6 s and a lookup 236 -> 6 µs per
+  sentence. Same matches (leftmost, then longest).
 - The usable CPU count (`num_threads=None`, `pymecari.analyzer.usable_cpu_count()`) also honours cgroup
   v1 CPU quotas (`cpu.cfs_quota_us`) and limits set on a parent cgroup (the smallest quota along the
   process's cgroup path), not only `/sys/fs/cgroup/cpu.max`.

@@ -557,11 +557,18 @@ def _with_user_dict(
     text: str,
     result: AnalysisResult | str | AnalysisError,
 ) -> AnalysisResult | str | AnalysisError:
-    """Analyze ``text`` again with ``user_dict`` when one of its words occurs."""
-    if user_dict is None or isinstance(result, AnalysisError) or not user_dict.find(text):
+    """Analyze ``text`` again with ``user_dict`` when one of its words occurs.
+
+    A full result is reused as the ordinary analysis (no second ``analyze()``).
+    """
+    if user_dict is None or isinstance(result, AnalysisError):
+        return result
+    matches = user_dict.find(text)
+    if not matches:
         return result
     try:
-        forced = analyzer.analyze_with(text, dictionary=user_dict)
+        base = result if isinstance(result, AnalysisResult) else analyzer.analyze(text)
+        forced = analyzer._analyze_with(text, base, matches=matches)
     except (ValueError, PymecariError) as exc:
         return AnalysisError(f"--user-dict: {exc}")
     return forced.pron if isinstance(result, str) else forced
@@ -1371,8 +1378,9 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
             _err(f"unknown --fields {bad}")
             return 2
         for r in analyzer.analyze_iter(texts, num_threads=args.threads or None):
-            if user_dict is not None and user_dict.find(r.text):
-                r = analyzer.analyze_with(r.text, dictionary=user_dict)  # noqa: PLW2901
+            matches = user_dict.find(r.text) if user_dict is not None else None
+            if matches:
+                r = analyzer._analyze_with(r.text, r, matches=matches)  # noqa: PLW2901
             obj = (
                 r.to_dict()
                 if fields == ["full"]
