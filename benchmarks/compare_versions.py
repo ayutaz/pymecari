@@ -28,7 +28,9 @@ Measured per pymecari system and model (``prons`` and ``prons_pitch``):
 
 The official CLI (``mecari_analyze_main``) is timed on the whole corpus in one
 process (model load included) and on one line (model load only); the difference is
-its analysis time (single-threaded). OpenJTalk systems (in their own venvs) are
+its analysis time. It runs on its own thread pool (no thread option): its CPU
+utilisation (CPU time / wall time) is reported next to it. OpenJTalk systems (in their
+own venvs) are
 timed per sentence for ``g2p(kana=True)`` and ``extract_fullcontext`` — different
 outputs than Mecari's, so they are reported in separate tables, never as one ranking.
 
@@ -214,7 +216,8 @@ def _release_of(py: str) -> str:
     return out.stdout.strip()
 
 
-def _time_cli(cli: str, model_file: Path, corpus_file: Path, work: Path) -> float:
+def _time_cli(cli: str, model_file: Path, corpus_file: Path, work: Path) -> tuple[float, float]:
+    """Wall time and CPU time (user + system, all of its threads) of one CLI run."""
     env = dict(os.environ)
     rf = Path(f"{cli}.runfiles")
     if rf.is_dir():
@@ -230,9 +233,15 @@ def _time_cli(cli: str, model_file: Path, corpus_file: Path, work: Path) -> floa
         f"--output={work / 'cli.out'}",
         "--output_format=mcorpus",
     ]
+    import resource  # noqa: PLC0415 - POSIX only, like the CLI benchmark itself
+
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
     t0 = time.perf_counter()
     subprocess.run(cmd, check=True, capture_output=True, env=env)
-    return time.perf_counter() - t0
+    wall = time.perf_counter() - t0
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    cpu = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
+    return wall, cpu
 
 
 def _median(xs: list[float]) -> dict[str, float]:
@@ -348,15 +357,18 @@ def main() -> int:  # noqa: PLR0912, PLR0915
             if mf is None:
                 rel = _release_of(list(systems.values())[-1])  # the newest system's release
                 mf = cache / "models" / rel / f"mecari_{model}.bin.xz"
-            full, load = [], []
+            full, load, cpu_util = [], [], []
             for _ in range(args.rounds):
-                load.append(_time_cli(args.cli, mf, one, work))
-                full.append(_time_cli(args.cli, mf, corpus_file, work))
+                load.append(_time_cli(args.cli, mf, one, work)[0])
+                wall, cpu = _time_cli(args.cli, mf, corpus_file, work)
+                full.append(wall)
+                cpu_util.append(cpu / wall)
             analysis = [f - lo for f, lo in zip(full, load, strict=True)]
             report["cli"][model] = {
                 "model_file": str(mf),
                 "load_s": load,
                 "corpus_s": full,
+                "cpu_util": cpu_util,
                 "sentences_per_s": [len(corpus) / a for a in analysis],
             }
 
@@ -445,8 +457,9 @@ def _pymecari_tables(rep: dict[str, Any], model: str) -> list[str]:
         c = rep["cli"][model]
         out += [
             "",
-            f"Official CLI ({model}, `{Path(c['model_file']).parent.name}`, one process, "
-            f"one thread): load {_fmt(c['load_s'])} s, "
+            f"Official CLI ({model}, `{Path(c['model_file']).parent.name}`, one process, its own "
+            f"thread pool, CPU utilisation {_fmt(c.get('cpu_util', [0.0]), 1)}): "
+            f"load {_fmt(c['load_s'])} s, "
             f"corpus {_fmt(c['corpus_s'])} s, analysis {_fmt(c['sentences_per_s'], 0)} sentences/s",
         ]
     return [*out, ""]
