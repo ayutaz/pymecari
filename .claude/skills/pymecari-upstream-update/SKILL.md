@@ -107,6 +107,8 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
   - 正しい出力に変わった → 期待値を直す。
   - 誤った出力に変わった（例: 0.2.1 の「鉛筆を二本」→ ふたほん）→ `pytest.mark.xfail(strict=True, reason=…)` にする。
     上流で直ればテストが失敗して気づける。テストを消したり、誤った出力を期待値にしたりしない。
+    CI の `scripts/ci/assert_no_skips.py` は skip を失敗扱いにするが、xfail（JUnit の `<skipped type="pytest.xfail">`）は数えない
+    （0.2.1 で対応。それ以前のコミットでは xfail もエラーになる）。
   - CHANGELOG の「Output changes」に、文の数と良くなった例・悪くなった例を書く。
 - 上流のモデルの不具合は、上流に issue を立てず、報告文を用意してユーザーに渡す（CLAUDE.md）。
 
