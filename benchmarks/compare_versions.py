@@ -55,10 +55,10 @@ import _common as C
 
 MODELS = ("prons", "prons_pitch")
 
-# Runs inside a pymecari venv. argv[1]: JSON config. Prints one JSON line.
+# Runs inside a pymecari venv. argv[1]: path of a JSON config file. Prints one JSON line.
 _PYMECARI = r"""
 import json, os, resource, sys, time
-cfg = json.loads(sys.argv[1])
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
 def rss():
     try:
         with open("/proc/self/status") as f:
@@ -133,7 +133,7 @@ print(json.dumps(out))
 # Runs inside an OpenJTalk venv (pyopenjtalk or pyopenjtalk-plus).
 _OPENJTALK = r"""
 import json, resource, sys, time
-cfg = json.loads(sys.argv[1])
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
 def pct(xs, q):
     xs = sorted(xs)
     k = (len(xs) - 1) * q
@@ -176,13 +176,19 @@ def _run(
 ) -> dict[str, Any]:
     e = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYMECARI_NATIVE_LIB")}
     e.update(env or {})
-    p = subprocess.run(  # noqa: PLW1510
-        [py, "-I", "-c", code, json.dumps(cfg, ensure_ascii=False)],
-        capture_output=True,
-        text=True,
-        env=e,
-        cwd=tempfile.gettempdir(),
-    )
+    # The config (with the corpus) goes through a file: too long for a command line.
+    with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as f:
+        json.dump(cfg, f, ensure_ascii=False)
+    try:
+        p = subprocess.run(  # noqa: PLW1510
+            [py, "-I", "-c", code, f.name],
+            capture_output=True,
+            text=True,
+            env=e,
+            cwd=tempfile.gettempdir(),
+        )
+    finally:
+        os.unlink(f.name)
     if p.returncode != 0:
         raise SystemExit(f"compare_versions: {py} failed:\n{p.stderr[-3000:]}")
     result: dict[str, Any] = json.loads(p.stdout.strip().splitlines()[-1])
