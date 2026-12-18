@@ -9,6 +9,7 @@ import itertools
 import json
 import mmap
 import os
+import sys
 import threading
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -413,6 +414,11 @@ class Analyzer:
         :func:`usable_cpu_count`); ``1`` runs in the calling thread. The whole
         input and every result are kept in memory: for large inputs use
         :meth:`analyze_iter`.
+
+        On a free-threaded CPython running without the GIL, the texts are
+        analyzed by :meth:`analyze` on ``num_threads`` Python threads, which also
+        build the results in parallel; otherwise on native threads, with the
+        results built by the calling thread. The results are the same.
         """
         items = list(texts)
         for i, t in enumerate(items):
@@ -423,6 +429,11 @@ class Analyzer:
         else:
             _check_num_threads(num_threads)
         num_threads = min(num_threads, max(1, len(items)))
+        if self._fast and num_threads > 1 and _gil_disabled():
+            # Free-threaded CPython: building the results is the limit of the native
+            # batch (one Python thread builds them all). analyze() from Python
+            # threads builds them in parallel (docs/BENCHMARKS.md, free-threaded section).
+            return self._batch_python_threads(items, num_threads)
         if self._fast:
             size = _pipeline_batch_size(len(items))
             return list(self._iter_native(iter(items), num_threads, size, "result", "raise"))
@@ -430,6 +441,26 @@ class Analyzer:
             return [self.analyze(t) for t in items]
         with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
             return list(pool.map(self.analyze, items))
+
+    def _batch_python_threads(self, items: list[str], num_threads: int) -> list[AnalysisResult]:
+        """analyze() of ``items`` on ``num_threads`` Python threads, in input order."""
+        analyze = self.analyze
+        size = max(1, min(64, len(items) // (num_threads * 4)))
+
+        def run(chunk: list[str]) -> list[AnalysisResult]:
+            return [analyze(t) for t in chunk]
+
+        out: list[AnalysisResult] = []
+        with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
+            futures = [pool.submit(run, items[i : i + size]) for i in range(0, len(items), size)]
+            try:
+                for fut in futures:
+                    out.extend(_wait(fut))
+            except BaseException:
+                for fut in futures:
+                    fut.cancel()
+                raise
+        return out
 
     def analyze_iter(
         self,
@@ -666,6 +697,13 @@ def _pipeline_batch_size(n_items: int) -> int:
     """Batch size for a list of n texts: at least ~4 batches, so that native analysis of
     one batch overlaps with building the Python results of the previous one."""
     return max(64, min(DEFAULT_BATCH_SIZE, -(-n_items // 4)))
+
+
+def _gil_disabled() -> bool:
+    """True on a free-threaded CPython running without the GIL (checked per call:
+    importing an extension that needs the GIL turns it back on)."""
+    is_enabled = getattr(sys, "_is_gil_enabled", None)
+    return is_enabled is not None and not is_enabled()
 
 
 def _wait(fut: Future[Any]) -> Any:
