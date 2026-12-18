@@ -1,4 +1,7 @@
-# CLAUDE.md — pymecari で作業する AI / 開発者向けの要点
+# AGENTS.md — pymecari で作業する AI / 開発者向けの要点
+
+コーディングエージェント共通の指示ファイル（[AGENTS.md](https://agents.md/)）。Claude Code も v2.1.277 以降は
+`CLAUDE.md` が無ければこのファイルを読む（`CLAUDE.md` を置くと、既定ではこちらは読まれなくなるので置かない）。
 
 pymecari は Google の [Mecari](https://github.com/google/mecari)（日本語の読み・発音・ピッチアクセント推定器）を
 Python から使うための、**コミュニティによる非公式**バインディングです。Google 公式ではありません。
