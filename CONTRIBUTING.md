@@ -83,7 +83,7 @@ python -m pytest tests/compatibility  # needs MECARI_CLI and MECARI_TEST_MODEL_D
 
 ## Project rules
 
-These come from [CLAUDE.md](CLAUDE.md) and apply to every change.
+These come from [AGENTS.md](AGENTS.md) and apply to every change.
 
 **Unofficial project**
 
