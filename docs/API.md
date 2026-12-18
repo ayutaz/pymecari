@@ -715,9 +715,19 @@ Do not modify a model file in place while an `Analyzer` uses it: replace it with
 - `close()` does not interrupt work: it lets in-flight calls finish, then frees the engine.
 - Creating shared analyzers and downloading models are thread-safe. Downloads also take an
   inter-process file lock, so several processes can share one cache.
+- `pymecari.reading()` / `pronunciation()` / `accent()` / `g2p()` / `analyze()` use shared analyzers;
+  if another thread calls `close_shared_analyzers()` while one of them starts, it retries with a new
+  shared analyzer.
 - Free-threaded CPython 3.13t / 3.14t / 3.15t: ✅ the install test (with the threading tests)
   passes and the GIL stays disabled. The package metadata still says `Free Threading :: 2 - Beta`.
   See [PLATFORMS.md](PLATFORMS.md#python-versions).
+- Without the GIL, `analyze_batch()` / `accent_batch()` / `g2p_batch()` with `num_threads > 1` run
+  `analyze()` on Python threads, so the results are also built in parallel; with the GIL they use the
+  native batch. Which to use (measured on one machine, see
+  [BENCHMARKS.md](BENCHMARKS.md#free-threaded-python313t314t315tの性能)): on 3.14t / 3.15t, Python threads
+  calling `analyze()` on one shared `Analyzer` give the most results per second; with the GIL, result
+  building stops scaling at about 8 threads, so split large jobs across processes. For readings only,
+  `reading_batch()` is about as fast with or without the GIL.
 
 ## Low-level native layer (internal)
 

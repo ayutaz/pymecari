@@ -10,6 +10,33 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Changed
+
+- Faster result construction: `analyze()`, `analyze_batch()`, `analyze_iter()` and the shortcuts
+  that build `AnalysisResult` objects create them with positional arguments and list
+  comprehensions. Same results; +7–12 % throughput at 8–24 threads on CPython 3.14 and 3.14t
+  (WSL2, Ryzen 9 5900X; see docs/BENCHMARKS.md, free-threaded section).
+- On free-threaded CPython without the GIL (3.13t / 3.14t / 3.15t), `analyze_batch()`,
+  `accent_batch()` and `g2p_batch()` with `num_threads > 1` analyze on Python threads calling
+  `analyze()`, so the results are built in parallel instead of by the calling thread: +23–43 %
+  throughput at 24 threads in the same measurements (peak RSS about 40–50 MiB higher). Same results;
+  GIL builds are unchanged.
+
+### Fixed
+
+- `pymecari.reading()` / `pronunciation()` / `accent()` / `g2p()` / `analyze()` no longer raise
+  `PymecariError` ("the analyzer is closed") when another thread calls `close_shared_analyzers()`
+  at the moment they start; they retry with a new shared analyzer.
+
+### Added
+
+- `benchmarks/bench_freethreaded.py`: Python threads vs native threads vs processes, GIL and
+  free-threaded interpreters side by side; results for CPython 3.13/3.13t, 3.14/3.14t and
+  3.15/3.15t in docs/BENCHMARKS.md.
+- Thread-safety stress tests (`tests/integration/test_thread_safety.py`): concurrent batch calls,
+  `close()` while batches and streams run, cancelling `analyze_iter()` by `break` and by
+  `KeyboardInterrupt`, shared analyzers across threads.
+
 ## [0.2.1] - 2026-12-18
 
 Follows upstream Mecari commit `00416d6d72baf77b68d848cb88bb68dd93cab6fe` and the model release

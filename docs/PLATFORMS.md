@@ -88,6 +88,24 @@ The wheel is `py3-none` and the native library is loaded with `ctypes`, so it do
 The free-threaded builds are marked `Free Threading :: 2 - Beta` in the package metadata: the integration tests
 (including the threading tests) pass on them, but they have been in CI for a short time only.
 
+Performance on the free-threaded builds was measured on one machine only (WSL2 Ubuntu 24.04, AMD Ryzen 9 5900X,
+CPython 3.13.18t / 3.14.11t / 3.15.3t against 3.13.18 / 3.14.11 / 3.15.3, 2026-12-18; details and tables in
+[BENCHMARKS.md](BENCHMARKS.md#free-threaded-python313t314t315tの性能)):
+
+- `analyze()` called from many Python threads sharing one `Analyzer` is faster without the GIL: 4,951 texts/s
+  with 24 threads on 3.14t, 1.7× the best GIL configuration (2,924 texts/s, 8 threads). On 3.13t and 3.15t the
+  gain is 1.3–1.4×.
+- The native-thread batch APIs (`analyze_iter`, `reading_batch`, `pymecari preprocess`) are not faster without the
+  GIL; on 3.13t they are 20–30 % slower. `analyze_batch` / `accent_batch` / `g2p_batch` use Python threads when
+  the GIL is disabled (+23–43 % at 24 threads in the same measurements).
+- Without the GIL, one process uses more memory (peak RSS 263 MiB vs 153 MiB for 24 threads calling `analyze()`
+  on 3.14t / 3.14).
+- 3.14t or later is recommended over 3.13t for multi-threaded use.
+- The thread-safety stress tests (`tests/integration/test_thread_safety.py`: concurrent batch calls, `close()`
+  while busy, cancelling `analyze_iter`, shared analyzers) pass on 3.13t, 3.14t and 3.15t on that machine.
+  🚧 Not run in CI yet (they are part of the integration tests that the wheel install tests run).
+  <!-- TODO(verify): the stress tests in the wheel install tests on all six platforms (3.13t–3.15t). -->
+
 ## Linux distributions and Python versions (manual checks)
 
 Checked on 2026-12-17 with the Linux wheels of PR #19 at commit `66ec55a`
