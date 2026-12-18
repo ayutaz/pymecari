@@ -128,6 +128,10 @@ Measured once on GitHub-hosted runners (Linux x86_64, macOS arm64, Windows x64; 
 - **Speed:** pyopenjtalk is faster: 8–12× lower per-sentence p50 than pymecari, and 6–15× faster to load.
   On Linux x86_64 (`ubuntu-24.04`, Intel Xeon 6975P-C, 4 vCPU), pymecari p50 was 0.315 ms (text → katakana pronunciation)
   and 0.767 ms (text → pronunciation with accent).
+- **Same machine, 0.1.0 → 0.2.0** (WSL2 Ubuntu 24.04, AMD Ryzen 9 5900X with 24 logical CPUs, Python 3.12.3,
+  2026-12-19): `reading_batch` with 24 threads went from 1,554 to 10,257 sentences/s (`prons`) and from 1,245 to
+  5,401 (`prons_pitch`), about the official CLI's speed on the same machine; loading the model a second time went
+  from 0.56–0.88 s to 0.05–0.07 s (pyopenjtalk: 0.09 s). The numbers above predate these changes.
 - **Accuracy (JSUT basic5000, sentence exact match):** pymecari `prons_pitch` 90.98 %, pyopenjtalk 71.54 %,
   pyopenjtalk-plus 75.64 %. On our 165 hard_readings sentences, pymecari is the **lowest** of the four systems.
   Mecari's training data is not public, so the JSUT numbers may overstate accuracy on unseen text.
