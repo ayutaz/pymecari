@@ -5,6 +5,10 @@ Integration tests skip themselves when the native library or a model is missing.
 In CI both are provided on purpose, so a skip means the setup is broken and must
 not be reported as green.
 
+Expected failures (``pytest.mark.xfail``; JUnit ``<skipped type="pytest.xfail">``) are
+not skips: they are deliberate and reported, not counted. A strict xfail that passes is a
+failure in the report, so it still fails the run.
+
 Usage: python scripts/ci/assert_no_skips.py report.xml [--allow-skip-regex REGEX]
 """
 
@@ -27,6 +31,9 @@ def check(report: Path, allow: str | None = None) -> int:
             continue
         name = f"{case.get('classname')}::{case.get('name')}"
         reason = node.get("message") or (node.text or "").strip()
+        if node.get("type") == "pytest.xfail":
+            print(f"expected failure (xfail): {name}: {reason}")
+            continue
         if allow and re.search(allow, f"{name} {reason}"):
             print(f"allowed skip: {name}: {reason}")
             continue
