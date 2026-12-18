@@ -35,7 +35,6 @@ import time
 import zlib
 from collections import deque
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import IO, Any, cast
 
@@ -645,40 +644,6 @@ def _cache_settings(settings: dict[str, Any]) -> dict[str, Any]:
 _Item = tuple[Any, str, Any, "dict[str, Any] | None", "bytes | None"]
 
 
-def _user_dict_source(
-    stream: Iterator[_Item],
-    analyzer: Analyzer,
-    user_dict: UserDictionary,
-    num_threads: int,
-    chunk_size: int,
-) -> Generator[_Item, None, None]:
-    """``stream`` with the user dictionary applied, in order.
-
-    The constrained analyses of the records with a dictionary match run on
-    ``num_threads`` threads (most of their time is in native calls, which release
-    the GIL), a chunk of ``chunk_size`` records at a time.
-    """
-
-    def apply(item: _Item) -> Any:
-        return _with_user_dict(analyzer, user_dict, item[1], item[2])
-
-    try:
-        with ThreadPoolExecutor(max(1, num_threads)) as pool:
-            while True:
-                chunk = list(itertools.islice(stream, chunk_size))
-                if not chunk:
-                    return
-                todo = [i for i, item in enumerate(chunk) if item[3] is None]
-                for i, result in zip(todo, pool.map(apply, [chunk[i] for i in todo]), strict=True):
-                    rec, text, _, cached, key = chunk[i]
-                    chunk[i] = (rec, text, result, cached, key)
-                yield from chunk
-    finally:
-        close = getattr(stream, "close", None)
-        if close is not None:
-            close()
-
-
 def _plain_source(
     analyzer: Analyzer, records: Iterable[tuple[Any, str]], **iter_args: Any
 ) -> Generator[_Item, None, None]:
@@ -1242,25 +1207,14 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         iter_args: dict[str, Any] = {
             "num_threads": args.threads or None,
             "batch_size": args.batch_size,
-            # With a user dictionary, full results: the constrained analysis of a
-            # sentence with a match reuses it instead of analyzing the sentence again.
-            "output": "pron" if fields == ["pron"] and user_dict is None else "result",
+            "output": "pron" if fields == ["pron"] else "result",
             "on_error": "return",
         }
-        items: Generator[_Item, None, None] = (
+        stream = (
             _cached_source(analyzer, counted, cache, max(args.batch_size, 1) * 8, **iter_args)
             if cache is not None
             else _plain_source(analyzer, counted, **iter_args)
         )
-        if user_dict is not None:
-            items = _user_dict_source(
-                items,
-                analyzer,
-                user_dict,
-                args.threads or min(usable_cpu_count(), 32),
-                max(args.batch_size, 1),
-            )
-        stream = items
         stop = _StopRequest()
         if worker is not None:
             worker.attach(stop)
@@ -1274,7 +1228,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                     if cached is not None:
                         n_out = emit(rec, text, cached)
                     else:
-                        result = raw_result
+                        result = _with_user_dict(analyzer, user_dict, text, raw_result)
                         if isinstance(result, AnalysisError):
                             error = 1
                             if args.on_error == "fail":
