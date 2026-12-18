@@ -210,7 +210,18 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
   SIGINT で止めて再開した出力と、SIGKILL で強制終了して再開した出力が、中断しなかった出力とバイト単位で一致した。
   同じ内容の gzip 圧縮 JSONL から作った Parquet、Parquet から作った JSONL とも、生成した列の値が一致した
   （2026-12-19、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、pyarrow 26.0.1）。
-  <!-- TODO(verify): Parquet / Arrow の入出力の速度とメモリは未計測。 -->
+- 速度とメモリ（2026-12-19、同じ環境、`prons_pitch`、`--fields pron,accent --threads 24`、10 万行（`synth-100000.txt`）。
+  入力は同じテキストを `{"id", "text"}` の JSONL と、行グループ 1 万行の Parquet にしたもの。3 回の中央値（最小〜最大）。RSS は `/usr/bin/time` の最大値）:
+
+  | 入力 → 出力 | 秒 | 最大 RSS MiB | 出力サイズ |
+  |---|---:|---:|---:|
+  | JSONL → JSONL | 53.2 (52.5–54.8) | 140 | 106.4 MB |
+  | Parquet → Parquet | 49.4 (48.8–52.0) | 295 | 15.2 MB |
+  | JSONL → Parquet | 52.6 (49.1–53.3) | 243 | 15.2 MB |
+  | Parquet → JSONL | 50.3 (49.3–53.3) | 218 | 106.4 MB |
+
+  速度は形式によらずほぼ同じ（解析が大半を占める）。Parquet を使うと pyarrow の分だけ RSS が 78〜155 MiB 増え、
+  出力は JSONL の約 1/7 になる（Parquet の既定の snappy 圧縮）。
 
 ## 4. 複数プロセス
 
@@ -312,7 +323,31 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --r
 `benchmarks/gen_corpus.py --n 50000` の 5 万行（SHA256 `54c8e106…`）と、それを JSONL・CSV（一部の欄が複数行）にしたものを
 `--workers 4 -t 1` で処理し、`--workers` なし（`-t 4`）の出力と 3 形式ともバイト単位で一致した。
 結合テスト（`tests/integration/test_preprocess_workers.py`）では、SIGTERM で止めて `--resume` した出力の一致も確かめている。
-<!-- TODO(verify): --workers の速度とメモリは未計測（下の手順で測る）。macOS と Windows の実ライブラリでの動作は未確認（Windows ではユニットテストの範囲）。 -->
+<!-- TODO(verify): macOS と Windows の実ライブラリでの動作は未確認（Windows ではユニットテストの範囲）。 -->
+
+**速度とメモリの実測**（2026-12-19、WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X 24 論理 CPU、Python 3.12.3、`prons_pitch`（models-20261217）、
+`benchmarks/data/generated/synth-100000.txt` の 10 万行、`benchmarks/bench_preprocess_workers.py --repeat 3`。中央値（最小〜最大）。
+PSS は全プロセスの合計の最大、RSS は 1 プロセスの最大。`W × T` は `--workers W -t T`、`0 × 24` は `--workers` なしの `-t 24`）:
+
+| `--fields` | W × T | 秒 | 件/秒 | PSS 合計 MiB | 最大 RSS MiB |
+|---|---|---:|---:|---:|---:|
+| `pron,accent` | 0 × 24（基準） | 44.1 (38.1–46.8) | 2,266 | 136 | 142 |
+| `pron,accent` | 2 × 12 | 31.3 (28.9–36.3) | 3,195 | 202 | 114 |
+| `pron,accent` | **4 × 6** | **27.3 (25.0–32.4)** | **3,656** | 282 | 99 |
+| `pron,accent` | 6 × 4 | 28.7 (26.2–33.1) | 3,482 | 361 | 94 |
+| `pron,accent` | 8 × 3 | 29.8 (27.7–33.3) | 3,358 | 440 | 92 |
+| `pron,accent` | 12 × 2 | 30.2 (28.4–32.5) | 3,311 | 603 | 90 |
+| `pron,accent` | auto（4 × 6） | 30.9 (28.8–32.4) | 3,237 | 281 | 99 |
+| `pron` | 0 × 24（基準） | 26.2 (25.8–26.2) | 3,820 | 125 | 131 |
+| `pron` | 4 × 6 | 25.1 (24.8–27.4) | 3,977 | 237 | 88 |
+| `pron` | 12 × 2 | 25.6 (25.5–26.8) | 3,906 | 466 | 78 |
+| `pron` | auto（4 × 6） | 25.5 (25.4–26.0) | 3,917 | 238 | 88 |
+
+- すべてのレイアウト・すべての回で、出力は基準とバイト単位で一致した。
+- 全結果が要る `--fields`（ここでは `pron,accent`）では、1 プロセスの結果の組み立て（Python）が上限になる。`--workers` はそれを分け、
+  4 × 6 で 1.6 倍になった。`1 × 24` は基準と同じ（43.1 秒）。
+- `--fields pron` は、1 プロセスですでに CPU を使い切っているので、`--workers` でも変わらない（3,700〜4,000 件/秒）。
+- メモリは、ワーカー 1 つあたり PSS で約 40〜50 MiB 増える（モデルは mmap で共有）。
 
 **CPU の割り当て**: 使える CPU の数（`PYMECARI_NUM_THREADS`、なければ CPU affinity を cgroup の CPU 上限で抑えた数。cgroup v2 の `cpu.max` と
 v1 の `cpu.cfs_quota_us` に対応し、親の cgroup の上限も見る）を予算として、`--workers auto` は `max(1, CPU 数 ÷ 6)` 個のワーカーにし、
@@ -324,9 +359,8 @@ v1 の `cpu.cfs_quota_us` に対応し、親の cgroup の上限も見る）を�
 1,000 万文の実測（§4.0）では、`--fields pron,accent -t 6` の各プロセスの最大 RSS は 98〜100 MiB だった。
 `--workers N` では、これに親プロセス（解析はしない）が加わる。メモリの少ない環境では、この値（`-t 6` のとき 1 プロセス約 100 MiB）から
 ワーカーの数を決める。スレッドを増やすと、スレッドごとの作業領域の分だけ増える。
-<!-- TODO(verify): --workers の親プロセスと各ワーカーの RSS は未計測（benchmarks/bench_preprocess_workers.py で測る）。 -->
 
-**速度の測り方**（`--workers` の結果は未計測。測るときは、他の計測と同時に動かさない）:
+**速度の測り方**（他の計測と同時に動かさない）:
 
 ```bash
 python benchmarks/gen_corpus.py --n 100000 --out benchmarks/data/generated/synth-100000.txt
