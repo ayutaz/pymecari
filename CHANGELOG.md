@@ -28,6 +28,9 @@ pymecari is an **unofficial**, community-maintained Python binding for
   smaller than the records already processed is refused.
 - `pymecari preprocess` without `--resume` deletes an old checkpoint of the same output first, so a
   stale checkpoint can no longer be resumed against the new output.
+- `pymecari preprocess` chooses the output format from the output file's extension (`.jsonl`, `.csv`,
+  `.tsv`, `.parquet`, `.arrow`, ...) when `--output-format` is not given; before, `-o out.csv` with text or
+  JSONL input wrote JSONL. Output names with a compression suffix (`.gz`, `.zst`, ...) are refused.
 
 ### Added
 
@@ -41,7 +44,10 @@ pymecari is an **unofficial**, community-maintained Python binding for
   a failed or killed worker stops the run with a resumable state; workers stop if their parent dies.
   `--progress` reports all workers together with an ETA. Workers use `spawn` (Linux, macOS, Windows)
   and share the memory-mapped model. `auto` and the default `--threads` follow the CPU budget;
-  oversubscription (workers x threads above the usable CPUs) prints a warning.
+  oversubscription (workers x threads above the usable CPUs) prints a warning. Refused with status 2
+  and a reason: stdin / stdout, `--limit`, compressed input (gzip / zstd, given or detected: no byte
+  offsets to split at) and Parquet / Arrow input or output (not byte-concatenable; Parquet input by
+  row group is not implemented yet).
 - `pymecari info` shows the CPU budget under `cpu`: affinity, cgroup quota, `PYMECARI_NUM_THREADS`,
   usable CPUs, default threads and the `--workers auto` split.
 - `pymecari preprocess` writes `<output>.meta.json` when a run completes: record and error counts
@@ -52,6 +58,21 @@ pymecari is an **unofficial**, community-maintained Python binding for
   reported and counted (`input_errors` in the checkpoint and metadata).
 - `pymecari preprocess --replace-fields`: allow input keys / columns named like an output field and
   replace them; without it such inputs are now refused instead of being silently overwritten.
+- `pymecari preprocess` reads and writes Parquet and Arrow IPC files (`--format` / `--output-format
+  parquet|arrow`, from `.parquet`, `.arrow`, `.feather`, ...; Arrow IPC streams as input). pyarrow is an
+  optional dependency, `pip install "pymecari[parquet]"` (or `[arrow]`), imported only when these formats
+  are used. Input is read batch by batch; every input column keeps its type, nulls, nesting and metadata,
+  and the generated fields get Arrow types (`list<string>`, `list<struct<...>>`, ...). JSONL / CSV / TXT
+  can be converted to Parquet / Arrow (a JSONL schema is inferred from the first 1,000 records) and back.
+- Resumable Parquet / Arrow output: rows are written to part files in `<output>.parts/` at each
+  checkpoint and assembled into `<output>` in row groups of `--row-group-size` rows (default 10,000) when
+  the run completes, so a resumed run gives the same file, byte for byte, as an uninterrupted one.
+  `--resume` continues after the last committed part without reading the output again and skips the
+  Parquet row groups before the checkpoint from the footer metadata.
+- `pymecari preprocess` reads gzip- and zstd-compressed TXT / JSONL / CSV / TSV input (`--compression`,
+  detected from the first bytes by default). zstd uses `compression.zstd` on Python 3.14+, else the
+  optional `zstandard` package (`pip install "pymecari[zstd]"`). Resuming decompresses the input again
+  up to the checkpoint.
 
 ### Fixed
 

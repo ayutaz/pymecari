@@ -269,8 +269,9 @@ aligner raises `NativeLibraryError` with a library older than minor 4 and `Pymec
 ## Command line: `pymecari.cli` (`pymecari`, `python -m pymecari`)
 
 ```text
-pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv] [--output-format jsonl|csv|tsv]
-         [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
+pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arrow]
+         [--output-format jsonl|csv|tsv|parquet|arrow] [--compression auto|none|gzip|zstd]
+         [--row-group-size 10000] [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
          [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
          [--on-error fail|skip|record] [--on-input-error fail|skip] [--replace-fields]
          [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]] <model args>
@@ -287,8 +288,12 @@ pymecari info
   first).
 - `<output>.ckpt.json` (format `cli.CHECKPOINT_VERSION` = 2) and `<output>.meta.json`
   (`cli.META_VERSION` = 1) carry the run's settings: input identity, output options, model SHA-256,
-  user dictionary SHA-256, pymecari version and native build info. `--resume` refuses any difference
-  and refuses format 1 (0.2.x) checkpoints.
+  user dictionary SHA-256, pymecari version and native build info (and the pyarrow version when
+  Parquet / Arrow is used). `--resume` refuses any difference and refuses format 1 (0.2.x) checkpoints.
+- Parquet / Arrow (`parquet`, `arrow`) need the optional pyarrow (`pymecari[parquet]` / `[arrow]`),
+  imported only when used; missing pyarrow is a usage error (2). Their output is staged in
+  `<output>.parts/` and assembled into `<output>` when the run completes (docs/API.md). zstd input needs
+  `compression.zstd` (3.14+) or `zstandard` (`pymecari[zstd]`).
 - `cli.main(argv=None) -> int` and `cli.build_parser()` are the entry points.
 
 ## `preprocess --workers` and the CPU budget (internal modules `_parallel`, `_cpu`)
@@ -308,6 +313,9 @@ pymecari info
   input_errors, error}]`, `state`: `running|stopped|failed|merged`), `part-NNNNN.<fmt>` with its
   format-2 checkpoint, `part-NNNNN.<fmt>.lock`, `lock`. `<output>.meta.json` gains
   `parallel: {workers, threads, header_end, shards}`.
+- `_parallel._unsupported(...)` refuses (status 2) stdin, stdout, `--limit`, compressed input
+  (`settings["input"]["compression"]` other than `none`) and `parquet` / `arrow` input or output,
+  before `<output>.parts/` (also used by `_arrow_io` for Parquet / Arrow output) is touched.
 - Boundaries: `_parallel.line_boundaries(f, size, n) -> list[int]` (TXT/JSONL, seek + scan to the next
   `\n`), `_parallel.csv_boundaries(f, size, n, delimiter) -> (header_end, list[int])` (one sequential
   `csv` parse, lines split as by `newline=""`). Shards are non-empty except the only shard of an empty

@@ -335,8 +335,9 @@ class WorkerContext:
         with self._lock:
             self._finished = True
 
-    def progress(self, value: tuple[int, int, int, int]) -> None:
-        records, _, errors, _ = value
+    def progress(self, value: tuple[int, ...]) -> None:
+        """``value``: ``cli._Position.value`` (records, output position, errors, ...)."""
+        records, errors = value[0], value[2]
         consumed = self._reader.consumed if self._reader is not None else 0
         self._report(("progress", records, errors, consumed))
 
@@ -1179,6 +1180,42 @@ def _inside(path: Path, directory: Path) -> bool:
         return False
 
 
+def _unsupported(  # noqa: PLR0913, PLR0917
+    args: argparse.Namespace,
+    input_path: Path,
+    output: Path,
+    in_fmt: str,
+    out_fmt: str,
+    settings: dict[str, Any],
+) -> str | None:
+    """Why ``--workers`` cannot process this input / output, or None.
+
+    Shards are byte ranges of the input file and parts are concatenated bytes, so a
+    compressed input (no byte offsets into the text) and Parquet / Arrow input or
+    output (row groups and a file footer, staged in ``<output>.parts/`` by
+    ``_arrow_io``) are refused.
+    """
+    if str(input_path) == "-":
+        return "--workers needs an input file, not stdin"
+    if str(output) == "-":
+        return "--workers needs an output file, not stdout"
+    if args.limit is not None:
+        return "--limit cannot be combined with --workers"
+    compression = settings["input"].get("compression", "none")
+    if compression not in (None, "none"):
+        return (
+            f"--workers cannot split {compression}-compressed input (shards are byte ranges "
+            "of the file); decompress it first, or run without --workers"
+        )
+    for what, fmt in (("input", in_fmt), ("output", out_fmt)):
+        if fmt not in ("txt", "jsonl", "csv", "tsv"):
+            return (
+                f"--workers does not support {fmt} {what} yet (TXT, JSONL, CSV and TSV only); "
+                "run without --workers, or convert the file"
+            )
+    return None
+
+
 def single_run_conflict(args: argparse.Namespace, output: Path) -> str | None:
     """Refuse a single-process ``--resume`` of an output that ``--workers`` started."""
     if args.resume and (parts_dir(output) / MANIFEST).exists():
@@ -1211,14 +1248,9 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913
     settings: dict[str, Any],
 ) -> int:
     """``preprocess --workers``: called by ``cli._cmd_preprocess`` after its checks."""
-    if str(input_path) == "-":
-        cli._err("--workers needs an input file, not stdin")
-        return 2
-    if str(output) == "-":
-        cli._err("--workers needs an output file, not stdout")
-        return 2
-    if args.limit is not None:
-        cli._err("--limit cannot be combined with --workers")
+    refused = _unsupported(args, input_path, output, in_fmt, out_fmt, settings)
+    if refused:
+        cli._err(refused)
         return 2
     if args.resume and cli._checkpoint_path(output).exists():
         cli._err(f"{output} was started without --workers; resume it without --workers")

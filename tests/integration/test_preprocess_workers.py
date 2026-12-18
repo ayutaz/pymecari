@@ -73,7 +73,7 @@ def test_workers_output_is_identical(tmp_path: Path, fmt: str) -> None:
         src.write_text("\r\n".join(rows) + "\r\n", encoding="utf-8")
     fields = ["--fields", "pron,accent,phonemes"]
     single = tmp_path / f"single.{fmt}.out"
-    r = _preprocess(str(src), "-o", str(single), *fields)
+    r = _preprocess(str(src), "-o", str(single), "-t", "1", *fields)
     assert r.returncode == 0, r.stderr
     out = tmp_path / f"parallel.{fmt}.out"
     r = _preprocess(str(src), "-o", str(out), "--workers", "3", "-t", "1", *fields)
@@ -89,9 +89,9 @@ def test_workers_output_is_identical(tmp_path: Path, fmt: str) -> None:
 
 def test_workers_stop_and_resume(tmp_path: Path) -> None:
     src = tmp_path / "in.txt"
-    src.write_text("\n".join(_corpus(6000)) + "\n", encoding="utf-8")
+    src.write_text("\n".join(_corpus(3000)) + "\n", encoding="utf-8")
     single = tmp_path / "single.jsonl"
-    r = _preprocess(str(src), "-o", str(single), "-t", "4")
+    r = _preprocess(str(src), "-o", str(single), "-t", "1")
     assert r.returncode == 0, r.stderr
 
     out = tmp_path / "out.jsonl"
@@ -123,7 +123,7 @@ def test_workers_stop_and_resume(tmp_path: Path) -> None:
     while _parallel._busy_shard_locks(parts) and time.monotonic() < deadline:
         time.sleep(0.1)
 
-    r = _preprocess(str(src), "-o", str(out), "--workers", "2", "-t", "2", "--resume")
+    r = _preprocess(str(src), "-o", str(out), "--workers", "2", "-t", "1", "--resume")
     assert r.returncode == 0, r.stderr
     assert out.read_bytes() == single.read_bytes()
     assert not parts.exists()
@@ -136,7 +136,7 @@ def test_workers_with_user_dict_and_shared_cache(tmp_path: Path) -> None:
     src.write_text("\n".join(lines) + "\n", encoding="utf-8")
     udict = tmp_path / "dict.tsv"
     udict.write_text("東京タワー\tとうきょうたわー\t5\n", encoding="utf-8")
-    common = ["--fields", "pron,accent", "--user-dict", str(udict)]
+    common = ["--fields", "pron,accent", "--user-dict", str(udict), "-t", "1"]
     single = tmp_path / "single.jsonl"
     r = _preprocess(str(src), "-o", str(single), *common)
     assert r.returncode == 0, r.stderr

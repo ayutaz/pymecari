@@ -14,6 +14,9 @@ environment variables:
     Where the models are cached (handled by ``pymecari.models``).
 ``PYMECARI_TEST_ALLOW_DOWNLOAD=1``
     Do not skip tests whose model is missing; let pymecari download it.
+``PYMECARI_TEST_REQUIRE_ARROW=1``
+    Fail (instead of deselecting the ``arrow`` / ``zstd`` tests) when pyarrow or
+    zstd support is missing. CI sets it where it installs them.
 
 Markers:
 
@@ -26,6 +29,11 @@ Markers:
     cached and downloading is not allowed.
 ``slow``
     Slow test (deselect with ``-m "not slow"``).
+``arrow`` / ``zstd``
+    Needs pyarrow / zstd support (``compression.zstd`` or ``zstandard``), which are
+    optional dependencies without a wheel for every interpreter (pyarrow: none for
+    free-threaded 3.13t or Windows ARM64). Without them these tests are deselected,
+    not skipped, so that CI's no-skip rule is not broken where they cannot run.
 
 Every test under an ``integration`` directory gets ``native`` and ``model``
 automatically.
@@ -33,12 +41,14 @@ automatically.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 from functools import cache
 
 import pytest
 
 ALLOW_DOWNLOAD_ENV = "PYMECARI_TEST_ALLOW_DOWNLOAD"
+REQUIRE_ARROW_ENV = "PYMECARI_TEST_REQUIRE_ARROW"
 DEFAULT_MODEL = "prons_pitch"
 
 
@@ -54,6 +64,35 @@ def pytest_configure(config: pytest.Config) -> None:
         f"{ALLOW_DOWNLOAD_ENV}=1 to allow downloading)",
     )
     config.addinivalue_line("markers", "slow: slow test")
+    config.addinivalue_line("markers", "arrow: needs pyarrow (deselected without it)")
+    config.addinivalue_line("markers", "zstd: needs zstd support (deselected without it)")
+
+
+def _module_available(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):  # a parent package is missing
+        return False
+
+
+@cache
+def _missing_optional() -> dict[str, str]:
+    """Optional-dependency markers whose dependency is missing, with the reason."""
+    missing: dict[str, str] = {}
+    if not _module_available("pyarrow"):
+        missing["arrow"] = "pyarrow is not installed"
+    if not (_module_available("compression.zstd") or _module_available("zstandard")):
+        missing["zstd"] = "neither compression.zstd (Python 3.14+) nor zstandard is available"
+    return missing
+
+
+def pytest_report_header(config: pytest.Config) -> str | None:
+    missing = _missing_optional()
+    if not missing:
+        return None
+    return "deselected optional tests: " + "; ".join(
+        f"{marker} ({reason})" for marker, reason in missing.items()
+    )
 
 
 @cache
@@ -115,7 +154,29 @@ def _is_integration(item: pytest.Item) -> bool:
     return "integration" in item.path.parts
 
 
+def _deselect_optional(config: pytest.Config, items: list[pytest.Item]) -> None:
+    missing = _missing_optional()
+    if not missing:
+        return
+    if os.environ.get(REQUIRE_ARROW_ENV, "") == "1":
+        raise pytest.UsageError(
+            f"{REQUIRE_ARROW_ENV}=1 but optional test dependencies are missing: "
+            + "; ".join(missing.values())
+        )
+    keep: list[pytest.Item] = []
+    dropped: list[pytest.Item] = []
+    for item in items:
+        if any(item.get_closest_marker(marker) is not None for marker in missing):
+            dropped.append(item)
+        else:
+            keep.append(item)
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+        items[:] = keep
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    _deselect_optional(config, items)
     for item in items:
         if _is_integration(item):
             item.add_marker(pytest.mark.native)

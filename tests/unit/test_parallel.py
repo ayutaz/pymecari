@@ -842,3 +842,63 @@ def test_processes_stop_when_the_parent_is_killed(
     assert any(not c["complete"] for c in stopped)
     assert _run(str(src), "-o", str(out), "--workers", "3", "--resume") == 0
     assert out.read_bytes() == expected
+
+
+# --------------------------------------------------------------------------- refused formats
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_compressed_input_is_refused(
+    tmp_path: Path,
+    fake: Callable[..., list[str]],
+    capsys: pytest.CaptureFixture[str],
+    explicit: bool,
+) -> None:
+    import gzip
+
+    fake()
+    src = tmp_path / "in.txt.gz"
+    src.write_bytes(gzip.compress("あ\nい\n".encode()))
+    out = tmp_path / "out.jsonl"
+    extra = ["--compression", "gzip"] if explicit else []  # auto: detected from the bytes
+    assert _run(str(src), "-o", str(out), "--workers", "2", *extra) == 2
+    err = capsys.readouterr().err
+    assert "gzip-compressed" in err
+    assert "byte ranges" in err
+    assert not out.exists()
+    assert not _parallel.parts_dir(out).exists()
+    assert _run(str(src), "-o", str(out), *extra) == 0  # without --workers it works
+
+
+@pytest.mark.parametrize(
+    ("in_fmt", "out_fmt", "what"),
+    [
+        ("parquet", "jsonl", "parquet input"),
+        ("arrow", "jsonl", "arrow input"),
+        ("txt", "parquet", "parquet output"),
+        ("csv", "arrow", "arrow output"),
+    ],
+)
+def test_arrow_formats_are_refused(tmp_path: Path, in_fmt: str, out_fmt: str, what: str) -> None:
+    import argparse
+
+    args = argparse.Namespace(limit=None)
+    settings = {"input": {"compression": "none"}}
+    message = _parallel._unsupported(
+        args, tmp_path / "in", tmp_path / "out", in_fmt, out_fmt, settings
+    )
+    assert message is not None
+    assert what in message
+
+
+def test_parquet_output_is_refused_by_the_cli(
+    tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake()
+    src = _numbered(tmp_path, 5)
+    out = tmp_path / "out.parquet"
+    assert _run(str(src), "-o", str(out), "--workers", "2") == 2
+    err = capsys.readouterr().err
+    # without pyarrow the run stops earlier, at the common check
+    assert "parquet output" in err or "pyarrow" in err
+    assert not _parallel.parts_dir(out).exists()
