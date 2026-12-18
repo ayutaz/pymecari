@@ -298,3 +298,30 @@ def test_module_functions_retry_when_shared_analyzer_closed(
         assert calls == 2
     finally:
         close_shared_analyzers()
+
+
+@pytest.mark.parametrize("gil_disabled", [False, True])
+def test_analyze_batch_paths_agree(
+    get_analyzer: Callable[[str], Analyzer],
+    snapshot: Callable[[AnalysisResult], Any],
+    monkeypatch: pytest.MonkeyPatch,
+    gil_disabled: bool,
+) -> None:
+    """analyze_batch() builds results on Python threads when the GIL is disabled and with
+    the native batch otherwise; both give the per-text results, in order, and errors."""
+    from pymecari import analyzer as analyzer_module
+    from pymecari.errors import AnalysisError
+
+    monkeypatch.setattr(analyzer_module, "_gil_disabled", lambda: gil_disabled)
+    analyzer = get_analyzer("prons_pitch")
+    texts = TEXTS * 7
+    expected = [snapshot(analyzer.analyze(t)) for t in texts]
+    for n in (1, 2, 8):
+        assert [snapshot(r) for r in analyzer.analyze_batch(texts, num_threads=n)] == expected
+    assert [list(p) for p in analyzer.accent_batch(texts, num_threads=4)] == [
+        list(analyzer.analyze(t).accent_phrases) for t in texts
+    ]
+    before = set(_pool_threads())
+    with pytest.raises(AnalysisError):
+        analyzer.analyze_batch([*texts, "bad \ud800 surrogate", *texts], num_threads=4)
+    _wait_no_pool_threads(before)

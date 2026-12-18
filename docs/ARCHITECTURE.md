@@ -499,6 +499,13 @@ other languages are in [§11](#11-other-languages).
   integration tests, including the threading tests, on these interpreters on
   all six platforms, and check that the GIL stays disabled
   ([PLATFORMS.md](PLATFORMS.md#python-versions)).
+- Without the GIL, the limit of the native batch is the one Python thread that
+  builds every result. There `analyze_batch()` (and `accent_batch()` /
+  `g2p_batch()`) with `num_threads > 1` call `analyze()` from a pool of Python
+  threads instead, which build the results in parallel (checked per call with
+  `sys._is_gil_enabled()`). `analyze_iter()` and `reading_batch()` keep the
+  native batch (streaming order, and readings build no objects). Measurements:
+  [BENCHMARKS.md](BENCHMARKS.md#free-threaded-python313t314t315tの性能).
 
 ## 8. Error handling
 
