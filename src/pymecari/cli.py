@@ -33,7 +33,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import IO, Any
 
-from . import models
+from . import _cpu, models
 from ._markup import UserDictionary
 from ._result_cache import ResultCache, text_key
 from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
@@ -1059,6 +1059,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
         "python": sys.version.split()[0],
         "cache_dir": str(models.cache_dir()),
         "usable_cpus": usable_cpu_count(),
+        "cpu": _cpu.cpu_report(),
     }
     try:
         info["native"] = _native.build_info()
