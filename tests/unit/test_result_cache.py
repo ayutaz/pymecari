@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from pymecari._result_cache import ResultCache, namespace_of, text_key
 
@@ -33,3 +34,27 @@ def test_keys() -> None:
     assert len(text_key("")) == 16
     assert text_key("a") != text_key("b")
     assert text_key("\ud800") == text_key("\ud800")  # lone surrogates do not raise
+
+
+def _open_and_store(path: str, i: int, barrier: Any) -> None:
+    barrier.wait(60)  # all processes open the new file at the same moment
+    with ResultCache(path, {"a": 1}) as c:
+        c.put(text_key(f"proc{i}"), {"pron": str(i)})
+
+
+def test_several_processes_create_one_new_file(tmp_path: Path) -> None:
+    """Workers of ``preprocess --workers`` open a new cache file at the same time."""
+    import multiprocessing
+
+    mp = multiprocessing.get_context("spawn")
+    for attempt in range(3):
+        path = str(tmp_path / f"new{attempt}.sqlite")
+        barrier = mp.Barrier(8)
+        procs = [mp.Process(target=_open_and_store, args=(path, i, barrier)) for i in range(8)]
+        for p in procs:
+            p.start()
+        for p in procs:
+            p.join(120)
+        assert [p.exitcode for p in procs] == [0] * 8
+        with ResultCache(path, {"a": 1}) as c:
+            assert len(c.get_many([text_key(f"proc{i}") for i in range(8)])) == 8
