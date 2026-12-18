@@ -6,7 +6,7 @@ description: pymecari で変更を入れるときの進め方（作業ブラン�
 # pymecari の開発の進め方
 
 pymecari は Google Mecari の**非公式**・コミュニティ製 Python バインディング（ayutaz/pymecari）。
-まず `CLAUDE.md`（守るべきルール）と `docs/ARCHITECTURE.md` を読む。ここには、そこに書いていない「進め方」と「はまりどころ」だけを書く。
+まず `AGENTS.md`（守るべきルール）と `docs/ARCHITECTURE.md` を読む。ここには、そこに書いていない「進め方」と「はまりどころ」だけを書く。
 
 ## ブランチと PR
 
@@ -23,14 +23,14 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 
 | ワークフロー | 中身 |
 |---|---|
-| `ci.yml` | lint（ruff、mypy）、unit、ネイティブビルドと結合テスト |
-| `build-wheels.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合 |
+| `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows 3.12）、ネイティブビルドと結合テスト |
+| `build-wheels.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
 | `compatibility.yml` | Linux で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 モデル、markup も） |
 | `benchmark.yml` | main への push 後に計測。A/B 回帰チェック（前の main の wheel と比べる） |
 | `docs.yml` | main への push で GitHub Pages（https://ayutaz.github.io/pymecari/）を更新 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
 
-macOS のランナーは混むので、wheel のビルドは 1 時間以上かかることがある。待つときは `gh run watch` か Monitor を使い、短い間隔でポーリングしない。
+macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時間以上かかることがある（develop 向けの PR では作らない。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。マージ後の develop の Build wheels が失敗したら、すぐに直す）。待つときは `gh run watch` か Monitor を使い、短い間隔でポーリングしない。
 
 ## ローカルでのビルドと検証（Windows ホスト + WSL2 Ubuntu）
 
@@ -44,7 +44,7 @@ macOS のランナーは混むので、wheel のビルドは 1 時間以上か�
   - 同期は `rsync -a --delete --exclude _lib/ --exclude __pycache__/ "$W/src/" "$D/src/"` のように、スクリプト内で引用符付きのパスを使う。
 - 長いビルドや計測は `run_in_background` で動かし、完了の通知を待つ。
 
-## ドキュメントのルール（CLAUDE.md の補足）
+## ドキュメントのルール（AGENTS.md の補足）
 
 - 数値（速度・メモリ・サイズ・精度）は実測値だけ。測った環境（OS、CPU、Python、モデルの版）を併記する。
   過去の測定記録（BENCHMARKS.md の表、PIPER_PLUS.md の実測）は、当時の版のまま残す。書き換えるのは測り直したときだけ。

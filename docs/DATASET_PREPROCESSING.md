@@ -57,26 +57,50 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent,phonemes --prog
 pymecari preprocess data.jsonl -o out.jsonl --text-field sentence      # 他のキーはそのまま残る
 pymecari preprocess data.csv -o out.csv --fields pron,moras            # CSV/TSV は列を足して出力
 pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断したところから再開
+pymecari preprocess data.parquet -o out.parquet --fields pron,accent   # Parquet（pyarrow が必要、§3.1）
+pymecari preprocess data.jsonl.gz -o out.jsonl                         # gzip / zstd で圧縮した入力
 ```
 
 | オプション | 意味 |
 |---|---|
-| `--format auto\|txt\|jsonl\|csv\|tsv` | 入力形式。`auto` は拡張子で決める（`.jsonl`・`.ndjson`・`.csv`・`.tsv`、それ以外は 1 行 1 文のテキスト） |
-| `--output-format jsonl\|csv\|tsv` | 出力形式。既定は、CSV/TSV の入力ならその形式、それ以外は JSONL |
+| `--format auto\|txt\|jsonl\|csv\|tsv\|parquet\|arrow` | 入力形式。`auto` は拡張子で決める（`.jsonl`・`.ndjson`・`.csv`・`.tsv`・`.parquet`・`.pq`・`.arrow`・`.feather`・`.ipc`・`.arrows`、それ以外は 1 行 1 文のテキスト。`in.jsonl.gz` は JSONL） |
+| `--output-format jsonl\|csv\|tsv\|parquet\|arrow` | 出力形式。既定は出力ファイルの拡張子（`.jsonl`・`.csv`・`.tsv`・`.parquet`・`.arrow`・`.feather` など）で決め、分からなければ CSV/TSV/Parquet/Arrow の入力ならその形式、それ以外は JSONL |
+| `--compression auto\|none\|gzip\|zstd` | テキスト入力（TXT・JSONL・CSV・TSV）の圧縮。既定 `auto` は先頭のバイトで判定する。zstd は Python 3.14 以降の標準ライブラリか `zstandard`（`pip install "pymecari[zstd]"`）を使う |
+| `--row-group-size N` | Parquet の行グループ（Arrow IPC ならレコードバッチ）の行数（既定 10,000）。Parquet / Arrow の出力だけに効く |
 | `--text-field` | JSONL のキー、または CSV/TSV の列名（既定 `text`） |
 | `--fields` | 出力する項目: `pron`・`moras`・`accent`（アクセント句）・`phonemes`・`prosody`（`*_pitch` モデルのみ）・`normalized`・`tokens`。`pron` だけなら、軽い経路（結果オブジェクトを作らない）で処理する |
-| `--checkpoint-every N` | N 件ごとに出力を fsync し、`<出力>.ckpt.json` に処理済みの件数と出力のバイト数を書く（既定 10,000） |
-| `--resume` | チェックポイントから再開する。入力ファイル（パス・サイズ・更新時刻）や設定が違えば拒否する。チェックポイントより後に書かれた出力は切り捨てる |
+| `--checkpoint-every N` | N 件ごとに出力を fsync し、`<出力>.ckpt.json` に処理済みの件数・出力のバイト数・実行の設定を書く（既定 10,000） |
+| `--resume` | チェックポイントから再開する。出力に影響するものが 1 つでも違えば、違う項目を表示して拒否する（下記）。チェックポイントより後に書かれた出力は切り捨てる |
+| `--no-meta` | 完了時に `<出力>.meta.json`（件数・エラー数・チェックポイントと同じ設定）を書かない |
 | `--on-error fail\|skip\|record` | 解析できない文で止める（既定）／その行を落とす／`error` 欄つきで出力する |
+| `--on-input-error fail\|skip` | 壊れた入力レコード（不正な JSON、テキストの欄が無い・null、列数の違う CSV 行）で止める（既定、終了コード 2）／落として数える（最初の 10 件は標準エラーに出す） |
+| `--replace-fields` | 出力する項目と同じ名前（`pron`・`moras` など）の入力の欄・列を、生成した値で置き換えてよい。指定しなければ拒否する（元の値を黙って上書きしない） |
 | `--threads`, `--batch-size` | `analyze_iter` と同じ |
 | `--progress SEC` | SEC 秒ごとに進み具合を標準エラーに出す |
+| `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。出力は 1 プロセスの場合とバイト単位で同じ。`auto` は使える CPU の数から決める。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。圧縮していない TXT・JSONL・CSV・TSV のみ |
+| `--shards N` | `--workers` のときのシャードの数（既定はワーカーの数） |
 | `--cache FILE` | 処理済みの文のキャッシュ（SQLite）。前に処理した文（同じモデル・`--fields`・オプション・ユーザー辞書・pymecari とネイティブの版）は解析せずに結果を使う。ファイルが無ければ作る |
 
 - 出力の順序は入力と同じ。テキストの空行も 1 件として扱うので、行の対応はずれない。
-- 入力に UTF-8 として不正なバイトがあると、その行は解析エラーになる（`--on-error` に従う）。
-- Ctrl+C（SIGINT）や SIGTERM（Slurm の時間切れなど）で止めた場合は、そこまでの結果でチェックポイントを書いて終わる（終了コード 130 / 143）。
-  SIGKILL などで強制終了した場合も、最後のチェックポイントが残る。どちらも `--resume` で続きから処理できる。
+- 入力に UTF-8 として不正なバイトがあると、その行は解析エラーになる（`--on-error` に従う）。JSONL の文字列の中の不正なバイトも同じで、出力には元のバイト列をそのまま書く。
+- 壊れた入力レコードは `--on-input-error` に従う。CSV の引用符の崩れや、`csv.field_size_limit()`（131,072 文字）を超える欄は、その後の行を信用できないので、指定によらず止める。
+  JSONL と複数列の CSV/TSV では空行はレコードにならない。テキストと 1 列の CSV/TSV では、空行は空の文として扱う。
+- 入力・`--user-dict`・`--model-path` と、出力・チェックポイント・メタデータ・`--cache` のどれかが同じファイル（シンボリックリンク・ハードリンクを含む）なら、何も書かずに拒否する（終了コード 2）。`--overwrite` でも入力は上書きしない。
+- Ctrl+C（SIGINT）や SIGTERM（Slurm の時間切れなど）で止めた場合は、書いている途中のレコードを書き終えてからチェックポイントを書いて終わる（終了コード 130 / 143）。2 回目のシグナルではすぐに止める（それでもチェックポイントは整合している）。
+  SIGKILL などで強制終了した場合も、最後のチェックポイントが残る（その後に書かれた出力は再開時に切り捨てる）。どちらも `--resume` で続きから処理できる。
+- 書き込みのエラー（ディスクの空き不足、マウントの切断、権限）は、メッセージを出して終了コード 1 で止まる。最後のチェックポイントは有効なので、原因を直して `--resume` で続けられる。どの終わり方でも、ファイル・スレッド・モデル・キャッシュの DB は解放する。
+- チェックポイントのたびに、入力ファイルのサイズと更新時刻を開始時と比べる。処理中に入力が変わったら、終了コード 1 で止める（新旧の内容が混ざるため、最初からやり直す）。
 - 完了したらチェックポイントを消す（残すには `--keep-checkpoint`）。
+- 再開の条件（チェックポイント形式 2、pymecari 0.3.0 以降）: チェックポイントには、入力ファイル（パス・サイズ・更新時刻・形式・圧縮・`--text-field`）、
+  出力の設定（形式・`--fields`・`--prosody-style`・`--on-error`、Parquet / Arrow なら `--row-group-size`）、モデル（名前・リリース・SHA-256。`--model-path` ならファイルの SHA-256）、
+  ユーザー辞書の SHA-256、pymecari の版、ネイティブライブラリの版と上流コミット（`build_info()`）、Parquet / Arrow を使うなら pyarrow の版を記録する。
+  `--resume` はこれを今の実行と比べ、1 つでも違えば拒否する。モデルの新しいリリースや、同じパスに置き換えたモデルファイル、
+  pymecari の更新の前後で出力が混ざることはない。`--threads`・`--batch-size`・`--checkpoint-every`・`--progress`・`--cache` は出力を変えないので、変えて再開してよい。
+- 0.2.x のチェックポイント（形式 1）は拒否する。モデルの SHA-256 やライブラリの版を記録していないため、版の違う出力が混ざるおそれがある。
+  その版の pymecari で最後まで処理するか、チェックポイントと出力を消して最初からやり直す。壊れたチェックポイントも拒否する。
+- `--limit N` は、出力の先頭からの入力件数（再開前の分を含む）。上限で止まった実行は、チェックポイントを残していれば（`--keep-checkpoint`）、
+  より大きい `--limit`（または指定なし）と `--resume` で続きを処理できる。処理済みの件数より小さい `--limit` は拒否する。
+- `--resume` なしで実行すると、同じ出力の古いチェックポイントとメタデータを先に消す。
 - `--cache` のキーは、文の UTF-8 の SHA-256 と、結果に影響する設定（モデルの SHA256、`--fields`、`--prosody-style`、ユーザー辞書、pymecari とネイティブライブラリの版）。設定が違う実行は別の名前空間に入るので、1 つのファイルを共有できる。解析エラーは保存しない。出力は、キャッシュを使わない場合とバイト単位で同じ。入力を数千件ずつの塊で読み、塊の中でキャッシュに無い文だけを解析するので、メモリ使用量は塊の大きさで決まる。SQLite の WAL モードを使うので、複数のプロセスから同じファイルを使える（書き込みは順番待ちになる）。重複の多いデータや、設定を変えずに何度も作り直すデータで効く。
 
   実測（2026-12-17、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、`prons_pitch`、`-t 8`、
@@ -109,9 +133,84 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
   - SIGTERM（終了コード 143）。
   - SIGKILL（チェックポイントは 5,000 件ごと）。
   - ユニットテストで、Ctrl+C に相当する `KeyboardInterrupt`。
-- 速度は Python 側の出力処理（JSON の組み立てと書き込み）で頭打ちになる。これより速くするには、入力を分けて複数プロセスで処理する（§4）。
+- 速度は Python 側の出力処理（JSON の組み立てと書き込み）で頭打ちになる。これより速くするには、入力を分けて複数プロセスで処理する（§4、`--workers`）。
 
-`pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所を表示する。
+`pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所と、
+使える CPU の内訳（`cpu`: affinity、cgroup の CPU 上限、`PYMECARI_NUM_THREADS`、`--workers auto` の割り当て）を表示する。
+
+### 3.1 Parquet / Arrow と圧縮された入力
+
+Parquet と Arrow IPC（`.arrow`・`.feather` のファイル形式。入力はストリーム形式 `.arrows` も可）を直接読み書きできる。
+pyarrow が必要（`pip install "pymecari[parquet]"`、`[arrow]` も同じ）。pyarrow は、これらの形式を使うときに初めて読み込む。
+`pip install pymecari` だけなら追加の依存はなく、pyarrow が無いままこれらの形式を指定すると、インストール方法を示して終了コード 2 で止まる。
+
+```bash
+pip install "pymecari[parquet]"
+pymecari preprocess data.parquet -o out.parquet --fields pron,moras,accent
+pymecari preprocess data.parquet -o out.jsonl          # Parquet → JSONL
+pymecari preprocess corpus.jsonl.gz -o out.parquet     # 圧縮 JSONL → Parquet
+pymecari preprocess data.parquet -o out.parquet --resume
+```
+
+- **入力**: レコードバッチ（Parquet は行グループ）ごとに読み、ファイル全体は読み込まない。メモリは入力の行グループの大きさと
+  `--row-group-size` で決まり、ファイルの大きさにはよらない。Parquet は標準入力から読めない（フッターを読むため）。Arrow IPC のストリームは標準入力から読める。
+- **列と型**: 入力の列はすべて、順序・型・null・入れ子（list、struct など）・列とスキーマのメタデータを保ったまま出力する。
+  テキストの列は文字列型（`string`・`large_string`・`string_view`、その辞書型）であること。テキストが null の行は壊れた入力レコードとして
+  `--on-input-error` に従う（`row N: field 'text' is null`）。出力する項目と同じ名前の列は、CSV と同じく `--replace-fields` が無ければ拒否し、あれば元の列を除いて生成した列を末尾に置く。
+- **生成する列の型**:
+
+  | 項目 | Arrow の型 |
+  |---|---|
+  | `pron`・`normalized_text`・`error` | `string`（`error` は解析できた行では null） |
+  | `moras`・`phonemes`・`prosody` | `list<string>` |
+  | `accent_phrases` | `list<struct<pron: string, accent_type: int32, mora_count: int32>>`（`accent_type` は null になりうる。0 は平板） |
+  | `tokens` | `list<struct<…>>`。欄は `Token.to_dict()` と同じ順（オフセットは `int32`、`semiotic_type` は null になりうる）。`pron_parts` は `list<struct<pron, moras: list<string>, is_special, is_foreign_script, has_accent, phrase_start, accent_type: int32>>` |
+
+  `--on-error record` で解析できなかった行は、生成する列が null で、`error` に理由が入る。
+- **Arrow IPC の出力**: IPC ファイル形式は 1 つの列に辞書を 1 つしか持てないので、辞書型（dictionary）の列は値の型に戻して書く。Parquet の出力は辞書型のまま。
+- **JSONL / CSV / TXT → Parquet / Arrow**: TXT は `text`、CSV/TSV はヘッダーの列（すべて文字列。列が足りない行は null）。
+  JSONL は**先頭 1,000 件**から列と型を決める（キーの初出順。整数と小数が混ざれば double、先頭 1,000 件で常に null のキーは string）。
+  それより後のレコードに、決めた列に無いキーや、型の違う値（例: 整数の列に文字列）があると、壊れた入力レコードとして `--on-input-error` に従う。
+  リストやオブジェクトの中身の型の違いは、出力を書くときに分かり、その行を示して止まる（終了コード 2）。
+  先頭 1,000 件の中で型が混ざっているキーは、1 つの列にできないので最初に止まる。そうしたデータは JSONL のまま出力するか、型を決めてから Parquet に変換する。
+  テキスト入力の不正な UTF-8（孤立したサロゲート）は Arrow の文字列にできないので、U+FFFD に置き換える。
+- **Parquet / Arrow → JSONL / CSV**: JSON に無い型は文字列にする（日付・時刻は ISO 8601、Decimal は 10 進の文字列、バイナリは base64）。
+  CSV では文字列のリストを空白区切り、それ以外の入れ子の値を JSON で書く（生成する列と同じ）。
+- **圧縮された入力**: TXT・JSONL・CSV・TSV は gzip（標準ライブラリ）と zstd で圧縮されていてもよい。既定では先頭のバイトで判定する（拡張子は見ない）。
+  出力の圧縮には対応しない（`-o out.jsonl.gz` は拒否する）。圧縮して保存するなら Parquet を使うか、`-o -` の出力を `gzip` などに渡す（標準出力では再開できない）。
+
+#### Parquet / Arrow の出力と再開の仕組み
+
+Parquet はファイルの末尾にフッター（行グループの一覧）を書く形式で、テキストのように途中まで切り詰めて追記することができない。そこで次のようにしている。
+
+1. 出力は、まず `<出力>.parts/` に Arrow IPC ストリームの部分ファイル（`part-000000.arrows`、…）として書く。
+   部分ファイルは `*.tmp` に書き、チェックポイントのたびに閉じて fsync し、名前を変えて確定する。
+2. チェックポイント（`<出力>.ckpt.json`）には、確定した部分ファイルの名前・行数・バイト数と、出力の行数（`output_rows`）、
+   Parquet / Arrow の入力なら入力の行数（`input_rows`、null で落とした行を含む）を書く。
+3. 完了したら、部分ファイルを順に読んで `<出力>.tmp` に書き、名前を変えて `<出力>` にする。このとき行グループ（Arrow はレコードバッチ）を、
+   ちょうど `--row-group-size` 行ずつに組み直す。各列は 1 つの連続した配列にコピーしてから書く。
+   そのため、出力ファイルの中身は、どこで中断したか（部分ファイルの切れ目）によらず、行の内容だけで決まる。
+4. 完了後は、部分ファイルとチェックポイントを消す。`--keep-checkpoint` なら両方を残す（`--limit` を増やして続けるため。ディスクは出力のほぼ倍を使う）。
+
+再開（`--resume`）するときは次のようにする。
+
+- チェックポイントに載った部分ファイルの有無とバイト数を確かめ、それより後に書かれたもの（確定前に落ちた `*.tmp` や、名前を変えた直後にチェックポイントを書く前に落ちたもの）を消して、続きの番号から書く。
+  出力を読み直すことはない。
+- 入力は、チェックポイントの `input_rows` 行目から読む。Parquet は、それより前の行グループをフッターの行数だけで飛ばし、中身を読まない
+  （行グループの途中からなら、その行グループだけ読んで先頭を捨てる）。Arrow IPC はレコードバッチ単位で飛ばす（圧縮されたバッチは展開される）。
+  圧縮されたテキスト入力は、バイト位置で飛べないので、先頭から展開して件数を数え直す（解析はしない）。
+- 完了したチェックポイントがあり、組み立ての途中で止まっていた（`"assembled": false`）場合は、組み立てだけをやり直す。
+- 出力の行グループの大きさ（`--row-group-size`）と pyarrow の版もチェックポイントの設定に入る（出力のバイト列が変わるため）。違えば再開を拒否する。
+
+確かめたこと:
+
+- ユニットテスト（偽のエンジン）で、行グループの途中・境界を含む 4 か所で中断（`KeyboardInterrupt`、SIGINT、SIGTERM）して再開した出力が、
+  中断しなかった出力とバイト単位で一致した（Parquet・Arrow・JSONL の出力）。書き込みエラー・組み立て中の中断・残った部分ファイルも確かめた。
+- 実際のライブラリと `prons_pitch` で、2 万行の Parquet（行グループ 3,000 行）を `--fields pron,moras,accent,prosody` で処理し、
+  SIGINT で止めて再開した出力と、SIGKILL で強制終了して再開した出力が、中断しなかった出力とバイト単位で一致した。
+  同じ内容の gzip 圧縮 JSONL から作った Parquet、Parquet から作った JSONL とも、生成した列の値が一致した
+  （2026-12-19、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、pyarrow 26.0.1）。
+  <!-- TODO(verify): Parquet / Arrow の入出力の速度とメモリは未計測。 -->
 
 ## 4. 複数プロセス
 
@@ -154,7 +253,7 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
 ### 4.0 1,000 万文の実測
 
 環境は上と同じです。合成コーパス（`benchmarks/gen_corpus.py --n 10000000`、1,053,572,978 バイト、SHA256 `5981d244…`）を
-`split -n l/4` で 4 つに分け、`pymecari preprocess --fields pron,accent -t 6` を 4 つ同時に動かしました（§4.1 の手順）。
+`split -n l/4` で 4 つに分け、`pymecari preprocess --fields pron,accent -t 6` を 4 つ同時に動かしました（§4.1 の「手で分ける」手順。`--workers` より前の計測）。
 
 | 項目 | 値 |
 |---|---|
@@ -168,7 +267,79 @@ pymecari preprocess corpus.txt -o out.jsonl --resume                   # 中断�
   その分も数えたものです。同じ理由で、件数/秒もこの別の作業の影響を受けています。
 - 24 時間の連続稼働は試していません（対象外。`Analyzer` の約 2 時間の連続稼働は [BENCHMARKS.md](BENCHMARKS.md#品質の確認)）。
 
-### 4.1 コマンドラインで分ける
+### 4.1 コマンドラインで分ける（`--workers`）
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 -t 6 --progress 30
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers auto   # CPU の数から決める
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --resume   # 続きから
+```
+
+1 つの入力を N 個のシャードに分け、それぞれをワーカープロセスで処理し、最後に順番どおりにつなげて `out.jsonl` を作る。
+出力（と `out.jsonl.meta.json` の件数・設定）は、`--workers` なしで処理した場合とバイト単位で同じになる。
+
+- **分け方**: テキストと JSONL は、バイト位置 `k × サイズ ÷ N` まで seek し、次の改行の直後を境目にする（ファイル全体は読まない）。
+  CSV/TSV は引用符の中に改行を含められるので、`preprocess` と同じ `csv` の設定でファイルを先頭から 1 回読み、レコードの境目を探す
+  （最後の境目まで）。各ワーカーは、ヘッダー行と自分の範囲だけを読む。小さいファイルや極端に長い行があると、シャードは N より少なくなる
+  （空のシャードは作らない）。ワーカーのメッセージの行番号は、そのシャードの先頭から数える。
+- **途中の状態**: `out.jsonl.parts/` に、`manifest.json`（シャードの範囲・状態・件数・エラー。親プロセスだけが原子的に書く）と、
+  シャードごとの出力 `part-00000.jsonl` とそのチェックポイント（形式 2。設定にシャードのバイト範囲を含むので、別の範囲のまま再開することはない）を置く。
+  全部のシャードが終わったら、一時ファイルにつなげてから `out.jsonl` に名前を変え、`out.jsonl.parts/` を消す（`--keep-checkpoint` なら残す）。
+  最後に一時的に「シャードの出力 + 最終出力」の分のディスクが要る。
+- **再開**: `--resume` は manifest の設定（入力ファイル・モデルの SHA-256・版・オプション）を今の実行と比べ、違えば拒否する。
+  終わっていないシャードだけを、それぞれのチェックポイントから続ける。`--workers` と `--threads` は変えてよい（シャードの分け方は変わらない）。
+  壊れた manifest やシャードのチェックポイントは拒否する（終了コード 2、`--overwrite` で最初からやり直す）。
+  `--workers` なしで始めた実行は `--workers` なしで、`--workers` で始めた実行は `--workers` で再開する（混ぜると拒否する）。
+- **二重処理の防止**: 親プロセスは `out.jsonl.parts/lock` を、各ワーカーは自分のシャードのロックを、OS のファイルロック（`flock` / `msvcrt.locking`）で持つ。
+  同じ出力への 2 つ目の実行は拒否する。ロックはプロセスが死ぬと外れるので、強制終了しても古いロックは残らない。
+- **シグナルと失敗**: 親への SIGINT / SIGTERM は全ワーカーに伝わり、各ワーカーはレコードの切れ目でチェックポイントを書いて止まる（終了コード 130 / 143）。
+  2 回目のシグナルではすぐに止める（チェックポイントは整合している）。親が強制終了された場合も、ワーカーはそれに気づいて同じように止まる。
+  あるワーカーが失敗する（`--on-error fail` の解析エラー、壊れた入力、クラッシュ、OOM killer など）と、他のワーカーもチェックポイントで止め、
+  manifest にエラーを記録して、そのワーカーの終了コード（入力エラーは 2、それ以外は 1）で終わる。原因を直して `--resume` すれば続きから処理できる。
+- **進み具合**: `--progress SEC` では、全ワーカーの合計の件数・件数/秒・入力を読んだ割合・残り時間の見込み（この実行で読んだバイト数/秒から計算）・終わったシャードの数を出す。
+- ワーカーは `spawn` で起動する（Linux・macOS・Windows で同じ）。親がモデルと展開済みの `.bin` を 1 回だけ用意し、各ワーカーはそれを mmap するので、
+  モデルのメモリは共有される（`PYMECARI_MMAP=0` では各ワーカーが XZ を展開する）。
+- 次の場合は、理由を表示して拒否する（終了コード 2）。
+  - 標準入力・標準出力・`--limit`。
+  - 圧縮された入力（`--compression gzip|zstd`、または `auto` で gzip / zstd と判定された入力）。圧縮ファイルは、テキストのバイト位置で
+    途中から読めないので、シャードに分けられない。先に展開してから `--workers` を使う。
+  - Parquet / Arrow の入力と出力。行グループとフッターがあり、バイト列をつなげて 1 つのファイルにできない。
+    出力は `<出力>.parts/` に部分ファイルを置く方式で、`--workers` の作業ディレクトリと名前も重なる。
+    Parquet の入力を行グループ単位で分けることは、まだ実装していない。
+- `--cache` は全ワーカーで共有できる（SQLite の WAL）。
+
+確認したこと（2026-12-19、WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X、Python 3.12.3、`prons_pitch`、`--fields pron,accent`）:
+`benchmarks/gen_corpus.py --n 50000` の 5 万行（SHA256 `54c8e106…`）と、それを JSONL・CSV（一部の欄が複数行）にしたものを
+`--workers 4 -t 1` で処理し、`--workers` なし（`-t 4`）の出力と 3 形式ともバイト単位で一致した。
+結合テスト（`tests/integration/test_preprocess_workers.py`）では、SIGTERM で止めて `--resume` した出力の一致も確かめている。
+<!-- TODO(verify): --workers の速度とメモリは未計測（下の手順で測る）。macOS と Windows の実ライブラリでの動作は未確認（Windows ではユニットテストの範囲）。 -->
+
+**CPU の割り当て**: 使える CPU の数（`PYMECARI_NUM_THREADS`、なければ CPU affinity を cgroup の CPU 上限で抑えた数。cgroup v2 の `cpu.max` と
+v1 の `cpu.cfs_quota_us` に対応し、親の cgroup の上限も見る）を予算として、`--workers auto` は `max(1, CPU 数 ÷ 6)` 個のワーカーにし、
+スレッドを均等に配る（1 ワーカー最大 32）。6 スレッドは、上の表（24 論理 CPU で全結果なら 4 × 6 が最速）による。
+ワーカー × スレッドが CPU の数を超えると、警告を出して（そのまま）実行する。
+<!-- TODO(verify): auto の割り当ては 24 論理 CPU の 1 台でしか測っていない。 -->
+
+**メモリの目安**（上の実測から）: 1 プロセスあたり 50〜60 MiB ずつ増え、モデル本体は mmap で共有される。
+1,000 万文の実測（§4.0）では、`--fields pron,accent -t 6` の各プロセスの最大 RSS は 98〜100 MiB だった。
+`--workers N` では、これに親プロセス（解析はしない）が加わる。メモリの少ない環境では、この値（`-t 6` のとき 1 プロセス約 100 MiB）から
+ワーカーの数を決める。スレッドを増やすと、スレッドごとの作業領域の分だけ増える。
+<!-- TODO(verify): --workers の親プロセスと各ワーカーの RSS は未計測（benchmarks/bench_preprocess_workers.py で測る）。 -->
+
+**速度の測り方**（`--workers` の結果は未計測。測るときは、他の計測と同時に動かさない）:
+
+```bash
+python benchmarks/gen_corpus.py --n 100000 --out benchmarks/data/generated/synth-100000.txt
+PYTHONPATH=src python benchmarks/bench_preprocess_workers.py \
+    --corpus benchmarks/data/generated/synth-100000.txt \
+    --layouts 0x24,1x24,2x12,4x6,6x4,8x3,auto --fields pron,accent --repeat 3 --out workers.json
+```
+
+`0x24` は `--workers` なし（基準）。各レイアウトの出力が基準とバイト単位で同じことも確かめ、時間・件数/秒・プロセス全体の PSS 合計・1 プロセスの最大 RSS を出す。
+
+#### 手で分ける（複数のマシンで分ける場合）
+
+`--workers` は 1 台の中で分ける。複数のマシン（Slurm のアレイジョブなど）で分けるなら、ファイルを分けてから別々に処理する。
 
 ```bash
 split -n l/4 -d corpus.txt shard_      # 行の途中で切らずに 4 つに分ける（GNU coreutils）
@@ -181,6 +352,7 @@ cat out_00.jsonl out_01.jsonl out_02.jsonl out_03.jsonl > out.jsonl   # 入力�
 
 それぞれのプロセスが自分のチェックポイントを持つので、止まったものだけ `--resume` で再開できる。
 上の手順で 4,000 文を 4 つに分けた出力は、分けずに処理した出力とバイト単位で一致した（WSL、上と同じ環境）。
+CSV/TSV は `split` だと引用符の中の改行で切れるおそれがあり、ヘッダー行も最初のファイルにしか入らないので、`--workers` を使う。
 
 ### 4.2 Python で分ける
 
@@ -219,9 +391,9 @@ if __name__ == "__main__":
 - 計算ノードでは `PYMECARI_OFFLINE=1` と `PYMECARI_CACHE_DIR=<共有ストレージ>` を設定する。
   読み取り専用のキャッシュからオフラインで推論できることは、Docker で確かめた（[PLATFORMS.md](PLATFORMS.md)）。
 - 同じノードの複数プロセスは、同じ `.bin` をマップするだけでモデルのメモリを共有する（§4、[実測](BENCHMARKS.md#モデルの読み込みとメモリ)）。
-- Slurm では `--cpus-per-task` が CPU affinity に反映されるので、`num_threads=None` で割り当て分だけを使う。
+- Slurm では `--cpus-per-task` が CPU affinity に反映されるので、`num_threads=None` や `--workers auto` は割り当て分だけを使う。
   時間切れのときに Slurm が送る SIGTERM を受けると、`pymecari preprocess` はチェックポイントを書いて終わる（終了コード 143）ので、
-  次のジョブで `--resume` すれば続きから処理できる。
+  次のジョブで `--resume` すれば続きから処理できる。`--workers` のときも同じ（Slurm はワーカーにも直接 SIGTERM を送る。親からの停止の依頼と重なると、2 回目のシグナルとしてすぐに止まることがあるが、チェックポイントは整合している）。
   <!-- TODO(verify): 実際の Slurm 環境と、マシンをまたぐ共有ファイルシステムでは未検証。 -->
 
 ## 6. Hugging Face Datasets
@@ -239,3 +411,20 @@ python examples/hf_datasets.py corpus.txt --num-proc 4 --out out.parquet
 - 確認した環境: Ubuntu 24.04（WSL2）、AMD Ryzen 9 5900X、Python 3.12.3、datasets 5.2.0。
   合成コーパスの 9,974 行を `--num-proc 4` で処理し、`pron` が `reading_batch` と全件一致しました。
   アクセント型も、先頭の 500 行で `analyze_batch` と一致しました。
+
+`pymecari preprocess` でチェックポイントと再開を使いたい場合は、データセットを Parquet に書き出してから処理し、結果を読み込み直します
+（pymecari は `datasets` に依存しません）。
+
+```python
+from datasets import Dataset, load_dataset
+
+ds = load_dataset("some/dataset", split="train")
+ds.to_parquet("train.parquet")
+# $ pymecari preprocess train.parquet -o train.mecari.parquet --fields pron,accent --resume
+out = Dataset.from_parquet("train.mecari.parquet")   # 元の列 + pron・accent_phrases
+```
+
+- 入力の列はそのまま残り、入力のスキーマのメタデータ（`datasets` の `huggingface` キー）も残す。
+  列が増えても、`Dataset.from_parquet` は足した列を含めて読める（`accent_phrases` は `List({'pron', 'accent_type': int32, 'mora_count': int32})`）。
+- 確認した環境: WSL2 Ubuntu 24.04、Python 3.12.3、datasets 5.2.0、pyarrow 26.0.1。`Dataset.from_dict` で作った 50 行を
+  `to_parquet` → `pymecari preprocess --fields pron,accent` → `Dataset.from_parquet` の順に処理し、元の列と生成した列が読めることを確かめた（2026-12-19）。

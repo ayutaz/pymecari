@@ -1,4 +1,7 @@
-# CLAUDE.md — pymecari で作業する AI / 開発者向けの要点
+# AGENTS.md — pymecari で作業する AI / 開発者向けの要点
+
+コーディングエージェント共通の指示ファイル（[AGENTS.md](https://agents.md/)）。Claude Code も v2.1.277 以降は
+`CLAUDE.md` が無ければこのファイルを読む（`CLAUDE.md` を置くと、既定ではこちらは読まれなくなるので置かない）。
 
 pymecari は Google の [Mecari](https://github.com/google/mecari)（日本語の読み・発音・ピッチアクセント推定器）を
 Python から使うための、**コミュニティによる非公式**バインディングです。Google 公式ではありません。
@@ -13,7 +16,9 @@ native/                 C ABI とネイティブ実装（上流ツリーに over
   include/pymecari/mecari_capi.h   ← 契約（C ABI と JSON スキーマ）
   src/engine.{h,cc}                推論専用エンジン
 src/pymecari/           Python パッケージ（_native.py = ctypes、analyzer.py、models.py、types.py、phonemes.py、errors.py、
-                        cli.py、aligner.py、_markup.py = 強制読み・ユーザー辞書、_result_cache.py、_convert.py）
+                        cli.py、aligner.py、_markup.py = 強制読み・ユーザー辞書、_result_cache.py、_convert.py、
+                        _arrow_io.py = preprocess の Parquet / Arrow 入出力。pyarrow は任意依存、
+                        _parallel.py = preprocess --workers、_cpu.py = CPU の予算と cgroup）
   _lib/                 ビルド済みネイティブライブラリ（git 管理外）
 scripts/build_native.py ネイティブビルドの入口
 patches/                上流に当てる最小パッチ（git archive 後に辞書順で適用。一覧は patches/README.md）

@@ -1,0 +1,7 @@
+# Optional dependencies of the unit tests marked `arrow` / `zstd` (Parquet / Arrow and zstd
+# input of `pymecari preprocess`), installed by ci.yml next to requirements-test.txt. The unit
+# job sets PYMECARI_TEST_REQUIRE_ARROW=1, so those tests fail instead of being deselected when
+# these are missing. Not used by the install tests (some interpreters have no pyarrow wheel).
+# Updated by Dependabot.
+pyarrow==26.0.1
+zstandard==0.26.0; python_version < "3.14"

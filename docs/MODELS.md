@@ -202,6 +202,24 @@ with Analyzer("prons_pitch", model_path="/opt/models/mecari_prons_pitch.bin.xz")
 - The `model` argument is ignored: `model_info.name` comes from the file name, and
   `pron_type` / `has_pitch_accent` come from the model itself.
 
+### Using an older model release
+
+Each pymecari version pins one model release (`pymecari.MODEL_RELEASE`); upgrading pymecari can
+change outputs when the release changes (0.2.1: `models-20261212` → `models-20261217`, see
+[BENCHMARKS.md](BENCHMARKS.md#モデルのリリース間の比較models-20261212--models-20261217) for the
+measured differences). To keep the previous outputs, either:
+
+- pin pymecari (`pymecari==0.2.0` uses `models-20261212`), or
+- download the older release's file from <https://github.com/google/mecari/releases> and pass it
+  with `model_path` (`--model-path` on the command line). With pymecari 0.2.1, the
+  `models-20261212` files give the same outputs as pymecari 0.2.0 (checked on the 5,000 JSUT
+  sentences, 165 hard_readings and 391 test sentences). Check the file's SHA256 yourself:
+  `model_path` files are not verified.
+
+Model caches are per release (`<cache>/models/<release>/`), so several releases can live in one
+cache directory. `pymecari preprocess` records the model's SHA-256 in its checkpoint and refuses to
+resume a run with another model.
+
 ## Sizes
 
 Compressed sizes are taken from the GitHub release assets of `models-20261217`; decompressed
