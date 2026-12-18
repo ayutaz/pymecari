@@ -84,7 +84,7 @@ model may download it (see [MODELS.md](MODELS.md)), so it takes longer than late
 | `g2p(text, kana=False)` | `prons_pitch` | Phonemes from [`pymecari.phonemes.to_phonemes`](#phonemes-pymecariphonemes); with `kana=True`, katakana moras instead. |
 | `analyze(text, model=...)` | `model` (default `prons_pitch`) | Full structured result (`AnalysisResult`). |
 
-Example (real output of the `models-20261212` models):
+Example (real output of the `models-20261212` models; unchanged with `models-20261217`):
 
 ```python
 >>> pymecari.reading("今日はいい天気です。")
@@ -230,7 +230,7 @@ pymecari.cache_dir()                                   # the cache root (not cre
 The full module `pymecari.models`:
 
 ```python
-MODEL_RELEASE = "models-20261212"
+MODEL_RELEASE = "models-20261217"
 PronType = Literal["readings", "prons", "tenji"]
 MODELS: dict[str, ModelSpec]   # "readings", "readings_pitch", "prons", "prons_pitch", "tenji" (tenji: not supported)
 
@@ -439,7 +439,7 @@ not end it. If a phrase boundary falls inside a token, that token appears in bot
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | `str` | Model key, e.g. `"prons_pitch"` (derived from the file name when loaded with `model_path`). |
-| `release` | `str` | Upstream model release, `"models-20261212"`. |
+| `release` | `str` | Upstream model release, `"models-20261217"`. |
 | `sha256` | `str \| None` | Expected SHA256 of the cached model; `None` when loaded with `model_path`. |
 | `path` | `str \| None` | Path of the loaded file. |
 | `pron_type` | `str` | Reported by the engine: `"readings"`, `"prons"`, `"tenji"` or `"unknown"`. |

@@ -26,7 +26,7 @@ dependency overrides apply unchanged.
         |
         |  C++20, no exceptions
         v
- Mecari C++ core     third_party/mecari (git submodule, pinned 8c688b865ea15adec1c7d8a7454d5dee6aa8ea95)
+ Mecari C++ core     third_party/mecari (git submodule, pinned 00416d6d72baf77b68d848cb88bb68dd93cab6fe)
                      + statically linked deps: abseil, gloop, subako_nlp, flatbuffers,
                        ICU (+ embedded data slice), xz/liblzma, re2, xxhash, marisa-trie,
                        libunibreak, libstdc++/libgcc (Linux), ...
@@ -370,7 +370,7 @@ Model files come from the internet, so the loader treats them as untrusted:
 
 1. **Integrity first.** For named models, the Python layer checks size and
    SHA256 against the values of the official release
-   (`https://github.com/google/mecari/releases/download/models-20261212/SHA256SUMS.txt`)
+   (`https://github.com/google/mecari/releases/download/models-20261217/SHA256SUMS.txt`)
    before the bytes reach the native library. See [MODELS.md](MODELS.md).
    `Analyzer(model_path=...)` skips this check.
 2. **Bounded XZ decompression.** `.bin.xz` input is detected by magic bytes.

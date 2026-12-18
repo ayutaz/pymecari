@@ -37,7 +37,7 @@ a model or when you call `pymecari.download_model()`.
 
 ## Available models
 
-Upstream release: [`models-20261212`](https://github.com/google/mecari/releases/tag/models-20261212).
+Upstream release: [`models-20261217`](https://github.com/google/mecari/releases/tag/models-20261217).
 License of the models: Apache License 2.0. From the upstream README: *"The training data for
 these models is not open-source but the trained models are available under the Apache 2
 license."* All models target Tokyo Standard Japanese (標準語).
@@ -102,7 +102,7 @@ The upstream release also contains two auxiliary models (C ABI v1 minor 4, pymec
 ## Download and verification
 
 - Models are downloaded over HTTPS from
-  `https://github.com/google/mecari/releases/download/models-20261212/`.
+  `https://github.com/google/mecari/releases/download/models-20261217/`.
 - pymecari pins the expected size and SHA256 of every model in `ModelSpec`
   (`pymecari.models.MODELS` and `AUX_MODELS`) and checks every downloaded or cached file against them. A
   mismatch raises `ModelIntegrityError`.
@@ -122,10 +122,10 @@ The upstream release also contains two auxiliary models (C ABI v1 minor 4, pymec
 
 The SHA256 of the downloaded `.bin.xz` files is not copied into this document (it is pinned in
 `pymecari.models.MODELS`). The authoritative list is the official
-[`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261212/SHA256SUMS.txt).
+[`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261217/SHA256SUMS.txt).
 
 ```bash
-curl -LO https://github.com/google/mecari/releases/download/models-20261212/SHA256SUMS.txt
+curl -LO https://github.com/google/mecari/releases/download/models-20261217/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt      # Linux
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt  # macOS
 ```
@@ -147,7 +147,7 @@ Layout:
 ```
 <cache>/
   models/
-    models-20261212/
+    models-20261217/
       mecari_prons_pitch.bin.xz
       mecari_prons_pitch.bin.xz.verified
       mecari_prons_pitch.bin.xz.lock
@@ -187,7 +187,7 @@ export PYMECARI_CACHE_DIR=/path/to/cache PYMECARI_OFFLINE=1
 ```
 
 You can also place the file downloaded from the release page at
-`<cache>/models/models-20261212/<file>` yourself. It is still verified against the pinned SHA256.
+`<cache>/models/models-20261217/<file>` yourself. It is still verified against the pinned SHA256.
 
 **2. Point an `Analyzer` at a model file.**
 
@@ -204,17 +204,17 @@ with Analyzer("prons_pitch", model_path="/opt/models/mecari_prons_pitch.bin.xz")
 
 ## Sizes
 
-Compressed sizes are taken from the GitHub release assets of `models-20261212`; decompressed
+Compressed sizes are taken from the GitHub release assets of `models-20261217`; decompressed
 sizes and SHA256 are those of the `.bin` inside each verified `.bin.xz` (pinned in
 `ModelSpec.bin_size` / `bin_sha256`).
 
 | File | Compressed size (bytes) | Decompressed size (bytes) | Decompressed SHA256 |
 |---|---:|---:|---|
-| `mecari_readings.bin.xz` | 14,992,092 | 17,265,192 | `6a76cc2c…69959de50` |
-| `mecari_readings_pitch.bin.xz` | 25,918,132 | 29,469,600 | `0dcbb29c…68df143558` |
-| `mecari_prons.bin.xz` | 15,010,172 | 17,263,472 | `c9977d5c…2e9cd3d8a` |
-| `mecari_prons_pitch.bin.xz` | 25,876,900 | 29,374,808 | `6ca3ca63…6e88281` |
-| `mecari_tenji.bin.xz` | 12,631,480 | — | — |
+| `mecari_readings.bin.xz` | 14,992,520 | 17,234,280 | `047efa62…87491fd27` |
+| `mecari_readings_pitch.bin.xz` | 26,280,884 | 29,793,944 | `d2e70b36…1381318c47` |
+| `mecari_prons.bin.xz` | 15,178,696 | 17,444,288 | `c2593581…c5623b71` |
+| `mecari_prons_pitch.bin.xz` | 25,312,888 | 28,460,512 | `addba190…0ec966a` |
+| `mecari_tenji.bin.xz` | 12,717,308 | — | — |
 
 Load time and memory per model: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 

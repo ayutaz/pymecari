@@ -64,6 +64,7 @@ pymecari analyze "今日はいい天気です。"
 ```
 
 上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
+`models-20261217` でも同じ出力になることを確認しました（Linux x86_64、WSL2）。
 初回の呼び出しで、モデル（圧縮時で約 15〜26 MB）をキャッシュへダウンロードします。
 間違えやすい点: `start`/`end` は Python の `str` の位置（コードポイント単位）、`byte_start`/`byte_end` は UTF-8 のバイト位置です
 （どちらも UTF-16 ではありません）。`accent_type` の `0` は平板型、`None` は不明またはアクセント情報なしです。
@@ -92,7 +93,7 @@ pymecari analyze "今日はいい天気です。"
 | `prons_pitch`（既定） | `prons` と同じ | あり |
 
 - モデルは Mecari の公式リリース
-  [`models-20261212`](https://github.com/google/mecari/releases/tag/models-20261212)（Apache License 2.0）から取得します。
+  [`models-20261217`](https://github.com/google/mecari/releases/tag/models-20261217)（Apache License 2.0）から取得します。
   wheel には**同梱しません**。4 モデルとも出力はひらがなです。`tenji` モデルは ❌ サポート対象外です。
 - `import pymecari` ではネットワーク通信をしません。ダウンロードは初回の解析時か `pymecari.download_model()` のときです。
 - `PYMECARI_CACHE_DIR` でキャッシュの場所を、`PYMECARI_OFFLINE=1` でダウンロードの禁止を指定できます。

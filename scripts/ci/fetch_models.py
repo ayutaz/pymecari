@@ -21,36 +21,36 @@ import time
 import urllib.request
 from pathlib import Path
 
-RELEASE = "models-20261212"
+RELEASE = "models-20261217"
 BASE_URL = f"https://github.com/google/mecari/releases/download/{RELEASE}"
 
 # name -> (filename, sha256, size). Digests taken from the GitHub release asset
-# metadata of google/mecari@models-20261212 (also listed in its SHA256SUMS.txt).
+# metadata of google/mecari@models-20261217 (also listed in its SHA256SUMS.txt).
 MODELS: dict[str, tuple[str, str, int]] = {
     "readings": (
         "mecari_readings.bin.xz",
-        "2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca",
-        14992092,
+        "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec",
+        14992520,
     ),
     "readings_pitch": (
         "mecari_readings_pitch.bin.xz",
-        "dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8",
-        25918132,
+        "6432854b18cd850b2f3108121c892c431891884235fb7aadbbc3155e015d7234",
+        26280884,
     ),
     "prons": (
         "mecari_prons.bin.xz",
-        "c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5",
-        15010172,
+        "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9",
+        15178696,
     ),
     "prons_pitch": (
         "mecari_prons_pitch.bin.xz",
-        "43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3",
-        25876900,
+        "661a8400f6e15a846ba435a8cb00023c32d87fa724ef3b0850cb06c93bcef3d8",
+        25312888,
     ),
     "tenji": (
         "mecari_tenji.bin.xz",
-        "f1babe0c5485d2df452e35390e4ceded6cd8b7457612b8beac3858b14745cb2e",
-        12631480,
+        "a592d7afd1431ddfdcb57583411e7be2819b9b7dd8c9b285f820608d74cbb1f5",
+        12717308,
     ),
     # Auxiliary model (pymecari.PronAligner); raw FlatBuffer, not XZ.
     "pron_aligner": (

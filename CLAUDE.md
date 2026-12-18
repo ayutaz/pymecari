@@ -21,7 +21,7 @@ tests/                  unit / integration / compatibility（公式 CLI との�
 benchmarks/             速度・メモリ計測（結果は docs/BENCHMARKS.md）
 examples/               使用例
 docs/                   ドキュメント（利用者向けガイド、BENCHMARKS、開発者向けの ARCHITECTURE / BUILDING / RELEASING、design/ は内部の契約）
-third_party/mecari      上流 google/mecari の git submodule（commit 8c688b8 に固定）
+third_party/mecari      上流 google/mecari の git submodule（commit 00416d6 に固定）
 ```
 
 ## 契約ファイル
@@ -69,6 +69,14 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 - `accent_type` の `0`（平板）と `None`（アクセント情報なし）を混同しない。
 - Mecari は品詞推定器ではない。品詞・原形を出す機能を足さない。
 - README.md と README_ja.md は同じ内容に保つ。
+
+## Claude Code の skill
+
+`.claude/skills/` に、作業の進め方をまとめた skill がある。該当する作業の前に読むこと。
+
+- `pymecari-dev-workflow` — ブランチと PR、CI、WSL でのビルドと検証、ドキュメントのルール
+- `pymecari-upstream-update` — 上流 Mecari の新しいコミット・モデルへの追従
+- `pymecari-release` — 版の決め方、リリース手順、PyPI の承認、告知文
 
 ## 関連ドキュメント
 

@@ -25,7 +25,7 @@ How sentences are turned into CLI input lines (see tests/data/README.md):
 Usage::
 
     python scripts/compare_with_cli.py --cli build/bin/mecari_analyze_main \
-        --model .cache/models/models-20261212/mecari_prons_pitch.bin.xz \
+        --model .cache/models/models-20261217/mecari_prons_pitch.bin.xz \
         --input tests/data/test_sentences.tsv --report out.md --json out.json
 
 ``--self-check`` runs without the CLI (it only builds on Linux): pymecari's own
