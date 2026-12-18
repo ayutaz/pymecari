@@ -662,13 +662,40 @@ is part of the checkpoint settings).
 | `--overwrite` / `--keep-checkpoint` | Replace an existing output (and discard its old checkpoint) / keep the checkpoint when done. |
 | `--no-meta` | Do not write `<output>.meta.json` when the run completes (record count, error count and the same settings as the checkpoint). |
 | `--on-error fail\|skip\|record` | A text that cannot be analyzed stops the run (default), is dropped, or is written with an `error` field. |
+| `--on-input-error fail\|skip` | A malformed input record stops the run with status 2 (default), or is dropped, reported on stderr (the first 10) and counted (`input_errors` in the checkpoint and metadata). See the table below. |
+| `--replace-fields` | Allow input keys / columns named like an output field (`pron`, `moras`, `accent_phrases`, `phonemes`, `prosody`, `normalized_text`, `tokens`, and `error` with `--on-error record`) and replace them. Without it such inputs are refused (status 2), so a generated value never silently replaces an original one. |
 | `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch. |
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 
 - Output order equals input order; an empty text line is still one record.
-- Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) writes a checkpoint and exits with status
-  130 / 143; run again with `--resume`. A SIGKILL leaves the last checkpoint, which `--resume` also uses.
-- Exit status: 0 success, 1 analysis or model error, 2 usage or input error, 130 / 143 interrupted.
+- Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) stops the run after the record being
+  written, writes a checkpoint and exits with status 130 / 143; run again with `--resume`. A second signal
+  stops at once (the checkpoint is still consistent). A SIGKILL leaves the last checkpoint, which
+  `--resume` also uses: output written after it is truncated.
+- A write error (a full disk, a lost mount, no permission) stops the run with status 1 and a message; the
+  last checkpoint stays valid, so `--resume` continues after the problem is fixed. Files, threads, the
+  model and the cache database are released on every exit path.
+- The run refuses (status 2, before writing anything) an output, checkpoint, metadata file or `--cache`
+  that is the same file as the input, `--user-dict`, `--model-path` or another of them, symbolic and
+  hard links included. `--overwrite` therefore never overwrites the input.
+- At every checkpoint the input's size and modification time are compared with those at the start; a
+  change stops the run with status 1 (the output may mix old and new contents; start over).
+- Exit status: 0 success, 1 analysis, model or I/O error (or the input changed), 2 usage or input
+  error, 130 / 143 interrupted.
+
+What counts as an analysis error and as a malformed input record:
+
+| Input | Problem | Handled by |
+|---|---|---|
+| any | the analyzer fails on the text (e.g. invalid UTF-8 bytes, which become lone surrogates) | `--on-error` |
+| JSONL | a line that is not valid JSON, not an object, or whose text field is missing, `null` or not a string | `--on-input-error` |
+| CSV / TSV | a row without the text column, or with more columns than the header | `--on-input-error` |
+| CSV / TSV | broken quoting, or a field longer than `csv.field_size_limit()` (131,072 characters): the following rows cannot be trusted | always stops (status 2) |
+| CSV / TSV | the text column missing from, or repeated in, the header; repeated column names with JSONL output | always stops (status 2) |
+
+Blank lines are not records in JSONL and in CSV / TSV with several columns; in text input, and in a
+one-column CSV / TSV, a blank line is an empty text. Invalid UTF-8 inside a JSONL string is kept: the
+original bytes are written back to the output.
 
 Checkpoints and the metadata file (checkpoint format 2, pymecari 0.3.0 and later): the `settings` object
 records the input (`path`, `size`, `mtime_ns`, `format`, `text_field`), the output (`format`, `fields`,

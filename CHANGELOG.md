@@ -31,8 +31,25 @@ pymecari is an **unofficial**, community-maintained Python binding for
 - `pymecari preprocess` writes `<output>.meta.json` when a run completes: record and error counts
   and the same settings as the checkpoint (model SHA-256, versions, options). `--no-meta` turns it off.
 
+- `pymecari preprocess --on-input-error fail|skip`: malformed input records (bad JSON, a missing or
+  `null` text field, CSV rows with a wrong column count) stop the run as before, or are dropped,
+  reported and counted (`input_errors` in the checkpoint and metadata).
+- `pymecari preprocess --replace-fields`: allow input keys / columns named like an output field and
+  replace them; without it such inputs are now refused instead of being silently overwritten.
+
 ### Fixed
 
+- `pymecari preprocess` data safety: the output, checkpoint, metadata file and `--cache` may no
+  longer be the same file as the input, the user dictionary, the model or each other (symbolic and
+  hard links included), so `--overwrite` cannot destroy the input. Write errors (a full disk, no
+  permission) end with a message and status 1 instead of a traceback, keep the last checkpoint valid
+  and close every file; the output file is now also closed on errors. SIGINT / SIGTERM stop at a record
+  boundary (a second signal stops at once), so a checkpoint's record count and byte offset always
+  agree. An input file that changes during a run stops it (status 1). Invalid UTF-8 in JSONL no longer
+  raises a traceback (the record becomes an analysis error and the original bytes are kept), nor do
+  broken CSV quoting or over-long CSV fields (status 2). Duplicate CSV column names are refused with
+  JSONL output (one value was lost), as is a repeated text column. Blank lines in a CSV / TSV with
+  several columns are skipped instead of stopping the run.
 - `pymecari preprocess --resume` kept the error count of the resumed part only; it now continues
   from the checkpoint's count.
 
