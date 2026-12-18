@@ -20,6 +20,7 @@ import contextlib
 import csv
 import hashlib
 import io
+import itertools
 import json
 import os
 import signal
@@ -72,6 +73,39 @@ def _open_binary(path: Path) -> IO[bytes]:
     return open(path, "rb")
 
 
+class _InputError(PymecariError):
+    """Malformed input file."""
+
+
+#: Malformed records reported one by one with --on-input-error skip (the rest are counted).
+_REPORTED_INPUT_ERRORS = 10
+
+
+class _InputErrors:
+    """What happens to a malformed input record (``--on-input-error``).
+
+    ``fail`` raises :class:`_InputError`; ``skip`` drops the record, reports the
+    first few on stderr and counts them. Records dropped while a resumed run skips
+    the part already processed were counted by the earlier run (``replaying``).
+    """
+
+    def __init__(self, policy: str) -> None:
+        self.policy = policy
+        self.count = 0
+        self.replaying = False
+
+    def __call__(self, where: str, message: str) -> None:
+        if self.policy == "fail":
+            raise _InputError(f"{where}: {message}")
+        if self.replaying:
+            return
+        self.count += 1
+        if self.count <= _REPORTED_INPUT_ERRORS:
+            _info(f"skipped malformed input ({where}): {message}")
+            if self.count == _REPORTED_INPUT_ERRORS:
+                _info("further malformed input records are skipped without a message")
+
+
 def _iter_txt(f: IO[bytes]) -> Iterator[tuple[Any, str]]:
     for raw in f:
         line = raw[:-1] if raw.endswith(b"\n") else raw
@@ -80,25 +114,37 @@ def _iter_txt(f: IO[bytes]) -> Iterator[tuple[Any, str]]:
         yield None, line.decode("utf-8", errors="surrogateescape")
 
 
-def _iter_jsonl(f: IO[bytes], text_field: str) -> Iterator[tuple[Any, str]]:
+def _iter_jsonl(f: IO[bytes], text_field: str, bad: _InputErrors) -> Iterator[tuple[Any, str]]:
     for lineno, raw in enumerate(f, 1):
         stripped = raw.strip()
         if not stripped:
             continue
         try:
-            obj = json.loads(stripped)
+            # Invalid UTF-8 becomes lone surrogates (an analysis error for that record,
+            # as in text input); the output writes the original bytes back.
+            obj = json.loads(stripped.decode("utf-8", errors="surrogateescape"))
         except json.JSONDecodeError as exc:
-            raise _InputError(f"line {lineno}: invalid JSON: {exc}") from exc
+            bad(f"line {lineno}", f"invalid JSON: {exc}")
+            continue
         if not isinstance(obj, dict):
-            raise _InputError(f"line {lineno}: expected a JSON object")
+            bad(f"line {lineno}", "expected a JSON object")
+            continue
         text = obj.get(text_field)
         if not isinstance(text, str):
-            raise _InputError(f"line {lineno}: field {text_field!r} is missing or not a string")
+            what = (
+                "missing"
+                if text_field not in obj
+                else "null"
+                if text is None
+                else f"a {type(text).__name__}, not a string"
+            )
+            bad(f"line {lineno}", f"field {text_field!r} is {what}")
+            continue
         yield obj, text
 
 
 def _iter_delimited(
-    f: IO[bytes], delimiter: str, text_field: str
+    f: IO[bytes], delimiter: str, text_field: str, bad: _InputErrors
 ) -> tuple[list[str], Iterator[tuple[Any, str]]]:
     text_io = io.TextIOWrapper(f, encoding="utf-8", errors="surrogateescape", newline="")
     reader = csv.reader(text_io, delimiter=delimiter)
@@ -106,21 +152,38 @@ def _iter_delimited(
         header = next(reader)
     except StopIteration:
         return [], iter(())
+    except csv.Error as exc:
+        raise _InputError(f"line {reader.line_num}: {exc}") from exc
     if text_field not in header:
         raise _InputError(f"column {text_field!r} not in header {header}")
+    if header.count(text_field) > 1:
+        raise _InputError(f"column {text_field!r} appears more than once in the header")
     col = header.index(text_field)
+    width = len(header)
 
     def rows() -> Iterator[tuple[Any, str]]:
-        for lineno, row in enumerate(reader, 2):
+        while True:
+            try:
+                row = next(reader)
+            except StopIteration:
+                return
+            except csv.Error as exc:
+                # The quoting is broken (or a field is over csv.field_size_limit()): the rows
+                # after it cannot be trusted, so this always stops the run.
+                raise _InputError(f"line {reader.line_num}: {exc}") from exc
+            if not row:  # a blank line
+                if width != 1:
+                    continue
+                row = [""]  # one column: an empty text, as in text input
+            if len(row) > width:
+                bad(f"line {reader.line_num}", f"{len(row)} columns, the header has {width}")
+                continue
             if len(row) <= col:
-                raise _InputError(f"row {lineno}: has no column {text_field!r}")
+                bad(f"line {reader.line_num}", f"no column {text_field!r}")
+                continue
             yield row, row[col]
 
     return header, rows()
-
-
-class _InputError(PymecariError):
-    """Malformed input file."""
 
 
 # --------------------------------------------------------------------------- output fields
@@ -174,7 +237,12 @@ def _cell(value: Any) -> str:
 
 
 class _Writer:
-    """Encodes output records to bytes (one line per record for JSONL)."""
+    """Encodes output records to bytes (one line per record for JSONL).
+
+    Input columns / keys with the name of an output field (``pron``, ``error``, ...)
+    are refused unless ``replace_fields``: the generated value would silently
+    replace the original one. Duplicate CSV column names cannot become JSONL keys.
+    """
 
     def __init__(
         self,
@@ -182,12 +250,27 @@ class _Writer:
         in_fmt: str,
         in_header: list[str],
         keys: list[str],
-        error_key: bool,
+        *,
+        replace_fields: bool,
     ) -> None:
         self.fmt = fmt
         self.in_fmt = in_fmt
-        self.keys = keys + (["error"] if error_key else [])
-        self.in_header = in_header
+        self.keys = keys
+        self.replace_fields = replace_fields
+        self._generated = frozenset(self.keys)
+        clash = [c for c in in_header if c in self._generated]
+        if clash and not replace_fields:
+            raise _InputError(
+                f"input columns {clash} have the names of output fields; rename them, "
+                "or use --replace-fields to replace them"
+            )
+        if fmt == "jsonl":
+            dup = sorted({c for c in in_header if in_header.count(c) > 1})
+            if dup:
+                raise _InputError(f"duplicate column names {dup} cannot be written as JSONL keys")
+        #: Positions of the input columns that are written (replaced ones are dropped).
+        self._keep = [i for i, c in enumerate(in_header) if c not in self._generated]
+        self.in_header = [in_header[i] for i in self._keep]
 
     def header(self) -> bytes:
         if self.fmt == "jsonl":
@@ -200,21 +283,38 @@ class _Writer:
         csv.writer(buf, delimiter="," if self.fmt == "csv" else "\t", lineterminator="\n").writerow(
             cells
         )
-        return buf.getvalue().encode("utf-8", errors="surrogateescape")
+        line = buf.getvalue()
+        try:
+            return line.encode("utf-8", errors="surrogateescape")
+        except UnicodeEncodeError:  # a surrogate that is not an escaped byte (from JSON "\ud800")
+            return line.encode("utf-8", errors="backslashreplace")
 
     def record(self, record: Any, text: str, values: dict[str, Any]) -> bytes:
         if self.fmt == "jsonl":
             if isinstance(record, dict):
+                if not self.replace_fields and not self._generated.isdisjoint(record):
+                    clash = sorted(self._generated.intersection(record))
+                    raise _InputError(
+                        f"a record has the keys {clash} of output fields; rename them, "
+                        "or use --replace-fields to replace them"
+                    )
                 obj = dict(record)
             elif isinstance(record, list):
-                obj = dict(zip(self.in_header, record, strict=False))
+                obj = {
+                    name: record[i]
+                    for name, i in zip(self.in_header, self._keep, strict=True)
+                    if i < len(record)
+                }
             else:
                 obj = {"text": text}
             obj.update(values)
             line = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-            return line.encode("utf-8", errors="surrogateescape") + b"\n"
+            try:
+                return line.encode("utf-8", errors="surrogateescape") + b"\n"
+            except UnicodeEncodeError:  # see _row(); JSON can escape it losslessly
+                return json.dumps(obj, separators=(",", ":")).encode("ascii") + b"\n"
         if isinstance(record, list):
-            base = list(record) + [""] * (len(self.in_header) - len(record))
+            base = [record[i] if i < len(record) else "" for i in self._keep]
         elif isinstance(record, dict):
             base = [_cell(record.get(k)) for k in self.in_header] if self.in_header else [text]
         else:
@@ -291,7 +391,7 @@ def _load_checkpoint(path: Path) -> dict[str, Any]:
         )
     if not isinstance(settings, dict):
         raise _CheckpointError(f"{path} is damaged (no settings)")
-    for key in ("records", "output_bytes", "errors"):
+    for key in ("records", "output_bytes", "errors", "input_errors"):
         value = data.get(key)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise _CheckpointError(f"{path} is damaged ({key} = {value!r})")
@@ -487,6 +587,8 @@ def _preprocess_settings(
             "fields": fields,
             "prosody_style": args.prosody_style,
             "on_error": args.on_error,
+            "on_input_error": args.on_input_error,
+            "replace_fields": args.replace_fields,
         },
         "model": _model_identity(args),
         "user_dict_sha256": user_dict_sha256,
@@ -530,18 +632,139 @@ def _resume_point(
     return ckpt
 
 
+def _same_file(a: Path, b: Path) -> bool:
+    """Whether ``a`` and ``b`` name the same file (symbolic and hard links included)."""
+    try:
+        if a.exists() and b.exists():
+            return os.path.samefile(a, b)
+        return a.resolve() == b.resolve()
+    except OSError:
+        return False
+
+
+def _path_conflict(args: argparse.Namespace, input_path: Path, output: Path) -> str | None:
+    """An error message when a file the run writes is also one it reads or writes."""
+    reads: list[tuple[str, Path]] = []
+    if str(input_path) != "-":
+        reads.append(("the input", input_path))
+    if args.user_dict:
+        reads.append(("--user-dict", Path(args.user_dict)))
+    if args.model_path:
+        reads.append(("--model-path", Path(args.model_path)))
+    writes: list[tuple[str, Path]] = []
+    if str(output) != "-":
+        writes += [
+            ("the output", output),
+            ("the checkpoint", _checkpoint_path(output)),
+            ("the metadata file", _meta_path(output)),
+        ]
+    if args.cache:
+        writes.append(("--cache", Path(args.cache)))
+    for i, (name, path) in enumerate(writes):
+        for other, other_path in [*reads, *writes[i + 1 :]]:
+            if _same_file(path, other_path):
+                return f"{name} and {other} are the same file ({path})"
+    return None
+
+
+class _InputChanged(PymecariError):
+    """The input file changed while it was processed."""
+
+
+def _check_input_unchanged(input_path: Path, settings: dict[str, Any]) -> None:
+    expected = settings["input"]
+    if expected.get("path") == "-":
+        return
+    st = input_path.stat()
+    if (st.st_size, st.st_mtime_ns) != (expected["size"], expected["mtime_ns"]):
+        raise _InputChanged(
+            f"{input_path} changed while it was processed (size or modification time); "
+            "the output may mix old and new contents: start over"
+        )
+
+
+class _StopRequest:
+    """Set by the first SIGINT / SIGTERM while records are processed."""
+
+    def __init__(self) -> None:
+        self.signum: int | None = None
+
+
+@contextlib.contextmanager
+def _deferred_signals(stop: _StopRequest) -> Iterator[None]:
+    """Let the first SIGINT / SIGTERM stop the record loop at a record boundary.
+
+    The loop then writes a checkpoint and exits; a second signal interrupts at once
+    (``KeyboardInterrupt`` / :class:`_Terminated`). Main thread only.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def handler(signum: int, frame: object) -> None:
+        if stop.signum is not None:
+            raise _Terminated if signum == signal.SIGTERM else KeyboardInterrupt
+        stop.signum = signum
+
+    old: dict[signal.Signals, Any] = {}
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(ValueError, OSError):
+            old[sig] = signal.signal(sig, handler)
+    try:
+        yield
+    finally:
+        for sig, previous in old.items():
+            with contextlib.suppress(TypeError, ValueError, OSError):
+                signal.signal(sig, signal.SIG_DFL if previous is None else previous)
+
+
+def _open_records(
+    f_in: IO[bytes], in_fmt: str, text_field: str, bad: _InputErrors
+) -> tuple[list[str], Iterator[tuple[Any, str]]]:
+    if in_fmt == "txt":
+        return [], _iter_txt(f_in)
+    if in_fmt == "jsonl":
+        return [], _iter_jsonl(f_in, text_field, bad)
+    return _iter_delimited(f_in, "," if in_fmt == "csv" else "\t", text_field, bad)
+
+
+class _Position:
+    """Progress of the run, as one tuple assigned at once.
+
+    ``(records, output_bytes, errors, input_errors)``: records consumed from the
+    input (written, or dropped by ``--on-error skip``), bytes of the output that
+    hold them, analysis errors among them, and malformed input records dropped
+    before the last of them. A single assignment means an interrupt never leaves a
+    checkpoint whose counts disagree with its byte offset.
+    """
+
+    __slots__ = ("value",)
+
+    def __init__(self, records: int, output_bytes: int, errors: int, input_errors: int) -> None:
+        self.value = (records, output_bytes, errors, input_errors)
+
+    def advance(self, n_bytes: int, error: int, input_errors: int) -> None:
+        records, out_bytes, errors, _ = self.value
+        self.value = (records + 1, out_bytes + n_bytes, errors + error, input_errors)
+
+
 def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
     input_path = Path(args.input)
     output = Path(args.output)
     in_fmt = _detect_format(input_path, args.format)
     out_fmt = args.output_format or (in_fmt if in_fmt in ("csv", "tsv") else "jsonl")
     fields = [f.strip() for f in args.fields.split(",") if f.strip()]
-    bad = [f for f in fields if f not in FIELDS]
-    if bad or not fields:
-        _err(f"unknown --fields {bad}; choose from {', '.join(FIELDS)}")
+    unknown = [f for f in fields if f not in FIELDS]
+    if unknown or not fields:
+        _err(f"unknown --fields {unknown}; choose from {', '.join(FIELDS)}")
         return 2
     if str(input_path) == "-" and args.resume:
         _err("--resume needs a file input, not stdin")
+        return 2
+    is_file = str(output) != "-"
+    conflict = _path_conflict(args, input_path, output)
+    if conflict:
+        _err(f"{conflict}; nothing was written")
         return 2
     try:
         user_dict, user_dict_sha256 = _load_user_dict(args.user_dict)
@@ -554,11 +777,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         _err(str(exc))
         return 2
 
-    is_file = str(output) != "-"
     ckpt_path = _checkpoint_path(output)
     meta_path = _meta_path(output)
-    skip = 0
-    errors = 0
+    start = _Position(0, 0, 0, 0)
     truncate_to: int | None = None
     if args.resume and ckpt_path.exists():
         try:
@@ -569,9 +790,10 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         if ckpt is None:
             _info(f"{output} is already complete (see {ckpt_path})")
             return 0
-        skip = int(ckpt["records"])
-        errors = int(ckpt["errors"])
         truncate_to = int(ckpt["output_bytes"])
+        start = _Position(
+            int(ckpt["records"]), truncate_to, int(ckpt["errors"]), int(ckpt["input_errors"])
+        )
         if not output.exists() or output.stat().st_size < truncate_to:
             _err(f"{output} is shorter than its checkpoint; delete both to start over")
             return 2
@@ -593,71 +815,72 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             _err(f"--cache {args.cache}: {exc}")
             analyzer.close()
             return 2
-    num_threads = args.threads or None
-    pron_only = fields == ["pron"]
-    if is_file:
-        # A stale checkpoint or metadata file of an earlier run must not outlive this one.
-        if truncate_to is None:
-            ckpt_path.unlink(missing_ok=True)
-        meta_path.unlink(missing_ok=True)
-
-    f_in = _open_binary(input_path)
+    skip = start.value[0]
+    pos = _Position(*start.value)
+    bad = _InputErrors(args.on_input_error)
+    bad.count = start.value[3]
+    f_in: IO[bytes] | None = None
+    f_out: IO[bytes] | None = None
+    stream: Generator[_Item, None, None] | None = None
     try:
-        header: list[str] = []
-        if in_fmt == "txt":
-            records: Iterator[tuple[Any, str]] = _iter_txt(f_in)
-        elif in_fmt == "jsonl":
-            records = _iter_jsonl(f_in, args.text_field)
-        else:
-            header, records = _iter_delimited(
-                f_in, "," if in_fmt == "csv" else "\t", args.text_field
-            )
+        f_in = _open_binary(input_path)
+        header, records = _open_records(f_in, in_fmt, args.text_field, bad)
+        writer = _Writer(
+            out_fmt,
+            in_fmt,
+            header,
+            _output_keys(fields) + (["error"] if args.on_error == "record" else []),
+            replace_fields=args.replace_fields,
+        )
+        bad.replaying = True
         for _ in range(skip):
             if next(records, None) is None:
                 _err("the input has fewer records than the checkpoint")
                 return 2
+        bad.replaying = False
         if args.limit is not None:
-            import itertools  # noqa: PLC0415
-
             records = itertools.islice(records, max(0, args.limit - skip))
+        # Each record carries the number of malformed records dropped before it.
+        counted = (((rec, bad.count), text) for rec, text in records)
 
-        writer = _Writer(out_fmt, in_fmt, header, _output_keys(fields), args.on_error == "record")
         if not is_file:
-            f_out: IO[bytes] = sys.stdout.buffer
-            out_bytes = 0
-        elif truncate_to is not None:
-            f_out = open(output, "r+b")  # noqa: SIM115
-            f_out.truncate(truncate_to)
-            f_out.seek(truncate_to)
-            out_bytes = truncate_to
+            f_out = sys.stdout.buffer
         else:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            f_out = open(output, "wb")  # noqa: SIM115
-            out_bytes = 0
-        if out_bytes == 0:
+            # A stale checkpoint or metadata file of an earlier run must not outlive this one.
+            if truncate_to is None:
+                ckpt_path.unlink(missing_ok=True)
+            meta_path.unlink(missing_ok=True)
+            if truncate_to is not None:
+                f_out = open(output, "r+b")  # noqa: SIM115
+                f_out.truncate(truncate_to)
+                f_out.seek(truncate_to)
+            else:
+                output.parent.mkdir(parents=True, exist_ok=True)
+                f_out = open(output, "wb")  # noqa: SIM115
+        if truncate_to is None:
             h = writer.header()
             f_out.write(h)
-            out_bytes += len(h)
+            pos = _Position(0, len(h), 0, 0)
+        out = f_out
 
-        done = skip
-        written_since_ckpt = 0
-        t0 = last_report = time.monotonic()
-
-        def checkpoint(complete: bool = False, input_exhausted: bool = False) -> None:
+        def checkpoint(*, complete: bool = False, input_exhausted: bool = False) -> None:
             if cache is not None:
                 cache.flush()  # before the checkpoint, so resumed runs find these entries
             if not is_file:
                 return
-            f_out.flush()
-            os.fsync(f_out.fileno())
+            _check_input_unchanged(input_path, settings)
+            records_done, out_bytes, errors, input_errors = pos.value
+            out.flush()
+            os.fsync(out.fileno())
             _write_json_atomic(
                 ckpt_path,
                 {
                     "checkpoint_version": CHECKPOINT_VERSION,
                     "settings": settings,
-                    "records": done,
+                    "records": records_done,
                     "output_bytes": out_bytes,
                     "errors": errors,
+                    "input_errors": bad.count if complete else input_errors,
                     "limit": args.limit,
                     "complete": complete,
                     "input_exhausted": input_exhausted,
@@ -666,67 +889,72 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             )
 
         iter_args: dict[str, Any] = {
-            "num_threads": num_threads,
+            "num_threads": args.threads or None,
             "batch_size": args.batch_size,
-            "output": "pron" if pron_only else "result",
+            "output": "pron" if fields == ["pron"] else "result",
             "on_error": "return",
         }
         stream = (
-            _cached_source(analyzer, records, cache, max(args.batch_size, 1) * 8, **iter_args)
+            _cached_source(analyzer, counted, cache, max(args.batch_size, 1) * 8, **iter_args)
             if cache is not None
-            else _plain_source(analyzer, records, **iter_args)
+            else _plain_source(analyzer, counted, **iter_args)
         )
+        stop = _StopRequest()
+        since_ckpt = 0
+        t0 = last_report = time.monotonic()
         try:
-            for rec, text, raw_result, cached, key in stream:
-                if cached is not None:
-                    values: dict[str, Any] = cached
-                    data = writer.record(rec, text, values)
-                    f_out.write(data)
-                    out_bytes += len(data)
-                    done += 1
-                    written_since_ckpt += 1
-                    if written_since_ckpt >= args.checkpoint_every:
+            with _deferred_signals(stop):
+                for (rec, bad_before), text, raw_result, cached, key in stream:
+                    error = 0
+                    data = b""
+                    if cached is not None:
+                        data = writer.record(rec, text, cached)
+                    else:
+                        result = _with_user_dict(analyzer, user_dict, text, raw_result)
+                        if isinstance(result, AnalysisError):
+                            error = 1
+                            if args.on_error == "fail":
+                                checkpoint()
+                                _err(f"record {pos.value[0] + 1}: {result}")
+                                return 1
+                            if args.on_error == "record":
+                                data = writer.record(rec, text, {"error": str(result)})
+                        else:
+                            values = _field_values(result, fields, settings["output"])
+                            if cache is not None and key is not None:
+                                cache.put(key, values)
+                            data = writer.record(rec, text, values)
+                    if data:
+                        out.write(data)
+                    pos.advance(len(data), error, bad_before)
+                    since_ckpt += 1
+                    if since_ckpt >= args.checkpoint_every:
                         checkpoint()
-                        written_since_ckpt = 0
-                    continue
-                result = _with_user_dict(analyzer, user_dict, text, raw_result)
-                if isinstance(result, AnalysisError):
-                    errors += 1
-                    if args.on_error == "fail":
-                        checkpoint()
-                        _err(f"record {done + 1}: {result}")
-                        return 1
-                    if args.on_error == "skip":
-                        done += 1
-                        continue
-                    values = {"error": str(result)}
-                else:
-                    values = _field_values(result, fields, settings["output"])
-                    if cache is not None and key is not None:
-                        cache.put(key, values)
-                data = writer.record(rec, text, values)
-                f_out.write(data)
-                out_bytes += len(data)
-                done += 1
-                written_since_ckpt += 1
-                if written_since_ckpt >= args.checkpoint_every:
-                    checkpoint()
-                    written_since_ckpt = 0
-                if args.progress:
-                    now = time.monotonic()
-                    if now - last_report >= args.progress:
-                        rate = (done - skip) / (now - t0)
-                        _info(f"{done:,} records ({rate:,.0f}/s, {errors} errors)")
-                        last_report = now
+                        since_ckpt = 0
+                    if args.progress:
+                        now = time.monotonic()
+                        if now - last_report >= args.progress:
+                            n, _, errors, _ = pos.value
+                            rate = (n - skip) / (now - t0)
+                            _info(f"{n:,} records ({rate:,.0f}/s, {errors} errors)")
+                            last_report = now
+                    if stop.signum is not None:
+                        break
         except KeyboardInterrupt as exc:
             stream.close()
             checkpoint()
-            _info(f"interrupted after {done:,} records; rerun with --resume to continue")
+            _info(f"interrupted after {pos.value[0]:,} records; rerun with --resume to continue")
             return 143 if isinstance(exc, _Terminated) else 130
+        if stop.signum is not None:
+            stream.close()
+            checkpoint()
+            _info(f"stopped after {pos.value[0]:,} records; rerun with --resume to continue")
+            return 143 if stop.signum == signal.SIGTERM else 130
+        done, _, errors, _ = pos.value
         input_exhausted = args.limit is None or done < args.limit
         checkpoint(complete=True, input_exhausted=input_exhausted)
         if is_file:
-            f_out.close()
+            out.close()
             if args.meta:
                 _write_json_atomic(
                     meta_path,
@@ -735,6 +963,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                         "output": str(output.resolve()),
                         "records": done,
                         "errors": errors,
+                        "input_errors": bad.count,
                         "limit": args.limit,
                         "input_exhausted": input_exhausted,
                         "settings": settings,
@@ -745,18 +974,40 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                 ckpt_path.unlink(missing_ok=True)
         elapsed = time.monotonic() - t0
         rate = (done - skip) / elapsed if elapsed > 0 else 0.0
-        _info(f"done: {done:,} records, {errors} errors, {elapsed:.1f} s ({rate:,.0f} records/s)")
+        bad_note = f", {bad.count:,} malformed input records skipped" if bad.count else ""
+        _info(
+            f"done: {done:,} records, {errors} errors{bad_note}, {elapsed:.1f} s "
+            f"({rate:,.0f} records/s)"
+        )
         if cache is not None:
             _info(f"cache: {cache.hits:,} hits, {cache.misses:,} misses ({cache.path})")
         return 0
     except _InputError as exc:
         _err(f"{input_path}: {exc}")
         return 2
+    except _InputChanged as exc:
+        _err(str(exc))
+        return 1
+    except OSError as exc:
+        if is_file:
+            _err(
+                f"{exc}; the last checkpoint ({ckpt_path}) is intact: fix the problem and "
+                "rerun with --resume to continue"
+            )
+        else:
+            _err(str(exc))
+        return 1
     finally:
-        if f_in is not sys.stdin.buffer:
+        if stream is not None:
+            stream.close()
+        if f_out is not None and f_out is not sys.stdout.buffer:
+            with contextlib.suppress(OSError):
+                f_out.close()
+        if f_in is not None and f_in is not sys.stdin.buffer:
             f_in.close()
         if cache is not None:
-            cache.close()
+            with contextlib.suppress(sqlite3.Error):
+                cache.close()
         analyzer.close()
 
 
@@ -894,6 +1145,19 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("fail", "skip", "record"),
         default="fail",
         help="per-record analysis errors: stop, drop the record, or write it with an error field",
+    )
+    p.add_argument(
+        "--on-input-error",
+        choices=("fail", "skip"),
+        default="fail",
+        help="malformed input records (bad JSON, missing text field, wrong column count): "
+        "stop, or drop them and count them",
+    )
+    p.add_argument(
+        "--replace-fields",
+        action="store_true",
+        help="allow input keys / columns named like an output field (pron, moras, ...) "
+        "and replace them (refused by default)",
     )
     p.add_argument("--limit", type=int, default=None, help="process at most N records")
     p.add_argument(
