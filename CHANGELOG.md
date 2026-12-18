@@ -12,6 +12,9 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Changed
 
+- The usable CPU count (`num_threads=None`, `pymecari.analyzer.usable_cpu_count()`) also honours cgroup
+  v1 CPU quotas (`cpu.cfs_quota_us`) and limits set on a parent cgroup (the smallest quota along the
+  process's cgroup path), not only `/sys/fs/cgroup/cpu.max`.
 - `pymecari preprocess`: checkpoints (format 2) record everything the output depends on: the model's
   SHA-256 and release (for `--model-path`, the file's own SHA-256), the pymecari version, the native
   library build (version, upstream commit, ABI minor version), the user dictionary's SHA-256, the input
@@ -28,6 +31,19 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- `pymecari preprocess --workers N|auto [--shards N]`: process one input file with N worker processes
+  and merge the parts into an output that is byte-identical to a single-process run (same order). TXT
+  and JSONL are split at line starts by seeking (no pass over the file); CSV / TSV boundaries are found
+  with one `csv` parse, so quoted multi-line fields are never cut. Each shard has its own part file and
+  checkpoint (whose settings include the shard's byte range); `<output>.parts/manifest.json` records
+  the shards, and `--resume` runs only the unfinished ones. OS locks prevent two runs or two workers
+  from writing the same part. SIGINT / SIGTERM stop every worker at a checkpoint (status 130 / 143);
+  a failed or killed worker stops the run with a resumable state; workers stop if their parent dies.
+  `--progress` reports all workers together with an ETA. Workers use `spawn` (Linux, macOS, Windows)
+  and share the memory-mapped model. `auto` and the default `--threads` follow the CPU budget;
+  oversubscription (workers x threads above the usable CPUs) prints a warning.
+- `pymecari info` shows the CPU budget under `cpu`: affinity, cgroup quota, `PYMECARI_NUM_THREADS`,
+  usable CPUs, default threads and the `--workers auto` split.
 - `pymecari preprocess` writes `<output>.meta.json` when a run completes: record and error counts
   and the same settings as the checkpoint (model SHA-256, versions, options). `--no-meta` turns it off.
 
@@ -39,6 +55,9 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Fixed
 
+- `pymecari preprocess --cache`: several processes creating the same new cache file at once could fail
+  with "database is locked" (switching a new SQLite file to WAL mode does not wait for other
+  connections); the setup is now retried for up to 60 s.
 - `pymecari preprocess` data safety: the output, checkpoint, metadata file and `--cache` may no
   longer be the same file as the input, the user dictionary, the model or each other (symbolic and
   hard links included), so `--overwrite` cannot destroy the input. Write errors (a full disk, no
