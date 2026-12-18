@@ -21,7 +21,7 @@ tests/                  unit / integration / compatibility（公式 CLI との�
 benchmarks/             速度・メモリ計測（結果は docs/BENCHMARKS.md）
 examples/               使用例
 docs/                   ドキュメント（利用者向けガイド、BENCHMARKS、開発者向けの ARCHITECTURE / BUILDING / RELEASING、design/ は内部の契約）
-third_party/mecari      上流 google/mecari の git submodule（commit 8c688b8 に固定）
+third_party/mecari      上流 google/mecari の git submodule（commit 00416d6 に固定）
 ```
 
 ## 契約ファイル

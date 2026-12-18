@@ -12,7 +12,7 @@ from pymecari._convert import ByteToCharMapper, build_accent_phrases, build_resu
 
 MODEL = ModelInfo(
     name="prons_pitch",
-    release="models-20261212",
+    release="models-20261217",
     sha256=None,
     path=None,
     pron_type="prons",
@@ -125,7 +125,7 @@ def test_readings_model_has_no_accent(
     native_outputs: dict[str, Any], split_moras: Callable[[str], Sequence[str]]
 ) -> None:
     text = "今日は東京へ行く"
-    info = ModelInfo("readings", "models-20261212", None, None, "readings", False)
+    info = ModelInfo("readings", "models-20261217", None, None, "readings", False)
     result = build_result(native_outputs["readings"]["results"][text], text, info, split_moras)
     assert not result.has_pitch_accent
     assert result.accent_phrases == ()

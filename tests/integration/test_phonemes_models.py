@@ -70,4 +70,6 @@ def test_tokyo_example_unchanged(get_analyzer: Callable[[str], Analyzer]) -> Non
     from pymecari.phonemes import to_prosody_symbols
 
     result = get_analyzer("prons_pitch").analyze("東京へ行きます")
-    assert to_prosody_symbols(result) == sp("^ t o [ o ky o o e i [ k i m a ] s u $")
+    # models-20261217 predicts one phrase (models-20261212: two, "... e i [ k i m a ] ..."),
+    # as shown in docs/PIPER_PLUS.md.
+    assert to_prosody_symbols(result) == sp("^ t o [ o ky o o e i k i m a ] s u $")

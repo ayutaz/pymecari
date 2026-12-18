@@ -66,7 +66,7 @@ __all__ = [
     "verify_model",
 ]
 
-MODEL_RELEASE: Final = "models-20261212"
+MODEL_RELEASE: Final = "models-20261217"
 _DEFAULT_BASE_URL: Final = f"https://github.com/google/mecari/releases/download/{MODEL_RELEASE}"
 
 PronType = Literal["readings", "prons", "tenji"]
@@ -137,44 +137,44 @@ MODELS: dict[str, ModelSpec] = {
     for s in (
         _spec(
             "readings",
-            "2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca",
-            14992092,
+            "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec",
+            14992520,
             "readings",
             False,
-            17265192,
-            "6a76cc2c4a6cdb688419bd7bb43184044a9b3f3076b8ec1b375129269959de50",
+            17234280,
+            "047efa62dc1c20090ff11d8ae31cb766e2e43451a1db73ac67c240887491fd27",
         ),
         _spec(
             "readings_pitch",
-            "dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8",
-            25918132,
+            "6432854b18cd850b2f3108121c892c431891884235fb7aadbbc3155e015d7234",
+            26280884,
             "readings",
             True,
-            29469600,
-            "0dcbb29c946e6b5f83867d02d62e5cc07865418eeeee68a2fda38468df143558",
+            29793944,
+            "d2e70b363b6c63934a0f5332bca1491266d1a496ea9a9de616cae61381318c47",
         ),
         _spec(
             "prons",
-            "c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5",
-            15010172,
+            "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9",
+            15178696,
             "prons",
             False,
-            17263472,
-            "c9977d5cd385e4ff078ad38a9710aef5a62e953dd349d460c422d8b2e9cd3d8a",
+            17444288,
+            "c2593581e9689c17b47ec26eee2016a3fd440689b843eb66187c1b68c5623b71",
         ),
         _spec(
             "prons_pitch",
-            "43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3",
-            25876900,
+            "661a8400f6e15a846ba435a8cb00023c32d87fa724ef3b0850cb06c93bcef3d8",
+            25312888,
             "prons",
             True,
-            29374808,
-            "6ca3ca6343233bf4b853f37ec88de5b331ce6fd71e36b84e30372cb6b6e88281",
+            28460512,
+            "addba190b3e97e6076aa93fbe03a1b392c6181ea09be5232b57dd441b0ec966a",
         ),
         _spec(
             "tenji",
-            "f1babe0c5485d2df452e35390e4ceded6cd8b7457612b8beac3858b14745cb2e",
-            12631480,
+            "a592d7afd1431ddfdcb57583411e7be2819b9b7dd8c9b285f820608d74cbb1f5",
+            12717308,
             "tenji",
             False,
         ),

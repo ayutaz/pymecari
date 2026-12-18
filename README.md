@@ -63,7 +63,8 @@ pymecari preprocess corpus.txt -o out.jsonl --resume   # continue after an inter
 pymecari analyze "今日はいい天気です。"
 ```
 
-The outputs above were produced with the `models-20261212` models by a local macOS arm64 build.
+The outputs above were produced with the `models-20261212` models by a local macOS arm64 build, and are unchanged
+with `models-20261217` (checked on Linux x86_64, WSL2).
 The first call downloads the model (about 15–26 MB compressed) into the cache.
 Easy to get wrong: `start`/`end` are Python `str` (code point) offsets and `byte_start`/`byte_end` are UTF-8 byte
 offsets (neither is UTF-16); `accent_type` `0` means *heiban* (flat), while `None` means unknown / no accent information.
@@ -92,7 +93,7 @@ Every field is described in [docs/API.md](docs/API.md).
 | `prons_pitch` (default) | Same as `prons` | Yes |
 
 - Models come from the official Mecari release
-  [`models-20261212`](https://github.com/google/mecari/releases/tag/models-20261212) (Apache License 2.0).
+  [`models-20261217`](https://github.com/google/mecari/releases/tag/models-20261217) (Apache License 2.0).
   They are **not** bundled in the wheel. All four return hiragana. The `tenji` model is ❌ not supported.
 - `import pymecari` never touches the network. Downloads happen on first analysis or via `pymecari.download_model()`.
 - `PYMECARI_CACHE_DIR` sets the cache, `PYMECARI_OFFLINE=1` forbids downloads, and

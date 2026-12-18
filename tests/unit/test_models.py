@@ -167,7 +167,7 @@ def _leftovers(path: Path) -> list[str]:
 
 
 def test_models_table() -> None:
-    assert models.MODEL_RELEASE == "models-20261212"
+    assert models.MODEL_RELEASE == "models-20261217"
     assert set(models.MODELS) == {"readings", "readings_pitch", "prons", "prons_pitch", "tenji"}
     for key, spec in models.MODELS.items():
         assert spec.name == key
@@ -176,15 +176,15 @@ def test_models_table() -> None:
         assert int(spec.sha256, 16) >= 0
         assert spec.size > 10_000_000
         assert spec.url == (
-            "https://github.com/google/mecari/releases/download/models-20261212/" + spec.filename
+            "https://github.com/google/mecari/releases/download/models-20261217/" + spec.filename
         )
         assert spec.has_pitch_accent == key.endswith("_pitch")
     assert models.MODELS["readings_pitch"].pron_type == "readings"
     assert models.MODELS["prons"].pron_type == "prons"
     assert models.MODELS["tenji"].pron_type == "tenji"
     pp = models.MODELS["prons_pitch"]
-    assert pp.size == 25876900
-    assert pp.sha256 == "43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3"
+    assert pp.size == 25312888
+    assert pp.sha256 == "661a8400f6e15a846ba435a8cb00023c32d87fa724ef3b0850cb06c93bcef3d8"
 
 
 def test_spec_is_frozen() -> None:
@@ -248,7 +248,7 @@ def test_cache_dir_xdg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert models.cache_dir() == tmp_path / "xdg" / "pymecari"
     assert models.model_path("prons") == (
-        tmp_path / "xdg" / "pymecari" / "models" / "models-20261212" / "mecari_prons.bin.xz"
+        tmp_path / "xdg" / "pymecari" / "models" / "models-20261217" / "mecari_prons.bin.xz"
     )
 
 
@@ -268,7 +268,7 @@ def test_cache_dir_windows_default(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_model_path_layout(env: Path) -> None:
-    expected = env / "models" / "models-20261212" / "mecari_prons_pitch.bin.xz"
+    expected = env / "models" / "models-20261217" / "mecari_prons_pitch.bin.xz"
     assert models.model_path("prons_pitch") == expected
     assert models.model_path() == expected
     assert models.model_path("mecari_prons_pitch.bin.xz") == expected

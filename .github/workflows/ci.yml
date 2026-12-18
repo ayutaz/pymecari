@@ -132,14 +132,14 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .model-cache
-          key: mecari-models-20261212-${{ hashFiles('scripts/ci/fetch_models.py') }}
+          key: mecari-models-20261217-${{ hashFiles('scripts/ci/fetch_models.py') }}
       - name: Fetch and verify models for the native gtests (SHA256)
         run: |
           py=python
           if [[ -x /opt/python/cp312-cp312/bin/python ]]; then py=/opt/python/cp312-cp312/bin/python; fi
           "$py" scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch pron_aligner
           # $PWD, not github.workspace: inside a container the latter is the host path.
-          echo "MECARI_TEST_MODEL_DIR=$PWD/.model-cache/models/models-20261212" >> "$GITHUB_ENV"
+          echo "MECARI_TEST_MODEL_DIR=$PWD/.model-cache/models/models-20261217" >> "$GITHUB_ENV"
       - name: Build native library + native gtest
         uses: ./.github/actions/build-native
         with:
@@ -226,7 +226,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .model-cache
-          key: mecari-models-20261212-${{ hashFiles('scripts/ci/fetch_models.py') }}
+          key: mecari-models-20261217-${{ hashFiles('scripts/ci/fetch_models.py') }}
       - name: Fetch and verify models (SHA256)
         run: python scripts/ci/fetch_models.py --cache-dir .model-cache
       - name: Install the package (editable, with the downloaded library)

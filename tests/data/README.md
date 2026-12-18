@@ -86,15 +86,16 @@ CLI をビルドできない環境（macOS など。CLI は Linux でのみビ�
 
 ### 生成した環境
 
-現在のファイルは macOS 26.2 arm64（Apple Silicon）、Python 3.14.5 で、`f8e77dc`（patches/0001〜0005 を適用）から
-`python scripts/build_native.py --macos-min 11.0` でビルドしたネイティブライブラリ
-（`pymecari_native_version` 0.1.dev35+gf8e77dc、clang 17.0.0）で生成しました
-（上流 `8c688b8`、モデル `models-20261212`。詳細は `meta.json`）。
-macOS の出力は、公式 CLI と 4 モデルでバイト一致を確認した Linux x86_64 の出力とビット単位で同じです
-（CI で Linux と macOS の出力の一致を確認済み）。
-その後に足した `patches/0006`（特徴量検索のキャッシュ）は出力を変えないので、作り直していません
-（4 モデル × 2 万文でバイト一致を確認、CI のゴールデンテストも通過）。
-<!-- TODO(verify): dash_number の 32 文は、公式 CLI との一致（compatibility ワークフロー、Linux x86_64）と Linux での出力の一致をまだ確かめていない。 -->
+現在のファイルは 2026-12-18 に、WSL2 Ubuntu 24.04（Linux x86_64）、Python 3.12.3 で、上流 `00416d6`
+（patches/0001〜0006 を適用）から `python scripts/build_native.py --with-cli` でビルドしたネイティブライブラリ
+（clang 18.1.3、libstdc++）で生成しました（モデル `models-20261217`。詳細は `meta.json`）。
+WSL の作業コピーは git 管理外なので、`meta.json` の `pymecari_native_version` は `0.0.0+unknown` です。
+生成の前に、同じビルドの出力が公式 CLI と 4 モデルで一致することを `scripts/compare_with_cli.py`（`dash_number` の 32 文を含む全 391 文）と
+`scripts/compare_markup_with_cli.py` で確かめました。
+ほかの OS の出力がこれと同じことは、CI のゴールデンテスト（全 6 種の wheel）で確かめます。
+
+前のモデル `models-20261212` からは、391 文のうち `readings` 31 文、`readings_pitch` 102 文、`prons` 34 文、
+`prons_pitch` 100 文の出力が変わりました（上流のモデルと推論コードの更新による。pymecari 側の変更ではない）。
 
 ### 作り直す
 

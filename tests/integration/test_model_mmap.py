@@ -66,7 +66,7 @@ def test_mmap_equals_xz(private_cache: Path, monkeypatch: pytest.MonkeyPatch) ->
         assert a.model_info.path == str(private_cache / "mecari_prons.bin")
         assert _plain([a.analyze(t) for t in TEXTS]) == _plain(want)
         assert _plain(a.analyze_batch(TEXTS, num_threads=3)) == _plain(want)
-    assert (private_cache / "mecari_prons.bin").stat().st_size == 17263472
+    assert (private_cache / "mecari_prons.bin").stat().st_size == 17444288
     with Analyzer("prons") as a:  # reuses it
         assert _plain([a.analyze(t) for t in TEXTS]) == _plain(want)
 
@@ -76,7 +76,7 @@ def test_corrupted_bin_falls_back_and_is_removed(private_cache: Path) -> None:
     from pymecari import Analyzer
 
     bad = private_cache / "mecari_prons.bin"
-    bad.write_bytes(b"\0" * 17263472)  # right size, wrong content
+    bad.write_bytes(b"\0" * 17444288)  # right size, wrong content
     with Analyzer("prons") as a:
         assert a.model_info.path is not None
         assert a.model_info.path.endswith(".bin.xz")
