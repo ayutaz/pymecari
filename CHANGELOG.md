@@ -19,8 +19,10 @@ pymecari is an **unofficial**, community-maintained Python binding for
   dictionary entries and `いう` in the tenji model; its "Internal cleanup" commit also touches the
   number and counter-suffix code. Readings and accents change for some texts: of the 391 test sentences, `readings` 31, `readings_pitch` 102, `prons`
   34 and `prons_pitch` 100 give a different output (`tests/data/golden`). Some changes are
-  improvements and some are not; accuracy has not been re-evaluated. To keep the 0.2.0 output,
-  pin `pymecari==0.2.0`.
+  improvements and some are not; accuracy has not been re-evaluated. Examples: 「舞台の上手」 now
+  reads かみて (was じょうず); 「鉛筆を二本ください」 reads ふたほん (was にほん; the same with the
+  previous upstream code, so it comes from the models); 「東京へ行きます」 is one accent phrase
+  (was two). To keep the 0.2.0 output, pin `pymecari==0.2.0`.
 - The new models (SHA256 and sizes pinned in `pymecari.models`) are downloaded on first use; the
   old cache directory `models-20261212` is no longer read and can be deleted.
 - The output matches the official CLI built from the same commit on all test sentences (4 models,
