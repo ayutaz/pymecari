@@ -38,7 +38,20 @@ classifiers = [
 pymecari = "pymecari.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+# Parquet / Arrow IPC input and output of `pymecari preprocess` (imported only when used).
+parquet = ["pyarrow>=15"]
+arrow = ["pyarrow>=15"]
+# zstd-compressed input of `pymecari preprocess` (Python 3.14+ has it in the standard library).
+zstd = ["zstandard>=0.22; python_version < '3.14'"]
+# pyarrow has no wheel for some interpreters (e.g. free-threaded 3.13t, Windows ARM64);
+# without it the tests marked `arrow` are deselected (tests/conftest.py).
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pyarrow>=15",
+    "zstandard>=0.22; python_version < '3.14'",
+]
 
 [project.urls]
 Homepage = "https://github.com/ayutaz/pymecari"
@@ -114,6 +127,12 @@ strict = true
 files = ["src"]
 warn_unreachable = true
 
+[[tool.mypy.overrides]]
+# Optional dependencies without type information: used as `Any`, installed or not.
+module = ["pyarrow", "pyarrow.*", "zstandard"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
 # --------------------------------------------------------------------------- pytest
 
 [tool.pytest.ini_options]
@@ -124,4 +143,6 @@ markers = [
     "native: requires the native library",
     "network: requires network access",
     "slow: slow test",
+    "arrow: needs pyarrow (deselected without it unless PYMECARI_TEST_REQUIRE_ARROW=1)",
+    "zstd: needs zstd support (compression.zstd or zstandard; deselected without it)",
 ]

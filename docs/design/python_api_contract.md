@@ -268,10 +268,12 @@ aligner raises `NativeLibraryError` with a library older than minor 4 and `Pymec
 ## Command line: `pymecari.cli` (`pymecari`, `python -m pymecari`)
 
 ```text
-pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv] [--output-format jsonl|csv|tsv]
-         [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
-         [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint]
-         [--on-error fail|skip|record] [--limit N] [--cache FILE] [--progress SEC] <model args>
+pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arrow]
+         [--output-format jsonl|csv|tsv|parquet|arrow] [--compression auto|none|gzip|zstd]
+         [--row-group-size 10000] [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
+         [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
+         [--on-error fail|skip|record] [--on-input-error fail|skip] [--replace-fields]
+         [--limit N] [--cache FILE] [--progress SEC] <model args>
 pymecari analyze [TEXT ...] [--fields full] <model args>
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
@@ -280,6 +282,15 @@ pymecari info
 
 - `--fields`: comma-separated `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,
   `tokens`; `analyze` also takes `full` (`to_dict()`). `-t 0` = `usable_cpu_count()` (max 32).
-- Exit status: 0 success, 1 `PymecariError`, 2 usage or input error, 130 SIGINT / 143 SIGTERM
-  (preprocess writes a checkpoint first).
+- Exit status: 0 success, 1 `PymecariError` or an I/O error (or the input changed during a run), 2 usage
+  or input error, 130 SIGINT / 143 SIGTERM (preprocess stops at a record boundary and writes a checkpoint
+  first).
+- `<output>.ckpt.json` (format `cli.CHECKPOINT_VERSION` = 2) and `<output>.meta.json`
+  (`cli.META_VERSION` = 1) carry the run's settings: input identity, output options, model SHA-256,
+  user dictionary SHA-256, pymecari version and native build info (and the pyarrow version when
+  Parquet / Arrow is used). `--resume` refuses any difference and refuses format 1 (0.2.x) checkpoints.
+- Parquet / Arrow (`parquet`, `arrow`) need the optional pyarrow (`pymecari[parquet]` / `[arrow]`),
+  imported only when used; missing pyarrow is a usage error (2). Their output is staged in
+  `<output>.parts/` and assembled into `<output>` when the run completes (docs/API.md). zstd input needs
+  `compression.zstd` (3.14+) or `zstandard` (`pymecari[zstd]`).
 - `cli.main(argv=None) -> int` and `cli.build_parser()` are the entry points.

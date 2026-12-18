@@ -82,6 +82,8 @@ jobs:
       # Every version runs even if an earlier one failed; the step fails at the end.
       - name: pytest tests/unit on Python 3.11–3.14 (no native library)
         env:
+          # pyarrow / zstandard come from requirements-unit.txt: their tests must run here.
+          PYMECARI_TEST_REQUIRE_ARROW: "1"
           PY311: ${{ steps.py311.outputs.python-path }}
           PY312: ${{ steps.py312.outputs.python-path }}
           PY313: ${{ steps.py313.outputs.python-path }}
@@ -98,7 +100,8 @@ jobs:
             ok=1
             "$py" -m venv "$venv" || ok=0
             if (( ok )); then
-              "$venv/bin/python" -m pip install -q -r scripts/ci/requirements-test.txt || ok=0
+              "$venv/bin/python" -m pip install -q -r scripts/ci/requirements-test.txt \
+                -r scripts/ci/requirements-unit.txt || ok=0
               "$venv/bin/python" -m pip install -q --no-deps -e . || ok=0
               "$venv/bin/python" -m pytest -p no:cacheprovider tests/unit || ok=0
             fi
@@ -106,6 +109,26 @@ jobs:
             if (( ok )); then echo "Python $v: OK"; else echo "::error title=unit tests (Python $v)::failed"; failed+=("$v"); fi
           done
           if (( ${#failed[@]} )); then echo "::error::unit tests failed on Python ${failed[*]}"; exit 1; fi
+
+  # Unit tests on Windows (no native library, a few minutes): pull requests into develop do
+  # not build the Windows wheels (build-wheels.yml), and Windows differs most in paths,
+  # links and signals.
+  unit-windows:
+    name: Unit tests (Windows, Python 3.12)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: pytest tests/unit (no native library)
+        run: |
+          python -m pip install -q -r scripts/ci/requirements-test.txt
+          python -m pip install -q --no-deps -e .
+          python -m pytest -p no:cacheprovider tests/unit
 
   native-linux:
     name: Native build + gtest (Linux x86_64)
@@ -252,7 +275,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [lint-unit, native-linux, integration]
+    needs: [lint-unit, unit-windows, native-linux, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
