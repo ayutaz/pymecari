@@ -210,7 +210,18 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
   SIGINT で止めて再開した出力と、SIGKILL で強制終了して再開した出力が、中断しなかった出力とバイト単位で一致した。
   同じ内容の gzip 圧縮 JSONL から作った Parquet、Parquet から作った JSONL とも、生成した列の値が一致した
   （2026-12-19、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、pyarrow 26.0.1）。
-  <!-- TODO(verify): Parquet / Arrow の入出力の速度とメモリは未計測。 -->
+- 速度とメモリ（2026-12-19、同じ環境、`prons_pitch`、`--fields pron,accent --threads 24`、10 万行（`synth-100000.txt`）。
+  入力は同じテキストを `{"id", "text"}` の JSONL と、行グループ 1 万行の Parquet にしたもの。3 回の中央値（最小〜最大）。RSS は `/usr/bin/time` の最大値）:
+
+  | 入力 → 出力 | 秒 | 最大 RSS MiB | 出力サイズ |
+  |---|---:|---:|---:|
+  | JSONL → JSONL | 53.2 (52.5–54.8) | 140 | 106.4 MB |
+  | Parquet → Parquet | 49.4 (48.8–52.0) | 295 | 15.2 MB |
+  | JSONL → Parquet | 52.6 (49.1–53.3) | 243 | 15.2 MB |
+  | Parquet → JSONL | 50.3 (49.3–53.3) | 218 | 106.4 MB |
+
+  速度は形式によらずほぼ同じ（解析が大半を占める）。Parquet を使うと pyarrow の分だけ RSS が 78〜155 MiB 増え、
+  出力は JSONL の約 1/7 になる（Parquet の既定の snappy 圧縮）。
 
 ## 4. 複数プロセス
 
