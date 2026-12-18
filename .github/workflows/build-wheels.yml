@@ -1,11 +1,14 @@
 name: Build wheels
 
-# develop is checked through its pull requests (no push trigger there: it ran every job a
-# second time and competed for the few macOS runners). Pushes to main save the Bazel caches
-# that pull requests read.
+# Pull requests into develop build and test the two Linux wheels only (fast feedback; the
+# macOS / Windows wheels take an hour or more and wait for few runners). Every push to develop
+# (a merged pull request) and every pull request into main (a release) build all six wheels,
+# so a platform-specific problem is still found before a release. Add the label `full-ci` to a
+# pull request into develop to build all six there. Pushes to main save the Bazel caches that
+# pull requests read.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     tags: ["v*"]
     # Markdown and docs/ only: nothing to build or test (no required checks depend on this).
     # Path filters are not evaluated for tag pushes, so release tags always build.
@@ -13,6 +16,7 @@ on:
       - "**.md"
       - "docs/**"
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths-ignore: *docs-only
   workflow_dispatch:
   workflow_call:
@@ -48,7 +52,8 @@ permissions:
 concurrency:
   # A called workflow must not share its caller's group (that cancels / deadlocks).
   group: build-wheels-${{ inputs.caller || 'direct' }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Pull requests and develop: only the newest commit matters. main and tags: never cancel.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
 
 env:
   PYTHONUTF8: "1"
@@ -78,6 +83,8 @@ jobs:
         env:
           WHEELS: ${{ inputs.wheels }}
           SKIP_INSTALL_TESTS: ${{ inputs.skip-install-tests }}
+          # Pull requests into develop: Linux wheels only, unless labelled full-ci (see `on:`).
+          LINUX_ONLY: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
           # The Linux recipe is not final (TODO(platform-probe)); macOS uses Xcode clang
           # (verified with patches 0001-0003), Windows clang-cl via patches/0002. Every knob below
           # can be switched with a repository variable (Settings > Secrets and variables >
@@ -217,6 +224,11 @@ jobs:
               | ($want - map(.name)) as $unknown
               | if ($unknown | length) > 0 then error("unknown wheel name(s): \($unknown | join(" "))")
                 else map(select(.name | IN($want[]))) end' <<<"$MATRIX")
+          fi
+          if [[ "$LINUX_ONLY" == "true" && -z "$WHEELS" ]]; then
+            # Both Linux wheels, so the install-test matrix (Linux) finds its wheels.
+            include=$(jq -c 'map(select(.family == "linux"))' <<<"$include")
+            echo "::notice::Pull request into develop: Linux wheels only (label full-ci builds all six)"
           fi
           jq -r '"Selected: " + (map(.name) | join(" "))' <<<"$include"
           echo "include=$include" >> "$GITHUB_OUTPUT"

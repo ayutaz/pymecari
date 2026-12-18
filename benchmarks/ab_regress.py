@@ -16,6 +16,11 @@ The verdict uses the median over rounds of ``candidate / baseline`` time per met
 A metric fails only when that ratio exceeds ``1 + --threshold`` (default 0.25): small
 differences are noise on shared runners and are reported, not judged.
 
+Each build uses the model release it pins (``pymecari.models.MODEL_RELEASE``): the
+unmeasured first run of each build may download it, even with ``PYMECARI_OFFLINE=1``.
+When the two releases differ (a model update), the report says so: the ratios then
+include the effect of the new model, not only of the code.
+
     python benchmarks/ab_regress.py --baseline old.whl --candidate new.whl \\
         --out benchmarks/results/ab_regress.json
 
@@ -46,6 +51,7 @@ METRICS = ("single", "batch")
 _WORKER = r"""
 import json, sys, time
 import pymecari
+from pymecari import models
 path, model, repeat, threads = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 single_repeat = int(sys.argv[5])
 texts = [t for t in open(path, encoding="utf-8").read().split("\n") if t]
@@ -70,6 +76,7 @@ out = readings(many)
 batch = time.perf_counter() - t0
 assert len(out) == len(many)
 print(json.dumps({"single": single, "batch": batch, "version": pymecari.__version__,
+                  "model_release": models.MODEL_RELEASE,
                   "texts": len(texts), "batch_texts": len(many), "batch_api": batch_api}))
 """
 
@@ -109,10 +116,14 @@ def make_venv(root: Path, wheel: Path) -> Path:
     return py
 
 
-def run_once(py: Path, texts_file: Path, args: argparse.Namespace) -> dict[str, Any]:
+def run_once(
+    py: Path, texts_file: Path, args: argparse.Namespace, *, allow_download: bool = False
+) -> dict[str, Any]:
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
     env.pop("PYMECARI_NATIVE_LIB", None)
+    if allow_download:  # the build's own model release (SHA-256 verified by pymecari)
+        env.pop("PYMECARI_OFFLINE", None)
     out = subprocess.run(  # noqa: PLW1510 - the status is checked below, with stderr
         [
             str(py),
@@ -168,8 +179,17 @@ def main() -> int:
         "candidate": make_venv(work / "venv-candidate", args.candidate),
     }
     # One unmeasured run each: model download / decompression happens here.
-    for py in builds.values():
-        run_once(py, texts_file, args)
+    releases = {
+        name: run_once(py, texts_file, args, allow_download=True)["model_release"]
+        for name, py in builds.items()
+    }
+    same_model = releases["baseline"] == releases["candidate"]
+    if not same_model:
+        print(
+            f"ab_regress: note: the model releases differ ({releases['baseline']} -> "
+            f"{releases['candidate']}); the ratios include the effect of the new model",
+            flush=True,
+        )
 
     rounds: list[dict[str, Any]] = []
     for i in range(args.rounds):
@@ -212,6 +232,8 @@ def main() -> int:
             "threshold": args.threshold,
             "baseline_wheel": args.baseline.name,
             "candidate_wheel": args.candidate.name,
+            "baseline_model_release": releases["baseline"],
+            "candidate_model_release": releases["candidate"],
         },
         "verdict": verdict,
         "rounds": rounds,
@@ -230,6 +252,12 @@ def main() -> int:
             f"{v['median_ratio']:.3f} ({v['min_ratio']:.3f}–{v['max_ratio']:.3f}) | "
             f"{'❌ slower than +' + format(args.threshold, '.0%') if v['regression'] else 'ok'} |"
         )
+    if not same_model:
+        lines += [
+            "",
+            f"Model releases differ: baseline `{releases['baseline']}`, candidate "
+            f"`{releases['candidate']}`. The ratios include the effect of the new model.",
+        ]
     md = "\n".join(lines) + "\n"
     print(md)
     if args.out:

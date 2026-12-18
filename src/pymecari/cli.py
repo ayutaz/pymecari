@@ -4,8 +4,9 @@ pymecari is an unofficial, community-maintained binding for Google Mecari.
 
 Subcommands:
 
-* ``preprocess``: analyze a large text / JSONL / CSV / TSV file in order, with
-  bounded memory, periodic checkpoints and ``--resume`` (see
+* ``preprocess``: analyze a large text / JSONL / CSV / TSV (gzip / zstd compressed
+  too), Parquet or Arrow IPC file in order, with bounded memory, periodic
+  checkpoints and ``--resume`` (see
   docs/DATASET_PREPROCESSING.md). It uses :meth:`pymecari.Analyzer.analyze_iter`,
   the same code as the Python API.
 * ``analyze``: print the analysis of texts (arguments or stdin lines) as JSON lines.
@@ -16,10 +17,14 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import csv
+import gzip
 import hashlib
+import importlib
 import io
+import itertools
 import json
 import os
 import signal
@@ -27,12 +32,13 @@ import sqlite3
 import sys
 import threading
 import time
+import zlib
 from collections import deque
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, cast
 
-from . import models
+from . import _arrow_io, _cpu, models
 from ._markup import UserDictionary
 from ._result_cache import ResultCache, text_key
 from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
@@ -42,34 +48,155 @@ from .types import AnalysisResult
 __all__ = ["main"]
 
 FIELDS = ("pron", "moras", "accent", "phonemes", "prosody", "normalized", "tokens")
-INPUT_FORMATS = ("txt", "jsonl", "csv", "tsv")
-OUTPUT_FORMATS = ("jsonl", "csv", "tsv")
-CHECKPOINT_VERSION = 1
+INPUT_FORMATS = ("txt", "jsonl", "csv", "tsv", "parquet", "arrow")
+OUTPUT_FORMATS = ("jsonl", "csv", "tsv", "parquet", "arrow")
+#: Compression of text input (Parquet and Arrow files compress internally).
+COMPRESSIONS = ("auto", "none", "gzip", "zstd")
+#: Default rows per Parquet row group / Arrow record batch of the output.
+DEFAULT_ROW_GROUP_SIZE = 10_000
+#: Format of ``<output>.ckpt.json`` (1: pymecari 0.2.x, refused when resuming).
+CHECKPOINT_VERSION = 2
+#: Format of ``<output>.meta.json``.
+META_VERSION = 1
 
 # --------------------------------------------------------------------------- input
 
 
+_SUFFIX_FORMATS = {
+    ".jsonl": "jsonl",
+    ".ndjson": "jsonl",
+    ".csv": "csv",
+    ".tsv": "tsv",
+    ".parquet": "parquet",
+    ".pq": "parquet",
+    ".arrow": "arrow",
+    ".feather": "arrow",
+    ".ipc": "arrow",
+    ".arrows": "arrow",  # Arrow IPC stream (input only)
+}
+_COMPRESSED_SUFFIXES = (".gz", ".gzip", ".zst", ".zstd", ".bz2", ".xz")
+
+
 def _detect_format(path: Path, fmt: str) -> str:
+    """The input format: ``fmt``, or from the file name (``in.jsonl.gz`` is JSONL)."""
     if fmt != "auto":
         return fmt
-    suffixes = [s.lower() for s in path.suffixes]
-    for s in reversed(suffixes):
-        if s in (".jsonl", ".ndjson"):
-            return "jsonl"
-        if s == ".csv":
-            return "csv"
-        if s == ".tsv":
-            return "tsv"
+    for s in reversed([s.lower() for s in path.suffixes]):
+        if s in _SUFFIX_FORMATS:
+            return _SUFFIX_FORMATS[s]
     return "txt"
 
 
-def _open_binary(path: Path) -> IO[bytes]:
-    if str(path) == "-":
-        return sys.stdin.buffer
-    return open(path, "rb")
+def _detect_output_format(output: Path, in_fmt: str) -> str:
+    """Output format from the output's last suffix, else the input's (CSV, TSV, Arrow) or JSONL."""
+    found = _SUFFIX_FORMATS.get(output.suffix.lower())
+    if found is not None and found in OUTPUT_FORMATS and output.suffix.lower() != ".arrows":
+        return found
+    return in_fmt if in_fmt in ("csv", "tsv", "parquet", "arrow") else "jsonl"
 
 
-def _iter_txt(f: IO[bytes]) -> Iterator[tuple[Any, str]]:
+_GZIP_MAGIC = b"\x1f\x8b"
+_ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
+
+
+def _detect_compression(path: Path, compression: str) -> str:
+    """``compression``, or from the first bytes of the input (``auto``).
+
+    gzip and zstd start with bytes that valid UTF-8 text cannot start with.
+    """
+    if compression != "auto":
+        return compression
+    try:
+        if str(path) == "-":
+            peek = getattr(sys.stdin.buffer, "peek", None)
+            head = peek(4)[:4] if peek is not None else b""
+        else:
+            with open(path, "rb") as f:
+                head = f.read(4)
+    except (OSError, ValueError, AttributeError):  # reported when the input is opened
+        return "none"
+    if head.startswith(_GZIP_MAGIC):
+        return "gzip"
+    if head.startswith(_ZSTD_MAGIC):
+        return "zstd"
+    return "none"
+
+
+def _zstd_reader(raw: IO[bytes]) -> IO[bytes]:
+    """A zstd decompressor: ``compression.zstd`` (Python 3.14+), else ``zstandard``."""
+    try:
+        zstd: Any = importlib.import_module("compression.zstd")
+    except ImportError:
+        pass
+    else:
+        return cast(IO[bytes], zstd.ZstdFile(raw, "rb"))
+    try:
+        zstandard: Any = importlib.import_module("zstandard")
+    except ImportError:
+        raise _InputError(
+            "zstd input needs Python 3.14 or later, or the zstandard package: "
+            'pip install "pymecari[zstd]"'
+        ) from None
+    stream = zstandard.ZstdDecompressor().stream_reader(raw, read_across_frames=True)
+    return cast(IO[bytes], io.BufferedReader(stream))
+
+
+def _open_binary(path: Path, compression: str, stack: contextlib.ExitStack) -> IO[bytes]:
+    """The input as decompressed bytes; files are closed by ``stack``."""
+    raw: IO[bytes] = (
+        sys.stdin.buffer if str(path) == "-" else stack.enter_context(open(path, "rb"))  # noqa: SIM115
+    )
+    if compression == "gzip":
+        return cast(IO[bytes], stack.enter_context(gzip.GzipFile(fileobj=raw, mode="rb")))
+    if compression == "zstd":
+        return stack.enter_context(_zstd_reader(raw))
+    return raw
+
+
+def _decompression_errors() -> tuple[type[BaseException], ...]:
+    """Exceptions of a damaged compressed input (zstd ones only once a reader exists)."""
+    errors: list[type[BaseException]] = [gzip.BadGzipFile, zlib.error, EOFError]
+    for module, name in (("compression.zstd", "ZstdError"), ("zstandard", "ZstdError")):
+        error = getattr(sys.modules.get(module), name, None)
+        if isinstance(error, type) and issubclass(error, BaseException):
+            errors.append(error)
+    return tuple(errors)
+
+
+class _InputError(PymecariError):
+    """Malformed input file."""
+
+
+#: Malformed records reported one by one with --on-input-error skip (the rest are counted).
+_REPORTED_INPUT_ERRORS = 10
+
+
+class _InputErrors:
+    """What happens to a malformed input record (``--on-input-error``).
+
+    ``fail`` raises :class:`_InputError`; ``skip`` drops the record, reports the
+    first few on stderr and counts them. Records dropped while a resumed run skips
+    the part already processed were counted by the earlier run (``replaying``).
+    """
+
+    def __init__(self, policy: str) -> None:
+        self.policy = policy
+        self.count = 0
+        self.replaying = False
+
+    def __call__(self, where: str, message: str) -> None:
+        if self.policy == "fail":
+            raise _InputError(f"{where}: {message}")
+        if self.replaying:
+            return
+        self.count += 1
+        if self.count <= _REPORTED_INPUT_ERRORS:
+            _info(f"skipped malformed input ({where}): {message}")
+            if self.count == _REPORTED_INPUT_ERRORS:
+                _info("further malformed input records are skipped without a message")
+
+
+def _iter_txt(f: Iterable[bytes]) -> Iterator[tuple[Any, str]]:
     for raw in f:
         line = raw[:-1] if raw.endswith(b"\n") else raw
         line = line.removesuffix(b"\r")
@@ -77,25 +204,47 @@ def _iter_txt(f: IO[bytes]) -> Iterator[tuple[Any, str]]:
         yield None, line.decode("utf-8", errors="surrogateescape")
 
 
-def _iter_jsonl(f: IO[bytes], text_field: str) -> Iterator[tuple[Any, str]]:
+def _iter_jsonl(
+    f: Iterable[bytes],
+    text_field: str,
+    bad: _InputErrors,
+    check: Callable[[dict[str, Any]], str | None] | None = None,
+) -> Iterator[tuple[Any, str]]:
     for lineno, raw in enumerate(f, 1):
         stripped = raw.strip()
         if not stripped:
             continue
         try:
-            obj = json.loads(stripped)
+            # Invalid UTF-8 becomes lone surrogates (an analysis error for that record,
+            # as in text input); the output writes the original bytes back.
+            obj = json.loads(stripped.decode("utf-8", errors="surrogateescape"))
         except json.JSONDecodeError as exc:
-            raise _InputError(f"line {lineno}: invalid JSON: {exc}") from exc
+            bad(f"line {lineno}", f"invalid JSON: {exc}")
+            continue
         if not isinstance(obj, dict):
-            raise _InputError(f"line {lineno}: expected a JSON object")
+            bad(f"line {lineno}", "expected a JSON object")
+            continue
         text = obj.get(text_field)
         if not isinstance(text, str):
-            raise _InputError(f"line {lineno}: field {text_field!r} is missing or not a string")
+            what = (
+                "missing"
+                if text_field not in obj
+                else "null"
+                if text is None
+                else f"a {type(text).__name__}, not a string"
+            )
+            bad(f"line {lineno}", f"field {text_field!r} is {what}")
+            continue
+        if check is not None:
+            problem = check(obj)
+            if problem is not None:
+                bad(f"line {lineno}", problem)
+                continue
         yield obj, text
 
 
 def _iter_delimited(
-    f: IO[bytes], delimiter: str, text_field: str
+    f: IO[bytes], delimiter: str, text_field: str, bad: _InputErrors
 ) -> tuple[list[str], Iterator[tuple[Any, str]]]:
     text_io = io.TextIOWrapper(f, encoding="utf-8", errors="surrogateescape", newline="")
     reader = csv.reader(text_io, delimiter=delimiter)
@@ -103,21 +252,38 @@ def _iter_delimited(
         header = next(reader)
     except StopIteration:
         return [], iter(())
+    except csv.Error as exc:
+        raise _InputError(f"line {reader.line_num}: {exc}") from exc
     if text_field not in header:
         raise _InputError(f"column {text_field!r} not in header {header}")
+    if header.count(text_field) > 1:
+        raise _InputError(f"column {text_field!r} appears more than once in the header")
     col = header.index(text_field)
+    width = len(header)
 
     def rows() -> Iterator[tuple[Any, str]]:
-        for lineno, row in enumerate(reader, 2):
+        while True:
+            try:
+                row = next(reader)
+            except StopIteration:
+                return
+            except csv.Error as exc:
+                # The quoting is broken (or a field is over csv.field_size_limit()): the rows
+                # after it cannot be trusted, so this always stops the run.
+                raise _InputError(f"line {reader.line_num}: {exc}") from exc
+            if not row:  # a blank line
+                if width != 1:
+                    continue
+                row = [""]  # one column: an empty text, as in text input
+            if len(row) > width:
+                bad(f"line {reader.line_num}", f"{len(row)} columns, the header has {width}")
+                continue
             if len(row) <= col:
-                raise _InputError(f"row {lineno}: has no column {text_field!r}")
+                bad(f"line {reader.line_num}", f"no column {text_field!r}")
+                continue
             yield row, row[col]
 
     return header, rows()
-
-
-class _InputError(PymecariError):
-    """Malformed input file."""
 
 
 # --------------------------------------------------------------------------- output fields
@@ -160,6 +326,24 @@ def _output_keys(fields: Sequence[str]) -> list[str]:
     return [names.get(f, f) for f in fields]
 
 
+def _json_default(value: Any) -> Any:
+    """JSON for Arrow values without a JSON type (dates, decimals, binary, ...)."""
+    if isinstance(value, bytes | bytearray | memoryview):
+        return base64.b64encode(bytes(value)).decode("ascii")
+    isoformat = getattr(value, "isoformat", None)
+    if callable(isoformat):  # date, time, datetime (also pandas.Timestamp)
+        return str(isoformat())
+    if isinstance(value, tuple):  # map entries
+        return list(value)
+    return str(value)  # Decimal, timedelta, ...
+
+
+def _dumps(value: Any, *, ensure_ascii: bool = False) -> str:
+    return json.dumps(
+        value, ensure_ascii=ensure_ascii, separators=(",", ":"), default=_json_default
+    )
+
+
 def _cell(value: Any) -> str:
     if value is None:
         return ""
@@ -167,11 +351,16 @@ def _cell(value: Any) -> str:
         return value
     if isinstance(value, list) and all(isinstance(v, str) for v in value):
         return " ".join(value)
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    return _dumps(value)
 
 
 class _Writer:
-    """Encodes output records to bytes (one line per record for JSONL)."""
+    """Encodes output records to bytes (one line per record for JSONL).
+
+    Input columns / keys with the name of an output field (``pron``, ``error``, ...)
+    are refused unless ``replace_fields``: the generated value would silently
+    replace the original one. Duplicate CSV column names cannot become JSONL keys.
+    """
 
     def __init__(
         self,
@@ -179,17 +368,33 @@ class _Writer:
         in_fmt: str,
         in_header: list[str],
         keys: list[str],
-        error_key: bool,
+        *,
+        replace_fields: bool,
     ) -> None:
         self.fmt = fmt
         self.in_fmt = in_fmt
-        self.keys = keys + (["error"] if error_key else [])
-        self.in_header = in_header
+        self.keys = keys
+        self.replace_fields = replace_fields
+        self._generated = frozenset(self.keys)
+        clash = [c for c in in_header if c in self._generated]
+        if clash and not replace_fields:
+            raise _InputError(
+                f"input columns {clash} have the names of output fields; rename them, "
+                "or use --replace-fields to replace them"
+            )
+        if fmt == "jsonl":
+            dup = sorted({c for c in in_header if in_header.count(c) > 1})
+            if dup:
+                raise _InputError(f"duplicate column names {dup} cannot be written as JSONL keys")
+        #: Positions of the input columns that are written (replaced ones are dropped).
+        self._keep = [i for i, c in enumerate(in_header) if c not in self._generated]
+        self.in_header = [in_header[i] for i in self._keep]
 
     def header(self) -> bytes:
         if self.fmt == "jsonl":
             return b""
-        cols = (self.in_header if self.in_fmt in ("csv", "tsv") else ["text"]) + self.keys
+        tabular = self.in_fmt in ("csv", "tsv", *_arrow_io.ARROW_FORMATS)
+        cols = (self.in_header if tabular else ["text"]) + self.keys
         return self._row(cols)
 
     def _row(self, cells: list[str]) -> bytes:
@@ -197,26 +402,55 @@ class _Writer:
         csv.writer(buf, delimiter="," if self.fmt == "csv" else "\t", lineterminator="\n").writerow(
             cells
         )
-        return buf.getvalue().encode("utf-8", errors="surrogateescape")
+        line = buf.getvalue()
+        try:
+            return line.encode("utf-8", errors="surrogateescape")
+        except UnicodeEncodeError:  # a surrogate that is not an escaped byte (from JSON "\ud800")
+            return line.encode("utf-8", errors="backslashreplace")
 
     def record(self, record: Any, text: str, values: dict[str, Any]) -> bytes:
+        if isinstance(record, _arrow_io.Row):  # Parquet / Arrow input
+            row = record.as_dict()
+            if self.fmt == "jsonl":
+                obj = {name: row[name] for name in self.in_header}
+                obj.update(values)
+                return self._json_line(obj)
+            base = [_cell(row[name]) for name in self.in_header]
+            return self._row(base + [_cell(values.get(k)) for k in self.keys])
         if self.fmt == "jsonl":
             if isinstance(record, dict):
+                if not self.replace_fields and not self._generated.isdisjoint(record):
+                    clash = sorted(self._generated.intersection(record))
+                    raise _InputError(
+                        f"a record has the keys {clash} of output fields; rename them, "
+                        "or use --replace-fields to replace them"
+                    )
                 obj = dict(record)
             elif isinstance(record, list):
-                obj = dict(zip(self.in_header, record, strict=False))
+                obj = {
+                    name: record[i]
+                    for name, i in zip(self.in_header, self._keep, strict=True)
+                    if i < len(record)
+                }
             else:
                 obj = {"text": text}
             obj.update(values)
-            line = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-            return line.encode("utf-8", errors="surrogateescape") + b"\n"
+            return self._json_line(obj)
         if isinstance(record, list):
-            base = list(record) + [""] * (len(self.in_header) - len(record))
+            base = [record[i] if i < len(record) else "" for i in self._keep]
         elif isinstance(record, dict):
             base = [_cell(record.get(k)) for k in self.in_header] if self.in_header else [text]
         else:
             base = [text]
         return self._row(base + [_cell(values.get(k)) for k in self.keys])
+
+    @staticmethod
+    def _json_line(obj: dict[str, Any]) -> bytes:
+        line = _dumps(obj)
+        try:
+            return line.encode("utf-8", errors="surrogateescape") + b"\n"
+        except UnicodeEncodeError:  # see _row(); JSON can escape it losslessly
+            return _dumps(obj, ensure_ascii=True).encode("ascii") + b"\n"
 
 
 # --------------------------------------------------------------------------- checkpoint
@@ -226,24 +460,84 @@ def _checkpoint_path(output: Path) -> Path:
     return output.with_name(output.name + ".ckpt.json")
 
 
-def _fingerprint(input_path: Path, settings: dict[str, Any]) -> dict[str, Any]:
-    st = input_path.stat()
-    blob = json.dumps(settings, sort_keys=True).encode("utf-8")
-    return {
-        "input": str(input_path.resolve()),
-        "input_size": st.st_size,
-        "input_mtime_ns": st.st_mtime_ns,
-        "settings_sha256": hashlib.sha256(blob).hexdigest(),
-    }
+def _meta_path(output: Path) -> Path:
+    return output.with_name(output.name + ".meta.json")
 
 
-def _write_checkpoint(path: Path, data: dict[str, Any]) -> None:
+def _write_json_atomic(path: Path, data: dict[str, Any]) -> None:
+    """Write ``data`` to ``path`` through a temporary file, fsync'ed, then renamed."""
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    _fsync_dir(path.parent)
+
+
+def _fsync_dir(path: Path) -> None:
+    """Make a rename in ``path`` durable (POSIX; a no-op where directories cannot be opened)."""
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+class _CheckpointError(PymecariError):
+    """A checkpoint that cannot be used to resume this run."""
+
+
+_OLD_CHECKPOINT = (
+    "{path} was written by pymecari 0.2.x or older (checkpoint format 1). That format "
+    "does not record the model checksum or the pymecari / native library versions, so "
+    "resuming could mix outputs of different versions. Finish the run with the pymecari "
+    "version that started it, or delete the checkpoint and the output to start over"
+)
+
+
+def _load_checkpoint(path: Path) -> dict[str, Any]:
+    """Read and validate a checkpoint (format :data:`CHECKPOINT_VERSION`)."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:  # ValueError: bad JSON or bad UTF-8
+        raise _CheckpointError(f"cannot read {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise _CheckpointError(f"{path} is not a pymecari checkpoint")
+    version = data.get("checkpoint_version")
+    settings = data.get("settings")
+    if version is None and isinstance(settings, dict) and settings.get("version") == 1:
+        raise _CheckpointError(_OLD_CHECKPOINT.format(path=path))
+    if version != CHECKPOINT_VERSION:
+        newer = isinstance(version, int) and version > CHECKPOINT_VERSION
+        raise _CheckpointError(
+            f"{path} has checkpoint format {version!r}"
+            + (" (written by a newer pymecari)" if newer else "")
+            + f"; this pymecari reads format {CHECKPOINT_VERSION}"
+        )
+    if not isinstance(settings, dict):
+        raise _CheckpointError(f"{path} is damaged (no settings)")
+    for key in ("records", "output_bytes", "errors", "input_errors"):
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise _CheckpointError(f"{path} is damaged ({key} = {value!r})")
+    return data
+
+
+def _differences(old: Any, new: Any, prefix: str = "") -> list[str]:
+    """Human-readable list of the values that differ between two settings dicts."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        out: list[str] = []
+        for key in sorted(set(old) | set(new), key=str):
+            name = f"{prefix}.{key}" if prefix else str(key)
+            out += _differences(old.get(key), new.get(key), name)
+        return out
+    return [] if old == new else [f"{prefix}: {old!r} -> {new!r}"]
 
 
 # --------------------------------------------------------------------------- preprocess
@@ -263,17 +557,24 @@ def _with_user_dict(
     text: str,
     result: AnalysisResult | str | AnalysisError,
 ) -> AnalysisResult | str | AnalysisError:
-    """Analyze ``text`` again with ``user_dict`` when one of its words occurs."""
-    if user_dict is None or isinstance(result, AnalysisError) or not user_dict.find(text):
+    """Analyze ``text`` again with ``user_dict`` when one of its words occurs.
+
+    A full result is reused as the ordinary analysis (no second ``analyze()``).
+    """
+    if user_dict is None or isinstance(result, AnalysisError):
+        return result
+    matches = user_dict.find(text)
+    if not matches:
         return result
     try:
-        forced = analyzer.analyze_with(text, dictionary=user_dict)
+        base = result if isinstance(result, AnalysisResult) else analyzer.analyze(text)
+        forced = analyzer._analyze_with(text, base, matches=matches)
     except (ValueError, PymecariError) as exc:
         return AnalysisError(f"--user-dict: {exc}")
     return forced.pron if isinstance(result, str) else forced
 
 
-def _file_sha256(path: str) -> str:
+def _file_sha256(path: str | Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -290,23 +591,52 @@ def _native_build_info() -> dict[str, Any] | None:
         return None
 
 
-def _cache_settings(args: argparse.Namespace, settings: dict[str, Any]) -> dict[str, Any]:
-    """Everything the cached values depend on (the cache namespace)."""
+def _native_abi_minor() -> int | None:
+    from . import _native  # noqa: PLC0415
+
+    try:
+        return _native.abi_minor_version()
+    except PymecariError:
+        return None
+
+
+def _package_version() -> str:
     from . import __version__  # noqa: PLC0415
 
-    model = (
-        _file_sha256(args.model_path)
-        if args.model_path
-        else models.resolve_model(args.model).sha256
-    )
+    return __version__
+
+
+def _model_identity(args: argparse.Namespace) -> dict[str, Any]:
+    """Name, release and SHA-256 of the model the run uses (raises OSError / ValueError)."""
+    if args.model_path:
+        path = Path(args.model_path)
+        if not path.is_file():
+            raise OSError(f"model file not found: {path}")
+        # The file's own checksum: replacing the file at the same path is detected.
+        return {"name": None, "file": path.name, "release": None, "sha256": _file_sha256(path)}
+    spec = models.resolve_model(args.model)  # cached models are verified against this
+    if spec.kind != "analyzer":
+        raise ValueError(f"{spec.name!r} is an auxiliary model, not an analysis model")
+    return {"name": spec.name, "file": None, "release": models.MODEL_RELEASE, "sha256": spec.sha256}
+
+
+def _input_identity(input_path: Path) -> dict[str, Any]:
+    if str(input_path) == "-":
+        return {"path": "-"}
+    st = input_path.stat()
+    return {"path": str(input_path.resolve()), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+
+
+def _cache_settings(settings: dict[str, Any]) -> dict[str, Any]:
+    """Everything the cached values depend on (the cache namespace; same as in 0.2.x)."""
     return {
         "cache_version": 1,
-        "pymecari": __version__,
-        "native": _native_build_info(),
-        "model_sha256": model,
-        "fields": settings["fields"],
-        "prosody_style": settings["prosody_style"],
-        "user_dict_sha256": settings.get("user_dict_sha256"),
+        "pymecari": settings["pymecari"],
+        "native": settings["native"]["build"],
+        "model_sha256": settings["model"]["sha256"],
+        "fields": settings["output"]["fields"],
+        "prosody_style": settings["output"]["prosody_style"],
+        "user_dict_sha256": settings["user_dict_sha256"],
     }
 
 
@@ -371,61 +701,356 @@ def _cached_source(
                 close()
 
 
+def _preprocess_settings(
+    args: argparse.Namespace,
+    in_fmt: str,
+    out_fmt: str,
+    fields: list[str],
+    user_dict_sha256: str | None,
+) -> dict[str, Any]:
+    """Everything the output depends on. A checkpoint resumes only with equal settings.
+
+    Raises ``OSError`` / ``ValueError`` for a missing input or model file or an
+    unknown model name.
+    """
+    arrow_in = in_fmt in _arrow_io.ARROW_FORMATS
+    compression = "none" if arrow_in else _detect_compression(Path(args.input), args.compression)
+    settings: dict[str, Any] = {
+        "checkpoint_version": CHECKPOINT_VERSION,
+        "input": {
+            **_input_identity(Path(args.input)),
+            "format": in_fmt,
+            "compression": compression,
+            "text_field": args.text_field,
+        },
+        "output": {
+            "format": out_fmt,
+            "fields": fields,
+            "prosody_style": args.prosody_style,
+            "on_error": args.on_error,
+            "on_input_error": args.on_input_error,
+            "replace_fields": args.replace_fields,
+        },
+        "model": _model_identity(args),
+        "user_dict_sha256": user_dict_sha256,
+        "pymecari": _package_version(),
+        "native": {"build": _native_build_info(), "abi_minor_version": _native_abi_minor()},
+    }
+    if out_fmt in _arrow_io.ARROW_FORMATS:
+        settings["output"]["row_group_size"] = args.row_group_size
+    if arrow_in or out_fmt in _arrow_io.ARROW_FORMATS:
+        settings["pyarrow"] = _arrow_io.pyarrow_version()  # conversions and file encoding
+    return settings
+
+
+#: Most setting differences listed when a checkpoint is refused.
+_SHOWN_DIFFERENCES = 12
+
+
+def _resume_point(
+    ckpt_path: Path, settings: dict[str, Any], limit: int | None
+) -> tuple[dict[str, Any], bool]:
+    """The checkpoint to resume from, and whether its run is already complete.
+
+    Raises :class:`_CheckpointError` when the checkpoint is damaged, old, or was
+    written with other settings (input file, model, library versions, options).
+    """
+    ckpt = _load_checkpoint(ckpt_path)
+    changed = _differences(ckpt["settings"], settings)
+    if changed:
+        shown = "\n  ".join(changed[:_SHOWN_DIFFERENCES])
+        if len(changed) > _SHOWN_DIFFERENCES:
+            shown += "\n  ..."
+        raise _CheckpointError(
+            f"{ckpt_path} was written for a different input file, model, library version "
+            f"or options:\n  {shown}\n"
+            "rerun with the same ones, or delete the checkpoint and the output to start over"
+        )
+    arrow = _arrow_io.ARROW_FORMATS
+    for key, needed in (
+        ("input_rows", settings["input"]["format"] in arrow),
+        ("output_rows", settings["output"]["format"] in arrow),
+    ):
+        value = ckpt.get(key)
+        if needed and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+            raise _CheckpointError(f"{ckpt_path} is damaged ({key} = {value!r})")
+    records = int(ckpt["records"])
+    if limit is not None and limit < records:
+        raise _CheckpointError(
+            f"--limit {limit} is smaller than the {records:,} records already processed"
+        )
+    finished = ckpt.get("complete") is True and (
+        ckpt.get("input_exhausted") is True or (limit is not None and limit <= records)
+    )
+    return ckpt, finished
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    """Whether ``a`` and ``b`` name the same file (symbolic and hard links included)."""
+    try:
+        if a.exists() and b.exists():
+            return os.path.samefile(a, b)
+        return a.resolve() == b.resolve()
+    except OSError:
+        return False
+
+
+def _path_conflict(
+    args: argparse.Namespace, input_path: Path, output: Path, *, parts: bool = False
+) -> str | None:
+    """An error message when a file the run writes is also one it reads or writes."""
+    reads: list[tuple[str, Path]] = []
+    if str(input_path) != "-":
+        reads.append(("the input", input_path))
+    if args.user_dict:
+        reads.append(("--user-dict", Path(args.user_dict)))
+    if args.model_path:
+        reads.append(("--model-path", Path(args.model_path)))
+    writes: list[tuple[str, Path]] = []
+    if str(output) != "-":
+        writes += [
+            ("the output", output),
+            ("the checkpoint", _checkpoint_path(output)),
+            ("the metadata file", _meta_path(output)),
+        ]
+        if parts:
+            writes.append(("the part directory", _arrow_io.parts_dir(output)))
+    if args.cache:
+        writes.append(("--cache", Path(args.cache)))
+    for i, (name, path) in enumerate(writes):
+        for other, other_path in [*reads, *writes[i + 1 :]]:
+            if _same_file(path, other_path):
+                return f"{name} and {other} are the same file ({path})"
+    return None
+
+
+class _InputChanged(PymecariError):
+    """The input file changed while it was processed."""
+
+
+def _check_input_unchanged(input_path: Path, settings: dict[str, Any]) -> None:
+    expected = settings["input"]
+    if expected.get("path") == "-":
+        return
+    st = input_path.stat()
+    if (st.st_size, st.st_mtime_ns) != (expected["size"], expected["mtime_ns"]):
+        raise _InputChanged(
+            f"{input_path} changed while it was processed (size or modification time); "
+            "the output may mix old and new contents: start over"
+        )
+
+
+class _StopRequest:
+    """Set by the first SIGINT / SIGTERM while records are processed."""
+
+    def __init__(self) -> None:
+        self.signum: int | None = None
+
+
+@contextlib.contextmanager
+def _deferred_signals(stop: _StopRequest) -> Iterator[None]:
+    """Let the first SIGINT / SIGTERM stop the record loop at a record boundary.
+
+    The loop then writes a checkpoint and exits; a second signal interrupts at once
+    (``KeyboardInterrupt`` / :class:`_Terminated`). Main thread only.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def handler(signum: int, frame: object) -> None:
+        if stop.signum is not None:
+            raise _Terminated if signum == signal.SIGTERM else KeyboardInterrupt
+        stop.signum = signum
+
+    old: dict[signal.Signals, Any] = {}
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(ValueError, OSError):
+            old[sig] = signal.signal(sig, handler)
+    try:
+        yield
+    finally:
+        for sig, previous in old.items():
+            with contextlib.suppress(TypeError, ValueError, OSError):
+                signal.signal(sig, signal.SIG_DFL if previous is None else previous)
+
+
+def _open_records(
+    f_in: IO[bytes], in_fmt: str, text_field: str, bad: _InputErrors
+) -> tuple[list[str], Iterator[tuple[Any, str]]]:
+    if in_fmt == "txt":
+        return [], _iter_txt(f_in)
+    if in_fmt == "jsonl":
+        return [], _iter_jsonl(f_in, text_field, bad)
+    return _iter_delimited(f_in, "," if in_fmt == "csv" else "\t", text_field, bad)
+
+
+class _Position:
+    """Progress of the run, as one tuple assigned at once.
+
+    ``(records, output, errors, input_errors, input_rows)``: records consumed from
+    the input (written, or dropped by ``--on-error skip``), the output that holds
+    them (bytes of a text output, rows of a Parquet / Arrow output), analysis errors
+    among them, malformed input records dropped before the last of them, and for
+    Parquet / Arrow input the input rows up to the last of them. A single assignment
+    means an interrupt never leaves a checkpoint whose counts disagree with its
+    output position.
+    """
+
+    __slots__ = ("value",)
+
+    def __init__(
+        self, records: int, output: int, errors: int, input_errors: int, input_rows: int = 0
+    ) -> None:
+        self.value = (records, output, errors, input_errors, input_rows)
+
+    def advance(self, n_out: int, error: int, input_errors: int, input_rows: int) -> None:
+        records, out, errors, _, _ = self.value
+        self.value = (records + 1, out + n_out, errors + error, input_errors, input_rows)
+
+
+def _jsonl_sample(
+    input_path: Path, compression: str, f_in: IO[bytes], text_field: str
+) -> tuple[list[dict[str, Any]], Iterable[bytes]]:
+    """The first JSONL records (to infer an Arrow schema) and the input lines to process.
+
+    A file is opened a second time for the sample; stdin lines read for it are kept
+    and processed first.
+    """
+    silent = _InputErrors("skip")
+    silent.replaying = True
+    n = _arrow_io.JSONL_SCHEMA_SAMPLE
+    if str(input_path) != "-":
+        with contextlib.ExitStack() as stack:
+            f = _open_binary(input_path, compression, stack)
+            sample = [obj for obj, _ in itertools.islice(_iter_jsonl(f, text_field, silent), n)]
+        return sample, f_in
+    seen: list[bytes] = []
+
+    def tee() -> Iterator[bytes]:
+        for line in f_in:
+            seen.append(line)
+            yield line
+
+    sample = [obj for obj, _ in itertools.islice(_iter_jsonl(tee(), text_field, silent), n)]
+    return sample, itertools.chain(seen, f_in)
+
+
+def _int_or_zero(data: dict[str, Any], key: str) -> int:
+    value = data.get(key)
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
 def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
+    # Set when this process runs one shard of a --workers run (see _parallel.WorkerContext).
+    worker = getattr(args, "worker", None)
     input_path = Path(args.input)
     output = Path(args.output)
     in_fmt = _detect_format(input_path, args.format)
-    out_fmt = args.output_format or (in_fmt if in_fmt in ("csv", "tsv") else "jsonl")
+    out_fmt = args.output_format or _detect_output_format(output, in_fmt)
     fields = [f.strip() for f in args.fields.split(",") if f.strip()]
-    bad = [f for f in fields if f not in FIELDS]
-    if bad or not fields:
-        _err(f"unknown --fields {bad}; choose from {', '.join(FIELDS)}")
+    unknown = [f for f in fields if f not in FIELDS]
+    if unknown or not fields:
+        _err(f"unknown --fields {unknown}; choose from {', '.join(FIELDS)}")
         return 2
     if str(input_path) == "-" and args.resume:
         _err("--resume needs a file input, not stdin")
+        return 2
+    is_file = str(output) != "-"
+    arrow_in = in_fmt in _arrow_io.ARROW_FORMATS
+    arrow_out = out_fmt in _arrow_io.ARROW_FORMATS
+    if arrow_out and not is_file:
+        _err(f"{out_fmt} output needs a file (-o FILE), not stdout")
+        return 2
+    if is_file and output.suffix.lower() in _COMPRESSED_SUFFIXES:
+        _err(
+            f"compressed output ({output.suffix}) is not supported; write the uncompressed "
+            "file and compress it afterwards, or write to stdout (-o -) through a compressor"
+        )
+        return 2
+    if arrow_in and args.compression not in ("auto", "none"):
+        _err("--compression is for text input; Parquet and Arrow files compress internally")
+        return 2
+    if arrow_in or arrow_out:
+        try:
+            _arrow_io.pyarrow()
+        except _arrow_io.ArrowError as exc:
+            _err(str(exc))
+            return 2
+    conflict = _path_conflict(args, input_path, output, parts=arrow_out)
+    if conflict:
+        _err(f"{conflict}; nothing was written")
         return 2
     try:
         user_dict, user_dict_sha256 = _load_user_dict(args.user_dict)
     except (OSError, ValueError) as exc:
         _err(f"--user-dict: {exc}")
         return 2
+    try:
+        settings = _preprocess_settings(args, in_fmt, out_fmt, fields, user_dict_sha256)
+    except (OSError, ValueError) as exc:
+        _err(str(exc))
+        return 2
+    if worker is not None:
+        settings["input"]["shard"] = worker.identity()
 
-    settings = {
-        "version": CHECKPOINT_VERSION,
-        "model": args.model,
-        "model_path": args.model_path,
-        "fields": fields,
-        "format": in_fmt,
-        "output_format": out_fmt,
-        "text_field": args.text_field,
-        "on_error": args.on_error,
-        "prosody_style": args.prosody_style,
-    }
-    if user_dict_sha256 is not None:
-        settings["user_dict_sha256"] = user_dict_sha256
+    from . import _parallel  # noqa: PLC0415
+
+    if getattr(args, "shards", None) is not None and getattr(args, "workers", None) is None:
+        _err("--shards needs --workers")
+        return 2
+    if getattr(args, "workers", None) is not None:
+        return _parallel.run(
+            args,
+            input_path=input_path,
+            output=output,
+            in_fmt=in_fmt,
+            out_fmt=out_fmt,
+            settings=settings,
+        )
+    conflict = _parallel.single_run_conflict(args, output) if worker is None else None
+    if conflict:
+        _err(conflict)
+        return 2
+    compression: str = settings["input"]["compression"]
+
     ckpt_path = _checkpoint_path(output)
-    skip = 0
+    meta_path = _meta_path(output)
+    parts_path = _arrow_io.parts_dir(output)
+    start = _Position(0, 0, 0, 0, 0)
+    resumed: dict[str, Any] | None = None
+    #: A complete checkpoint whose Parquet / Arrow output was not assembled yet.
+    finishing = False
     truncate_to: int | None = None
-    fingerprint = _fingerprint(input_path, settings) if str(input_path) != "-" else {}
     if args.resume and ckpt_path.exists():
-        ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
-        if ckpt.get("fingerprint") != fingerprint:
-            _err(
-                f"{ckpt_path} was written for a different input file or different options; "
-                "rerun with the same options, or delete it (and the output) to start over"
-            )
+        try:
+            resumed, finished = _resume_point(ckpt_path, settings, args.limit)
+        except _CheckpointError as exc:
+            _err(str(exc))
             return 2
-        if ckpt.get("complete"):
-            _info(f"{output} is already complete ({ckpt['records']} records)")
+        if finished and (not arrow_out or resumed.get("assembled") is True):
+            _info(f"{output} is already complete (see {ckpt_path})")
             return 0
-        skip = int(ckpt["records"])
-        truncate_to = int(ckpt["output_bytes"])
-        if not output.exists() or output.stat().st_size < truncate_to:
-            _err(f"{output} is shorter than its checkpoint; delete both to start over")
-            return 2
-    elif output.exists() and str(output) != "-" and not args.overwrite:
+        finishing = finished
+        out_pos = int(resumed["output_rows"] if arrow_out else resumed["output_bytes"])
+        start = _Position(
+            int(resumed["records"]),
+            out_pos,
+            int(resumed["errors"]),
+            int(resumed["input_errors"]),
+            _int_or_zero(resumed, "input_rows"),
+        )
+        if not arrow_out:
+            truncate_to = out_pos
+            if not output.exists() or output.stat().st_size < truncate_to:
+                _err(f"{output} is shorter than its checkpoint; delete both to start over")
+                return 2
+    elif (
+        is_file and not args.overwrite and (output.exists() or (arrow_out and parts_path.exists()))
+    ):
         hint = " (or --resume to continue)" if ckpt_path.exists() else ""
-        _err(f"{output} exists; use --overwrite{hint}")
+        what = output if output.exists() else parts_path
+        _err(f"{what} exists; use --overwrite{hint}")
         return 2
 
     analyzer = Analyzer(args.model, model_path=args.model_path, offline=args.offline)
@@ -436,156 +1061,304 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     cache: ResultCache | None = None
     if args.cache:
         try:
-            cache = ResultCache(args.cache, _cache_settings(args, settings))
+            cache = ResultCache(args.cache, _cache_settings(settings))
         except (OSError, sqlite3.Error) as exc:
             _err(f"--cache {args.cache}: {exc}")
             analyzer.close()
             return 2
-    num_threads = args.threads or None
-    pron_only = fields == ["pron"]
-
-    f_in = _open_binary(input_path)
+    skip = start.value[0]
+    pos = _Position(*start.value)
+    bad = _InputErrors(args.on_input_error)
+    bad.count = start.value[3]
+    stack = contextlib.ExitStack()
+    f_out: IO[bytes] | None = None
+    sink: _arrow_io.ArrowSink | None = None
+    stream: Generator[_Item, None, None] | None = None
     try:
-        header: list[str] = []
-        if in_fmt == "txt":
-            records: Iterator[tuple[Any, str]] = _iter_txt(f_in)
-        elif in_fmt == "jsonl":
-            records = _iter_jsonl(f_in, args.text_field)
+        in_schema: Any = None
+        records: Iterator[tuple[Any, str]]
+        if arrow_in:
+            source = _arrow_io.ArrowInput(input_path, in_fmt, args.text_field)
+            stack.callback(source.close)
+            header = source.names
+            in_schema = source.schema
+            records = source.records(start.value[4], bad)
         else:
-            header, records = _iter_delimited(
-                f_in, "," if in_fmt == "csv" else "\t", args.text_field
+            f_in = (
+                stack.enter_context(worker.open_input(input_path))
+                if worker is not None
+                else _open_binary(input_path, compression, stack)
             )
-        for _ in range(skip):
-            if next(records, None) is None:
-                _err("the input has fewer records than the checkpoint")
-                return 2
-        if args.limit is not None:
-            import itertools  # noqa: PLC0415
-
-            records = itertools.islice(records, max(0, args.limit - skip))
-
-        writer = _Writer(out_fmt, in_fmt, header, _output_keys(fields), args.on_error == "record")
-        if str(output) == "-":
-            f_out: IO[bytes] = sys.stdout.buffer
-            out_bytes = 0
-        elif truncate_to is not None:
-            f_out = open(output, "r+b")  # noqa: SIM115
-            f_out.truncate(truncate_to)
-            f_out.seek(truncate_to)
-            out_bytes = truncate_to
+            if arrow_out and in_fmt == "jsonl":
+                sample, lines = _jsonl_sample(input_path, compression, f_in, args.text_field)
+                in_schema = _arrow_io.jsonl_schema(sample, args.text_field)
+                check = _arrow_io.jsonl_checker(in_schema, len(sample))
+                header, records = [], _iter_jsonl(lines, args.text_field, bad, check)
+            else:
+                header, records = _open_records(f_in, in_fmt, args.text_field, bad)
+                if arrow_out:
+                    in_schema = _arrow_io.text_schema(
+                        header if in_fmt in ("csv", "tsv") else ["text"]
+                    )
+        keys = _output_keys(fields) + (["error"] if args.on_error == "record" else [])
+        writer: _Writer | None = None
+        if arrow_out:
+            sink = _arrow_io.ArrowSink(
+                output=output, in_schema=in_schema, keys=keys, replace_fields=args.replace_fields
+            )
+            if resumed is not None:
+                try:
+                    sink.resume(resumed.get("parts"))
+                except _arrow_io.ArrowError as exc:
+                    _err(f"cannot resume from {ckpt_path}: {exc}; delete it to start over")
+                    return 2
         else:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            f_out = open(output, "wb")  # noqa: SIM115
-            out_bytes = 0
-        if out_bytes == 0:
-            h = writer.header()
-            f_out.write(h)
-            out_bytes += len(h)
+            writer = _Writer(out_fmt, in_fmt, header, keys, replace_fields=args.replace_fields)
+        if finishing:
+            records = iter(())
+        elif not arrow_in:  # Parquet / Arrow input starts at the checkpoint's row
+            bad.replaying = True
+            for _ in range(skip):
+                if next(records, None) is None:
+                    _err("the input has fewer records than the checkpoint")
+                    return 2
+            bad.replaying = False
+        if args.limit is not None:
+            records = itertools.islice(records, max(0, args.limit - skip))
+        # Each record carries the number of malformed records dropped before it.
+        counted = (((rec, bad.count), text) for rec, text in records)
 
-        done = skip
-        errors = 0
-        written_since_ckpt = 0
-        t0 = last_report = time.monotonic()
-        is_file = str(output) != "-"
+        emit: Callable[[Any, str, dict[str, Any]], int]
+        if sink is not None:
+            if resumed is None:  # a stale output, checkpoint or part of an earlier run
+                ckpt_path.unlink(missing_ok=True)
+                output.unlink(missing_ok=True)
+                _arrow_io.remove_parts(output)
+            meta_path.unlink(missing_ok=True)
+            emit = sink.add
+        else:
+            assert writer is not None
+            if not is_file:
+                f_out = sys.stdout.buffer
+            else:
+                # A stale checkpoint or metadata file of an earlier run must not outlive this one.
+                if truncate_to is None:
+                    ckpt_path.unlink(missing_ok=True)
+                meta_path.unlink(missing_ok=True)
+                if truncate_to is not None:
+                    f_out = open(output, "r+b")  # noqa: SIM115
+                    f_out.truncate(truncate_to)
+                    f_out.seek(truncate_to)
+                else:
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    f_out = open(output, "wb")  # noqa: SIM115
+            if truncate_to is None:
+                h = writer.header() if worker is None or worker.write_header else b""
+                f_out.write(h)
+                pos = _Position(0, len(h), 0, 0)
+            out = f_out
+            text_writer = writer
 
-        def checkpoint(complete: bool = False) -> None:
+            def emit(rec: Any, text: str, values: dict[str, Any]) -> int:
+                data = text_writer.record(rec, text, values)
+                out.write(data)
+                return len(data)
+
+        def checkpoint(
+            *, complete: bool = False, input_exhausted: bool = False, assembled: bool = False
+        ) -> bool:
+            """Write a checkpoint; ``False`` when an interrupted write keeps the last one."""
             if cache is not None:
                 cache.flush()  # before the checkpoint, so resumed runs find these entries
             if not is_file:
-                return
-            f_out.flush()
-            os.fsync(f_out.fileno())
-            _write_checkpoint(
-                ckpt_path,
-                {
-                    "fingerprint": fingerprint,
-                    "settings": settings,
-                    "records": done,
-                    "output_bytes": out_bytes,
-                    "errors": errors,
-                    "complete": complete,
-                    "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                },
+                return True
+            _check_input_unchanged(input_path, settings)
+            records_done, out_pos, errors, input_errors, input_rows = pos.value
+            state: dict[str, Any] = {
+                "checkpoint_version": CHECKPOINT_VERSION,
+                "settings": settings,
+                "records": records_done,
+            }
+            if sink is not None:
+                if sink.broken:
+                    return False
+                sink.commit(out_pos)
+                state["output_bytes"] = sink.part_bytes
+                state["output_rows"] = out_pos
+                state["parts"] = sink.parts
+                state["assembled"] = assembled
+            else:
+                out.flush()
+                os.fsync(out.fileno())
+                state["output_bytes"] = out_pos
+            state["errors"] = errors
+            state["input_errors"] = bad.count if complete else input_errors
+            if arrow_in:
+                state["input_rows"] = input_rows
+            state.update(
+                limit=args.limit,
+                complete=complete,
+                input_exhausted=input_exhausted,
+                updated=_utc_now(),
             )
+            _write_json_atomic(ckpt_path, state)
+            return True
 
         iter_args: dict[str, Any] = {
-            "num_threads": num_threads,
+            "num_threads": args.threads or None,
             "batch_size": args.batch_size,
-            "output": "pron" if pron_only else "result",
+            "output": "pron" if fields == ["pron"] else "result",
             "on_error": "return",
         }
         stream = (
-            _cached_source(analyzer, records, cache, max(args.batch_size, 1) * 8, **iter_args)
+            _cached_source(analyzer, counted, cache, max(args.batch_size, 1) * 8, **iter_args)
             if cache is not None
-            else _plain_source(analyzer, records, **iter_args)
+            else _plain_source(analyzer, counted, **iter_args)
         )
+        stop = _StopRequest()
+        if worker is not None:
+            worker.attach(stop)
+        since_ckpt = 0
+        t0 = last_report = time.monotonic()
         try:
-            for rec, text, raw_result, cached, key in stream:
-                if cached is not None:
-                    values: dict[str, Any] = cached
-                    data = writer.record(rec, text, values)
-                    f_out.write(data)
-                    out_bytes += len(data)
-                    done += 1
-                    written_since_ckpt += 1
-                    if written_since_ckpt >= args.checkpoint_every:
+            with _deferred_signals(stop):
+                for (rec, bad_before), text, raw_result, cached, key in stream:
+                    error = 0
+                    n_out = 0
+                    if cached is not None:
+                        n_out = emit(rec, text, cached)
+                    else:
+                        result = _with_user_dict(analyzer, user_dict, text, raw_result)
+                        if isinstance(result, AnalysisError):
+                            error = 1
+                            if args.on_error == "fail":
+                                checkpoint()
+                                _err(f"record {pos.value[0] + 1}: {result}")
+                                return 1
+                            if args.on_error == "record":
+                                n_out = emit(rec, text, {"error": str(result)})
+                        else:
+                            values = _field_values(result, fields, settings["output"])
+                            if cache is not None and key is not None:
+                                cache.put(key, values)
+                            n_out = emit(rec, text, values)
+                    in_rows = rec.row + 1 if arrow_in else 0
+                    pos.advance(n_out, error, bad_before, in_rows)
+                    since_ckpt += 1
+                    if since_ckpt >= args.checkpoint_every:
                         checkpoint()
-                        written_since_ckpt = 0
-                    continue
-                result = _with_user_dict(analyzer, user_dict, text, raw_result)
-                if isinstance(result, AnalysisError):
-                    errors += 1
-                    if args.on_error == "fail":
-                        checkpoint()
-                        _err(f"record {done + 1}: {result}")
-                        return 1
-                    if args.on_error == "skip":
-                        done += 1
-                        continue
-                    values = {"error": str(result)}
-                else:
-                    values = _field_values(result, fields, settings)
-                    if cache is not None and key is not None:
-                        cache.put(key, values)
-                data = writer.record(rec, text, values)
-                f_out.write(data)
-                out_bytes += len(data)
-                done += 1
-                written_since_ckpt += 1
-                if written_since_ckpt >= args.checkpoint_every:
-                    checkpoint()
-                    written_since_ckpt = 0
-                if args.progress:
-                    now = time.monotonic()
-                    if now - last_report >= args.progress:
-                        rate = (done - skip) / (now - t0)
-                        _info(f"{done:,} records ({rate:,.0f}/s, {errors} errors)")
-                        last_report = now
+                        since_ckpt = 0
+                    if args.progress:
+                        now = time.monotonic()
+                        if now - last_report >= args.progress:
+                            n, _, errors, _, _ = pos.value
+                            if worker is not None:
+                                worker.progress(pos.value)
+                            else:
+                                rate = (n - skip) / (now - t0)
+                                _info(f"{n:,} records ({rate:,.0f}/s, {errors} errors)")
+                            last_report = now
+                    if stop.signum is not None:
+                        break
         except KeyboardInterrupt as exc:
             stream.close()
-            checkpoint()
-            _info(f"interrupted after {done:,} records; rerun with --resume to continue")
+            saved = checkpoint()
+            _info(_stopped_message("interrupted", pos.value[0], saved, ckpt_path))
             return 143 if isinstance(exc, _Terminated) else 130
-        checkpoint(complete=True)
+        if stop.signum is not None:
+            stream.close()
+            saved = checkpoint()
+            _info(_stopped_message("stopped", pos.value[0], saved, ckpt_path))
+            return 143 if stop.signum == signal.SIGTERM else 130
+        done, _, errors, _, _ = pos.value
+        if finishing:
+            assert resumed is not None
+            input_exhausted = resumed.get("input_exhausted") is True
+        else:
+            input_exhausted = args.limit is None or done < args.limit
+        checkpoint(complete=True, input_exhausted=input_exhausted)
         if is_file:
-            f_out.close()
+            if sink is not None:
+                sink.assemble(output, out_fmt, args.row_group_size)
+                checkpoint(complete=True, input_exhausted=input_exhausted, assembled=True)
+            else:
+                out.close()
+            if args.meta:
+                _write_json_atomic(
+                    meta_path,
+                    {
+                        "pymecari_preprocess_meta": META_VERSION,
+                        "output": str(output.resolve()),
+                        "records": done,
+                        "errors": errors,
+                        "input_errors": bad.count,
+                        "limit": args.limit,
+                        "input_exhausted": input_exhausted,
+                        "settings": settings,
+                        "finished": _utc_now(),
+                    },
+                )
             if not args.keep_checkpoint:
+                if sink is not None:
+                    _arrow_io.remove_parts(output)
                 ckpt_path.unlink(missing_ok=True)
         elapsed = time.monotonic() - t0
         rate = (done - skip) / elapsed if elapsed > 0 else 0.0
-        _info(f"done: {done:,} records, {errors} errors, {elapsed:.1f} s ({rate:,.0f} records/s)")
+        bad_note = f", {bad.count:,} malformed input records skipped" if bad.count else ""
+        _info(
+            f"done: {done:,} records, {errors} errors{bad_note}, {elapsed:.1f} s "
+            f"({rate:,.0f} records/s)"
+        )
         if cache is not None:
             _info(f"cache: {cache.hits:,} hits, {cache.misses:,} misses ({cache.path})")
         return 0
-    except _InputError as exc:
+    except (_InputError, _arrow_io.ArrowInputError) as exc:
         _err(f"{input_path}: {exc}")
         return 2
+    except _decompression_errors() as exc:
+        _err(f"{input_path}: damaged compressed input: {exc}")
+        return 2
+    except _arrow_io.ArrowError as exc:
+        _err(str(exc))
+        return 1
+    except _InputChanged as exc:
+        _err(str(exc))
+        return 1
+    except OSError as exc:
+        if is_file:
+            _err(
+                f"{exc}; the last checkpoint ({ckpt_path}) is intact: fix the problem and "
+                "rerun with --resume to continue"
+            )
+        else:
+            _err(str(exc))
+        return 1
     finally:
-        if f_in is not sys.stdin.buffer:
-            f_in.close()
+        if stream is not None:
+            stream.close()
+        if f_out is not None and f_out is not sys.stdout.buffer:
+            with contextlib.suppress(OSError):
+                f_out.close()
+        if sink is not None:
+            sink.abort()
+        stack.close()
         if cache is not None:
-            cache.close()
+            with contextlib.suppress(sqlite3.Error):
+                cache.close()
         analyzer.close()
+
+
+def _stopped_message(what: str, records: int, saved: bool, ckpt_path: Path) -> str:
+    if saved:
+        return f"{what} after {records:,} records; rerun with --resume to continue"
+    return (
+        f"{what} while the output was written; the last checkpoint ({ckpt_path}) is "
+        "kept: rerun with --resume to continue from it"
+    )
+
+
+def _utc_now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 # --------------------------------------------------------------------------- other commands
@@ -605,8 +1378,9 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
             _err(f"unknown --fields {bad}")
             return 2
         for r in analyzer.analyze_iter(texts, num_threads=args.threads or None):
-            if user_dict is not None and user_dict.find(r.text):
-                r = analyzer.analyze_with(r.text, dictionary=user_dict)  # noqa: PLW2901
+            matches = user_dict.find(r.text) if user_dict is not None else None
+            if matches:
+                r = analyzer._analyze_with(r.text, r, matches=matches)  # noqa: PLW2901
             obj = (
                 r.to_dict()
                 if fields == ["full"]
@@ -632,6 +1406,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
         "python": sys.version.split()[0],
         "cache_dir": str(models.cache_dir()),
         "usable_cpus": usable_cpu_count(),
+        "cpu": _cpu.cpu_report(),
     }
     try:
         info["native"] = _native.build_info()
@@ -683,6 +1458,20 @@ def _add_model_args(p: argparse.ArgumentParser) -> None:
     )
 
 
+def _positive_int(value: str) -> int:
+    try:
+        n = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {value!r}") from None
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be positive: {value!r}")
+    return n
+
+
+def _workers_arg(value: str) -> int | str:
+    return "auto" if value == "auto" else _positive_int(value)
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="pymecari",
@@ -691,10 +1480,38 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("preprocess", help="analyze a large file in order, with resume")
-    p.add_argument("input", help="input file (txt: one text per line; jsonl; csv; tsv) or -")
+    p.add_argument(
+        "input",
+        help="input file (txt: one text per line; jsonl; csv; tsv; parquet; arrow) or -",
+    )
     p.add_argument("-o", "--output", required=True, help="output file or - for stdout")
-    p.add_argument("--format", choices=("auto", *INPUT_FORMATS), default="auto")
-    p.add_argument("--output-format", choices=OUTPUT_FORMATS, default=None)
+    p.add_argument(
+        "--format",
+        choices=("auto", *INPUT_FORMATS),
+        default="auto",
+        help="input format (default: from the file name, else txt)",
+    )
+    p.add_argument(
+        "--output-format",
+        choices=OUTPUT_FORMATS,
+        default=None,
+        help="output format (default: from the output file name, else the input format for "
+        "csv / tsv / parquet / arrow input, else jsonl)",
+    )
+    p.add_argument(
+        "--compression",
+        choices=COMPRESSIONS,
+        default="auto",
+        help="compression of text input (default: detected; zstd needs Python 3.14+ "
+        "or the zstandard package)",
+    )
+    p.add_argument(
+        "--row-group-size",
+        type=int,
+        default=DEFAULT_ROW_GROUP_SIZE,
+        metavar="N",
+        help=f"rows per Parquet row group / Arrow record batch (default: {DEFAULT_ROW_GROUP_SIZE})",
+    )
     p.add_argument("--text-field", default="text", help="JSONL key / CSV column with the text")
     p.add_argument(
         "--fields",
@@ -708,10 +1525,29 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--overwrite", action="store_true", help="replace an existing output")
     p.add_argument("--keep-checkpoint", action="store_true", help="keep the checkpoint when done")
     p.add_argument(
+        "--no-meta",
+        dest="meta",
+        action="store_false",
+        help="do not write <output>.meta.json (model, versions and options of the run)",
+    )
+    p.add_argument(
         "--on-error",
         choices=("fail", "skip", "record"),
         default="fail",
         help="per-record analysis errors: stop, drop the record, or write it with an error field",
+    )
+    p.add_argument(
+        "--on-input-error",
+        choices=("fail", "skip"),
+        default="fail",
+        help="malformed input records (bad JSON, missing text field, wrong column count): "
+        "stop, or drop them and count them",
+    )
+    p.add_argument(
+        "--replace-fields",
+        action="store_true",
+        help="allow input keys / columns named like an output field (pron, moras, ...) "
+        "and replace them (refused by default)",
     )
     p.add_argument("--limit", type=int, default=None, help="process at most N records")
     p.add_argument(
@@ -723,6 +1559,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--progress", type=float, default=0, metavar="SEC", help="report progress every SEC s"
+    )
+    p.add_argument(
+        "--workers",
+        type=_workers_arg,
+        default=None,
+        metavar="N|auto",
+        help="split the input into shards processed by N worker processes, then merge "
+        "(same output as one process); auto: from the usable CPUs (see pymecari info)",
+    )
+    p.add_argument(
+        "--shards",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="with --workers: number of shards (default: the number of workers)",
     )
     _add_model_args(p)
     p.set_defaults(func=_cmd_preprocess)
@@ -775,7 +1626,7 @@ def _sigterm_as_interrupt() -> Iterator[None]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    for name in ("threads", "batch_size", "checkpoint_every"):
+    for name in ("threads", "batch_size", "checkpoint_every", "row_group_size"):
         value = getattr(args, name, None)
         if value is not None and value < (0 if name == "threads" else 1):
             _err(f"--{name.replace('_', '-')} must be positive")

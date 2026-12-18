@@ -389,7 +389,10 @@ class UserDictionary:
     boundaries, so ``京都`` also matches inside ``東京都``.
     """
 
-    __slots__ = ("_by_first", "_entries")
+    # _lengths: first character -> the distinct lengths of the surfaces starting
+    # with it, longest first. find() tries one dict lookup per length instead of
+    # comparing every surface with that first character (100k-entry dictionaries).
+    __slots__ = ("_entries", "_lengths")
 
     def __init__(
         self,
@@ -397,7 +400,7 @@ class UserDictionary:
         | Iterable[tuple[str, str] | tuple[str, str, int | None]] = (),
     ) -> None:
         self._entries: dict[str, tuple[str, int | None]] = {}
-        self._by_first: dict[str, list[str]] = {}
+        self._lengths: dict[str, list[int]] = {}
         items: Iterable[Any] = entries.items() if isinstance(entries, Mapping) else entries
         for item in items:
             surface, value = item[0], item[1:]
@@ -416,9 +419,10 @@ class UserDictionary:
         # Validate pron / accent_type the same way as an override.
         normalize_overrides(surface, [ReadingOverride(0, len(surface), pron, accent_type)])
         if surface not in self._entries:
-            bucket = self._by_first.setdefault(surface[0], [])
-            bucket.append(surface)
-            bucket.sort(key=len, reverse=True)
+            lengths = self._lengths.setdefault(surface[0], [])
+            if len(surface) not in lengths:
+                lengths.append(len(surface))
+                lengths.sort(reverse=True)
         self._entries[surface] = (pron, accent_type)
 
     @classmethod
@@ -451,13 +455,15 @@ class UserDictionary:
         """Overrides for every match in ``text`` (leftmost, then longest, no overlaps)."""
         found: list[ReadingOverride] = []
         i, n = 0, len(text)
-        by_first = self._by_first
+        lengths, entries = self._lengths, self._entries
         while i < n:
-            for surface in by_first.get(text[i], ()):
-                if text.startswith(surface, i):
-                    pron, accent = self._entries[surface]
-                    found.append(ReadingOverride(i, i + len(surface), pron, accent))
-                    i += len(surface)
+            for length in lengths.get(text[i], ()):
+                if i + length > n:
+                    continue
+                entry = entries.get(text[i : i + length])
+                if entry is not None:
+                    found.append(ReadingOverride(i, i + length, entry[0], entry[1]))
+                    i += length
                     break
             else:
                 i += 1
