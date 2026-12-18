@@ -265,35 +265,42 @@ def build_result_compact(raw: Sequence[Any], text: str, model: ModelInfo) -> Ana
     try:
         normalized_text, flags, trailing, raw_tokens = raw
         has_pitch = bool(flags & 2)
+        # Positional arguments and list comprehensions (inlined since Python 3.12) are
+        # measurably cheaper than keyword arguments and generator expressions here;
+        # the order is the field order of Token / PronPart.
         tokens = tuple(
-            Token(
-                surface=t[0],
-                normalized_surface=t[1],
-                leading_whitespace=t[2],
-                start=t[7],
-                end=t[8],
-                byte_start=t[3],
-                byte_end=t[4],
-                norm_start=t[9],
-                norm_end=t[10],
-                norm_byte_start=t[5],
-                norm_byte_end=t[6],
-                is_semiotic=bool(t[11]),
-                semiotic_type=t[12],
-                pron_parts=tuple(
-                    PronPart(
-                        pron=p[0],
-                        moras=tuple(p[3]),
-                        is_special=bool(p[1] & 1),
-                        is_foreign_script=bool(p[1] & 2),
-                        has_accent=bool(p[1] & 4),
-                        phrase_start=bool(p[1] & 8),
-                        accent_type=p[2] if p[1] & 4 else None,
-                    )
-                    for p in t[13]
-                ),
-            )
-            for t in raw_tokens
+            [
+                Token(
+                    t[0],  # surface
+                    t[1],  # normalized_surface
+                    t[2],  # leading_whitespace
+                    t[7],  # start
+                    t[8],  # end
+                    t[3],  # byte_start
+                    t[4],  # byte_end
+                    t[9],  # norm_start
+                    t[10],  # norm_end
+                    t[5],  # norm_byte_start
+                    t[6],  # norm_byte_end
+                    bool(t[11]),  # is_semiotic
+                    t[12],  # semiotic_type
+                    tuple(
+                        [
+                            PronPart(
+                                p[0],  # pron
+                                tuple(p[3]),  # moras
+                                bool(p[1] & 1),  # is_special
+                                bool(p[1] & 2),  # is_foreign_script
+                                bool(p[1] & 4),  # has_accent
+                                bool(p[1] & 8),  # phrase_start
+                                p[2] if p[1] & 4 else None,  # accent_type
+                            )
+                            for p in t[13]
+                        ]
+                    ),
+                )
+                for t in raw_tokens
+            ]
         )
     except (IndexError, TypeError, ValueError) as exc:
         raise AnalysisError(
