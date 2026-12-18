@@ -23,6 +23,7 @@ include src/pymecari/_lib/.gitkeep
 prune build
 prune dist
 prune wheelhouse
+prune .claude
 prune .cache
 prune benchmarks/results
 prune benchmarks/data/downloads

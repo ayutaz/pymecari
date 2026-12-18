@@ -1,0 +1,61 @@
+---
+name: pymecari-dev-workflow
+description: pymecari で変更を入れるときの進め方（作業ブランチ → develop → main の PR、CI 確認とマージ、WSL でのビルドと検証、ドキュメントの数値と ✅/🚧 のルール）。pymecari のコード・ドキュメント・CI を変更するとき、PR を出すとき、WSL でネイティブをビルド・計測するときに使う。
+---
+
+# pymecari の開発の進め方
+
+pymecari は Google Mecari の**非公式**・コミュニティ製 Python バインディング（ayutaz/pymecari）。
+まず `CLAUDE.md`（守るべきルール）と `docs/ARCHITECTURE.md` を読む。ここには、そこに書いていない「進め方」と「はまりどころ」だけを書く。
+
+## ブランチと PR
+
+- `main` と `develop` は保護済み（PR 必須、管理者にも適用）。直接 push しない。force push・履歴の書き換えもしない。
+- 流れ: 作業ブランチ（`feat/…`、`fix/…`、`docs/…`、`chore/…`）→ PR → `develop` → リリース PR（`develop` → `main`）→ タグ。
+- PR を出したら CI を最後まで見て、全部成功したらマージまで行う（ユーザーの方針「CI 通ったらそのまま全部マージして進めて」）。
+  - `gh pr checks <番号> --watch` で待つ。失敗したらログを読んで直し、同じブランチに追加コミットする。
+  - マージは `gh pr merge <番号> --merge`（マージコミット）。`--admin` で保護を回避しない。
+- ブランチを切り替えても submodule の作業ツリーは追従しない。`third_party/mecari` を動かした後に別のブランチへ移ったら、`git submodule update third_party/mecari` で、そのブランチの固定に戻す（`git status` に ` M third_party/mecari` が出ていたら要注意）。
+- 作業が終わったら、取り込み済みのブランチと worktree は消してよい（ローカル・リモートとも `main` と `develop` だけ残す運用）。
+- 上流 google/mecari、subako-nlp、gloop、uMecari へ push・PR・issue 作成をしない。上流の不具合は報告文を用意して人間に渡す。
+
+## CI の構成（`.github/workflows/`）
+
+| ワークフロー | 中身 |
+|---|---|
+| `ci.yml` | lint（ruff、mypy）、unit、ネイティブビルドと結合テスト |
+| `build-wheels.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合 |
+| `compatibility.yml` | Linux で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 モデル、markup も） |
+| `benchmark.yml` | main への push 後に計測。A/B 回帰チェック（前の main の wheel と比べる） |
+| `docs.yml` | main への push で GitHub Pages（https://ayutaz.github.io/pymecari/）を更新 |
+| `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
+
+macOS のランナーは混むので、wheel のビルドは 1 時間以上かかることがある。待つときは `gh run watch` か Monitor を使い、短い間隔でポーリングしない。
+
+## ローカルでのビルドと検証（Windows ホスト + WSL2 Ubuntu）
+
+- Windows の Python には開発用の pymecari が入っていない。テスト・ビルド・計測は WSL の作業コピー `/root/work/pymecari`（git 管理外のコピー）で行う。
+  - venv: `/root/work/venv312/bin/python`（dev 依存入り）、モデルのキャッシュ: `PYMECARI_CACHE_DIR=/root/pymecari-cache`。
+  - bazelisk は `/root/.local/bin`。`CC=/usr/bin/clang CXX=/usr/bin/clang++ PYMECARI_BAZEL_DISK_CACHE=/root/.cache/bazel-disk` を付ける。
+  - ビルド: `python3 scripts/build_native.py --bazel bazelisk --with-cli --test`（`--with-cli` で公式 CLI も `build/bin/` に作る）。
+- **WSL のコマンドは必ずスクリプトファイルにして実行する。** Git Bash から `wsl.exe -d Ubuntu -- bash -c '… $var …'` と直接書くと、変数が空に展開される。
+  過去に `rsync --delete $SRC/$d/ $DST/$d/` が全体同期になり、WSL の `build/` を消した。
+  - scratchpad に LF 改行の `*.sh` を書き（`sed -i 's/\r$//'`）、`MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -u root -- bash /mnt/c/…/script.sh` で実行する。
+  - 同期は `rsync -a --delete --exclude _lib/ --exclude __pycache__/ "$W/src/" "$D/src/"` のように、スクリプト内で引用符付きのパスを使う。
+- 長いビルドや計測は `run_in_background` で動かし、完了の通知を待つ。
+
+## ドキュメントのルール（CLAUDE.md の補足）
+
+- 数値（速度・メモリ・サイズ・精度）は実測値だけ。測った環境（OS、CPU、Python、モデルの版）を併記する。
+  過去の測定記録（BENCHMARKS.md の表、PIPER_PLUS.md の実測）は、当時の版のまま残す。書き換えるのは測り直したときだけ。
+- 未検証は 🚧 と `<!-- TODO(verify): … -->`。検証してから ✅ にする。
+- README.md と README_ja.md は同じ内容に保つ。docs/ の利用者向けは英語、BENCHMARKS・DATASET_PREPROCESSING・PIPER_PLUS は日本語。
+- 「非公式」「コミュニティ」を明記し、Google 公式と誤認させる表現を使わない。
+- LICENSE は Apache-2.0 の原文のまま（末尾の `Copyright [yyyy] [name of copyright owner]` は APPENDIX の雛形なので書き換えない）。
+
+## ユーザーとのやりとり
+
+- 返信は日本語。進捗は短く、結果は事実だけ（CI の成否は run の URL か番号を添える）。
+- 外部に公開される操作（PyPI への公開、タグの push、Release の公開）は、手順の中で明示されたものだけ行う。
+  `pypi` 環境のデプロイ承認はユーザーが行う（auto mode の自動チェックで止められるので、別の手段で回避しない）。
+- 関連 skill: 上流の更新は `pymecari-upstream-update`、リリースは `pymecari-release`。
