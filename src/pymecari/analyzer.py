@@ -18,7 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
-from . import _markup, _native, models
+from . import _cpu, _markup, _native, models
 from ._convert import build_result, build_result_compact
 from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
@@ -80,39 +80,19 @@ def _model_name_from_path(path: Path) -> str:
 
 
 def _cgroup_cpu_limit() -> int | None:
-    """CPU limit of a cgroup v2 container (``cpu.max``), rounded up; None if unlimited/unknown."""
-    try:
-        with open("/sys/fs/cgroup/cpu.max", encoding="ascii") as f:
-            quota, period = f.read().split()[:2]
-    except (OSError, ValueError):
-        return None
-    if quota == "max":
-        return None
-    try:
-        q, p = int(quota), int(period)
-    except ValueError:
-        return None
-    return max(1, -(-q // p)) if q > 0 and p > 0 else None
+    """CPU quota of this process's cgroup (v2 ``cpu.max`` or v1 CFS quota, the smallest
+    along its path), rounded up; None if unlimited/unknown."""
+    return _cpu.cgroup_cpu_limit()
 
 
 def usable_cpu_count() -> int:
     """CPUs this process may use: ``PYMECARI_NUM_THREADS`` if set, else the CPU
     affinity mask (``os.process_cpu_count`` / ``sched_getaffinity``: Slurm, taskset,
-    cpusets) capped by a cgroup v2 CPU quota (``docker --cpus``)."""
-    env = os.environ.get("PYMECARI_NUM_THREADS", "").strip()
-    if env:
-        try:
-            value = int(env)
-        except ValueError:
-            value = 0
-        if value >= 1:
-            return value
-    if hasattr(os, "process_cpu_count"):
-        cpus = os.process_cpu_count()
-    elif hasattr(os, "sched_getaffinity"):
-        cpus = len(os.sched_getaffinity(0))
-    else:
-        cpus = os.cpu_count()
+    cpusets) capped by the cgroup CPU quota (``docker --cpus``; cgroup v2 or v1)."""
+    env = _cpu.env_num_threads()
+    if env is not None:
+        return env
+    cpus = _cpu.affinity_cpu_count()
     limit = _cgroup_cpu_limit()
     if limit is not None and cpus:
         cpus = min(cpus, limit)
@@ -120,7 +100,7 @@ def usable_cpu_count() -> int:
 
 
 def _default_num_threads(n_items: int) -> int:
-    return max(1, min(32, usable_cpu_count(), n_items))
+    return max(1, min(_cpu.MAX_DEFAULT_THREADS, usable_cpu_count(), n_items))
 
 
 def _check_num_threads(num_threads: object) -> None:

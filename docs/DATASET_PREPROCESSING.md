@@ -77,6 +77,8 @@ pymecari preprocess data.jsonl.gz -o out.jsonl                         # gzip / 
 | `--replace-fields` | 出力する項目と同じ名前（`pron`・`moras` など）の入力の欄・列を、生成した値で置き換えてよい。指定しなければ拒否する（元の値を黙って上書きしない） |
 | `--threads`, `--batch-size` | `analyze_iter` と同じ |
 | `--progress SEC` | SEC 秒ごとに進み具合を標準エラーに出す |
+| `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。出力は 1 プロセスの場合とバイト単位で同じ。`auto` は使える CPU の数から決める。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。圧縮していない TXT・JSONL・CSV・TSV のみ |
+| `--shards N` | `--workers` のときのシャードの数（既定はワーカーの数） |
 | `--cache FILE` | 処理済みの文のキャッシュ（SQLite）。前に処理した文（同じモデル・`--fields`・オプション・ユーザー辞書・pymecari とネイティブの版）は解析せずに結果を使う。ファイルが無ければ作る |
 
 - 出力の順序は入力と同じ。テキストの空行も 1 件として扱うので、行の対応はずれない。
@@ -131,9 +133,10 @@ pymecari preprocess data.jsonl.gz -o out.jsonl                         # gzip / 
   - SIGTERM（終了コード 143）。
   - SIGKILL（チェックポイントは 5,000 件ごと）。
   - ユニットテストで、Ctrl+C に相当する `KeyboardInterrupt`。
-- 速度は Python 側の出力処理（JSON の組み立てと書き込み）で頭打ちになる。これより速くするには、入力を分けて複数プロセスで処理する（§4）。
+- 速度は Python 側の出力処理（JSON の組み立てと書き込み）で頭打ちになる。これより速くするには、入力を分けて複数プロセスで処理する（§4、`--workers`）。
 
-`pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所を表示する。
+`pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所と、
+使える CPU の内訳（`cpu`: affinity、cgroup の CPU 上限、`PYMECARI_NUM_THREADS`、`--workers auto` の割り当て）を表示する。
 
 ### 3.1 Parquet / Arrow と圧縮された入力
 
@@ -250,7 +253,7 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
 ### 4.0 1,000 万文の実測
 
 環境は上と同じです。合成コーパス（`benchmarks/gen_corpus.py --n 10000000`、1,053,572,978 バイト、SHA256 `5981d244…`）を
-`split -n l/4` で 4 つに分け、`pymecari preprocess --fields pron,accent -t 6` を 4 つ同時に動かしました（§4.1 の手順）。
+`split -n l/4` で 4 つに分け、`pymecari preprocess --fields pron,accent -t 6` を 4 つ同時に動かしました（§4.1 の「手で分ける」手順。`--workers` より前の計測）。
 
 | 項目 | 値 |
 |---|---|
@@ -264,7 +267,79 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
   その分も数えたものです。同じ理由で、件数/秒もこの別の作業の影響を受けています。
 - 24 時間の連続稼働は試していません（対象外。`Analyzer` の約 2 時間の連続稼働は [BENCHMARKS.md](BENCHMARKS.md#品質の確認)）。
 
-### 4.1 コマンドラインで分ける
+### 4.1 コマンドラインで分ける（`--workers`）
+
+```bash
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 -t 6 --progress 30
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers auto   # CPU の数から決める
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --resume   # 続きから
+```
+
+1 つの入力を N 個のシャードに分け、それぞれをワーカープロセスで処理し、最後に順番どおりにつなげて `out.jsonl` を作る。
+出力（と `out.jsonl.meta.json` の件数・設定）は、`--workers` なしで処理した場合とバイト単位で同じになる。
+
+- **分け方**: テキストと JSONL は、バイト位置 `k × サイズ ÷ N` まで seek し、次の改行の直後を境目にする（ファイル全体は読まない）。
+  CSV/TSV は引用符の中に改行を含められるので、`preprocess` と同じ `csv` の設定でファイルを先頭から 1 回読み、レコードの境目を探す
+  （最後の境目まで）。各ワーカーは、ヘッダー行と自分の範囲だけを読む。小さいファイルや極端に長い行があると、シャードは N より少なくなる
+  （空のシャードは作らない）。ワーカーのメッセージの行番号は、そのシャードの先頭から数える。
+- **途中の状態**: `out.jsonl.parts/` に、`manifest.json`（シャードの範囲・状態・件数・エラー。親プロセスだけが原子的に書く）と、
+  シャードごとの出力 `part-00000.jsonl` とそのチェックポイント（形式 2。設定にシャードのバイト範囲を含むので、別の範囲のまま再開することはない）を置く。
+  全部のシャードが終わったら、一時ファイルにつなげてから `out.jsonl` に名前を変え、`out.jsonl.parts/` を消す（`--keep-checkpoint` なら残す）。
+  最後に一時的に「シャードの出力 + 最終出力」の分のディスクが要る。
+- **再開**: `--resume` は manifest の設定（入力ファイル・モデルの SHA-256・版・オプション）を今の実行と比べ、違えば拒否する。
+  終わっていないシャードだけを、それぞれのチェックポイントから続ける。`--workers` と `--threads` は変えてよい（シャードの分け方は変わらない）。
+  壊れた manifest やシャードのチェックポイントは拒否する（終了コード 2、`--overwrite` で最初からやり直す）。
+  `--workers` なしで始めた実行は `--workers` なしで、`--workers` で始めた実行は `--workers` で再開する（混ぜると拒否する）。
+- **二重処理の防止**: 親プロセスは `out.jsonl.parts/lock` を、各ワーカーは自分のシャードのロックを、OS のファイルロック（`flock` / `msvcrt.locking`）で持つ。
+  同じ出力への 2 つ目の実行は拒否する。ロックはプロセスが死ぬと外れるので、強制終了しても古いロックは残らない。
+- **シグナルと失敗**: 親への SIGINT / SIGTERM は全ワーカーに伝わり、各ワーカーはレコードの切れ目でチェックポイントを書いて止まる（終了コード 130 / 143）。
+  2 回目のシグナルではすぐに止める（チェックポイントは整合している）。親が強制終了された場合も、ワーカーはそれに気づいて同じように止まる。
+  あるワーカーが失敗する（`--on-error fail` の解析エラー、壊れた入力、クラッシュ、OOM killer など）と、他のワーカーもチェックポイントで止め、
+  manifest にエラーを記録して、そのワーカーの終了コード（入力エラーは 2、それ以外は 1）で終わる。原因を直して `--resume` すれば続きから処理できる。
+- **進み具合**: `--progress SEC` では、全ワーカーの合計の件数・件数/秒・入力を読んだ割合・残り時間の見込み（この実行で読んだバイト数/秒から計算）・終わったシャードの数を出す。
+- ワーカーは `spawn` で起動する（Linux・macOS・Windows で同じ）。親がモデルと展開済みの `.bin` を 1 回だけ用意し、各ワーカーはそれを mmap するので、
+  モデルのメモリは共有される（`PYMECARI_MMAP=0` では各ワーカーが XZ を展開する）。
+- 次の場合は、理由を表示して拒否する（終了コード 2）。
+  - 標準入力・標準出力・`--limit`。
+  - 圧縮された入力（`--compression gzip|zstd`、または `auto` で gzip / zstd と判定された入力）。圧縮ファイルは、テキストのバイト位置で
+    途中から読めないので、シャードに分けられない。先に展開してから `--workers` を使う。
+  - Parquet / Arrow の入力と出力。行グループとフッターがあり、バイト列をつなげて 1 つのファイルにできない。
+    出力は `<出力>.parts/` に部分ファイルを置く方式で、`--workers` の作業ディレクトリと名前も重なる。
+    Parquet の入力を行グループ単位で分けることは、まだ実装していない。
+- `--cache` は全ワーカーで共有できる（SQLite の WAL）。
+
+確認したこと（2026-12-19、WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X、Python 3.12.3、`prons_pitch`、`--fields pron,accent`）:
+`benchmarks/gen_corpus.py --n 50000` の 5 万行（SHA256 `54c8e106…`）と、それを JSONL・CSV（一部の欄が複数行）にしたものを
+`--workers 4 -t 1` で処理し、`--workers` なし（`-t 4`）の出力と 3 形式ともバイト単位で一致した。
+結合テスト（`tests/integration/test_preprocess_workers.py`）では、SIGTERM で止めて `--resume` した出力の一致も確かめている。
+<!-- TODO(verify): --workers の速度とメモリは未計測（下の手順で測る）。macOS と Windows の実ライブラリでの動作は未確認（Windows ではユニットテストの範囲）。 -->
+
+**CPU の割り当て**: 使える CPU の数（`PYMECARI_NUM_THREADS`、なければ CPU affinity を cgroup の CPU 上限で抑えた数。cgroup v2 の `cpu.max` と
+v1 の `cpu.cfs_quota_us` に対応し、親の cgroup の上限も見る）を予算として、`--workers auto` は `max(1, CPU 数 ÷ 6)` 個のワーカーにし、
+スレッドを均等に配る（1 ワーカー最大 32）。6 スレッドは、上の表（24 論理 CPU で全結果なら 4 × 6 が最速）による。
+ワーカー × スレッドが CPU の数を超えると、警告を出して（そのまま）実行する。
+<!-- TODO(verify): auto の割り当ては 24 論理 CPU の 1 台でしか測っていない。 -->
+
+**メモリの目安**（上の実測から）: 1 プロセスあたり 50〜60 MiB ずつ増え、モデル本体は mmap で共有される。
+1,000 万文の実測（§4.0）では、`--fields pron,accent -t 6` の各プロセスの最大 RSS は 98〜100 MiB だった。
+`--workers N` では、これに親プロセス（解析はしない）が加わる。メモリの少ない環境では、この値（`-t 6` のとき 1 プロセス約 100 MiB）から
+ワーカーの数を決める。スレッドを増やすと、スレッドごとの作業領域の分だけ増える。
+<!-- TODO(verify): --workers の親プロセスと各ワーカーの RSS は未計測（benchmarks/bench_preprocess_workers.py で測る）。 -->
+
+**速度の測り方**（`--workers` の結果は未計測。測るときは、他の計測と同時に動かさない）:
+
+```bash
+python benchmarks/gen_corpus.py --n 100000 --out benchmarks/data/generated/synth-100000.txt
+PYTHONPATH=src python benchmarks/bench_preprocess_workers.py \
+    --corpus benchmarks/data/generated/synth-100000.txt \
+    --layouts 0x24,1x24,2x12,4x6,6x4,8x3,auto --fields pron,accent --repeat 3 --out workers.json
+```
+
+`0x24` は `--workers` なし（基準）。各レイアウトの出力が基準とバイト単位で同じことも確かめ、時間・件数/秒・プロセス全体の PSS 合計・1 プロセスの最大 RSS を出す。
+
+#### 手で分ける（複数のマシンで分ける場合）
+
+`--workers` は 1 台の中で分ける。複数のマシン（Slurm のアレイジョブなど）で分けるなら、ファイルを分けてから別々に処理する。
 
 ```bash
 split -n l/4 -d corpus.txt shard_      # 行の途中で切らずに 4 つに分ける（GNU coreutils）
@@ -277,6 +352,7 @@ cat out_00.jsonl out_01.jsonl out_02.jsonl out_03.jsonl > out.jsonl   # 入力�
 
 それぞれのプロセスが自分のチェックポイントを持つので、止まったものだけ `--resume` で再開できる。
 上の手順で 4,000 文を 4 つに分けた出力は、分けずに処理した出力とバイト単位で一致した（WSL、上と同じ環境）。
+CSV/TSV は `split` だと引用符の中の改行で切れるおそれがあり、ヘッダー行も最初のファイルにしか入らないので、`--workers` を使う。
 
 ### 4.2 Python で分ける
 
@@ -315,9 +391,9 @@ if __name__ == "__main__":
 - 計算ノードでは `PYMECARI_OFFLINE=1` と `PYMECARI_CACHE_DIR=<共有ストレージ>` を設定する。
   読み取り専用のキャッシュからオフラインで推論できることは、Docker で確かめた（[PLATFORMS.md](PLATFORMS.md)）。
 - 同じノードの複数プロセスは、同じ `.bin` をマップするだけでモデルのメモリを共有する（§4、[実測](BENCHMARKS.md#モデルの読み込みとメモリ)）。
-- Slurm では `--cpus-per-task` が CPU affinity に反映されるので、`num_threads=None` で割り当て分だけを使う。
+- Slurm では `--cpus-per-task` が CPU affinity に反映されるので、`num_threads=None` や `--workers auto` は割り当て分だけを使う。
   時間切れのときに Slurm が送る SIGTERM を受けると、`pymecari preprocess` はチェックポイントを書いて終わる（終了コード 143）ので、
-  次のジョブで `--resume` すれば続きから処理できる。
+  次のジョブで `--resume` すれば続きから処理できる。`--workers` のときも同じ（Slurm はワーカーにも直接 SIGTERM を送る。親からの停止の依頼と重なると、2 回目のシグナルとしてすぐに止まることがあるが、チェックポイントは整合している）。
   <!-- TODO(verify): 実際の Slurm 環境と、マシンをまたぐ共有ファイルシステムでは未検証。 -->
 
 ## 6. Hugging Face Datasets
