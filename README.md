@@ -152,7 +152,7 @@ The documents below, plus a reference generated from the docstrings, are also pu
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Supported platforms and the evidence behind each mark |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Speed, memory and accuracy; model loading and large datasets (Japanese) |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | Processing millions of texts: CLI, streaming, several processes, HPC (Japanese) |
-| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Colab / Jupyter quickstart (`colab_quickstart.ipynb`; 🚧 runs locally; needs pymecari 0.2.0 or later; not yet run on Colab) |
+| [examples/](examples/) | Basic use, batches, piper-plus, Hugging Face Datasets (`hf_datasets.py`), a Gradio web demo (`gradio_demo.py`), a Hugging Face Spaces demo ([`spaces/`](examples/spaces/); 🚧 not yet deployed as a Space), a Colab / Jupyter quickstart ([`colab/pymecari_quickstart.ipynb`](examples/colab/pymecari_quickstart.ipynb), [Open in Colab](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb); 🚧 not yet run on Colab) |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | Phonemes and prosody symbols for piper-plus (Japanese) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |

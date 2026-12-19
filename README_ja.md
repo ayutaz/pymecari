@@ -152,7 +152,7 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | 対応プラットフォームと、各マークの根拠（英語） |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度、モデルの読み込みと大量データ |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | 数百万件の前処理。CLI、ストリーミング、複数プロセス、HPC |
-| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Colab / Jupyter のクイックスタート（`colab_quickstart.ipynb`。🚧 ローカルでは動作確認済み。pymecari 0.2.0 以降が必要。Colab ではまだ動かしていない） |
+| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Hugging Face Spaces 用のデモ（[`spaces/`](examples/spaces/)。🚧 Space としてはまだ公開していない）、Colab / Jupyter のクイックスタート（[`colab/pymecari_quickstart.ipynb`](examples/colab/pymecari_quickstart.ipynb)、[Open in Colab](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb)。🚧 Colab ではまだ動かしていない） |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | piper-plus 向けの音素と韻律記号 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | よくある問題（英語） |
 | [docs/BUILDING.md](docs/BUILDING.md) | ソースからのビルド（英語） |

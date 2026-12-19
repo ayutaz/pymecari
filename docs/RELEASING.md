@@ -121,7 +121,7 @@ Release (`main` and `develop` are protected: changes go from a work branch to `d
 10. Approve the `pypi` deployment, then check and publish the draft GitHub Release.
 11. In a clean environment, `pip install pymecari==X.Y.Z` from PyPI and run the `python -c`
     check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). For 0.2.0, also run the
-    Colab notebook `examples/colab_quickstart.ipynb`, which needs 0.2.0 from PyPI.
+    Colab notebook `examples/colab/pymecari_quickstart.ipynb`, which needs 0.2.0 from PyPI.
 
 Never move or delete a pushed release tag, and never force-push.
 
