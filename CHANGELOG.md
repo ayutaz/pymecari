@@ -156,6 +156,10 @@ format from the output file's extension (see Changed).
   broken CSV quoting or over-long CSV fields (status 2). Duplicate CSV column names are refused with
   JSONL output (one value was lost), as is a repeated text column. Blank lines in a CSV / TSV with
   several columns are skipped instead of stopping the run.
+- `pymecari preprocess`: a second Ctrl+C / SIGTERM could, on CPython 3.13 or later, skip the handler
+  that writes the last checkpoint (and, with `--workers`, the one that stops the workers at once): an
+  interrupt raised at the end of a loop iteration bypassed the `except` of that function. The loops now
+  run in functions of their own.
 - `pymecari preprocess --resume` kept the error count of the resumed part only; it now continues
   from the checkpoint's count.
 - `pymecari.reading()` / `pronunciation()` / `accent()` / `g2p()` / `analyze()` no longer raise

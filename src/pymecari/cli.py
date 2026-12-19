@@ -1422,53 +1422,65 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         stop = _StopRequest()
         if worker is not None:
             worker.attach(stop)
-        since_ckpt = 0
-        t0 = last_report = time.monotonic()
+        t0 = time.monotonic()
+
+        # The loop is in a function of its own so that an interrupt always reaches the
+        # handlers below: in CPython 3.13+ the backward jump of a loop whose body ends in an
+        # `if` lies outside the frame's exception table, and a KeyboardInterrupt raised there
+        # skips the except / with of that frame.
+        def run_records() -> int | None:  # noqa: PLR0912
+            since_ckpt = 0
+            last_report = t0
+            for (rec, bad_before, in_off, in_lines), text, raw_result, cached, key in stream:
+                error = 0
+                n_out = 0
+                if cached is not None:
+                    n_out = emit(rec, text, cached)
+                else:
+                    result = _with_user_dict(analyzer, user_dict, text, raw_result)
+                    if isinstance(result, AnalysisError):
+                        error = 1
+                        if args.on_error == "fail":
+                            checkpoint()
+                            _err(f"record {pos.value[0] + 1}: {result}")
+                            return 1
+                        if args.on_error == "record":
+                            n_out = emit(rec, text, {"error": str(result)})
+                    else:
+                        values = _field_values(result, fields, settings["output"])
+                        if cache is not None and key is not None:
+                            cache.put(key, values)
+                        n_out = emit(rec, text, values)
+                in_rows = rec.row + 1 if arrow_in else 0
+                pos.advance(n_out, error, bad_before, (in_rows, in_off, in_lines))
+                since_ckpt += 1
+                if since_ckpt >= args.checkpoint_every:
+                    checkpoint()
+                    since_ckpt = 0
+                if args.progress:
+                    now = time.monotonic()
+                    if now - last_report >= args.progress:
+                        n, _, errors = pos.value[:3]
+                        if worker is not None:
+                            worker.progress(pos.value)
+                        else:
+                            rate = (n - skip) / (now - t0)
+                            _info(f"{n:,} records ({rate:,.0f}/s, {errors} errors)")
+                        last_report = now
+                if stop.signum is not None:
+                    break
+            return None
+
         try:
             with _deferred_signals(stop):
-                for (rec, bad_before, in_off, in_lines), text, raw_result, cached, key in stream:
-                    error = 0
-                    n_out = 0
-                    if cached is not None:
-                        n_out = emit(rec, text, cached)
-                    else:
-                        result = _with_user_dict(analyzer, user_dict, text, raw_result)
-                        if isinstance(result, AnalysisError):
-                            error = 1
-                            if args.on_error == "fail":
-                                checkpoint()
-                                _err(f"record {pos.value[0] + 1}: {result}")
-                                return 1
-                            if args.on_error == "record":
-                                n_out = emit(rec, text, {"error": str(result)})
-                        else:
-                            values = _field_values(result, fields, settings["output"])
-                            if cache is not None and key is not None:
-                                cache.put(key, values)
-                            n_out = emit(rec, text, values)
-                    in_rows = rec.row + 1 if arrow_in else 0
-                    pos.advance(n_out, error, bad_before, (in_rows, in_off, in_lines))
-                    since_ckpt += 1
-                    if since_ckpt >= args.checkpoint_every:
-                        checkpoint()
-                        since_ckpt = 0
-                    if args.progress:
-                        now = time.monotonic()
-                        if now - last_report >= args.progress:
-                            n, _, errors = pos.value[:3]
-                            if worker is not None:
-                                worker.progress(pos.value)
-                            else:
-                                rate = (n - skip) / (now - t0)
-                                _info(f"{n:,} records ({rate:,.0f}/s, {errors} errors)")
-                            last_report = now
-                    if stop.signum is not None:
-                        break
+                rc = run_records()
         except KeyboardInterrupt as exc:
             stream.close()
             saved = checkpoint()
             _info(_stopped_message("interrupted", pos.value[0], saved, ckpt_path))
             return 143 if isinstance(exc, _Terminated) else 130
+        if rc is not None:
+            return rc
         if stop.signum is not None:
             stream.close()
             saved = checkpoint()
