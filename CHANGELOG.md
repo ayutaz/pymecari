@@ -12,6 +12,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Changed
 
+- `examples/hf_datasets.py`: each process creates its own `Analyzer` on its first batch (keyed by process
+  id, so a forked worker never uses its parent's), the threads per process and a cache tag (pymecari
+  version, model SHA-256) go through `fn_kwargs` (so spawn / forkserver workers get them and the
+  `datasets` cache is not reused across pymecari or model updates), and `--pron-only` adds only `pron`
+  through `reading_batch`. docs/DATASET_PREPROCESSING.md §6 shows the pattern and when to go through
+  Parquet and `pymecari preprocess` instead.
 - `pymecari preprocess --user-dict` / `pymecari analyze --user-dict`: a sentence with a dictionary match is
   no longer analyzed twice (the constrained analysis reuses the result already computed). Same output;
   1.5–1.7x faster with `--fields` that need full results (20,000 sentences, `prons_pitch`, WSL2 Ryzen 9
