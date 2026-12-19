@@ -685,16 +685,22 @@ def _cached_source(
             return
         keys = [text_key(text) for _, text in chunk]
         found = cache.get_many(keys)
-        misses = [text for (_, text), key in zip(chunk, keys, strict=True) if key not in found]
-        cache.count(len(chunk) - len(misses), len(misses))
-        stream = analyzer.analyze_iter(misses, **iter_args) if misses else iter(())
+        # A text repeated within the chunk is analyzed once (the result is a pure
+        # function of the text and the settings the cache key covers).
+        missed = {key: text for (_, text), key in zip(chunk, keys, strict=True) if key not in found}
+        n_miss = sum(1 for key in keys if key not in found)
+        cache.count(len(chunk) - n_miss, n_miss)
+        stream = analyzer.analyze_iter(list(missed.values()), **iter_args) if missed else iter(())
+        analyzed: dict[str, Any] = {}
         try:
             for (rec, text), key in zip(chunk, keys, strict=True):
                 hit = found.get(key)
                 if hit is not None:
                     yield rec, text, None, hit, key
                 else:
-                    yield rec, text, next(stream), None, key
+                    if key not in analyzed:
+                        analyzed[key] = next(stream)
+                    yield rec, text, analyzed[key], None, key
         finally:
             close = getattr(stream, "close", None)
             if close is not None:
