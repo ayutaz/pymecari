@@ -981,33 +981,39 @@ class _Run:
         failures: list[_ShardState] = []
         pending = deque(s for s in self.states if s.entry["status"] != "done")
         running: list[_ShardState] = []
-        stop_sent = False
-        t0 = last_report = time.monotonic()
+        t0 = time.monotonic()
+
+        # The loop is in a function of its own so that an interrupt always reaches the
+        # handlers below: in CPython 3.13+ the backward jump of a loop whose body ends in an
+        # `if` lies outside the frame's exception table, and a KeyboardInterrupt raised there
+        # skips the except / with of that frame.
+        def run() -> None:
+            stop_sent = False
+            last_report = t0
+            while pending or running:
+                while (
+                    pending and len(running) < self.workers and stop.signum is None and not failures
+                ):
+                    state = pending.popleft()
+                    self._start(state)
+                    running.append(state)
+                if not running:
+                    break
+                waitables = [w for s in running for w in s.handle.waitables()]  # type: ignore[union-attr]
+                if waitables:
+                    _wait_ready(waitables, timeout=0.5)
+                self._collect(running, stop, failures)
+                if (stop.signum is not None or failures) and not stop_sent:
+                    for s in running:
+                        s.stop(stop.signum or signal.SIGTERM)
+                    stop_sent = True
+                if self.args.progress and time.monotonic() - last_report >= self.args.progress:
+                    self._progress(t0)
+                    last_report = time.monotonic()
+
         try:
             with cli._deferred_signals(stop):
-                while pending or running:
-                    while (
-                        pending
-                        and len(running) < self.workers
-                        and stop.signum is None
-                        and not failures
-                    ):
-                        state = pending.popleft()
-                        self._start(state)
-                        running.append(state)
-                    if not running:
-                        break
-                    waitables = [w for s in running for w in s.handle.waitables()]  # type: ignore[union-attr]
-                    if waitables:
-                        _wait_ready(waitables, timeout=0.5)
-                    self._collect(running, stop, failures)
-                    if (stop.signum is not None or failures) and not stop_sent:
-                        for s in running:
-                            s.stop(stop.signum or signal.SIGTERM)
-                        stop_sent = True
-                    if self.args.progress and time.monotonic() - last_report >= self.args.progress:
-                        self._progress(t0)
-                        last_report = time.monotonic()
+                run()
         except KeyboardInterrupt as exc:  # a second signal: stop the workers at once
             if stop.signum is None:
                 stop.signum = signal.SIGTERM if isinstance(exc, cli._Terminated) else signal.SIGINT

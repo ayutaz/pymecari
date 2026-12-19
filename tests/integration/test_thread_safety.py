@@ -202,11 +202,18 @@ def test_analyze_iter_keyboard_interrupt(get_analyzer: Callable[[str], Analyzer]
     t0 = time.monotonic()
     timer.start()
     interrupted = False
-    try:
+
+    # In a function of its own: in CPython 3.13+ an interrupt raised at the backward jump of a
+    # loop whose body ends in an `if` skips the except clause of the same frame.
+    def consume() -> None:
+        nonlocal seen
         for _ in analyzer.analyze_iter(_endless(TEXTS), num_threads=4, batch_size=256):
             seen += 1
             if time.monotonic() - t0 > DEADLINE:
-                break  # the interrupt never came: fail below, not hang
+                return  # the interrupt never came: fail below, not hang
+
+    try:
+        consume()
     except KeyboardInterrupt:
         interrupted = True
     finally:
