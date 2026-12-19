@@ -18,6 +18,9 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Changed
 
+- `pymecari preprocess --cache`: a text repeated within one chunk (`--batch-size` x 8 records) is analyzed
+  once, not once per occurrence. Same output; on 20,000 lines with 90 % / 100 % duplicates the first run with
+  an empty cache took 9.8 -> 5.7 s / 8.8 -> 1.3 s (docs/DATASET_PREPROCESSING.md).
 - `pymecari preprocess --resume` with an uncompressed TXT / JSONL / CSV / TSV file seeks straight to where
   the last checkpointed record ended (checkpoints now record `input_offset` and `input_lines`) instead of
   reading and parsing the processed part of the input again; also for `--workers` shards. Same output.

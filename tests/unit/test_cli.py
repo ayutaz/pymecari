@@ -285,7 +285,9 @@ def test_cache_reuses_results(
     assert _run(src, tmp_path / "plain.jsonl", "--fields", "pron,moras") == 0
     counting_fake.clear()
     assert _run(src, tmp_path / "cold.jsonl", *args) == 0
-    assert len(counting_fake) == len(texts)  # duplicates in one chunk are analyzed twice
+    # a text repeated within one chunk (16 records here) is analyzed once per chunk
+    chunks = [texts[i : i + 16] for i in range(0, len(texts), 16)]
+    assert sorted(counting_fake) == sorted(t for c in chunks for t in dict.fromkeys(c))
     assert "cache: 0 hits" in capsys.readouterr().err
     counting_fake.clear()
     assert _run(src, tmp_path / "warm.jsonl", *args) == 0
