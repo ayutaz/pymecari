@@ -51,6 +51,11 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- `examples/spaces/`: a Hugging Face Spaces (Gradio) demo — pronunciation, pronunciation with accent marks
+  and a token table, models `prons_pitch` / `prons`, `pymecari` from PyPI. Not yet deployed as a Space.
+- `examples/colab/pymecari_quickstart.ipynb` (moved from `examples/colab_quickstart.ipynb`) with an
+  "Open in Colab" badge, an accent display and `pymecari preprocess` on a small JSONL file; needs
+  pymecari 0.2.1 or later. Not yet run on Colab.
 - `pymecari preprocess --workers N|auto [--shards N]`: process one input file with N worker processes
   and merge the parts into an output that is byte-identical to a single-process run (same order). TXT
   and JSONL are split at line starts by seeking (no pass over the file); CSV / TSV boundaries are found
