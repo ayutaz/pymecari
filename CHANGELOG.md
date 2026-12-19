@@ -12,6 +12,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Changed
 
+- `pymecari preprocess --resume` with an uncompressed TXT / JSONL / CSV / TSV file seeks straight to where
+  the last checkpointed record ended (checkpoints now record `input_offset` and `input_lines`) instead of
+  reading and parsing the processed part of the input again; also for `--workers` shards. Same output.
+  Compressed input, and checkpoints without these keys, are read from the start as before. CSV/TSV are
+  now read through a line reader that tracks byte offsets (the one `--workers` already used to find
+  shard boundaries).
 - `examples/hf_datasets.py`: each process creates its own `Analyzer` on its first batch (keyed by process
   id, so a forked worker never uses its parent's), the threads per process and a cache tag (pymecari
   version, model SHA-256) go through `fn_kwargs` (so spawn / forkserver workers get them and the
