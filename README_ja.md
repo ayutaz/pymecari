@@ -117,7 +117,9 @@ pymecari analyze "今日はいい天気です。"
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
 | Windows arm64 | `win_arm64` | ✅ | ✅ | 🚧 |
 
-musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。
+musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。Alpine では `python:3.13-slim` などの glibc ベースのイメージを使ってください
+（[理由](docs/PLATFORMS.md#alpine-linux--musl-musllinux)）。
+Linux aarch64 の検証は GitHub の arm64 runner だけで、Graviton / Ampere / HPC の実機ではまだ確かめていません。
 詳細と根拠（CI の実行、テストの方法、未検証の項目）は [docs/PLATFORMS.md](docs/PLATFORMS.md)（英語）にあります。
 
 ## ベンチマーク
