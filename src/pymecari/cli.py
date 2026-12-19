@@ -783,7 +783,7 @@ def _cached_source(
         n_miss = sum(left.values())
         cache.count(len(chunk) - n_miss, n_miss)
         stream = analyzer.analyze_iter(list(missed.values()), **iter_args) if missed else iter(())
-        reuse: dict[str, Any] = {}
+        reuse: dict[bytes, Any] = {}
         try:
             for (rec, text), key in zip(chunk, keys, strict=True):
                 hit = found.get(key)
