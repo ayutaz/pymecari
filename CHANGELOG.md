@@ -12,6 +12,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Changed
 
+- `pymecari preprocess --resume` with an uncompressed TXT / JSONL / CSV / TSV file seeks straight to where
+  the last checkpointed record ended (checkpoints now record `input_offset` and `input_lines`) instead of
+  reading and parsing the processed part of the input again; also for `--workers` shards. Same output.
+  Compressed input, and checkpoints without these keys, are read from the start as before. CSV/TSV are
+  now read through a line reader that tracks byte offsets (the one `--workers` already used to find
+  shard boundaries).
 - `pymecari preprocess --user-dict` / `pymecari analyze --user-dict`: a sentence with a dictionary match is
   no longer analyzed twice (the constrained analysis reuses the result already computed). Same output;
   1.5–1.7x faster with `--fields` that need full results (20,000 sentences, `prons_pitch`, WSL2 Ryzen 9

@@ -143,39 +143,8 @@ def line_boundaries(f: IO[bytes], size: int, n: int) -> list[int]:
     return cuts
 
 
-#: A lone CR ends a line for the csv module (the input is read with newline="").
-_LONE_CR = re.compile(rb"(?<=\r)(?=[^\n])")
-
-
-class _CsvLines:
-    """Lines of a binary file as ``csv`` reads them in ``preprocess``, with byte offsets.
-
-    ``preprocess`` reads CSV/TSV through ``TextIOWrapper(newline="")``, whose lines
-    end with ``\\r\\n``, ``\\r`` or ``\\n``. ``offset`` is the byte offset after the
-    last line returned, so after ``next(reader)`` it is where the next record starts.
-    """
-
-    def __init__(self, f: IO[bytes]) -> None:
-        self._f = f
-        self._pending: deque[bytes] = deque()
-        self.offset = 0
-
-    def __iter__(self) -> _CsvLines:
-        return self
-
-    def __next__(self) -> str:
-        if not self._pending:
-            line = self._f.readline()
-            if not line:
-                raise StopIteration
-            cr = line.find(b"\r")
-            if cr >= 0 and not (cr == len(line) - 2 and line.endswith(b"\n")):
-                self._pending.extend(_LONE_CR.split(line))
-            else:
-                self._pending.append(line)
-        piece = self._pending.popleft()
-        self.offset += len(piece)
-        return piece.decode("utf-8", errors="surrogateescape")
+#: Lines with byte offsets, as ``preprocess`` reads CSV/TSV.
+_CsvLines = cli._CsvLines
 
 
 def csv_boundaries(f: IO[bytes], size: int, n: int, delimiter: str) -> tuple[int, list[int]]:
@@ -293,6 +262,8 @@ class WorkerContext:
         self._requested: int | None = None
         self._finished = False
         self._reader: _ShardReader | None = None
+        #: Shard bytes a resumed run seeked past (counted as consumed in progress).
+        self._skipped = 0
 
     @property
     def write_header(self) -> bool:
@@ -302,8 +273,17 @@ class WorkerContext:
     def identity(self) -> dict[str, int]:
         return _shard_identity(self.shard, self.header_end)
 
-    def open_input(self, path: Path) -> IO[bytes]:
-        segments = [(0, self.header_end), (self.shard.start, self.shard.end)]
+    def open_input(self, path: Path, resume_at: int | None = None) -> IO[bytes]:
+        """The shard as one stream: the CSV/TSV header lines, then the shard's bytes.
+
+        ``resume_at``: a position in that stream after the header (from a checkpoint);
+        the stream then continues there after the header, skipping the bytes between.
+        """
+        start = self.shard.start
+        if resume_at is not None:
+            self._skipped = resume_at - self.header_end
+            start += self._skipped
+        segments = [(0, self.header_end), (start, self.shard.end)]
         self._reader = _ShardReader(path, segments)
         return io.BufferedReader(self._reader, buffer_size=1 << 16)
 
@@ -338,7 +318,7 @@ class WorkerContext:
     def progress(self, value: tuple[int, ...]) -> None:
         """``value``: ``cli._Position.value`` (records, output position, errors, ...)."""
         records, errors = value[0], value[2]
-        consumed = self._reader.consumed if self._reader is not None else 0
+        consumed = self._skipped + (self._reader.consumed if self._reader is not None else 0)
         self._report(("progress", records, errors, consumed))
 
 
@@ -721,7 +701,7 @@ class _ShardState:
     records: int = 0
     errors: int = 0
     consumed: int = 0
-    #: ``consumed`` at the first report of a resumed worker (it re-reads its done records).
+    #: ``consumed`` at the first report of a resumed worker (past its done records).
     base_consumed: int | None = None
     message: str | None = None
     handle: _Handle | None = None
