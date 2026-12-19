@@ -92,7 +92,11 @@ __all__ = [
 
 
 _T = TypeVar("_T")
-_SHARED_ATTEMPTS = 3
+# Retries when another thread's close_shared_analyzers() closed the analyzer between
+# getting it and calling it. Each retry gets a newly created analyzer, so this only runs
+# out when the analyzers are closed again and again (a slow machine creating them about
+# as fast as another thread closes them: 3 attempts were not enough on a CI runner).
+_SHARED_ATTEMPTS = 100
 
 
 def _with_shared(model: str, call: Callable[[Analyzer], _T]) -> _T:
