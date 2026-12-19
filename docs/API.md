@@ -642,7 +642,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner` only when named). `-q/--quiet` hides the progress output. |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
-Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads`,
+Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
 `--user-dict TSV` (a [user dictionary](#forced-readings-and-user-dictionaries) file,
 `surface<TAB>pron[<TAB>accent_type]` per line: texts with a match are analyzed again with
 `analyze_with`, the others take the normal batch path; for `preprocess`, the dictionary's SHA-256
@@ -666,7 +666,7 @@ is part of the checkpoint settings).
 | `--on-error fail\|skip\|record` | A text that cannot be analyzed stops the run (default), is dropped, or is written with an `error` field. |
 | `--on-input-error fail\|skip` | A malformed input record stops the run with status 2 (default), or is dropped, reported on stderr (the first 10) and counted (`input_errors` in the checkpoint and metadata). See the table below. |
 | `--replace-fields` | Allow input keys / columns named like an output field (`pron`, `moras`, `accent_phrases`, `phonemes`, `prosody`, `normalized_text`, `tokens`, and `error` with `--on-error record`) and replace them. Without it such inputs are refused (status 2), so a generated value never silently replaces an original one. |
-| `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch. |
+| `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch (default 1024). |
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 | `--workers N\|auto` | Split the input into shards and process them with N worker processes, then concatenate the parts into the output: byte-identical to a single-process run, in the same order. `auto` picks N from the [CPU budget](#cpu-budget). `-t/--threads` is then per worker (default: the budget divided by N, at most 32). Uncompressed TXT / JSONL / CSV / TSV only. See [Worker processes](#worker-processes-preprocess---workers). |
 | `--shards N` | With `--workers`: number of shards (default: the number of workers). More shards than workers balance uneven shards and make each resumable unit smaller. |

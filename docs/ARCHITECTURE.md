@@ -90,7 +90,7 @@ src/pymecari/
 ```
 
 `_markup.py`, `aligner.py`, `cli.py`, `__main__.py` and `_result_cache.py` are in
-pymecari 0.2.0 or later; `_parallel.py` and `_cpu.py` are new in the next release.
+pymecari 0.2.0 or later; `_arrow_io.py`, `_parallel.py` and `_cpu.py` in 0.3.0 or later.
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).

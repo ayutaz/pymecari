@@ -53,7 +53,7 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 - 前提: bazelisk（Bazel 9.x を build/ws/.bazelversion で指定）、clang（上流は clang 専用）、Python 3.11 以上。詳細は [docs/BUILDING.md](docs/BUILDING.md)。
 - `PYMECARI_BAZEL_DISK_CACHE` で Bazel の disk cache、`PYMECARI_NATIVE_LIB` で読み込むライブラリを上書きできる。
 - 実行時の環境変数: `PYMECARI_CACHE_DIR`（モデルのキャッシュ先）、`PYMECARI_OFFLINE=1`（ダウンロードしない）、
-  `PYMECARI_MMAP=0`（展開済み .bin の mmap を使わない）、`PYMECARI_NUM_THREADS`（一括処理の既定スレッド数）。一覧は [docs/API.md](docs/API.md)。
+  `PYMECARI_MMAP=0`（展開済み .bin の mmap を使わない）、`PYMECARI_NUM_THREADS`（一括処理の既定スレッド数）、`PYMECARI_MODEL_BASE_URL`（モデルの取得元）。一覧は [docs/API.md](docs/API.md)。
 
 ## 守るべきルール
 

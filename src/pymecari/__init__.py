@@ -80,6 +80,7 @@ __all__ = [
     "download_model",
     "errors",
     "g2p",
+    "get_shared_analyzer",
     "model_path",
     "models",
     "normalize",

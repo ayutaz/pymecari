@@ -3,7 +3,8 @@
 pymecari（Google Mecari の**非公式**コミュニティ Python バインディング）で、TTS や ASR のデータセットを
 前処理するときの使い方です。速度とメモリの実測値は [BENCHMARKS.md](BENCHMARKS.md#大規模処理と-020-の最適化実測) にあります。
 
-この文書の API（`analyze_iter`、`*_batch`、`pymecari` コマンド）は pymecari 0.2.0 以降で使えます。
+この文書の API（`analyze_iter`、`*_batch`、`pymecari` コマンド）は pymecari 0.2.0 以降で使えます。ただし、Parquet / Arrow（§3.1）、
+`--workers` / `--shards`（§4）、`--on-input-error`、`--replace-fields`、`--no-meta`、チェックポイントの形式 2 は 0.3.0 以降です。
 実測値はどれも、下に書いた 1 台のマシン（WSL2）で測ったものです。
 
 ## 1. どの API を使うか
