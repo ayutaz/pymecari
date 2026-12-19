@@ -132,6 +132,11 @@ format from the output file's extension (see Changed).
 
 ### Fixed
 
+- `pymecari.reading()` / `pronunciation()` / `accent()` / `g2p()` / `analyze()` retry up to 100 times (was 3)
+  when another thread's `close_shared_analyzers()` closes the shared analyzer between getting it and using
+  it. On a slow machine creating the analyzer took about as long as the interval between closes, and the
+  thread-safety test failed with "the analyzer is closed" (macOS x86_64, CPython 3.14t, CI).
+
 - `pymecari preprocess --cache`: several processes creating the same new cache file at once could fail
   with "database is locked" (switching a new SQLite file to WAL mode does not wait for other
   connections); the setup is now retried for up to 60 s.
