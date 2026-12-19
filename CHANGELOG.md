@@ -19,12 +19,23 @@ CPython gains. Same upstream Mecari commit (`00416d6d72baf77b68d848cb88bb68dd93c
 unchanged, **readings and accents unchanged**. Behaviour change: `pymecari preprocess` picks the output
 format from the output file's extension (see Changed).
 
+**Upgrading from 0.2.x** (`pymecari preprocess`; the Python API is unchanged):
+
+- The output format follows the output file's extension (`-o out.csv` now writes CSV) unless
+  `--output-format` is given; output names ending in `.gz` / `.zst` are refused.
+- Checkpoints from 0.2.x (format 1) are refused by `--resume`: finish such a run with 0.2.x, or delete the
+  checkpoint and output and start again.
+- Input records with a key named like an output field are refused unless `--replace-fields` is given.
+- `--limit N` counts input records from the start of the output, including those processed before a resume.
+- Duplicate CSV column names are refused with JSONL output.
+- On free-threaded CPython, `analyze_batch()` with several threads runs on Python threads (faster, peak RSS
+  about 40–50 MiB higher).
+
 ### Added
 
 - `benchmarks/eval_accuracy.py --datasets ita`: the ITA corpus (mmorise/ita-corpus, public domain, 424 sentences,
   pronunciation only), downloaded at run time, as a set less likely to overlap with Mecari's training data.
   Results in docs/BENCHMARKS.md.
-
 - `examples/spaces/`: a Hugging Face Spaces (Gradio) demo — pronunciation, pronunciation with accent marks
   and a token table, models `prons_pitch` / `prons`, `pymecari` from PyPI. Not yet deployed as a Space.
 - `examples/colab/pymecari_quickstart.ipynb` (moved from `examples/colab_quickstart.ipynb`) with an
@@ -48,7 +59,6 @@ format from the output file's extension (see Changed).
   usable CPUs, default threads and the `--workers auto` split.
 - `pymecari preprocess` writes `<output>.meta.json` when a run completes: record and error counts
   and the same settings as the checkpoint (model SHA-256, versions, options). `--no-meta` turns it off.
-
 - `pymecari preprocess --on-input-error fail|skip`: malformed input records (bad JSON, a missing or
   `null` text field, CSV rows with a wrong column count) stop the run as before, or are dropped,
   reported and counted (`input_errors` in the checkpoint and metadata).
@@ -132,11 +142,6 @@ format from the output file's extension (see Changed).
 
 ### Fixed
 
-- `pymecari.reading()` / `pronunciation()` / `accent()` / `g2p()` / `analyze()` retry up to 100 times (was 3)
-  when another thread's `close_shared_analyzers()` closes the shared analyzer between getting it and using
-  it. On a slow machine creating the analyzer took about as long as the interval between closes, and the
-  thread-safety test failed with "the analyzer is closed" (macOS x86_64, CPython 3.14t, CI).
-
 - `pymecari preprocess --cache`: several processes creating the same new cache file at once could fail
   with "database is locked" (switching a new SQLite file to WAL mode does not wait for other
   connections); the setup is now retried for up to 60 s.
@@ -155,7 +160,8 @@ format from the output file's extension (see Changed).
   from the checkpoint's count.
 - `pymecari.reading()` / `pronunciation()` / `accent()` / `g2p()` / `analyze()` no longer raise
   `PymecariError` ("the analyzer is closed") when another thread calls `close_shared_analyzers()`
-  at the moment they start; they retry with a new shared analyzer.
+  at the moment they start; they retry with a new shared analyzer (up to 100 times, enough for a slow
+  machine where creating an analyzer takes about as long as the interval between closes).
 
 ## [0.2.1] - 2026-12-18
 
