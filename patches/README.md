@@ -52,6 +52,9 @@ Verified with these patches (`6d5ecda`):
   x86_64 / aarch64 compatibility jobs match the official CLI. On WSL2 Ubuntu 24.04 with
   clang 18, the native gtest suite (37 tests) passes in a plain build, with TSan (0 warnings)
   and with ASan (0 errors).
+- 0001-0006, 2026-12-19: on WSL2 Ubuntu 24.04 with clang 18, `bazel test //pymecari_native/tests:all` with
+  `MECARI_TEST_MODEL_DIR` set (`models-20261217`, so the per-model tests run) passes under the upstream
+  `--config=ubsan`, `--config=asan` and `--config=tsan` (30 test cases each, no sanitizer report).
 
 Not needed any more: the native owner's earlier `rules_cc` patch (plain unix
 toolchain with Homebrew LLVM 22 on macOS) became unnecessary once
