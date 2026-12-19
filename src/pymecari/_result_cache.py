@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,34 @@ CREATE TABLE IF NOT EXISTS namespaces (
 """
 #: Largest number of keys in one ``IN (...)`` query (SQLite's default variable limit is 32766).
 _LOOKUP_CHUNK = 900
+#: Seconds to wait for other processes (the connection's busy timeout, and the setup below).
+_TIMEOUT = 60.0
+
+
+def _setup(db: sqlite3.Connection, ns: bytes, settings: dict[str, Any]) -> None:
+    """WAL mode, the schema and the namespace row.
+
+    Switching a new file to WAL needs an exclusive lock and fails with "database is
+    locked" at once, without the busy timeout, when another process opens the same
+    new file at the same time (``preprocess --workers``): retry until it is done.
+    """
+    deadline = time.monotonic() + _TIMEOUT
+    while True:
+        try:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=NORMAL")
+            db.executescript(_SCHEMA)
+            db.execute(
+                "INSERT OR IGNORE INTO namespaces (ns, settings) VALUES (?, ?)",
+                (ns, json.dumps(settings, sort_keys=True, ensure_ascii=False)),
+            )
+            return
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc) or time.monotonic() >= deadline:
+                raise
+            if db.in_transaction:
+                db.rollback()
+            time.sleep(0.05)
 
 
 def namespace_of(settings: dict[str, Any]) -> bytes:
@@ -58,15 +87,9 @@ class ResultCache:
         self.misses = 0
         self.stored = 0
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(self.path, timeout=60.0, isolation_level=None)
+        self._db = sqlite3.connect(self.path, timeout=_TIMEOUT, isolation_level=None)
         try:
-            self._db.execute("PRAGMA journal_mode=WAL")
-            self._db.execute("PRAGMA synchronous=NORMAL")
-            self._db.executescript(_SCHEMA)
-            self._db.execute(
-                "INSERT OR IGNORE INTO namespaces (ns, settings) VALUES (?, ?)",
-                (self.ns, json.dumps(settings, sort_keys=True, ensure_ascii=False)),
-            )
+            _setup(self._db, self.ns, settings)
         except sqlite3.Error:
             self._db.close()
             raise

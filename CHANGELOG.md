@@ -10,6 +10,164 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+Large-scale preprocessing: Parquet / Arrow input and output, `--workers` to split a file over
+processes, safer and faster `--resume`, `--cache` and `--user-dict` speed-ups, and free-threaded
+CPython gains. Same upstream Mecari commit (`00416d6d72baf77b68d848cb88bb68dd93cab6fe`), models
+(`models-20261217`) and native library as 0.2.1: C ABI version 1 (minor 4, unchanged), patches
+unchanged, **readings and accents unchanged**. Behaviour change: `pymecari preprocess` picks the output
+format from the output file's extension (see Changed).
+
+**Upgrading from 0.2.x** (`pymecari preprocess`; the Python API is unchanged):
+
+- The output format follows the output file's extension (`-o out.csv` now writes CSV) unless
+  `--output-format` is given; output names ending in `.gz` / `.zst` are refused.
+- Checkpoints from 0.2.x (format 1) are refused by `--resume`: finish such a run with 0.2.x, or delete the
+  checkpoint and output and start again.
+- Input records with a key named like an output field are refused unless `--replace-fields` is given.
+- `--limit N` counts input records from the start of the output, including those processed before a resume.
+- Duplicate CSV column names are refused with JSONL output.
+- On free-threaded CPython, `analyze_batch()` with several threads runs on Python threads (faster, peak RSS
+  about 40–50 MiB higher).
+
+### Added
+
+- `benchmarks/eval_accuracy.py --datasets ita`: the ITA corpus (mmorise/ita-corpus, public domain, 424 sentences,
+  pronunciation only), downloaded at run time, as a set less likely to overlap with Mecari's training data.
+  Results in docs/BENCHMARKS.md.
+- `examples/spaces/`: a Hugging Face Spaces (Gradio) demo — pronunciation, pronunciation with accent marks
+  and a token table, models `prons_pitch` / `prons`, `pymecari` from PyPI. Not yet deployed as a Space.
+- `examples/colab/pymecari_quickstart.ipynb` (moved from `examples/colab_quickstart.ipynb`) with an
+  "Open in Colab" badge, an accent display and `pymecari preprocess` on a small JSONL file; needs
+  pymecari 0.2.1 or later. Not yet run on Colab.
+- `pymecari preprocess --workers N|auto [--shards N]`: process one input file with N worker processes
+  and merge the parts into an output that is byte-identical to a single-process run (same order). TXT
+  and JSONL are split at line starts by seeking (no pass over the file); CSV / TSV boundaries are found
+  with one `csv` parse, so quoted multi-line fields are never cut. Each shard has its own part file and
+  checkpoint (whose settings include the shard's byte range); `<output>.parts/manifest.json` records
+  the shards, and `--resume` runs only the unfinished ones. OS locks prevent two runs or two workers
+  from writing the same part. SIGINT / SIGTERM stop every worker at a checkpoint (status 130 / 143);
+  a failed or killed worker stops the run with a resumable state; workers stop if their parent dies.
+  `--progress` reports all workers together with an ETA. Workers use `spawn` (Linux, macOS, Windows)
+  and share the memory-mapped model. `auto` and the default `--threads` follow the CPU budget;
+  oversubscription (workers x threads above the usable CPUs) prints a warning. Refused with status 2
+  and a reason: stdin / stdout, `--limit`, compressed input (gzip / zstd, given or detected: no byte
+  offsets to split at) and Parquet / Arrow input or output (not byte-concatenable; Parquet input by
+  row group is not implemented yet).
+- `pymecari info` shows the CPU budget under `cpu`: affinity, cgroup quota, `PYMECARI_NUM_THREADS`,
+  usable CPUs, default threads and the `--workers auto` split.
+- `pymecari preprocess` writes `<output>.meta.json` when a run completes: record and error counts
+  and the same settings as the checkpoint (model SHA-256, versions, options). `--no-meta` turns it off.
+- `pymecari preprocess --on-input-error fail|skip`: malformed input records (bad JSON, a missing or
+  `null` text field, CSV rows with a wrong column count) stop the run as before, or are dropped,
+  reported and counted (`input_errors` in the checkpoint and metadata).
+- `pymecari preprocess --replace-fields`: allow input keys / columns named like an output field and
+  replace them; without it such inputs are now refused instead of being silently overwritten.
+- `pymecari preprocess` reads and writes Parquet and Arrow IPC files (`--format` / `--output-format
+  parquet|arrow`, from `.parquet`, `.arrow`, `.feather`, ...; Arrow IPC streams as input). pyarrow is an
+  optional dependency, `pip install "pymecari[parquet]"` (or `[arrow]`), imported only when these formats
+  are used. Input is read batch by batch; every input column keeps its type, nulls, nesting and metadata,
+  and the generated fields get Arrow types (`list<string>`, `list<struct<...>>`, ...). JSONL / CSV / TXT
+  can be converted to Parquet / Arrow (a JSONL schema is inferred from the first 1,000 records) and back.
+- Resumable Parquet / Arrow output: rows are written to part files in `<output>.parts/` at each
+  checkpoint and assembled into `<output>` in row groups of `--row-group-size` rows (default 10,000) when
+  the run completes, so a resumed run gives the same file, byte for byte, as an uninterrupted one.
+  `--resume` continues after the last committed part without reading the output again and skips the
+  Parquet row groups before the checkpoint from the footer metadata.
+- `pymecari preprocess` reads gzip- and zstd-compressed TXT / JSONL / CSV / TSV input (`--compression`,
+  detected from the first bytes by default). zstd uses `compression.zstd` on Python 3.14+, else the
+  optional `zstandard` package (`pip install "pymecari[zstd]"`). Resuming decompresses the input again
+  up to the checkpoint.
+- `benchmarks/bench_freethreaded.py`: Python threads vs native threads vs processes, GIL and
+  free-threaded interpreters side by side; results for CPython 3.13/3.13t, 3.14/3.14t and
+  3.15/3.15t in docs/BENCHMARKS.md.
+- Thread-safety stress tests (`tests/integration/test_thread_safety.py`): concurrent batch calls,
+  `close()` while batches and streams run, cancelling `analyze_iter()` by `break` and by
+  `KeyboardInterrupt`, shared analyzers across threads.
+
+### Changed
+
+- `get_shared_analyzer` is now in `pymecari.__all__` (it was already documented as public API).
+- `pymecari preprocess --cache`: a text repeated within one chunk (`--batch-size` x 8 records) is analyzed
+  once, not once per occurrence. Same output; on 20,000 lines with 90 % / 100 % duplicates the first run with
+  an empty cache took 9.8 -> 5.7 s / 8.8 -> 1.3 s (docs/DATASET_PREPROCESSING.md).
+- `pymecari preprocess --resume` with an uncompressed TXT / JSONL / CSV / TSV file seeks straight to where
+  the last checkpointed record ended (checkpoints now record `input_offset` and `input_lines`) instead of
+  reading and parsing the processed part of the input again; also for `--workers` shards. Same output.
+  Compressed input, and checkpoints without these keys, are read from the start as before. CSV/TSV are
+  now read through a line reader that tracks byte offsets (the one `--workers` already used to find
+  shard boundaries).
+- `examples/hf_datasets.py`: each process creates its own `Analyzer` on its first batch (keyed by process
+  id, so a forked worker never uses its parent's), the threads per process and a cache tag (pymecari
+  version, model SHA-256) go through `fn_kwargs` (so spawn / forkserver workers get them and the
+  `datasets` cache is not reused across pymecari or model updates), and `--pron-only` adds only `pron`
+  through `reading_batch`. docs/DATASET_PREPROCESSING.md §6 shows the pattern and when to go through
+  Parquet and `pymecari preprocess` instead.
+- `pymecari preprocess --user-dict` / `pymecari analyze --user-dict`: a sentence with a dictionary match is
+  no longer analyzed twice (the constrained analysis reuses the result already computed). Same output;
+  1.5–1.7x faster with `--fields` that need full results (20,000 sentences, `prons_pitch`, WSL2 Ryzen 9
+  5900X, docs/BENCHMARKS.md). `--fields pron` is unchanged.
+- `UserDictionary.find()` looks a candidate up once per distinct surface length instead of comparing every
+  surface with the same first character, and building a dictionary no longer re-sorts per entry: with
+  100,000 entries sharing a few first characters, building 6.1 s -> 0.6 s and a lookup 236 -> 6 µs per
+  sentence. Same matches (leftmost, then longest).
+- The usable CPU count (`num_threads=None`, `pymecari.analyzer.usable_cpu_count()`) also honours cgroup
+  v1 CPU quotas (`cpu.cfs_quota_us`) and limits set on a parent cgroup (the smallest quota along the
+  process's cgroup path), not only `/sys/fs/cgroup/cpu.max`.
+- `pymecari preprocess`: checkpoints (format 2) record everything the output depends on: the model's
+  SHA-256 and release (for `--model-path`, the file's own SHA-256), the pymecari version, the native
+  library build (version, upstream commit, ABI minor version), the user dictionary's SHA-256, the input
+  file and the output options. `--resume` refuses any difference and lists it, so a run interrupted
+  before a model or library update can no longer be continued with the new one (it used to check only
+  the model name and options). Checkpoints written by 0.2.x (format 1) are refused for the same reason;
+  finish them with the version that started them or start over. A damaged checkpoint is now a usage
+  error (status 2) instead of a traceback.
+- `pymecari preprocess --limit` counts records from the start of the output, and a run that stopped at
+  its limit can be extended with a larger `--limit` and `--resume` (with `--keep-checkpoint`). A limit
+  smaller than the records already processed is refused.
+- `pymecari preprocess` without `--resume` deletes an old checkpoint of the same output first, so a
+  stale checkpoint can no longer be resumed against the new output.
+- `pymecari preprocess` chooses the output format from the output file's extension (`.jsonl`, `.csv`,
+  `.tsv`, `.parquet`, `.arrow`, ...) when `--output-format` is not given; before, `-o out.csv` with text or
+  JSONL input wrote JSONL. Output names with a compression suffix (`.gz`, `.zst`, ...) are refused.
+- Faster result construction: `analyze()`, `analyze_batch()`, `analyze_iter()` and the shortcuts
+  that build `AnalysisResult` objects create them with positional arguments and list
+  comprehensions. Same results; +7–12 % throughput at 8–24 threads on CPython 3.14 and 3.14t
+  (WSL2, Ryzen 9 5900X; see docs/BENCHMARKS.md, free-threaded section).
+- On free-threaded CPython without the GIL (3.13t / 3.14t / 3.15t), `analyze_batch()`,
+  `accent_batch()` and `g2p_batch()` with `num_threads > 1` analyze on Python threads calling
+  `analyze()`, so the results are built in parallel instead of by the calling thread: +23–43 %
+  throughput at 24 threads in the same measurements (peak RSS about 40–50 MiB higher). Same results;
+  GIL builds are unchanged.
+
+### Fixed
+
+- `pymecari preprocess --cache`: several processes creating the same new cache file at once could fail
+  with "database is locked" (switching a new SQLite file to WAL mode does not wait for other
+  connections); the setup is now retried for up to 60 s.
+- `pymecari preprocess` data safety: the output, checkpoint, metadata file and `--cache` may no
+  longer be the same file as the input, the user dictionary, the model or each other (symbolic and
+  hard links included), so `--overwrite` cannot destroy the input. Write errors (a full disk, no
+  permission) end with a message and status 1 instead of a traceback, keep the last checkpoint valid
+  and close every file; the output file is now also closed on errors. SIGINT / SIGTERM stop at a record
+  boundary (a second signal stops at once), so a checkpoint's record count and byte offset always
+  agree. An input file that changes during a run stops it (status 1). Invalid UTF-8 in JSONL no longer
+  raises a traceback (the record becomes an analysis error and the original bytes are kept), nor do
+  broken CSV quoting or over-long CSV fields (status 2). Duplicate CSV column names are refused with
+  JSONL output (one value was lost), as is a repeated text column. Blank lines in a CSV / TSV with
+  several columns are skipped instead of stopping the run.
+- `pymecari preprocess`: a second Ctrl+C / SIGTERM could, on CPython 3.13 or later, skip the handler
+  that writes the last checkpoint (and, with `--workers`, the one that stops the workers at once): an
+  interrupt raised at the end of a loop iteration bypassed the `except` of that function. The loops now
+  run in functions of their own.
+- `pymecari preprocess --resume` kept the error count of the resumed part only; it now continues
+  from the checkpoint's count.
+- `pymecari.reading()` / `pronunciation()` / `accent()` / `g2p()` / `analyze()` no longer raise
+  `PymecariError` ("the analyzer is closed") when another thread calls `close_shared_analyzers()`
+  at the moment they start; they retry with a new shared analyzer (up to 100 times, enough for a slow
+  machine where creating an analyzer takes about as long as the interval between closes).
+
 ## [0.2.1] - 2026-12-18
 
 Follows upstream Mecari commit `00416d6d72baf77b68d848cb88bb68dd93cab6fe` and the model release
@@ -152,7 +310,8 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.2.1...develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.3.0...develop
+[0.3.0]: https://github.com/ayutaz/pymecari/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ayutaz/pymecari/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ayutaz/pymecari/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ayutaz/pymecari/releases/tag/v0.1.0

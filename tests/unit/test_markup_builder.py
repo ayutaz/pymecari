@@ -220,3 +220,44 @@ def test_build_markup_keeps_a_tail_normalization_keeps() -> None:
         "a\u202b", [_Unit(0, 1, "{え}")], lambda s: s.replace("\u202b", "")
     )
     assert (markup, index) == ("a{え}", [0])
+
+
+def _find_reference(entries: dict[str, str], text: str) -> list[tuple[int, int, str]]:
+    """The matching rule of UserDictionary.find: leftmost, then longest, no overlaps."""
+    out, i = [], 0
+    by_len = sorted(entries, key=len, reverse=True)
+    while i < len(text):
+        for s in by_len:
+            if text.startswith(s, i):
+                out.append((i, i + len(s), entries[s]))
+                i += len(s)
+                break
+        else:
+            i += 1
+    return out
+
+
+def test_user_dictionary_find_matches_the_reference_rule() -> None:
+    import random
+
+    rng = random.Random(1234)
+    alphabet = "東京都庁大阪府あいうアイ12"
+    for _ in range(200):
+        entries = {
+            "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 5))): "よみ"
+            for _ in range(rng.randint(1, 30))
+        }
+        d = UserDictionary(entries)
+        for _ in range(5):
+            text = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+            got = [(o.start, o.end, o.pron) for o in d.find(text)]
+            assert got == _find_reference(entries, text), (entries, text)
+
+
+def test_user_dictionary_replacing_an_entry_keeps_one_length() -> None:
+    d = UserDictionary([("京都", "きょーと"), ("京都", "みやこ", 1)])
+    assert len(d) == 1
+    assert [(o.start, o.end, o.pron, o.accent_type) for o in d.find("京都京都")] == [
+        (0, 2, "みやこ", 1),
+        (2, 4, "みやこ", 1),
+    ]

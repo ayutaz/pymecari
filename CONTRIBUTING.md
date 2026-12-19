@@ -57,6 +57,10 @@ python -m pytest tests/integration    # needs the native library and the models
 python -m pytest tests/compatibility  # needs MECARI_CLI and MECARI_TEST_MODEL_DIR (Linux only)
 ```
 
+- **Parquet / Arrow and zstd tests** (`tests/unit/test_cli_arrow.py`, marked `arrow` / `zstd`) need
+  pyarrow and zstd support, which the `dev` extra installs (CI: `scripts/ci/requirements-unit.txt`).
+  Where they are missing (pyarrow has no wheel for every interpreter, e.g. free-threaded 3.13t) these
+  tests are deselected, not skipped; `PYMECARI_TEST_REQUIRE_ARROW=1` (set in CI) makes that an error.
 - **Integration tests** are marked `native` and `model` automatically (`tests/conftest.py`).
   They are skipped when the native library cannot be loaded, or when a model is not in the
   cache (`PYMECARI_CACHE_DIR`). Tests never download models unless you set
@@ -79,7 +83,7 @@ python -m pytest tests/compatibility  # needs MECARI_CLI and MECARI_TEST_MODEL_D
 
 ## Project rules
 
-These come from [CLAUDE.md](CLAUDE.md) and apply to every change.
+These come from [AGENTS.md](AGENTS.md) and apply to every change.
 
 **Unofficial project**
 

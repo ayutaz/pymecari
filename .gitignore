@@ -21,3 +21,6 @@ bazel-*
 /benchmarks/data/generated/
 .DS_Store
 /src/pymecari/_version.py
+
+# Claude Code agent worktrees
+.claude/worktrees/

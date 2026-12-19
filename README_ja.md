@@ -60,6 +60,7 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 ```bash
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o out.jsonl --resume   # 中断したところから再開
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
 pymecari analyze "今日はいい天気です。"
 ```
 
@@ -78,7 +79,7 @@ pymecari analyze "今日はいい天気です。"
   元のテキストと正規化後のテキストのそれぞれについて、文字位置**と** UTF-8 バイト位置が付きます。
 - モデルを自動でダウンロードし、SHA256 で検証します。ローカルキャッシュとオフライン動作にも対応します。
 - ICU データをネイティブライブラリに埋め込んでいます。OS の ICU の版によって結果が変わりません。
-- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
+- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイル（gzip / zstd で圧縮したものも）と、`pip install "pymecari[parquet]"` を入れれば Parquet / Arrow のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
 - テキストの一部に読みとアクセントを指定でき、ユーザー辞書も使えます（`Analyzer.analyze_with`、`UserDictionary`、`--user-dict`）。上流の制約付き解析を使います（[API](docs/API.md#forced-readings-and-user-dictionaries)）。
 - 上流の補助モデルを使えます。単語と読みの文字単位の対応付けと、読みから発音への変換（`PronAligner`）、外来語のかな変換（`Analyzer.foreign_to_kana`）です（[API](docs/API.md#auxiliary-models)）。
@@ -116,7 +117,9 @@ pymecari analyze "今日はいい天気です。"
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
 | Windows arm64 | `win_arm64` | ✅ | ✅ | 🚧 |
 
-musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。
+musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。Alpine では `python:3.13-slim` などの glibc ベースのイメージを使ってください
+（[理由](docs/PLATFORMS.md#alpine-linux--musl-musllinux)）。
+Linux aarch64 の検証は GitHub の arm64 runner だけで、Graviton / Ampere / HPC の実機ではまだ確かめていません。
 詳細と根拠（CI の実行、テストの方法、未検証の項目）は [docs/PLATFORMS.md](docs/PLATFORMS.md)（英語）にあります。
 
 ## ベンチマーク
@@ -127,6 +130,10 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 - **速度:** pyopenjtalk のほうが速いです。1 文あたりの p50 は pymecari の 8〜12 分の 1、読み込みは 6〜15 倍速いです。
   Linux x86_64（`ubuntu-24.04`、Intel Xeon 6975P-C、4 vCPU）での pymecari の p50 は、0.315 ms（テキスト → カタカナ発音）と
   0.767 ms（テキスト → アクセント付きの発音）でした。
+- **同じマシンでの 0.1.0 → 0.2.0**（WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X（24 論理 CPU）、Python 3.12.3、
+  2026-12-19）: 24 スレッドの `reading_batch` は 1,554 → 10,257 文/秒（`prons`）、1,245 → 5,401 文/秒（`prons_pitch`）で、
+  同じマシンの公式 CLI とほぼ同じ速さです。2 回目以降のモデルの読み込みは 0.56〜0.88 秒 → 0.05〜0.07 秒です（pyopenjtalk は 0.09 秒）。
+  上の値は、これらの変更より前に測ったものです。
 - **精度（JSUT basic5000 の文完全一致）:** pymecari `prons_pitch` 90.98 %、pyopenjtalk 71.54 %、
   pyopenjtalk-plus 75.64 %。一方、このプロジェクトで作った難読文 165 文（hard_readings）では、pymecari が 4 つの中で**最も低い**です。
   Mecari の学習データは公開されていないため、JSUT の値は未知の文での精度より高く出ているかもしれません。
@@ -145,7 +152,7 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | 対応プラットフォームと、各マークの根拠（英語） |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度、モデルの読み込みと大量データ |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | 数百万件の前処理。CLI、ストリーミング、複数プロセス、HPC |
-| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Colab / Jupyter のクイックスタート（`colab_quickstart.ipynb`。🚧 ローカルでは動作確認済み。pymecari 0.2.0 以降が必要。Colab ではまだ動かしていない） |
+| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Hugging Face Spaces 用のデモ（[`spaces/`](examples/spaces/)。🚧 Space としてはまだ公開していない）、Colab / Jupyter のクイックスタート（[`colab/pymecari_quickstart.ipynb`](examples/colab/pymecari_quickstart.ipynb)、[Open in Colab](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb)。🚧 Colab ではまだ動かしていない） |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | piper-plus 向けの音素と韻律記号 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | よくある問題（英語） |
 | [docs/BUILDING.md](docs/BUILDING.md) | ソースからのビルド（英語） |

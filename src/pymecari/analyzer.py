@@ -9,6 +9,7 @@ import itertools
 import json
 import mmap
 import os
+import sys
 import threading
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -18,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
-from . import _markup, _native, models
+from . import _cpu, _markup, _native, models
 from ._convert import build_result, build_result_compact
 from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
@@ -80,39 +81,19 @@ def _model_name_from_path(path: Path) -> str:
 
 
 def _cgroup_cpu_limit() -> int | None:
-    """CPU limit of a cgroup v2 container (``cpu.max``), rounded up; None if unlimited/unknown."""
-    try:
-        with open("/sys/fs/cgroup/cpu.max", encoding="ascii") as f:
-            quota, period = f.read().split()[:2]
-    except (OSError, ValueError):
-        return None
-    if quota == "max":
-        return None
-    try:
-        q, p = int(quota), int(period)
-    except ValueError:
-        return None
-    return max(1, -(-q // p)) if q > 0 and p > 0 else None
+    """CPU quota of this process's cgroup (v2 ``cpu.max`` or v1 CFS quota, the smallest
+    along its path), rounded up; None if unlimited/unknown."""
+    return _cpu.cgroup_cpu_limit()
 
 
 def usable_cpu_count() -> int:
     """CPUs this process may use: ``PYMECARI_NUM_THREADS`` if set, else the CPU
     affinity mask (``os.process_cpu_count`` / ``sched_getaffinity``: Slurm, taskset,
-    cpusets) capped by a cgroup v2 CPU quota (``docker --cpus``)."""
-    env = os.environ.get("PYMECARI_NUM_THREADS", "").strip()
-    if env:
-        try:
-            value = int(env)
-        except ValueError:
-            value = 0
-        if value >= 1:
-            return value
-    if hasattr(os, "process_cpu_count"):
-        cpus = os.process_cpu_count()
-    elif hasattr(os, "sched_getaffinity"):
-        cpus = len(os.sched_getaffinity(0))
-    else:
-        cpus = os.cpu_count()
+    cpusets) capped by the cgroup CPU quota (``docker --cpus``; cgroup v2 or v1)."""
+    env = _cpu.env_num_threads()
+    if env is not None:
+        return env
+    cpus = _cpu.affinity_cpu_count()
     limit = _cgroup_cpu_limit()
     if limit is not None and cpus:
         cpus = min(cpus, limit)
@@ -120,7 +101,7 @@ def usable_cpu_count() -> int:
 
 
 def _default_num_threads(n_items: int) -> int:
-    return max(1, min(32, usable_cpu_count(), n_items))
+    return max(1, min(_cpu.MAX_DEFAULT_THREADS, usable_cpu_count(), n_items))
 
 
 def _check_num_threads(num_threads: object) -> None:
@@ -297,8 +278,25 @@ class Analyzer:
         """
         if not isinstance(text, str):
             raise TypeError(f"text must be str, not {type(text).__name__}")
-        base = self.analyze(text)
-        built = self._constrained_markup(text, base, overrides, dictionary)
+        return self._analyze_with(text, self.analyze(text), overrides, dictionary)
+
+    def _analyze_with(
+        self,
+        text: str,
+        base: AnalysisResult,
+        overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
+        dictionary: _markup.UserDictionary | None = None,
+        *,
+        matches: list[ReadingOverride] | None = None,
+    ) -> AnalysisResult:
+        """:meth:`analyze_with` from an existing ``analyze(text)`` result.
+
+        ``base`` must be this analyzer's ordinary analysis of ``text`` (the CLI
+        passes the result it already has, so a sentence with dictionary matches
+        is not analyzed twice). ``matches`` are ``dictionary.find(text)`` when the
+        caller has them already.
+        """
+        built = self._constrained_markup(text, base, overrides, dictionary, matches=matches)
         if built is None:
             return base
         markup, index = built
@@ -351,7 +349,7 @@ class Analyzer:
         assert built is not None
         return built[0]
 
-    def _constrained_markup(
+    def _constrained_markup(  # noqa: PLR0913
         self,
         text: str,
         base: AnalysisResult,
@@ -359,16 +357,22 @@ class Analyzer:
         dictionary: _markup.UserDictionary | None,
         *,
         require_spans: bool = True,
+        matches: list[ReadingOverride] | None = None,
     ) -> tuple[str, list[int]] | None:
         spans = _markup.normalize_overrides(text, overrides)
-        if dictionary is not None:
-            taken = [(o.start, o.end) for o in spans]
-            spans.extend(
-                o
-                for o in _markup.normalize_overrides(text, dictionary.find(text))
-                if not any(o.start < e and s < o.end for s, e in taken)
-            )
-            spans.sort(key=lambda o: (o.start, o.end))
+        if matches is None and dictionary is not None:
+            matches = dictionary.find(text)
+        if matches:
+            if spans:
+                taken = [(o.start, o.end) for o in spans]
+                found = _markup.normalize_overrides(text, matches)
+                spans.extend(
+                    o for o in found if not any(o.start < e and s < o.end for s, e in taken)
+                )
+                spans.sort(key=lambda o: (o.start, o.end))
+            else:
+                # find() returns valid, sorted, non-overlapping overrides.
+                spans = _markup.normalize_overrides(text, matches)
         if not spans and require_spans:
             return None
         if "\n" in text or "\r" in text:
@@ -433,6 +437,11 @@ class Analyzer:
         :func:`usable_cpu_count`); ``1`` runs in the calling thread. The whole
         input and every result are kept in memory: for large inputs use
         :meth:`analyze_iter`.
+
+        On a free-threaded CPython running without the GIL, the texts are
+        analyzed by :meth:`analyze` on ``num_threads`` Python threads, which also
+        build the results in parallel; otherwise on native threads, with the
+        results built by the calling thread. The results are the same.
         """
         items = list(texts)
         for i, t in enumerate(items):
@@ -443,6 +452,11 @@ class Analyzer:
         else:
             _check_num_threads(num_threads)
         num_threads = min(num_threads, max(1, len(items)))
+        if self._fast and num_threads > 1 and _gil_disabled():
+            # Free-threaded CPython: building the results is the limit of the native
+            # batch (one Python thread builds them all). analyze() from Python
+            # threads builds them in parallel (docs/BENCHMARKS.md, free-threaded section).
+            return self._batch_python_threads(items, num_threads)
         if self._fast:
             size = _pipeline_batch_size(len(items))
             return list(self._iter_native(iter(items), num_threads, size, "result", "raise"))
@@ -450,6 +464,26 @@ class Analyzer:
             return [self.analyze(t) for t in items]
         with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
             return list(pool.map(self.analyze, items))
+
+    def _batch_python_threads(self, items: list[str], num_threads: int) -> list[AnalysisResult]:
+        """analyze() of ``items`` on ``num_threads`` Python threads, in input order."""
+        analyze = self.analyze
+        size = max(1, min(64, len(items) // (num_threads * 4)))
+
+        def run(chunk: list[str]) -> list[AnalysisResult]:
+            return [analyze(t) for t in chunk]
+
+        out: list[AnalysisResult] = []
+        with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
+            futures = [pool.submit(run, items[i : i + size]) for i in range(0, len(items), size)]
+            try:
+                for fut in futures:
+                    out.extend(_wait(fut))
+            except BaseException:
+                for fut in futures:
+                    fut.cancel()
+                raise
+        return out
 
     def analyze_iter(
         self,
@@ -686,6 +720,13 @@ def _pipeline_batch_size(n_items: int) -> int:
     """Batch size for a list of n texts: at least ~4 batches, so that native analysis of
     one batch overlaps with building the Python results of the previous one."""
     return max(64, min(DEFAULT_BATCH_SIZE, -(-n_items // 4)))
+
+
+def _gil_disabled() -> bool:
+    """True on a free-threaded CPython running without the GIL (checked per call:
+    importing an extension that needs the GIL turns it back on)."""
+    is_enabled = getattr(sys, "_is_gil_enabled", None)
+    return is_enabled is not None and not is_enabled()
 
 
 def _wait(fut: Future[Any]) -> Any:

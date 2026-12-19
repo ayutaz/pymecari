@@ -8,7 +8,12 @@ from typing import Any
 import pytest
 
 from pymecari import AnalysisError, ModelInfo, PronPart, Token
-from pymecari._convert import ByteToCharMapper, build_accent_phrases, build_result
+from pymecari._convert import (
+    ByteToCharMapper,
+    build_accent_phrases,
+    build_result,
+    build_result_compact,
+)
 
 MODEL = ModelInfo(
     name="prons_pitch",
@@ -18,6 +23,112 @@ MODEL = ModelInfo(
     pron_type="prons",
     has_pitch_accent=True,
 )
+
+
+# --------------------------------------------------------------------------- compact JSON
+
+
+def test_compact_builder_maps_every_field() -> None:
+    """build_result_compact passes fields positionally: every field gets its own value."""
+    from dataclasses import fields
+
+    assert [f.name for f in fields(Token)] == [
+        "surface",
+        "normalized_surface",
+        "leading_whitespace",
+        "start",
+        "end",
+        "byte_start",
+        "byte_end",
+        "norm_start",
+        "norm_end",
+        "norm_byte_start",
+        "norm_byte_end",
+        "is_semiotic",
+        "semiotic_type",
+        "pron_parts",
+    ]
+    assert [f.name for f in fields(PronPart)] == [
+        "pron",
+        "moras",
+        "is_special",
+        "is_foreign_script",
+        "has_accent",
+        "phrase_start",
+        "accent_type",
+    ]
+    # Compact token: surface, normalized_surface, leading_whitespace, byte offsets
+    # (orig begin/end, norm begin/end), str offsets (orig begin/end, norm begin/end),
+    # is_semiotic, semiotic_type, parts [pron, flags, accent_type, moras].
+    raw = [
+        "ｎ",
+        2,
+        "\n",
+        [
+            [
+                "s",
+                "n",
+                " ",
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                1,
+                "cardinal",
+                [["あ", 4 | 8, 1, ["あ"]], ["sil", 1 | 2, 0, []]],
+            ]
+        ],
+    ]
+    result = build_result_compact(raw, "x s", MODEL)
+    assert result.normalized_text == "ｎ"
+    assert result.trailing_whitespace == "\n"
+    assert result.has_pitch_accent
+    assert result.tokens == (
+        Token(
+            surface="s",
+            normalized_surface="n",
+            leading_whitespace=" ",
+            start=5,
+            end=6,
+            byte_start=1,
+            byte_end=2,
+            norm_start=7,
+            norm_end=8,
+            norm_byte_start=3,
+            norm_byte_end=4,
+            is_semiotic=True,
+            semiotic_type="cardinal",
+            pron_parts=(
+                PronPart(
+                    pron="あ",
+                    moras=("あ",),
+                    is_special=False,
+                    is_foreign_script=False,
+                    has_accent=True,
+                    phrase_start=True,
+                    accent_type=1,
+                ),
+                PronPart(
+                    pron="sil",
+                    moras=(),
+                    is_special=True,
+                    is_foreign_script=True,
+                    has_accent=False,
+                    phrase_start=False,
+                    accent_type=None,
+                ),
+            ),
+        ),
+    )
+
+
+def test_compact_builder_rejects_malformed_input() -> None:
+    with pytest.raises(AnalysisError):
+        build_result_compact(["", 0, "", [["too short"]]], "", MODEL)
 
 
 # --------------------------------------------------------------------------- offsets

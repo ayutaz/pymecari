@@ -11,7 +11,9 @@ verify, draft GitHub Release and the PyPI upload ✅. The TestPyPI path (manual 
 not publish anything: its Release run failed because a wheel job was cancelled by hand. v0.2.0 was
 published on 2026-12-17
 ([Release run 50125198379](https://github.com/ayutaz/pymecari/actions/runs/50125198379)) after the
-`pypi` environment was approved.
+`pypi` environment was approved. v0.2.1 (upstream `00416d6`, models `models-20261217`) was
+published on 2026-12-18
+([Release run 50210168139](https://github.com/ayutaz/pymecari/actions/runs/50210168139)) the same way.
 
 ## Versioning
 
@@ -107,19 +109,19 @@ Release (`main` and `develop` are protected: changes go from a work branch to `d
 
 8. Merge the release PR (`develop` → `main`). The push to `main` also publishes the docs site
    to GitHub Pages (`docs.yml`); check the site afterwards.
-9. Tag and push (example for 0.2.0):
+9. Tag and push (`X.Y.Z` is the new version):
 
    ```bash
    git switch main
    git pull --ff-only
-   git tag -a v0.2.0 -m "pymecari 0.2.0"
-   git push origin v0.2.0
+   git tag -a vX.Y.Z -m "pymecari X.Y.Z"
+   git push origin vX.Y.Z
    ```
 
 10. Approve the `pypi` deployment, then check and publish the draft GitHub Release.
 11. In a clean environment, `pip install pymecari==X.Y.Z` from PyPI and run the `python -c`
-    check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). For 0.2.0, also run the
-    Colab notebook `examples/colab_quickstart.ipynb`, which needs 0.2.0 from PyPI.
+    check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). Also run the Colab notebook
+    `examples/colab/pymecari_quickstart.ipynb`, which installs `pymecari>=0.2.1` from PyPI.
 
 Never move or delete a pushed release tag, and never force-push.
 

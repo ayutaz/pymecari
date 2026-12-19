@@ -167,6 +167,7 @@ pronunciation_batch(texts, *, num_threads=None) -> list[str]
 accent_batch(texts, *, num_threads=None) -> list[list[AccentPhrase]]
 g2p_batch(texts, *, kana=False, num_threads=None) -> list[list[str]]
 pymecari.analyzer.usable_cpu_count() -> int  # PYMECARI_NUM_THREADS, affinity, cgroup v2 cpu.max
+                                             # (since preprocess --workers: also cgroup v1, nested paths)
 ```
 
 - With a minor >= 1 library, `analyze()` reads `MECARI_OUTPUT_COMPACT_JSON` (`_convert.build_result_compact`),
@@ -268,10 +269,12 @@ aligner raises `NativeLibraryError` with a library older than minor 4 and `Pymec
 ## Command line: `pymecari.cli` (`pymecari`, `python -m pymecari`)
 
 ```text
-pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv] [--output-format jsonl|csv|tsv]
-         [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
-         [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint]
-         [--on-error fail|skip|record] [--limit N] [--cache FILE] [--progress SEC] <model args>
+pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arrow]
+         [--output-format jsonl|csv|tsv|parquet|arrow] [--compression auto|none|gzip|zstd]
+         [--row-group-size 10000] [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
+         [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
+         [--on-error fail|skip|record] [--on-input-error fail|skip] [--replace-fields]
+         [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]] <model args>
 pymecari analyze [TEXT ...] [--fields full] <model args>
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
@@ -280,6 +283,50 @@ pymecari info
 
 - `--fields`: comma-separated `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,
   `tokens`; `analyze` also takes `full` (`to_dict()`). `-t 0` = `usable_cpu_count()` (max 32).
-- Exit status: 0 success, 1 `PymecariError`, 2 usage or input error, 130 SIGINT / 143 SIGTERM
-  (preprocess writes a checkpoint first).
+- Exit status: 0 success, 1 `PymecariError` or an I/O error (or the input changed during a run), 2 usage
+  or input error, 130 SIGINT / 143 SIGTERM (preprocess stops at a record boundary and writes a checkpoint
+  first).
+- `<output>.ckpt.json` (format `cli.CHECKPOINT_VERSION` = 2) and `<output>.meta.json`
+  (`cli.META_VERSION` = 1) carry the run's settings: input identity, output options, model SHA-256,
+  user dictionary SHA-256, pymecari version and native build info (and the pyarrow version when
+  Parquet / Arrow is used). `--resume` refuses any difference and refuses format 1 (0.2.x) checkpoints.
+- Parquet / Arrow (`parquet`, `arrow`) need the optional pyarrow (`pymecari[parquet]` / `[arrow]`),
+  imported only when used; missing pyarrow is a usage error (2). Their output is staged in
+  `<output>.parts/` and assembled into `<output>` when the run completes (docs/API.md). zstd input needs
+  `compression.zstd` (3.14+) or `zstandard` (`pymecari[zstd]`).
 - `cli.main(argv=None) -> int` and `cli.build_parser()` are the entry points.
+
+## `preprocess --workers` and the CPU budget (internal modules `_parallel`, `_cpu`)
+
+- `cli._cmd_preprocess(args)` runs the parallel path when `args.workers` is not `None` (an `int` or
+  `"auto"`), after its common checks (fields, path conflicts, settings), by calling
+  `_parallel.run(args, input_path=, output=, in_fmt=, out_fmt=, settings=)`.
+- A worker runs `cli._cmd_preprocess` itself with `args.worker`: a `_parallel.WorkerContext` with
+  `identity() -> dict` (added to `settings["input"]["shard"]`: `index`, `start`, `end`, `header_end`),
+  `open_input(path) -> IO[bytes]` (the CSV/TSV header bytes, then the shard's byte range),
+  `write_header: bool` (shard 0 only), `attach(stop: cli._StopRequest)` (the parent's stop requests set
+  `stop.signum`; a second one interrupts at once) and `progress(pos.value)` (called instead of the
+  `--progress` message). These five hooks are the only coupling between `cli` and `_parallel`;
+  `args.worker` is absent (`getattr(..., None)`) in a normal run.
+- Files: `<output>.parts/manifest.json` (`"pymecari_preprocess_parts": 1`, `output`, `settings` (the
+  single-process settings), `header_end`, `shards: [{index, start, end, status, records, errors,
+  input_errors, error}]`, `state`: `running|stopped|failed|merged`), `part-NNNNN.<fmt>` with its
+  format-2 checkpoint, `part-NNNNN.<fmt>.lock`, `lock`. `<output>.meta.json` gains
+  `parallel: {workers, threads, header_end, shards}`.
+- `_parallel._unsupported(...)` refuses (status 2) stdin, stdout, `--limit`, compressed input
+  (`settings["input"]["compression"]` other than `none`) and `parquet` / `arrow` input or output,
+  before `<output>.parts/` (also used by `_arrow_io` for Parquet / Arrow output) is touched.
+- Boundaries: `_parallel.line_boundaries(f, size, n) -> list[int]` (TXT/JSONL, seek + scan to the next
+  `\n`), `_parallel.csv_boundaries(f, size, n, delimiter) -> (header_end, list[int])` (one sequential
+  `csv` parse, lines split as by `newline=""`). Shards are non-empty except the only shard of an empty
+  file.
+- Workers: `multiprocessing` `spawn` processes (`_parallel._ProcessHandle`), each with a control pipe
+  (parent -> worker: `("stop", signum)`) and a report pipe (worker -> parent: `("progress", records,
+  errors, input_bytes_read)`, `("error", message)`); the exit status is the worker's preprocess status.
+  Tests replace `_parallel._launcher` with `_parallel._InlineHandle` (shards run in the calling process)
+  and set `_parallel._ANALYZER_FACTORY = "module:function"` for spawned workers.
+- `pymecari._cpu`: `cgroup_cpu_quota(root, proc_cgroup) -> float | None`,
+  `cgroup_cpu_limit(...) -> int | None` (rounded up), `affinity_cpu_count()`, `env_num_threads()`,
+  `plan_workers(budget, workers | None, threads | None) -> (workers, threads, warning | None)`
+  (`AUTO_THREADS_PER_WORKER = 6`, `MAX_DEFAULT_THREADS = 32`), `cpu_report() -> dict` (`pymecari info`
+  key `cpu`). `analyzer._cgroup_cpu_limit()` delegates to it; the Python API's defaults are unchanged.
