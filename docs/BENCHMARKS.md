@@ -340,6 +340,22 @@ Python から（`Analyzer.analyze()` を 1 文ずつ。2,000 文 × 2 周の平�
 | スレッドごとの表、65,536 エントリ（1 スレッドあたり 1 MiB） | `prons_pitch` 約 −15% |
 | 共有の表、2^20 エントリ（8 MiB） | 2^18 との差は計測のばらつきの範囲内（4 往復） |
 
+**表の大きさの再計測**（2026-12-19、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、clang 18、`models-20261217`）。
+0.2.0 以降の perf（`prons_pitch`、1 スレッド、`reading_batch`）でも、`idFromFingerprint`（表の参照）28 %、
+Elias-Fano の検索（`HighUpperBoundRange` と `Find`）22 %、farmhash 6 %、キーの文字列の組み立て（`AppendPieces`、`StrAppend`、`memmove`）約 15 % が上位だった。
+表の大きさだけを変えた 4 つのライブラリを `PYMECARI_NATIVE_LIB` で交互に 3 巡測った（`reading_batch`、1 スレッドは 3,000 文、24 スレッドは 1 万文、中央値（最小〜最大）、文/秒）:
+
+| 表 | `prons` 1 | `prons` 24 | `prons_pitch` 1 | `prons_pitch` 24 |
+|---|---:|---:|---:|---:|
+| 2^16（512 KiB） | 1,353 (1,312–1,357) | 10,523 (10,319–10,928) | 506 (481–513) | 5,163 (5,053–5,392) |
+| 2^18（2 MiB、現行） | 1,325 (1,270–1,375) | 11,577 (11,239–11,816) | 496 (441–502) | 5,208 (5,079–5,584) |
+| 2^20（8 MiB） | 1,283 (1,263–1,309) | 10,741 (10,668–10,758) | 479 (445–479) | 5,527 (4,976–5,657) |
+| 2^22（32 MiB） | 1,156 (1,099–1,215) | 10,859 (10,853–11,449) | 471 (448–474) | 5,512 (5,354–5,628) |
+
+差はほとんどがばらつきの範囲で、向きもそろわない（2^22 の 1 スレッドだけ遅い）。`reading` と JSON の出力は 4 つとも全巡で一致した。
+表の大きさは効かないので、2^18 のままにした。残りの時間はキーの組み立てとハッシュ、表に無い fingerprint の検索で、
+これ以上は上流の特徴量抽出を変える必要がある。
+
 **コンパイラの最適化オプション**（`local-wsl`、clang 18.1.3、依存ライブラリと上流の C++ を含めて同じフラグでビルド）。
 `mecari_profile --threads=1 --repeat=3 --warmup=1 --no-stages`、`prons_pitch`、2,000 文。基準 → ThinLTO → `-O3` の順に交互に 6 往復:
 
@@ -1154,6 +1170,26 @@ hard_readings はこのリポジトリで作った 165 文です（Apache-2.0）
 
 <!-- RESULTS:END -->
 
+### ITA コーパス（mmorise/ita-corpus、424 文）: 学習に使われていない可能性が高いデータ
+
+Mecari の学習データは公開されていないので、「未知のデータ」とは断定できない。ITA コーパスは 2021 年に作られた音素バランス文（著作権の切れた文献と
+オリジナルの文から作成、架空の固有名詞を多く含む）で、JSUT よりは学習データと重なりにくいと考えて加えた。読みだけで、アクセントの正解は無い。
+
+2026-12-19、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、pymecari develop（`src/`）、`models-20261217`。
+`PYTHONPATH=src python benchmarks/eval_accuracy.py --datasets ita`:
+
+| システム | 文完全一致 % (strict) | モーラ誤り率 % (strict) | 文完全一致 % (loose) | モーラ誤り率 % (loose) |
+|---|---|---|---|---|
+| pymecari `prons_pitch` | 67.22 | 1.81 | 95.75 | 0.21 |
+| pymecari `prons` | 67.22 | 1.81 | 95.75 | 0.21 |
+| pyopenjtalk | 60.85 | 2.75 | 81.60 | 1.42 |
+| pyopenjtalk-plus | 67.22 | 2.03 | 89.86 | 0.73 |
+
+- ITA の読みは、長音を「ー」と「ウ」で書き分けている（例: 「共通」→ `キョーツウ`）。strict ではこの書き方の違いも誤りになるので、
+  **loose（長音の書き方をそろえる）が実質の比較**になる。loose では pymecari が最も高い。
+- 同じ実行で hard_readings（自作 165 文）は、`prons_pitch` 89.70 %（strict）、pyopenjtalk 89.09 %、pyopenjtalk-plus 92.12 %（上の表と同じ値）。
+- 未知の文での精度は、データによって大きく変わる。自作の難読文（hard_readings）では pyopenjtalk-plus が最も高い。
+
 ## 実行方法
 
 ```bash
@@ -1265,7 +1301,18 @@ PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
 
 **確認できていないこと**: 各文の出典（Wikipedia / 田中コーパス / オリジナル）はファイルに書かれていない。実行時ダウンロードなら CC-BY-SA の継承がリポジトリのコードに及ばない、という点は解釈で、法的な確認はしていない。
 
-**検討して使わなかったデータ**: ITA コーパス（mmorise/ita-corpus、Unlicense）は読みだけでアクセントが無い。あみたろ版 ITA のアクセント（y-chan/amitaro-ita-corpus、Unlicense、424 文）は OpenJTalk の推定を手で直したもので、OpenJTalk 系に有利な偏りが出るおそれがある。r9y9/jsut-lab は OpenJTalk の自動生成で正解にならない。JVS とつくよみちゃんにはアクセントの正解が無く、つくよみちゃんは再配布も原則禁止。
+**検討して使わなかったデータ**: ITA コーパスは読みだけでアクセントが無いので、読みの評価だけに使う（下の節）。あみたろ版 ITA のアクセント（y-chan/amitaro-ita-corpus、Unlicense、424 文）は OpenJTalk の推定を手で直したもので、OpenJTalk 系に有利な偏りが出るおそれがある。r9y9/jsut-lab は OpenJTalk の自動生成で正解にならない。JVS とつくよみちゃんにはアクセントの正解が無く、つくよみちゃんは再配布も原則禁止。
+
+### ITA コーパス（mmorise/ita-corpus）
+
+| 項目 | 内容 |
+|---|---|
+| 出典 | https://github.com/mmorise/ita-corpus（コミット `994844bcac6925c900fd4ab45beab11b0b9ea7bd` に固定、2026-12-19 の main） |
+| ライセンス | パブリックドメイン（README の「ライセンス情報」: 「パブリックドメインです．」） |
+| 本リポジトリでの扱い | 含めない。`benchmarks/ita_corpus.py` が実行時に `emotion_transcript_utf8.txt`（100 文）と `recitation_transcript_utf8.txt`（324 文）を `benchmarks/data/downloads/`（git 管理外）に取得する |
+| 取得したファイルの SHA256 | emotion `4d03d760b1a5cb49deee519b357f758a63cd75cab00d5cf441694414e859a3b6`、recitation `385fe5ed754ce0363510526a0ca09ebd657682e3a5097fcbaa757f6b239ffbd9` |
+| 中身 | 各行 `ID:文,読み`。読みはカタカナ（は→ワ、長音は「ー」と「ウ」が混在、句読点あり）。アクセントは無い |
+| クレジット | 小口純矢，金井郁也，小田恭央，齊藤剛史，森勢将雅：ITAコーパス：パブリックドメインの音素バランス文からなる日本語テキストコーパスの構築と基礎評価，情報処理学会研究報告，vol. 2021-MUS-131, no. 31, pp. 1-6, 2021. |
 
 ### hard_readings（本リポジトリで作成）
 

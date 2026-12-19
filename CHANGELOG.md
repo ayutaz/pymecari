@@ -10,6 +10,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Added
+
+- `benchmarks/eval_accuracy.py --datasets ita`: the ITA corpus (mmorise/ita-corpus, public domain, 424 sentences,
+  pronunciation only), downloaded at run time, as a set less likely to overlap with Mecari's training data.
+  Results in docs/BENCHMARKS.md.
+
 ### Changed
 
 - `pymecari preprocess --user-dict` / `pymecari analyze --user-dict`: a sentence with a dictionary match is
