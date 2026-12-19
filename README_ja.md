@@ -117,7 +117,9 @@ pymecari analyze "今日はいい天気です。"
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
 | Windows arm64 | `win_arm64` | ✅ | ✅ | 🚧 |
 
-musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。
+musllinux（Alpine など）と 32 ビット環境: ❌ wheel はありません。Alpine では `python:3.13-slim` などの glibc ベースのイメージを使ってください
+（[理由](docs/PLATFORMS.md#alpine-linux--musl-musllinux)）。
+Linux aarch64 の検証は GitHub の arm64 runner だけで、Graviton / Ampere / HPC の実機ではまだ確かめていません。
 詳細と根拠（CI の実行、テストの方法、未検証の項目）は [docs/PLATFORMS.md](docs/PLATFORMS.md)（英語）にあります。
 
 ## ベンチマーク
@@ -150,7 +152,7 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | 対応プラットフォームと、各マークの根拠（英語） |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 速度・メモリ・精度、モデルの読み込みと大量データ |
 | [docs/DATASET_PREPROCESSING.md](docs/DATASET_PREPROCESSING.md) | 数百万件の前処理。CLI、ストリーミング、複数プロセス、HPC |
-| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Colab / Jupyter のクイックスタート（`colab_quickstart.ipynb`。🚧 ローカルでは動作確認済み。pymecari 0.2.0 以降が必要。Colab ではまだ動かしていない） |
+| [examples/](examples/) | 基本の使い方、一括処理、piper-plus、Hugging Face Datasets（`hf_datasets.py`）、Gradio の Web デモ（`gradio_demo.py`）、Hugging Face Spaces 用のデモ（[`spaces/`](examples/spaces/)。🚧 Space としてはまだ公開していない）、Colab / Jupyter のクイックスタート（[`colab/pymecari_quickstart.ipynb`](examples/colab/pymecari_quickstart.ipynb)、[Open in Colab](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb)。🚧 Colab ではまだ動かしていない） |
 | [docs/PIPER_PLUS.md](docs/PIPER_PLUS.md) | piper-plus 向けの音素と韻律記号 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | よくある問題（英語） |
 | [docs/BUILDING.md](docs/BUILDING.md) | ソースからのビルド（英語） |

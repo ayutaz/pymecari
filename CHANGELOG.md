@@ -18,6 +18,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
   Compressed input, and checkpoints without these keys, are read from the start as before. CSV/TSV are
   now read through a line reader that tracks byte offsets (the one `--workers` already used to find
   shard boundaries).
+- `examples/hf_datasets.py`: each process creates its own `Analyzer` on its first batch (keyed by process
+  id, so a forked worker never uses its parent's), the threads per process and a cache tag (pymecari
+  version, model SHA-256) go through `fn_kwargs` (so spawn / forkserver workers get them and the
+  `datasets` cache is not reused across pymecari or model updates), and `--pron-only` adds only `pron`
+  through `reading_batch`. docs/DATASET_PREPROCESSING.md §6 shows the pattern and when to go through
+  Parquet and `pymecari preprocess` instead.
 - `pymecari preprocess --user-dict` / `pymecari analyze --user-dict`: a sentence with a dictionary match is
   no longer analyzed twice (the constrained analysis reuses the result already computed). Same output;
   1.5–1.7x faster with `--fields` that need full results (20,000 sentences, `prons_pitch`, WSL2 Ryzen 9
@@ -57,6 +63,11 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- `examples/spaces/`: a Hugging Face Spaces (Gradio) demo — pronunciation, pronunciation with accent marks
+  and a token table, models `prons_pitch` / `prons`, `pymecari` from PyPI. Not yet deployed as a Space.
+- `examples/colab/pymecari_quickstart.ipynb` (moved from `examples/colab_quickstart.ipynb`) with an
+  "Open in Colab" badge, an accent display and `pymecari preprocess` on a small JSONL file; needs
+  pymecari 0.2.1 or later. Not yet run on Colab.
 - `pymecari preprocess --workers N|auto [--shards N]`: process one input file with N worker processes
   and merge the parts into an output that is byte-identical to a single-process run (same order). TXT
   and JSONL are split at line starts by seeking (no pass over the file); CSV / TSV boundaries are found

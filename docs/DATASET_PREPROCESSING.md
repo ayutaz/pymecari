@@ -442,17 +442,51 @@ if __name__ == "__main__":
 
 ```bash
 python examples/hf_datasets.py corpus.txt --num-proc 4 --out out.parquet
+python examples/hf_datasets.py corpus.txt --num-proc 4 --pron-only   # 読みだけ（reading_batch）
 ```
 
-- 1 つのバッチは、1 回の `analyze_batch`（ネイティブのスレッドで並列）で処理します。
-- `--num-proc` のときは、親プロセスで `ensure_model_bin` だけを済ませ、`Analyzer` は各ワーカーで初めて使うときに作ります。
-  fork した子に、親でスレッドを動かしたエンジンを引き継がせないためです。
-- 確認した環境: Ubuntu 24.04（WSL2）、AMD Ryzen 9 5900X、Python 3.12.3、datasets 5.2.0。
+要点（自分のコードに移すときも同じ）:
+
+```python
+import os
+import pymecari
+
+_analyzers: dict[int, pymecari.Analyzer] = {}
+
+def analyzer() -> pymecari.Analyzer:          # プロセスごとに、最初のバッチで作る
+    pid = os.getpid()
+    if pid not in _analyzers:
+        _analyzers[pid] = pymecari.Analyzer("prons_pitch")
+    return _analyzers[pid]
+
+def add_pron(batch, num_threads=None, tag=""):
+    return {"pron": analyzer().reading_batch(batch["text"], num_threads=num_threads)}
+
+pymecari.download_model("prons_pitch")        # 親ではファイルの準備だけ（Analyzer は作らない）
+pymecari.models.ensure_model_bin("prons_pitch")
+ds = ds.map(add_pron, batched=True, batch_size=1000, num_proc=4,
+            fn_kwargs={"num_threads": (os.cpu_count() or 1) // 4,
+                       "tag": f"pymecari {pymecari.__version__} prons_pitch"})
+```
+
+- 1 つのバッチは、1 回の `analyze_batch` か `reading_batch`（ネイティブのスレッドで並列）で処理します。
+  読みだけなら `reading_batch` を使う（結果オブジェクトを作らないので速い）。
+- `Analyzer` は pickle できません。`map` の関数から参照する変数に入れて親から渡すのではなく、各プロセスで初めて使うときに作ります
+  （プロセス ID ごとに持つので、fork した子は親の `Analyzer` を使いません）。親プロセスでは `download_model` と `ensure_model_bin` だけを済ませ、
+  ワーカーが同時にダウンロード・展開しないようにします。展開したモデルは mmap で全プロセスが共有します。
+- スレッド数は `fn_kwargs` で渡します。親で設定したグローバル変数は、spawn / forkserver で起動したワーカーには届きません
+  （macOS と Windows の既定は spawn）。
+- `datasets` は `map` の結果をキャッシュし、関数と引数（`fn_kwargs` を含む）から鍵を作ります。関数のコードが同じだと、
+  pymecari やモデルを更新しても古い結果が使われうるので、例では pymecari の版とモデルの SHA-256 を `fn_kwargs` の `tag` に入れています
+  （関数の中では使わない）。キャッシュを使わないなら `load_from_cache_file=False`。
+  <!-- TODO(verify): 書き換えた例（fn_kwargs・プロセスごとの Analyzer・--pron-only）は、datasets を入れた環境で num_proc（fork / spawn）とキャッシュの鍵をまだ確かめていない。ユニットテストは偽のエンジンで map 関数だけを確かめた。 -->
+- 確認した環境（書き換える前の例）: Ubuntu 24.04（WSL2）、AMD Ryzen 9 5900X、Python 3.12.3、datasets 5.2.0。
   合成コーパスの 9,974 行を `--num-proc 4` で処理し、`pron` が `reading_batch` と全件一致しました。
   アクセント型も、先頭の 500 行で `analyze_batch` と一致しました。
 
-`pymecari preprocess` でチェックポイントと再開を使いたい場合は、データセットを Parquet に書き出してから処理し、結果を読み込み直します
-（pymecari は `datasets` に依存しません）。
+大きなデータセット（数百万行以上）や、途中で止まる可能性のある長い処理では、データセットを Parquet に書き出し、
+`pymecari preprocess` で処理してから結果を読み込み直すほうが確実です。チェックポイントと `--resume`、`--workers`、ストリーミング（メモリが件数に比例しない）
+を使えます（pymecari は `datasets` に依存しません）。
 
 ```python
 from datasets import Dataset, load_dataset

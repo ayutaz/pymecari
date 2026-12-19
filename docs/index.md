@@ -17,6 +17,8 @@ pymecari.pronunciation("今日は良い天気です。")  # 'きょーわよい�
 ```
 
 Source, issues and the README: <https://github.com/ayutaz/pymecari>.
+Try it without installing: the [Colab quickstart](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb)
+(🚧 not yet run on Colab) or the [Hugging Face Spaces demo](../examples/spaces/) (files for a Gradio Space; 🚧 not yet deployed).
 Changes per version: [CHANGELOG](../CHANGELOG.md). Plans and open work: [GitHub issues](https://github.com/ayutaz/pymecari/issues).
 
 ## Which page to read

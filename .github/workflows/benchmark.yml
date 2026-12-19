@@ -1,12 +1,15 @@
 name: Benchmark
 
-# Benchmarks measure the three wheels that cover the common platforms (linux-x86_64,
-# macos-arm64, windows-x64) and never build wheels that are already built:
+# Benchmarks measure the four wheels that cover the common platforms (linux-x86_64,
+# linux-aarch64, macos-arm64, windows-x64) and never build wheels that are already built.
+# linux-aarch64 runs on the GitHub-hosted arm64 runner (ubuntu-24.04-arm, free for public
+# repositories); its numbers are for reference, not real Graviton / Ampere / HPC hardware.
+# Where the wheels come from:
 #   - after "Build wheels" succeeds for a push to main (workflow_run), the wheels of that
 #     run are downloaded, so main's macOS wheels are not built a second time;
 #   - a manual or scheduled run reuses the wheels of an earlier run for the same commit
 #     (a push / manual "Build wheels" run, or an earlier Benchmark run) while they last
-#     (14 days), and otherwise builds only those three wheels (build-wheels.yml
+#     (14 days), and otherwise builds only those four wheels (build-wheels.yml
 #     inputs.wheels), not the six of a release.
 # Not on pull requests: their wheels are built from the merge ref, not from the commit
 # that a manual run measures. Run it by hand (workflow_dispatch) on a branch instead.
@@ -123,14 +126,14 @@ jobs:
             [[ -n "$id" ]] || continue
             names=$(gh api "repos/$REPO/actions/runs/$id/artifacts?per_page=100" \
               --jq '.artifacts[] | select(.expired | not) | .name')
-            if grep -qx wheel-linux-x86_64 <<<"$names" && grep -qx wheel-macos-arm64 <<<"$names" \
-                && grep -qx wheel-windows-x64 <<<"$names"; then
+            if grep -qx wheel-linux-x86_64 <<<"$names" && grep -qx wheel-linux-aarch64 <<<"$names" \
+                && grep -qx wheel-macos-arm64 <<<"$names" && grep -qx wheel-windows-x64 <<<"$names"; then
               echo "run-id=$id" >> "$GITHUB_OUTPUT"
               echo "Reusing the wheels of run $id"
               exit 0
             fi
           done <<<"$candidates"
-          echo "No earlier wheels for $HEAD_SHA; building linux-x86_64, macos-arm64 and windows-x64"
+          echo "No earlier wheels for $HEAD_SHA; building linux-x86_64, linux-aarch64, macos-arm64 and windows-x64"
 
   wheels:
     name: Build wheels
@@ -142,7 +145,7 @@ jobs:
     with:
       caller: benchmark
       skip-install-tests: true
-      wheels: linux-x86_64 macos-arm64 windows-x64
+      wheels: linux-x86_64 linux-aarch64 macos-arm64 windows-x64
 
   bench:
     name: Benchmark (${{ matrix.wheel }})
@@ -161,6 +164,7 @@ jobs:
       matrix:
         include:
           - { runner: ubuntu-24.04, wheel: linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, wheel: linux-aarch64 }
           - { runner: macos-15, wheel: macos-arm64 }
           - { runner: windows-2025, wheel: windows-x64 }
     env:
