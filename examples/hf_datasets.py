@@ -2,7 +2,7 @@
 
 Needs ``pip install datasets`` (not a pymecari dependency).
 
-    python examples/hf_datasets.py [FILE] [--num-proc N] [--out OUT.parquet]
+    python examples/hf_datasets.py [FILE] [--num-proc N] [--pron-only] [--out OUT.parquet]
 
 FILE has one text per line (built-in samples without FILE). The columns added are:
 
@@ -11,16 +11,24 @@ FILE has one text per line (built-in samples without FILE). The columns added ar
   holds the 1-based accent nucleus, ``0`` for heiban (flat) and ``None`` when unknown
 - ``phonemes``: space-separated phonemes (the same as :func:`pymecari.g2p`)
 
+With ``--pron-only`` only ``pron`` is added, through ``reading_batch`` (no full
+results are built, which is faster).
+
 Notes:
 
-- ``map(batched=True)`` hands a list of texts to one ``analyze_batch`` call, which
-  runs the texts in parallel native threads.
-- With ``--num-proc N``, each worker process loads the model once (lazily, on its
-  first batch). The decompressed model file is memory-mapped, so the processes
-  share its pages. Do not create an ``Analyzer`` in the parent before ``map``: a
-  forked child must not inherit an engine whose threads ran in the parent.
-- The parent only prepares the model files (``ensure_model_bin``), so the workers
-  do not download or decompress at the same time.
+- ``map(batched=True)`` hands a list of texts to one ``analyze_batch`` /
+  ``reading_batch`` call, which runs the texts in parallel native threads.
+- Each process creates its own ``Analyzer`` on its first batch (:func:`analyzer`):
+  nothing native is pickled or inherited, so ``num_proc`` works with fork, spawn
+  and forkserver. The decompressed model file is memory-mapped, so the processes
+  share its pages. The parent only prepares the model files
+  (``ensure_model_bin``), so the workers do not download or decompress at the same
+  time.
+- The threads per process are passed with ``fn_kwargs`` (a global set in the
+  parent would not reach spawned workers).
+- ``fn_kwargs`` also carries :func:`cache_tag` (pymecari version and model), which
+  ``datasets`` hashes into the cache fingerprint of ``map``: after updating pymecari
+  or the model, a cached result of the old one is not reused.
 """
 
 from __future__ import annotations
@@ -31,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 import pymecari
-from pymecari.models import ensure_model_bin
+from pymecari.models import ensure_model_bin, resolve_model
 from pymecari.phonemes import to_phonemes
 
 MODEL = "prons_pitch"
@@ -44,20 +52,44 @@ SAMPLES = [
     "橋の端で箸を使う。",
 ]
 
-# Threads per worker process; set in main() before map() starts the workers.
-_THREADS: int | None = None
+#: One analyzer per process id (a forked child does not use its parent's).
+_analyzers: dict[int, pymecari.Analyzer] = {}
 
 
-def add_readings(batch: dict[str, list[Any]]) -> dict[str, list[Any]]:
+def analyzer() -> pymecari.Analyzer:
+    """This process's analyzer, created on first use (in each ``map`` worker too)."""
+    pid = os.getpid()
+    found = _analyzers.get(pid)
+    if found is None:
+        found = _analyzers[pid] = pymecari.Analyzer(MODEL)
+    return found
+
+
+def cache_tag() -> str:
+    """What the results depend on besides the texts (for the ``datasets`` cache)."""
+    return f"pymecari {pymecari.__version__} {MODEL} {resolve_model(MODEL).sha256}"
+
+
+def add_readings(
+    batch: dict[str, list[Any]], num_threads: int | None = None, tag: str = ""
+) -> dict[str, list[Any]]:
     """``Dataset.map(batched=True)`` function: one native batch call per batch."""
-    analyzer = pymecari.get_shared_analyzer(MODEL)
-    results = analyzer.analyze_batch(batch["text"], num_threads=_THREADS)
+    del tag  # only for the fingerprint of map()
+    results = analyzer().analyze_batch(batch["text"], num_threads=num_threads)
     return {
         "pron": [r.pron for r in results],
         "accent_prons": [[p.pron for p in r.accent_phrases] for r in results],
         "accent_types": [[p.accent_type for p in r.accent_phrases] for r in results],
         "phonemes": [" ".join(to_phonemes(r)) for r in results],
     }
+
+
+def add_pron(
+    batch: dict[str, list[Any]], num_threads: int | None = None, tag: str = ""
+) -> dict[str, list[Any]]:
+    """Like :func:`add_readings`, only ``pron`` (``reading_batch``; no full results)."""
+    del tag
+    return {"pron": analyzer().reading_batch(batch["text"], num_threads=num_threads)}
 
 
 def main() -> None:
@@ -67,6 +99,7 @@ def main() -> None:
     ap.add_argument("file", nargs="?", type=Path)
     ap.add_argument("--num-proc", type=int, default=1)
     ap.add_argument("--batch-size", type=int, default=1000)
+    ap.add_argument("--pron-only", action="store_true", help="add only pron (faster)")
     ap.add_argument("--out", type=Path, help="write the result as Parquet")
     args = ap.parse_args()
 
@@ -81,22 +114,24 @@ def main() -> None:
     pymecari.download_model(MODEL)
     ensure_model_bin(MODEL)
 
-    global _THREADS  # noqa: PLW0603
-    _THREADS = max(1, (os.cpu_count() or 1) // args.num_proc)
-
+    threads = max(1, (os.cpu_count() or 1) // args.num_proc)
     ds = ds.map(
-        add_readings,
+        add_pron if args.pron_only else add_readings,
         batched=True,
         batch_size=args.batch_size,
         num_proc=args.num_proc if args.num_proc > 1 else None,
+        fn_kwargs={"num_threads": threads, "tag": cache_tag()},
     )
     print(ds)
     for row in ds.select(range(min(3, len(ds)))):
-        print(
-            row["text"],
-            row["pron"],
-            list(zip(row["accent_prons"], row["accent_types"], strict=True)),
-        )
+        if args.pron_only:
+            print(row["text"], row["pron"])
+        else:
+            print(
+                row["text"],
+                row["pron"],
+                list(zip(row["accent_prons"], row["accent_types"], strict=True)),
+            )
     if args.out:
         ds.to_parquet(str(args.out))
         print("wrote", args.out)
