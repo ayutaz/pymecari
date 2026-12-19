@@ -117,7 +117,9 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
 | Windows arm64 | `win_arm64` | ✅ | ✅ | 🚧 |
 
-musllinux (Alpine etc.) and 32-bit platforms: ❌ no wheels.
+musllinux (Alpine etc.) and 32-bit platforms: ❌ no wheels. On Alpine, use a glibc-based image such as `python:3.13-slim`
+([why](docs/PLATFORMS.md#alpine-linux--musl-musllinux)).
+Linux aarch64 is tested on GitHub's arm64 runners only, not yet on Graviton / Ampere / HPC hardware.
 Details and evidence (CI runs, test method, open items): [docs/PLATFORMS.md](docs/PLATFORMS.md).
 
 ## Benchmarks

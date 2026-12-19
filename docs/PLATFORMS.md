@@ -15,7 +15,11 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 | Windows x86_64 | `win_amd64` | ✅ | ✅ | 🚧 |
 | Windows arm64 | `win_arm64` | ✅ | ✅ | 🚧 |
 
-musllinux (Alpine etc.) and 32-bit platforms: ❌ no wheels.
+musllinux (Alpine etc.) and 32-bit platforms: ❌ no wheels (why, and what to use instead:
+[Alpine Linux / musl](#alpine-linux--musl-musllinux)).
+
+Linux aarch64 is verified on GitHub's arm64 runners only, not on Graviton / Ampere / HPC hardware; see
+[ARM64 (aarch64)](#arm64-aarch64).
 
 Unless noted otherwise, the evidence below is from commit `879bfaf`, merged to `main` in PR #1 (2026-12-15).
 
@@ -157,6 +161,60 @@ What these checks show for HPC-style use:
 - **Models prepared in advance:** the models can be downloaded beforehand and used offline from a read-only
   cache (`PYMECARI_CACHE_DIR` + `PYMECARI_OFFLINE=1`).
 - **Docker:** every row above ran in a container.
+
+## ARM64 (aarch64)
+
+What was verified, and where (Linux aarch64 wheel, `manylinux_2_28_aarch64`):
+
+| Check | Where it ran | Status |
+|---|---|---|
+| Wheel build | `ubuntu-24.04-arm` runner, in the manylinux_2_28 aarch64 container ([Wheel builds](#wheel-builds)) | ✅ every pull request and push |
+| Install test: Python 3.11–3.15, 3.13t–3.15t, `tests/integration` incl. the golden-output test, offline mode | `ubuntu-24.04-arm` runner (Ubuntu 24.04, glibc 2.39) ([Install test](#install-test)) | ✅ every pull request and push |
+| Same output as the official CLI (`mcorpus` / `ltsv`, 4 models × 411 units) | `ubuntu-24.04-arm`, CLI built for aarch64 ([Compatibility run 49804702188](https://github.com/ayutaz/pymecari/actions/runs/49804702188)) | ✅ |
+| Ubuntu 24.04, Debian 12, Rocky Linux 8 (glibc 2.28), `python:3.13-slim` | Docker under QEMU user-mode emulation on an x86_64 PC ([manual checks](#linux-distributions-and-python-versions-manual-checks)) | ✅ (emulated, not arm64 hardware) |
+| Speed and memory on aarch64 | `benchmark.yml` has a `linux-aarch64` job on `ubuntu-24.04-arm` (added after these checks) | 🚧 no result yet |
+| AWS Graviton, Ampere Altra, NVIDIA Grace, Raspberry Pi and other arm64 hardware outside GitHub Actions | — | 🚧 not checked |
+| HPC nodes (Slurm, Apptainer / Singularity, shared file systems) on arm64 | — | 🚧 not checked |
+<!-- TODO(verify): first linux-aarch64 result of benchmark.yml (numbers go to BENCHMARKS.md with the runner's CPU). -->
+<!-- TODO(verify): Graviton / Ampere / Grace / Raspberry Pi hardware; Slurm and Apptainer on arm64. -->
+
+The `ubuntu-24.04-arm` runner is a GitHub-hosted virtual machine. Its benchmark numbers are for reference only, like
+the other GitHub-hosted runners: they do not predict the speed on a dedicated arm64 server.
+
+## Alpine Linux / musl (musllinux)
+
+❌ No musllinux wheel. On Alpine (or any musl-based distribution) pip cannot use the manylinux wheels, so it falls
+back to the source distribution, and building that fails with the default setup.
+
+Why there is no wheel yet (checked 2026-12-19):
+
+- The native library is built with Bazel 9 through bazelisk. The Bazel release binaries that bazelisk downloads are
+  linked against glibc: the `linux-x86_64` binary of Bazel 9.4.0 has the ELF interpreter
+  `/lib64/ld-linux-x86-64.so.2` and needs `GLIBC_2.3.4`–`GLIBC_2.9` symbols. Alpine has no glibc loader, so Bazel does
+  not start in a `musllinux_1_2` build container.
+- Alpine packages Bazel only in the `edge/testing` repository (`bazel` 9.3.3 for x86_64 on 2026-12-19), which is
+  not part of a stable Alpine release or of the `musllinux_1_2` images.
+- The upstream build also pulls in a hermetic Python toolchain (`rules_python`) and other Bazel modules that have not
+  been tried on musl. Cross-compiling for musl from a glibc host would need a musl C++ toolchain for Bazel
+  (a musl sysroot for clang, or a zig-based toolchain) that this project does not have.
+
+Possible paths, none tried yet (🚧):
+
+- Build in an Alpine `edge` container with `bazel` from `edge/testing` and clang, and repair with
+  `auditwheel repair --plat musllinux_1_2_x86_64`.
+- Cross-compile the shared library for `x86_64-linux-musl` / `aarch64-linux-musl` from the manylinux build with a
+  musl Bazel toolchain.
+<!-- TODO(verify): either path; a musllinux_1_2 wheel in build-wheels.yml once one works. -->
+
+What to do instead:
+
+- **Use a glibc-based image**, for example `python:3.13-slim` (Debian): the manylinux wheels are tested there
+  ([manual checks](#linux-distributions-and-python-versions-manual-checks)).
+- **Build from source on Alpine** (untested): install Bazel 9 from `edge/testing` and clang, then build with
+  `BAZEL=bazel` so that `scripts/build_native.py` uses that Bazel instead of bazelisk
+  (see [BUILDING.md](BUILDING.md)). 🚧 Not tried.
+  <!-- TODO(verify): building from source on Alpine with the edge/testing bazel package. -->
+- `gcompat` (glibc compatibility layer) with a manylinux wheel: not tried and not recommended.
 
 ## Embedded ICU data
 
