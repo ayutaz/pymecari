@@ -84,9 +84,14 @@ xattr -dr com.apple.quarantine /path/to/site-packages/pymecari/_lib
 
 ### Alpine Linux / musl: no wheel
 
-**Cause.** musllinux wheels are not provided. ❌ Not supported (see [PLATFORMS.md](PLATFORMS.md)).
+**Cause.** musllinux wheels are not provided. ❌ Not supported. pip falls back to the source distribution, and its
+build fails: the Bazel binary that bazelisk downloads is linked against glibc and does not run on musl. Details in
+[PLATFORMS.md](PLATFORMS.md#alpine-linux--musl-musllinux).
 
-**Fix.** You can try building from source (see [BUILDING.md](BUILDING.md)); this is untested.
+**Fix.** Use a glibc-based image such as `python:3.13-slim` (Debian), where the manylinux wheels are tested.
+Building from source on Alpine with Bazel 9 from Alpine's `edge/testing` repository (`BAZEL=bazel`, see
+[BUILDING.md](BUILDING.md)) may work but is untested (🚧).
+<!-- TODO(verify): building from source on Alpine with the edge/testing bazel package. -->
 
 ## Models
 

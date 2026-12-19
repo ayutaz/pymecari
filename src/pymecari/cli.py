@@ -27,6 +27,7 @@ import io
 import itertools
 import json
 import os
+import re
 import signal
 import sqlite3
 import sys
@@ -196,6 +197,73 @@ class _InputErrors:
                 _info("further malformed input records are skipped without a message")
 
 
+class _LineCounter:
+    """Lines of a binary input, counting the bytes and lines read so far.
+
+    ``offset`` / ``lines`` are the input stream position after the last line handed
+    out: read right after a record is yielded, they are where the next one starts.
+    A checkpoint stores them, so ``--resume`` seeks there instead of re-reading.
+    """
+
+    __slots__ = ("_f", "lines", "offset")
+
+    def __init__(self, f: Iterable[bytes], offset: int = 0, lines: int = 0) -> None:
+        self._f = f
+        self.offset = offset
+        self.lines = lines
+
+    def __iter__(self) -> Iterator[bytes]:
+        for line in self._f:
+            self.offset += len(line)
+            self.lines += 1
+            yield line
+
+
+#: A lone CR ends a line for the csv module (the input is read with newline="").
+_LONE_CR = re.compile(rb"(?<=\r)(?=[^\n])")
+
+
+class _CsvLines:
+    """Lines of a binary file as ``csv`` reads them in ``preprocess``, with byte offsets.
+
+    The same lines as ``TextIOWrapper(newline="")`` gives (ending with ``\\r\\n``,
+    ``\\r`` or ``\\n``). ``offset`` is the byte offset after the last line returned,
+    so after ``next(reader)`` it is where the next record starts. ``lines`` is set by
+    the reader of the records (the line number of the record's last line).
+    """
+
+    def __init__(self, f: IO[bytes]) -> None:
+        self._f = f
+        self._pending: deque[bytes] = deque()
+        self.offset = 0
+        self.lines = 0
+
+    def __iter__(self) -> _CsvLines:
+        return self
+
+    def __next__(self) -> str:
+        if self._pending:
+            piece = self._pending.popleft()
+        else:
+            piece = self._f.readline()
+            if not piece:
+                raise StopIteration
+            cr = piece.find(b"\r")
+            if cr >= 0 and not (cr == len(piece) - 2 and piece.endswith(b"\n")):
+                self._pending.extend(_LONE_CR.split(piece))
+                piece = self._pending.popleft()
+        self.offset += len(piece)
+        return piece.decode("utf-8", errors="surrogateescape")
+
+
+def _csv_header_end(f: IO[bytes], delimiter: str) -> int:
+    """The byte offset where the records of a CSV/TSV file start (after its header)."""
+    lines = _CsvLines(f)
+    with contextlib.suppress(StopIteration, csv.Error):  # reported when the input is read
+        next(csv.reader(lines, delimiter=delimiter))
+    return lines.offset
+
+
 def _iter_txt(f: Iterable[bytes]) -> Iterator[tuple[Any, str]]:
     for raw in f:
         line = raw[:-1] if raw.endswith(b"\n") else raw
@@ -209,8 +277,9 @@ def _iter_jsonl(
     text_field: str,
     bad: _InputErrors,
     check: Callable[[dict[str, Any]], str | None] | None = None,
+    first_line: int = 1,
 ) -> Iterator[tuple[Any, str]]:
-    for lineno, raw in enumerate(f, 1):
+    for lineno, raw in enumerate(f, first_line):
         stripped = raw.strip()
         if not stripped:
             continue
@@ -243,17 +312,35 @@ def _iter_jsonl(
         yield obj, text
 
 
-def _iter_delimited(
-    f: IO[bytes], delimiter: str, text_field: str, bad: _InputErrors
+def _iter_delimited(  # noqa: PLR0913
+    f: IO[bytes],
+    delimiter: str,
+    text_field: str,
+    bad: _InputErrors,
+    *,
+    lines: _CsvLines | None = None,
+    resume_at: tuple[int, int] | None = None,
 ) -> tuple[list[str], Iterator[tuple[Any, str]]]:
-    text_io = io.TextIOWrapper(f, encoding="utf-8", errors="surrogateescape", newline="")
-    reader = csv.reader(text_io, delimiter=delimiter)
+    """``(header, records)``; ``lines`` (reading ``f``) tracks the input position.
+
+    ``resume_at``: ``(offset, line)`` of the record that follows the header in ``f``
+    (``f`` holds the header and then the input from ``offset``, see ``--resume``).
+    """
+    if lines is None:
+        lines = _CsvLines(f)
+    reader = csv.reader(lines, delimiter=delimiter)
     try:
         header = next(reader)
     except StopIteration:
         return [], iter(())
     except csv.Error as exc:
         raise _InputError(f"line {reader.line_num}: {exc}") from exc
+    # Line numbers in messages count from the start of the input, also after a seek.
+    base = 0
+    if resume_at is not None:
+        base = resume_at[1] - reader.line_num
+        lines.offset = resume_at[0]
+    track = lines
     if text_field not in header:
         raise _InputError(f"column {text_field!r} not in header {header}")
     if header.count(text_field) > 1:
@@ -270,16 +357,18 @@ def _iter_delimited(
             except csv.Error as exc:
                 # The quoting is broken (or a field is over csv.field_size_limit()): the rows
                 # after it cannot be trusted, so this always stops the run.
-                raise _InputError(f"line {reader.line_num}: {exc}") from exc
+                raise _InputError(f"line {base + reader.line_num}: {exc}") from exc
+            line = base + reader.line_num
+            track.lines = line
             if not row:  # a blank line
                 if width != 1:
                     continue
                 row = [""]  # one column: an empty text, as in text input
             if len(row) > width:
-                bad(f"line {reader.line_num}", f"{len(row)} columns, the header has {width}")
+                bad(f"line {line}", f"{len(row)} columns, the header has {width}")
                 continue
             if len(row) <= col:
-                bad(f"line {reader.line_num}", f"no column {text_field!r}")
+                bad(f"line {line}", f"no column {text_field!r}")
                 continue
             yield row, row[col]
 
@@ -887,37 +976,118 @@ def _deferred_signals(stop: _StopRequest) -> Iterator[None]:
 
 
 def _open_records(
-    f_in: IO[bytes], in_fmt: str, text_field: str, bad: _InputErrors
-) -> tuple[list[str], Iterator[tuple[Any, str]]]:
-    if in_fmt == "txt":
-        return [], _iter_txt(f_in)
-    if in_fmt == "jsonl":
-        return [], _iter_jsonl(f_in, text_field, bad)
-    return _iter_delimited(f_in, "," if in_fmt == "csv" else "\t", text_field, bad)
+    f_in: IO[bytes],
+    in_fmt: str,
+    text_field: str,
+    bad: _InputErrors,
+    resume_at: tuple[int, int] | None = None,
+) -> tuple[list[str], Iterator[tuple[Any, str]], _LineCounter | _CsvLines]:
+    """``(header, records, position)``: ``position.offset`` / ``.lines`` follow the records.
+
+    ``resume_at``: ``(offset, line)`` where ``f_in`` continues (after a CSV/TSV header).
+    """
+    offset, line = resume_at or (0, 0)
+    if in_fmt in ("txt", "jsonl"):
+        counter = _LineCounter(f_in, offset, line)
+        if in_fmt == "txt":
+            return [], _iter_txt(counter), counter
+        return [], _iter_jsonl(counter, text_field, bad, first_line=line + 1), counter
+    lines = _CsvLines(f_in)
+    delimiter = "," if in_fmt == "csv" else "\t"
+    header, records = _iter_delimited(
+        f_in, delimiter, text_field, bad, lines=lines, resume_at=resume_at
+    )
+    return header, records, lines
+
+
+def _resume_offset(
+    resumed: dict[str, Any] | None, settings: dict[str, Any], records: int
+) -> tuple[int, int] | None:
+    """``(offset, line)`` to seek to in a resumed text input, or ``None`` to re-read it.
+
+    Only an uncompressed file input whose checkpoint recorded where its last record
+    ended (``input_offset``, ``input_lines``); older checkpoints are replayed.
+    """
+    if resumed is None or records == 0 or not _seekable_input(settings):
+        return None
+    offset, line = resumed.get("input_offset"), resumed.get("input_lines")
+    for value in (offset, line):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            return None
+    assert isinstance(offset, int)
+    assert isinstance(line, int)
+    return offset, line
+
+
+def _seekable_input(settings: dict[str, Any]) -> bool:
+    """Whether checkpoints record a byte offset in the input (uncompressed text files)."""
+    inp = settings["input"]
+    return (
+        inp.get("path") != "-"
+        and inp["format"] not in _arrow_io.ARROW_FORMATS
+        and inp.get("compression") == "none"
+    )
+
+
+def _open_input_at(
+    input_path: Path, in_fmt: str, offset: int, stack: contextlib.ExitStack
+) -> IO[bytes]:
+    """An uncompressed input file from ``offset`` on (after its CSV/TSV header lines)."""
+    from ._parallel import _ShardReader  # noqa: PLC0415
+
+    with open(input_path, "rb") as f:
+        header_end = (
+            _csv_header_end(f, "," if in_fmt == "csv" else "\t") if in_fmt in ("csv", "tsv") else 0
+        )
+        size = f.seek(0, io.SEEK_END)
+    if not header_end <= offset <= size:
+        raise _InputError("the input has fewer records than the checkpoint")
+    reader = _ShardReader(input_path, [(0, header_end), (offset, size)])
+    return stack.enter_context(io.BufferedReader(reader, buffer_size=1 << 16))
 
 
 class _Position:
     """Progress of the run, as one tuple assigned at once.
 
-    ``(records, output, errors, input_errors, input_rows)``: records consumed from
-    the input (written, or dropped by ``--on-error skip``), the output that holds
-    them (bytes of a text output, rows of a Parquet / Arrow output), analysis errors
-    among them, malformed input records dropped before the last of them, and for
-    Parquet / Arrow input the input rows up to the last of them. A single assignment
+    ``(records, output, errors, input_errors, input_rows, input_offset, input_lines)``:
+    records consumed from the input (written, or dropped by ``--on-error skip``), the
+    output that holds them (bytes of a text output, rows of a Parquet / Arrow output),
+    analysis errors among them, malformed input records dropped before the last of
+    them, for Parquet / Arrow input the input rows up to the last of them, and for
+    text input the byte offset and line number where the last of them ends. A single assignment
     means an interrupt never leaves a checkpoint whose counts disagree with its
     output position.
     """
 
     __slots__ = ("value",)
 
-    def __init__(
-        self, records: int, output: int, errors: int, input_errors: int, input_rows: int = 0
+    def __init__(  # noqa: PLR0913
+        self,
+        records: int,
+        output: int,
+        errors: int,
+        input_errors: int,
+        *,
+        input_rows: int = 0,
+        input_offset: int = 0,
+        input_lines: int = 0,
     ) -> None:
-        self.value = (records, output, errors, input_errors, input_rows)
+        self.value = (
+            records,
+            output,
+            errors,
+            input_errors,
+            input_rows,
+            input_offset,
+            input_lines,
+        )
 
-    def advance(self, n_out: int, error: int, input_errors: int, input_rows: int) -> None:
-        records, out, errors, _, _ = self.value
-        self.value = (records + 1, out + n_out, errors + error, input_errors, input_rows)
+    def advance(
+        self, n_out: int, error: int, input_errors: int, where: tuple[int, int, int]
+    ) -> None:
+        """One more record; ``where`` is ``(input_rows, input_offset, input_lines)``."""
+        records, out, errors = self.value[:3]
+        self.value = (records + 1, out + n_out, errors + error, input_errors, *where)
 
 
 def _jsonl_sample(
@@ -1024,11 +1194,12 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         _err(conflict)
         return 2
     compression: str = settings["input"]["compression"]
+    seekable = is_file and _seekable_input(settings)
 
     ckpt_path = _checkpoint_path(output)
     meta_path = _meta_path(output)
     parts_path = _arrow_io.parts_dir(output)
-    start = _Position(0, 0, 0, 0, 0)
+    start = _Position(0, 0, 0, 0)
     resumed: dict[str, Any] | None = None
     #: A complete checkpoint whose Parquet / Arrow output was not assembled yet.
     finishing = False
@@ -1049,7 +1220,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             out_pos,
             int(resumed["errors"]),
             int(resumed["input_errors"]),
-            _int_or_zero(resumed, "input_rows"),
+            input_rows=_int_or_zero(resumed, "input_rows"),
+            input_offset=_int_or_zero(resumed, "input_offset"),
+            input_lines=_int_or_zero(resumed, "input_lines"),
         )
         if not arrow_out:
             truncate_to = out_pos
@@ -1078,7 +1251,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             analyzer.close()
             return 2
     skip = start.value[0]
-    pos = _Position(*start.value)
+    pos = _Position(*start.value[:4])
+    pos.value = start.value
     bad = _InputErrors(args.on_input_error)
     bad.count = start.value[3]
     stack = contextlib.ExitStack()
@@ -1088,6 +1262,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     try:
         in_schema: Any = None
         records: Iterator[tuple[Any, str]]
+        where: _LineCounter | _CsvLines | None = None
+        # Seek to where the checkpoint's last record ended instead of re-reading.
+        resume_at = None if finishing else _resume_offset(resumed, settings, skip)
         if arrow_in:
             source = _arrow_io.ArrowInput(input_path, in_fmt, args.text_field)
             stack.callback(source.close)
@@ -1095,18 +1272,25 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             in_schema = source.schema
             records = source.records(start.value[4], bad)
         else:
-            f_in = (
-                stack.enter_context(worker.open_input(input_path))
-                if worker is not None
-                else _open_binary(input_path, compression, stack)
-            )
+            if worker is not None:
+                at = resume_at[0] if resume_at is not None else None
+                f_in = stack.enter_context(worker.open_input(input_path, at))
+            elif resume_at is not None:
+                f_in = _open_input_at(input_path, in_fmt, resume_at[0], stack)
+            else:
+                f_in = _open_binary(input_path, compression, stack)
             if arrow_out and in_fmt == "jsonl":
                 sample, lines = _jsonl_sample(input_path, compression, f_in, args.text_field)
                 in_schema = _arrow_io.jsonl_schema(sample, args.text_field)
                 check = _arrow_io.jsonl_checker(in_schema, len(sample))
-                header, records = [], _iter_jsonl(lines, args.text_field, bad, check)
+                offset, line = resume_at or (0, 0)
+                where = _LineCounter(lines, offset, line)
+                header = []
+                records = _iter_jsonl(where, args.text_field, bad, check, first_line=line + 1)
             else:
-                header, records = _open_records(f_in, in_fmt, args.text_field, bad)
+                header, records, where = _open_records(
+                    f_in, in_fmt, args.text_field, bad, resume_at
+                )
                 if arrow_out:
                     in_schema = _arrow_io.text_schema(
                         header if in_fmt in ("csv", "tsv") else ["text"]
@@ -1127,7 +1311,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             writer = _Writer(out_fmt, in_fmt, header, keys, replace_fields=args.replace_fields)
         if finishing:
             records = iter(())
-        elif not arrow_in:  # Parquet / Arrow input starts at the checkpoint's row
+        elif not arrow_in and resume_at is None:  # others start at the checkpoint's record
             bad.replaying = True
             for _ in range(skip):
                 if next(records, None) is None:
@@ -1136,8 +1320,14 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             bad.replaying = False
         if args.limit is not None:
             records = itertools.islice(records, max(0, args.limit - skip))
-        # Each record carries the number of malformed records dropped before it.
-        counted = (((rec, bad.count), text) for rec, text in records)
+        # Each record carries the number of malformed records dropped before it and,
+        # for text input, the input position after it (read before the next record).
+        counted: Iterator[tuple[tuple[Any, int, int, int], str]]
+        if where is not None:
+            track = where
+            counted = (((rec, bad.count, track.offset, track.lines), text) for rec, text in records)
+        else:
+            counted = (((rec, bad.count, 0, 0), text) for rec, text in records)
 
         emit: Callable[[Any, str, dict[str, Any]], int]
         if sink is not None:
@@ -1184,7 +1374,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             if not is_file:
                 return True
             _check_input_unchanged(input_path, settings)
-            records_done, out_pos, errors, input_errors, input_rows = pos.value
+            records_done, out_pos, errors, input_errors, input_rows, in_off, in_lines = pos.value
             state: dict[str, Any] = {
                 "checkpoint_version": CHECKPOINT_VERSION,
                 "settings": settings,
@@ -1206,6 +1396,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             state["input_errors"] = bad.count if complete else input_errors
             if arrow_in:
                 state["input_rows"] = input_rows
+            elif seekable and records_done > 0:
+                state["input_offset"] = in_off
+                state["input_lines"] = in_lines
             state.update(
                 limit=args.limit,
                 complete=complete,
@@ -1233,7 +1426,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         t0 = last_report = time.monotonic()
         try:
             with _deferred_signals(stop):
-                for (rec, bad_before), text, raw_result, cached, key in stream:
+                for (rec, bad_before, in_off, in_lines), text, raw_result, cached, key in stream:
                     error = 0
                     n_out = 0
                     if cached is not None:
@@ -1254,7 +1447,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                                 cache.put(key, values)
                             n_out = emit(rec, text, values)
                     in_rows = rec.row + 1 if arrow_in else 0
-                    pos.advance(n_out, error, bad_before, in_rows)
+                    pos.advance(n_out, error, bad_before, (in_rows, in_off, in_lines))
                     since_ckpt += 1
                     if since_ckpt >= args.checkpoint_every:
                         checkpoint()
@@ -1262,7 +1455,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                     if args.progress:
                         now = time.monotonic()
                         if now - last_report >= args.progress:
-                            n, _, errors, _, _ = pos.value
+                            n, _, errors = pos.value[:3]
                             if worker is not None:
                                 worker.progress(pos.value)
                             else:
@@ -1281,7 +1474,7 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             saved = checkpoint()
             _info(_stopped_message("stopped", pos.value[0], saved, ckpt_path))
             return 143 if stop.signum == signal.SIGTERM else 130
-        done, _, errors, _, _ = pos.value
+        done, _, errors = pos.value[:3]
         if finishing:
             assert resumed is not None
             input_exhausted = resumed.get("input_exhausted") is True
