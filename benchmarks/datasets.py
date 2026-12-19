@@ -50,4 +50,8 @@ def load(name: str, *, quick: bool = False, jsut_dir: Path | None = None) -> tup
         import jsut_label
 
         return jsut_label.load(quick=quick, local_dir=jsut_dir)
+    if name == "ita":
+        import ita_corpus
+
+        return ita_corpus.load(quick=quick)
     raise ValueError(f"unknown dataset {name!r}")

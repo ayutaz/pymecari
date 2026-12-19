@@ -21,6 +21,7 @@ Metrics
 Datasets
   hard : benchmarks/data/hard_readings.tsv (self-made, in this repository)
   jsut : JSUT basic5000 labels from sarulab-speech/jsut-label, downloaded at run time
+  ita  : ITA corpus (mmorise/ita-corpus, public domain, 424 sentences, pronunciation only), downloaded at run time
          (not redistributed). See docs/BENCHMARKS.md for the license.
 
   PYTHONPATH=src python benchmarks/eval_accuracy.py --out benchmarks/results [--quick] [--datasets hard,jsut]
