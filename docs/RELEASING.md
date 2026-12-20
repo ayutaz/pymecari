@@ -15,6 +15,17 @@ published on 2026-12-17
 published on 2026-12-18
 ([Release run 50210168139](https://github.com/ayutaz/pymecari/actions/runs/50210168139)) the same way.
 
+v0.3.0 (upstream `00416d6`, models `models-20261217`, C ABI 1 minor 4) was published to
+[PyPI](https://pypi.org/project/pymecari/0.3.0/) on 2026-12-20 after approval of the `pypi`
+environment ([Release run 50479545710](https://github.com/ayutaz/pymecari/actions/runs/50479545710)).
+The [GitHub Release](https://github.com/ayutaz/pymecari/releases/tag/v0.3.0) was published on
+2026-12-21 (JST). All six wheels and the sdist match both PyPI's SHA256 values and the release's
+`SHA256SUMS.txt` ✅. On 2026-12-21 (JST), a fresh Windows x64 / CPython 3.12.13 environment
+installed `pymecari==0.3.0` from PyPI; `scripts/ci/smoke_installed.py --require-site-packages`
+passed in both online (empty model cache initially) and offline phases, and
+`pymecari.reading("東京")` returned `とうきょう` ✅. The Colab quickstart remains unverified
+🚧. <!-- TODO(verify): run examples/colab/pymecari_quickstart.ipynb on Colab with 0.3.0 from PyPI. -->
+
 ## Versioning
 
 - [Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
