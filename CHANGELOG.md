@@ -10,6 +10,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Fixed
+
+- Refuse linked/junction staging directories before preprocessing, including nested
+  columnar shard staging, so overwrite/resume cannot write or clean a different
+  directory through a link. POSIX symlink and Windows junction regression tests.
+
 ### Added
 
 - Spaces source: four models, separate reading/pronunciation, multiple sentences,

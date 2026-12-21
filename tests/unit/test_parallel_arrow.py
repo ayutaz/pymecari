@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import errno
 import json
+import os
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -240,3 +242,45 @@ def test_temporary_output_cannot_alias_input(
     original = src.read_bytes()
     assert _run(src, out, "--format", "parquet", "--workers", "2") == 2
     assert src.read_bytes() == original
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlink test")
+@pytest.mark.parametrize("parallel", [False, True])
+def test_linked_staging_cannot_delete_or_write_other_directory(
+    tmp_path: Path, fake: Callable[..., list[str]], parallel: bool
+) -> None:
+    fake()
+    src = _write(tmp_path / "in.parquet", "parquet")
+    out = tmp_path / "out.parquet"
+    other = tmp_path / "other"
+    other.mkdir()
+    saved = other / "part-000000.arrows"
+    saved.write_bytes(b"must survive")
+    _parallel.parts_dir(out).symlink_to(other, target_is_directory=True)
+    args = ["--workers", "2"] if parallel else []
+    assert _run(src, out, "--overwrite", *args) in (1, 2)
+    assert saved.read_bytes() == b"must survive"
+    assert not out.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction test")
+def test_windows_junction_staging_is_refused(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    fake()
+    src = _write(tmp_path / "in.parquet", "parquet")
+    out = tmp_path / "out.parquet"
+    other = tmp_path / "other"
+    other.mkdir()
+    saved = other / "part-000000.arrows"
+    saved.write_bytes(b"must survive")
+    link = _parallel.parts_dir(out)
+    result = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(other)], capture_output=True, check=False
+    )
+    assert result.returncode == 0
+    assert _arrow_io._is_link(link)
+    assert _run(src, out, "--workers", "2", "--overwrite") == 2
+    assert saved.read_bytes() == b"must survive"
+    assert _run(src, out, "--overwrite") == 1
+    assert saved.read_bytes() == b"must survive"

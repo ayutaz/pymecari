@@ -688,7 +688,7 @@ def _clear_parts(parts: Path, *, keep_lock: bool) -> list[str]:
     others: list[str] = []
     for entry in sorted(parts.iterdir()):
         name = entry.name
-        if _ARROW_PARTS.fullmatch(name) and entry.is_dir() and not entry.is_symlink():
+        if _ARROW_PARTS.fullmatch(name) and entry.is_dir() and not _arrow_io._is_link(entry):
             children = list(entry.iterdir())
             if all(
                 _arrow_io._PART_RE.fullmatch(p.name) and p.is_file() and not p.is_symlink()
@@ -1341,6 +1341,9 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
         cli._err(f"{output} was started without --workers; resume it without --workers")
         return 2
     parts = parts_dir(output)
+    if _arrow_io._is_link(parts):
+        cli._err(f"staging directory is a link or junction: {parts}")
+        return 2
     reads = [("the input", input_path)]
     reads += [
         (name, Path(p))

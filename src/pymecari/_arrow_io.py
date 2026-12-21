@@ -501,6 +501,11 @@ def parts_dir(output: Path) -> Path:
     return output.with_name(output.name + ".parts")
 
 
+def _is_link(path: Path) -> bool:
+    """Symlink or Windows directory junction; staging must stay in its own directory."""
+    return path.is_symlink() or bool(getattr(path, "is_junction", lambda: False)())
+
+
 def _fsync_dir(path: Path) -> None:
     try:
         fd = os.open(path, os.O_RDONLY)
@@ -550,6 +555,8 @@ class ArrowSink:
         fields = self._in_fields + [pa.field(k, types[k]) for k in self._keys]
         self.schema = pa.schema(fields, metadata=in_schema.metadata)
         self.dir = parts_dir(output)
+        if _is_link(self.dir):
+            raise ArrowError(f"staging directory is a link or junction: {self.dir}")
         #: Committed parts: ``{"file": name, "rows": n, "bytes": size}``.
         self.parts: list[dict[str, Any]] = []
         self.committed_rows = 0
@@ -569,6 +576,8 @@ class ArrowSink:
     @staticmethod
     def validate_parts(directory: Path, parts: Any) -> list[dict[str, Any]]:
         """Validate checkpoint part names, counters and sizes without modifying files."""
+        if _is_link(directory):
+            raise ArrowError(f"staging directory is a link or junction: {directory}")
         if not isinstance(parts, list):
             raise ArrowError("the checkpoint is damaged (parts)")
         for i, part in enumerate(parts):
