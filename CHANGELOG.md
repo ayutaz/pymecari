@@ -12,6 +12,8 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Fixed
 
+- Keep cache-directory and memory-probe branches type-checkable on both Windows
+  and Linux with strict mypy, without changing their platform behavior.
 - Refuse linked/junction staging directories before preprocessing, including nested
   columnar shard staging, so overwrite/resume cannot write or clean a different
   directory through a link. POSIX symlink and Windows junction regression tests.
