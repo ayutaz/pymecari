@@ -351,3 +351,20 @@ pymecari info
   Fixed output row groups make bytes independent of worker/checkpoint boundaries.
 - User-facing API signatures and C ABI do not change. Checkpoint version 2 and
   manifest version 1 remain; row manifests add fields instead of changing text ones.
+
+### Advisory preprocessing memory budget (v0.4.0 candidate)
+
+- `_memory.memory_report()` reports current host/cgroup available bytes and
+  `advisory_only`. `_memory.cgroup_memory(root, proc_cgroup)` returns smallest
+  finite limit and headroom across v1/v2 parent groups; unknown values are None.
+- `_memory.plan(...) -> Plan` caps auto worker counts and batch size using planning
+  allowances, counting the intended shared mmap once. Explicit worker counts that
+  cannot fit the estimated minimum raise ValueError. It is not runtime enforcement.
+- `cli._plan_memory(args, workers, auto=False)` applies an explicit
+  `args.memory_limit` (positive bytes) or detected headroom for `--workers auto`,
+  mutates `args.batch_size`, records `args.memory_plan` and returns Plan or None.
+  The parent applies it once; workers inherit the selected batch size. CPU threads
+  are recalculated when the auto worker count is reduced.
+- `preprocess --memory-limit BYTES|KiB|MiB|GiB|TiB` and `info.memory` are additions.
+  Execution plans go in metadata, not checkpoint settings: changing a budget is
+  resume-compatible. Analyzer public API/defaults and native ABI are unchanged.
