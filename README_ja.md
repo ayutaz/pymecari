@@ -61,8 +61,13 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o out.jsonl --resume   # 中断したところから再開
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
+pymecari preprocess data.parquet -o out.parquet --workers auto  # 開発版。[parquet] が必要
 pymecari analyze "今日はいい天気です。"
 ```
+
+開発版では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しています。
+[v0.4.0 の作業・検証状況](docs/design/v0.4.0-status.md)と
+[前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。0.3.0 ではこれらの形式は単一プロセスで処理します。
 
 上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
 `models-20261217` でも同じ出力になることを確認しました（Linux x86_64、WSL2）。

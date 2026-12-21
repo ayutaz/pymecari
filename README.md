@@ -61,8 +61,13 @@ From the command line (large files, in order, resumable):
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o out.jsonl --resume   # continue after an interruption
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4   # 4 worker processes, same output
+pymecari preprocess data.parquet -o out.parquet --workers auto  # development version; needs [parquet]
 pymecari analyze "今日はいい天気です。"
 ```
+
+The development version adds Parquet / Arrow IPC file multiprocessing. See the
+[v0.4.0 work and verification status](docs/design/v0.4.0-status.md) and
+[preprocessing guide](docs/DATASET_PREPROCESSING.md); 0.3.0 handles these formats in one process.
 
 The outputs above were produced with the `models-20261212` models by a local macOS arm64 build, and are unchanged
 with `models-20261217` (checked on Linux x86_64, WSL2).

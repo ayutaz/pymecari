@@ -10,6 +10,21 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Added
+
+- Development / v0.4.0 candidate: `preprocess --workers N|auto` with Parquet or
+  Arrow IPC **file** input, including Parquet/Arrow output. Shards use Row Group /
+  RecordBatch boundaries and absolute row checkpoints, preserve input order and
+  columns, and resume only unfinished work. Workers retain committed Arrow streams;
+  the parent assembles them with the single-process writer (no Parquet byte
+  concatenation, no duplicate per-shard final files). Output bytes match for the
+  same input/options/PyArrow version. IPC streams, compressed text, multiple inputs
+  and text-to-columnar multiprocessing remain unsupported.
+- Columnar unit and real-native spawn/restart tests; `benchmarks/bench_columnar.py`
+  for bounded generation/verification, version/worker comparisons, process-tree
+  RSS/PSS/USS sampling and JSON/CSV/Markdown results. See
+  `docs/design/v0.4.0-status.md` for verification and open release gates.
+
 ## [0.3.0] - 2026-12-19
 
 Large-scale preprocessing: Parquet / Arrow input and output, `--workers` to split a file over

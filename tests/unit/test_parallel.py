@@ -873,13 +873,13 @@ def test_compressed_input_is_refused(
 @pytest.mark.parametrize(
     ("in_fmt", "out_fmt", "what"),
     [
-        ("parquet", "jsonl", "parquet input"),
-        ("arrow", "jsonl", "arrow input"),
         ("txt", "parquet", "parquet output"),
         ("csv", "arrow", "arrow output"),
     ],
 )
-def test_arrow_formats_are_refused(tmp_path: Path, in_fmt: str, out_fmt: str, what: str) -> None:
+def test_text_to_arrow_formats_are_refused(
+    tmp_path: Path, in_fmt: str, out_fmt: str, what: str
+) -> None:
     import argparse
 
     args = argparse.Namespace(limit=None)

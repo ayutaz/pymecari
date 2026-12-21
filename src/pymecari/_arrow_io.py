@@ -319,9 +319,10 @@ def _is_ipc_file(path: Path) -> bool:
 class ArrowInput:
     """A Parquet or Arrow IPC (file or stream) input, read in record batches."""
 
-    def __init__(self, path: Path, fmt: str, text_field: str) -> None:
+    def __init__(self, path: Path, fmt: str, text_field: str, *, use_threads: bool = True) -> None:
         pa = pyarrow()
         self.text_field = text_field
+        self._use_threads = use_threads
         self._closers: list[Callable[[], None]] = []
         self._parquet: Any = None
         self._ipc_file: Any = None
@@ -383,7 +384,41 @@ class ArrowInput:
                 close()
         self._closers.clear()
 
-    def _all_batches(self, start: int) -> Iterator[tuple[Any, int]]:
+    def boundaries(self, n: int) -> list[int]:
+        """At most ``n`` contiguous shards at row-group / IPC file batch boundaries.
+
+        Parquet uses only footer metadata. IPC files inspect one batch at a time;
+        streams lack a random-access index and cannot be sharded this way.
+        """
+        if self._parquet is not None:
+            meta = self._parquet.metadata
+            sizes = [meta.row_group(i).num_rows for i in range(meta.num_row_groups)]
+        elif self._ipc_file is not None:
+            reader = self._ipc_file
+            try:
+                sizes = [reader.get_batch(i).num_rows for i in range(reader.num_record_batches)]
+            except pyarrow().ArrowException as exc:
+                raise ArrowInputError(f"cannot read IPC batch boundaries: {exc}") from exc
+        else:
+            raise ArrowInputError(
+                "--workers needs an Arrow IPC file, not an IPC stream; "
+                "convert to an IPC file or Parquet, or run without --workers"
+            )
+        total = sum(sizes)
+        cuts = [0]
+        row = 0
+        target = 1
+        for size in sizes:
+            row += size
+            if target < n and row * n >= total * target:
+                if cuts[-1] < row < total:
+                    cuts.append(row)
+                while target < n and row * n >= total * target:
+                    target += 1
+        cuts.append(total)
+        return cuts
+
+    def _all_batches(self, start: int, end: int | None = None) -> Iterator[tuple[Any, int]]:
         """Record batches from row ``start`` on, with the input row of their first row."""
         if self._parquet is not None:
             meta = self._parquet.metadata
@@ -393,9 +428,16 @@ class ArrowInput:
                 first += meta.row_group(group).num_rows
                 group += 1
             if group < meta.num_row_groups:
-                groups = list(range(group, meta.num_row_groups))
-                batches = self._parquet.iter_batches(batch_size=READ_BATCH_ROWS, row_groups=groups)
-                yield from self._from(batches, first, start)
+                groups = []
+                row = first
+                while group < meta.num_row_groups and (end is None or row < end):
+                    groups.append(group)
+                    row += meta.row_group(group).num_rows
+                    group += 1
+                batches = self._parquet.iter_batches(
+                    batch_size=READ_BATCH_ROWS, row_groups=groups, use_threads=self._use_threads
+                )
+                yield from self._from(batches, first, start, end)
             elif start > first:
                 raise ArrowInputError(f"the input has {first:,} rows, the checkpoint {start:,}")
             return
@@ -404,10 +446,12 @@ class ArrowInput:
             batches = (reader.get_batch(i) for i in range(reader.num_record_batches))
         else:
             batches = iter(self._ipc_stream)
-        yield from self._from(batches, 0, start)
+        yield from self._from(batches, 0, start, end)
 
     @staticmethod
-    def _from(batches: Iterator[Any], first: int, start: int) -> Iterator[tuple[Any, int]]:
+    def _from(
+        batches: Iterator[Any], first: int, start: int, end: int | None = None
+    ) -> Iterator[tuple[Any, int]]:
         row = first
         for batch in batches:
             n = batch.num_rows
@@ -416,16 +460,31 @@ class ArrowInput:
                 continue
             offset = max(0, start - row)
             while offset < n:
-                piece = batch.slice(offset, READ_BATCH_ROWS)
+                size = READ_BATCH_ROWS if end is None else min(READ_BATCH_ROWS, end - row - offset)
+                if size <= 0:
+                    return
+                piece = batch.slice(offset, size)
                 yield piece, row + offset
                 offset += piece.num_rows
             row += n
+            if end is not None and row >= end:
+                return
         if row < start:
             raise ArrowInputError(f"the input has {row:,} rows, the checkpoint {start:,}")
 
-    def records(self, start: int, bad: Callable[[str, str], None]) -> Iterator[tuple[Row, str]]:
+    def records(
+        self, start: int, bad: Callable[[str, str], None], end: int | None = None
+    ) -> Iterator[tuple[Row, str]]:
         """``(row, text)`` from input row ``start`` on; a null text is a malformed record."""
-        for batch, first in self._all_batches(start):
+        try:
+            yield from self._records(start, bad, end)
+        except pyarrow().ArrowException as exc:
+            raise ArrowInputError(f"cannot read input batches: {exc}") from exc
+
+    def _records(
+        self, start: int, bad: Callable[[str, str], None], end: int | None
+    ) -> Iterator[tuple[Row, str]]:
+        for batch, first in self._all_batches(start, end):
             holder = _Batch(batch)
             texts = batch.column(self.text_index).to_pylist()
             for i, text in enumerate(texts):
@@ -507,8 +566,9 @@ class ArrowSink:
 
     # -- resume
 
-    def resume(self, parts: Any) -> None:
-        """Continue after the committed ``parts`` of a checkpoint (checked here)."""
+    @staticmethod
+    def validate_parts(directory: Path, parts: Any) -> list[dict[str, Any]]:
+        """Validate checkpoint part names, counters and sizes without modifying files."""
         if not isinstance(parts, list):
             raise ArrowError("the checkpoint is damaged (parts)")
         for i, part in enumerate(parts):
@@ -516,19 +576,28 @@ class ArrowSink:
                 isinstance(part, dict)
                 and part.get("file") == f"part-{i:06d}.arrows"
                 and all(
-                    isinstance(part.get(k), int) and not isinstance(part.get(k), bool)
+                    isinstance(part.get(k), int)
+                    and not isinstance(part.get(k), bool)
+                    and part[k] >= 0
                     for k in ("rows", "bytes")
                 )
             )
             if not ok:
                 raise ArrowError(f"the checkpoint is damaged (part {i}: {part!r})")
-            path = self.dir / part["file"]
+            path = directory / part["file"]
+            if path.is_symlink():
+                raise ArrowError(f"part file is a symbolic link: {path}")
             try:
                 size = path.stat().st_size
             except OSError as exc:
                 raise ArrowError(f"part file of the checkpoint is missing: {exc}") from exc
             if size != part["bytes"]:
                 raise ArrowError(f"{path} has {size:,} bytes, the checkpoint {part['bytes']:,}")
+        return list(parts)
+
+    def resume(self, parts: Any) -> None:
+        """Continue after the committed ``parts`` of a checkpoint (checked here)."""
+        parts = self.validate_parts(self.dir, parts)
         if parts:
             first = self.dir / parts[0]["file"]
             with self._pa.OSFile(str(first), "rb") as source:
@@ -656,7 +725,14 @@ class ArrowSink:
                     ) from one
             raise ArrowInputError(f"column {name!r} cannot be converted to {type_}: {exc}") from exc
 
-    def assemble(self, output: Path, fmt: str, row_group_size: int) -> None:
+    def assemble(
+        self,
+        output: Path,
+        fmt: str,
+        row_group_size: int,
+        *,
+        before_replace: Callable[[], None] | None = None,
+    ) -> None:
         """Write the committed rows to ``output`` in row groups of ``row_group_size`` rows."""
         pa = self._pa
         import pyarrow.parquet as pq  # noqa: PLC0415
@@ -692,19 +768,30 @@ class ArrowSink:
 
                 for part in self.parts:
                     with pa.OSFile(str(self.dir / part["file"]), "rb") as source:
-                        for batch in pa.ipc.open_stream(source):
+                        reader = pa.ipc.open_stream(source)
+                        if not reader.schema.equals(schema, check_metadata=True):
+                            raise ArrowError(f"{part['file']} has a different schema")
+                        rows = 0
+                        for batch in reader:
+                            rows += batch.num_rows
                             if batch.num_rows == 0:
                                 continue
                             pending.append(batch)
                             count += batch.num_rows
                             while count >= row_group_size:
                                 emit(row_group_size)
+                        if rows != part["rows"]:
+                            raise ArrowError(
+                                f"{part['file']} has {rows} rows, expected {part['rows']}"
+                            )
                 if count:
                     emit(count)
             finally:
                 writer.close()
             f.flush()
             os.fsync(f.fileno())
+        if before_replace is not None:
+            before_replace()
         os.replace(tmp, output)
         _fsync_dir(output.parent)
 
