@@ -3,7 +3,7 @@
 Splits the work pymecari does per text into:
 
   encode      str -> UTF-8 bytes
-  native      ctypes call of mecari_engine_analyze_json (C++ analysis + JSON
+  native      ctypes call (compact JSON by default, like the public analyze API; C++ analysis + JSON
               serialization + crossing the C ABI + copying the buffer)
   decode      bytes -> str + json.loads
   build       _convert.build_result (offsets, PronPart/Token/AccentPhrase
@@ -20,6 +20,7 @@ tool (results in docs/BENCHMARKS.md); native - C++ total = ctypes overhead.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import statistics
@@ -34,13 +35,21 @@ import _common as C  # noqa: E402
 
 def _read_lines(path: Path, limit: int | None) -> list[str]:
     with open(path, encoding="utf-8", newline="\n") as f:
-        lines = [ln[:-1] if ln.endswith("\n") else ln for ln in f]
-    return lines[:limit] if limit else lines
+        source = itertools.islice(f, limit) if limit is not None else f
+        return [ln[:-1] if ln.endswith("\n") else ln for ln in source]
 
 
-def run(model: str, lines: list[str], *, warmup: int, repeat: int, model_path: str | None) -> dict[str, Any]:
+def run(
+    model: str,
+    lines: list[str],
+    *,
+    warmup: int,
+    repeat: int,
+    model_path: str | None,
+    output_format: str = "compact",
+) -> dict[str, Any]:
     from pymecari import _native
-    from pymecari._convert import build_result
+    from pymecari._convert import build_result, build_result_compact
     from pymecari.analyzer import Analyzer
     from pymecari.phonemes import to_phonemes
 
@@ -59,15 +68,32 @@ def run(model: str, lines: list[str], *, warmup: int, repeat: int, model_path: s
         b = pc()
         handle = engine._enter()
         try:
-            out = _native._call_out(
-                lib, lib.mecari_engine_analyze_json, (handle, data, len(data)), _native.AnalysisError, "analysis"
-            )
+            if output_format == "compact":
+                out = _native._call_out(
+                    lib,
+                    lib.mecari_engine_analyze,
+                    (handle, data, len(data), _native.OUTPUT_COMPACT_JSON),
+                    _native.AnalysisError,
+                    "analysis",
+                )
+            else:
+                out = _native._call_out(
+                    lib,
+                    lib.mecari_engine_analyze_json,
+                    (handle, data, len(data)),
+                    _native.AnalysisError,
+                    "analysis",
+                )
         finally:
             engine._exit()
         c = pc()
         raw = json.loads(out.decode("utf-8"))
         d = pc()
-        result = build_result(raw, text, info, split)
+        result = (
+            build_result_compact(raw, text, info)
+            if output_format == "compact"
+            else build_result(raw, text, info, split)
+        )
         e = pc()
         to_phonemes(result)
         f = pc()
@@ -104,17 +130,23 @@ def run(model: str, lines: list[str], *, warmup: int, repeat: int, model_path: s
 
     n = len(lines)
     med = {k: statistics.median(r[k] for r in runs) for k in runs[0]}
-    per_call_us = {k: med[k] / n * 1e6 for k in ("encode", "native", "decode", "build", "phonemes", "wall")}
+    per_call_us = {
+        k: med[k] / n * 1e6 for k in ("encode", "native", "decode", "build", "phonemes", "wall")
+    }
     staged = sum(per_call_us[k] for k in ("encode", "native", "decode", "build", "phonemes"))
     return {
         "model": model,
+        "output_format": output_format,
         "init_s": init_s,
         "n_texts": n,
         "chars": sum(len(t) for t in lines),
         "repeat": repeat,
         "warmup": warmup,
         "per_call_us": per_call_us,
-        "share_pct": {k: 100 * per_call_us[k] / staged for k in ("encode", "native", "decode", "build", "phonemes")},
+        "share_pct": {
+            k: 100 * per_call_us[k] / staged
+            for k in ("encode", "native", "decode", "build", "phonemes")
+        },
         "json_bytes_per_call": med["json_bytes"] / n,
         "analyze_us_per_call": analyze_s / n * 1e6,
         "g2p_us_per_call": g2p_s / n * 1e6,
@@ -130,9 +162,17 @@ def _cache_info() -> dict[str, int]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--model", default="prons_pitch")
     ap.add_argument("--model-path", default=None)
+    ap.add_argument(
+        "--format",
+        choices=["compact", "verbose"],
+        default="compact",
+        help="profile the current public path (compact) or legacy verbose JSON",
+    )
     ap.add_argument("--input", type=Path, required=True)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--warmup", type=int, default=1)
@@ -140,7 +180,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
     lines = _read_lines(args.input, args.limit)
-    res = run(args.model, lines, warmup=args.warmup, repeat=args.repeat, model_path=args.model_path)
+    res = run(
+        args.model,
+        lines,
+        warmup=args.warmup,
+        repeat=args.repeat,
+        model_path=args.model_path,
+        output_format=args.format,
+    )
     res["env"] = C.environment_info()
     res["input"] = str(args.input)
     res["native_lib"] = os.environ.get("PYMECARI_NATIVE_LIB")

@@ -1,0 +1,39 @@
+--- a/src/pymecari/_arrow_io.py
++++ b/src/pymecari/_arrow_io.py
+@@ -395,10 +395,7 @@
+             sizes = [meta.row_group(i).num_rows for i in range(meta.num_row_groups)]
+         elif self._ipc_file is not None:
+             reader = self._ipc_file
+-            try:
+-                sizes = [reader.get_batch(i).num_rows for i in range(reader.num_record_batches)]
+-            except pyarrow().ArrowException as exc:
+-                raise ArrowInputError(f"cannot read IPC batch boundaries: {exc}") from exc
++            sizes = [reader.get_batch(i).num_rows for i in range(reader.num_record_batches)]
+         else:
+             raise ArrowInputError(
+                 "--workers needs an Arrow IPC file, not an IPC stream; "
+@@ -476,14 +473,6 @@
+         self, start: int, bad: Callable[[str, str], None], end: int | None = None
+     ) -> Iterator[tuple[Row, str]]:
+         """``(row, text)`` from input row ``start`` on; a null text is a malformed record."""
+-        try:
+-            yield from self._records(start, bad, end)
+-        except pyarrow().ArrowException as exc:
+-            raise ArrowInputError(f"cannot read input batches: {exc}") from exc
+-
+-    def _records(
+-        self, start: int, bad: Callable[[str, str], None], end: int | None
+-    ) -> Iterator[tuple[Row, str]]:
+         for batch, first in self._all_batches(start, end):
+             holder = _Batch(batch)
+             texts = batch.column(self.text_index).to_pylist()
+--- a/src/pymecari/cli.py
++++ b/src/pymecari/cli.py
+@@ -915,7 +915,6 @@
+         ]
+         if parts:
+             writes.append(("the part directory", _arrow_io.parts_dir(output)))
+-            writes.append(("the temporary output", output.with_name(output.name + ".tmp")))
+     if args.cache:
+         writes.append(("--cache", Path(args.cache)))
+     for i, (name, path) in enumerate(writes):

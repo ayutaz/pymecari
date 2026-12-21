@@ -1,0 +1,56 @@
+{
+  "model": "prons_pitch",
+  "output_format": "compact",
+  "init_s": 0.07718238100005692,
+  "n_texts": 424,
+  "chars": 9416,
+  "repeat": 3,
+  "warmup": 1,
+  "per_call_us": {
+    "encode": 0.42949764687329905,
+    "native": 962.4652429169626,
+    "decode": 27.5524858589609,
+    "build": 66.97750472136799,
+    "phonemes": 42.09176179280271,
+    "wall": 1109.0943797172422
+  },
+  "share_pct": {
+    "encode": 0.03906241058067703,
+    "native": 87.53531657775126,
+    "decode": 2.505872902857894,
+    "build": 6.0915416141199845,
+    "phonemes": 3.828206494690182
+  },
+  "json_bytes_per_call": 1153.7146226415093,
+  "analyze_us_per_call": 1100.825948113107,
+  "g2p_us_per_call": 1027.308061320539,
+  "split_moras_cache": {
+    "hits": 0,
+    "misses": 0,
+    "currsize": 0
+  },
+  "env": {
+    "timestamp_utc": "2026-12-21T19:05:26Z",
+    "os": "Linux",
+    "os_release": "6.18.58.1-microsoft-standard-WSL2",
+    "os_version": "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cpu_count_logical": 24,
+    "python": "3.12.16",
+    "python_implementation": "CPython",
+    "is_ci": false,
+    "github_actions": false,
+    "runner_os": null,
+    "runner_arch": null,
+    "runner_name": null,
+    "runner_environment": null,
+    "gil_enabled": true,
+    "memory_bytes": 33607852032
+  },
+  "input": "benchmarks/data/generated/ita-profile.txt",
+  "native_lib": "libmecari_capi.so",
+  "redactions": "Interpreter and native-library filesystem locations omitted.",
+  "profiler_sha256": "acd077cbf6d60d3064d760841fcc314aca6f726970e713ea19fb3dbe52083565"
+}

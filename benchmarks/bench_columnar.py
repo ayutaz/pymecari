@@ -107,7 +107,7 @@ def validate(source: Path, output: Path, expected: int) -> None:
 
 
 def command(
-    python: str, source: Path, output: Path, args: argparse.Namespace, workers: int
+    python: str, source: Path, output: Path, args: argparse.Namespace, workers: int | str
 ) -> list[str]:
     cmd = [
         python,
@@ -137,6 +137,8 @@ def command(
         cmd += ["--workers", str(workers)]
     if args.cache:
         cmd += ["--cache", str(output.with_suffix(".sqlite"))]
+    if args.memory_limit:
+        cmd += ["--memory-limit", args.memory_limit]
     return cmd
 
 
@@ -219,10 +221,13 @@ def main() -> None:
     ap.add_argument("--fields", default="pron")
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--cache", action="store_true")
+    ap.add_argument("--memory-limit", default=None, help="candidate advisory budget (no baseline)")
     ap.add_argument("--baseline-python", type=Path)
     ap.add_argument("--workdir", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
+    if args.memory_limit and args.baseline_python:
+        ap.error("0.3.0 has no --memory-limit; measure budgets without --baseline-python")
     if (
         args.threads < 0
         or min(
@@ -272,7 +277,9 @@ def main() -> None:
         measure(command(sys.executable, small, warm, args, 0), directory / "warm.log", False)
         reference: str | None = None
         for repeat in range(args.repeat):
-            layouts = [("candidate", n) for n in map(int, args.workers.split(","))]
+            layouts = [
+                ("candidate", "auto" if n == "auto" else int(n)) for n in args.workers.split(",")
+            ]
             if args.baseline_python:
                 layouts.insert(0 if repeat % 2 == 0 else len(layouts), ("0.3.0", 0))
             for version, workers in layouts:
@@ -299,6 +306,10 @@ def main() -> None:
                         "threads", args.threads or min(32, _cpu.cpu_report()["usable"])
                     ),
                     "shards": len(meta.get("parallel", {}).get("shards", [])),
+                    "effective_workers": meta.get("parallel", {}).get("workers", 0),
+                    "memory_plan": meta.get("parallel", {}).get(
+                        "memory_plan", meta.get("memory_plan")
+                    ),
                     **measured,
                     "records": args.rows,
                     "records_per_s": args.rows / measured["wall_s"],

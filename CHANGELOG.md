@@ -22,6 +22,15 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- CI source: Arrow unit checks on Windows/macOS, shared-runner performance results
+  reported without timing-only failures, and optional dedicated-runner gating via
+  `PYMECARI_PERF_RUNNER`. Remote workflow execution remains unverified.
+- Dated 0.3.0/columnar worker matrices, 10M memory trace, 1M hard-kill recovery and
+  a compact/verbose boundary profile in `docs/benchmarks/2026-12-22/` (raw JSON/CSV).
+  No blanket uncached speed-up or native optimization is claimed.
+- `benchmarks/bench_memory_cgroup.py`: Linux delegated cgroup v2 hard-limit test;
+  1M warm-cache rows completed under 1GiB with all-row/hash equality and zero OOM
+  events. Cold starts, cgroup v1 and prolonged/giant-record runs remain unverified.
 - Spaces source: four models, separate reading/pronunciation, multiple sentences,
   JSON and elapsed time; explicit request/queue/CPU bounds and shared analyzers.
   Server model-cache paths are excluded from JSON. Gradio and released pymecari

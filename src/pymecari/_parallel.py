@@ -603,7 +603,7 @@ _launcher: Callable[[_Job], _Handle] = _ProcessHandle
 # --------------------------------------------------------------------------- manifest
 
 
-def _load_manifest(path: Path) -> dict[str, Any]:
+def _load_manifest(path: Path) -> dict[str, Any]:  # noqa: PLR0912 - manifest validation
     """Read and validate ``manifest.json`` (raises :class:`_PartsError`)."""
     hint = f"delete {path.parent} (or rerun with --overwrite) to start over"
     try:

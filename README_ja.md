@@ -5,6 +5,9 @@
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml)
 [![Build wheels](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)
 [![PyPI](https://img.shields.io/pypi/v/pymecari)](https://pypi.org/project/pymecari/)
+[![Downloads](https://img.shields.io/pypi/dm/pymecari)](https://pypi.org/project/pymecari/)
+[![Stars](https://img.shields.io/github/stars/ayutaz/pymecari)](https://github.com/ayutaz/pymecari/stargazers)
+[![Release](https://img.shields.io/github/v/release/ayutaz/pymecari)](https://github.com/ayutaz/pymecari/releases)
 
 日本語の読み・発音・ピッチアクセント推定器 [Google Mecari](https://github.com/google/mecari) を Python から使うためのバインディングです。
 
@@ -69,6 +72,7 @@ pymecari analyze "今日はいい天気です。"
 [v0.4.0 の作業・検証状況](docs/design/v0.4.0-status.md)と
 [前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。0.3.0 ではこれらの形式は単一プロセスで処理します。
 また、ワーカー数・バッチサイズの目標予算 `--memory-limit 2GiB` を追加しています（OS による強制メモリ上限ではありません）。
+データセットと対話的な利用の例は [用途別ガイド](docs/USE_CASES.md)を参照してください。
 
 上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
 `models-20261217` でも同じ出力になることを確認しました（Linux x86_64、WSL2）。

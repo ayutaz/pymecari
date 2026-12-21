@@ -6,6 +6,17 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+**Development / v0.4.0 candidate:** the released-wheel matrix below is historical
+evidence, not a claim that the new columnar/memory paths ran on every platform.
+Current candidate checks cover Windows 11 and WSL2 Linux x86_64 with real native
+models, output equality and restart. Linux native/golden/threading subsets also
+passed on 3.11/3.13/3.14/3.13t/3.14t; free-threaded runtime probes keep the GIL off.
+New macOS/ARM64 wheel/runtime checks remain unverified; macOS/Windows Arrow unit
+jobs are configured but not yet run on GitHub. See the
+[development ledger](design/v0.4.0-status.md) and
+[measured environments](benchmarks/2026-12-22/README.md).
+<!-- TODO(verify): current candidate macOS/ARM64/all-wheel CI before release. -->
+
 | Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.15, 3.13t–3.15t) | Matches official CLI |
 |---|---|---|---|---|
 | Linux x86_64 | `manylinux_2_27_x86_64.manylinux_2_28_x86_64` | ✅ | ✅ | ✅ |

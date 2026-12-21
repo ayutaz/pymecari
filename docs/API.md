@@ -789,6 +789,8 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
   use Parquet footer metadata; finding IPC boundaries reads batches one at a time, and an IPC
   worker currently reads earlier batches to find its starting row. IPC streams stay single-process.
   Columnar workers disable PyArrow's internal read threads to avoid a second pool per worker.
+  New manifests retain the requested `--shards` value, so the same command resumes even
+  if the input supplied fewer boundaries. For older manifests, omit `--shards` when resuming.
 - **Workers** are started with the `spawn` method (Linux, macOS and Windows alike). The parent fetches
   the model and its uncompressed `.bin` once; each worker memory-maps it, so the model's pages are
   shared (with `PYMECARI_MMAP=0` every worker decompresses its own copy). Messages of a worker are
@@ -814,6 +816,7 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
 - **No duplicate work.** The parent holds an OS lock on `<output>.parts/lock` (a second run on the
   same output is refused) and every worker one on its part. OS locks are released when a process
   dies, so a killed run never leaves a stale lock.
+  Symlink/junction staging roots are refused; shard staging directories are checked too.
 - **Signals and failures.** SIGINT / SIGTERM to the parent are passed to the workers, which stop at a
   record boundary and write a checkpoint; the parent exits with 130 / 143. A second signal stops them
   at once (their checkpoints stay consistent). If the parent dies, its workers notice and stop the
@@ -851,6 +854,8 @@ checks `MemAvailable` and nested cgroup v2 `memory.max`/`memory.current` or v1
 Windows uses `GlobalMemoryStatusEx`; macOS uses `vm_stat` (candidate verification
 is tracked separately). If detection fails, `auto` keeps its CPU-only plan;
 an explicit budget still works. Swap is not counted as available physical memory.
+If a finite cgroup limit is readable but current usage is not, the limit is used
+as an upper planning cap; this fallback is not measured free headroom.
 
 The estimates allow for interpreter/buffers, the selected output fields, cache
 lookup chunks and output row groups. A model intended for mmap is counted once;

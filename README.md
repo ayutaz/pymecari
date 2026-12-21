@@ -5,6 +5,9 @@
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml)
 [![Build wheels](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)
 [![PyPI](https://img.shields.io/pypi/v/pymecari)](https://pypi.org/project/pymecari/)
+[![Downloads](https://img.shields.io/pypi/dm/pymecari)](https://pypi.org/project/pymecari/)
+[![Stars](https://img.shields.io/github/stars/ayutaz/pymecari)](https://github.com/ayutaz/pymecari/stargazers)
+[![Release](https://img.shields.io/github/v/release/ayutaz/pymecari)](https://github.com/ayutaz/pymecari/releases)
 
 Python bindings for [Google Mecari](https://github.com/google/mecari), a Japanese reading, pronunciation and pitch-accent predictor.
 
@@ -69,6 +72,7 @@ The development version adds Parquet / Arrow IPC file multiprocessing. See the
 [v0.4.0 work and verification status](docs/design/v0.4.0-status.md) and
 [preprocessing guide](docs/DATASET_PREPROCESSING.md); 0.3.0 handles these formats in one process.
 It also adds `--memory-limit 2GiB`, an advisory worker/batch budget (not an OS memory limit).
+See [usage patterns](docs/USE_CASES.md) for dataset and interactive examples.
 
 The outputs above were produced with the `models-20261212` models by a local macOS arm64 build, and are unchanged
 with `models-20261217` (checked on Linux x86_64, WSL2).

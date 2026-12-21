@@ -83,14 +83,21 @@ src/pymecari/
   __main__.py      `python -m pymecari`
   _result_cache.py SQLite cache for `pymecari preprocess --cache`
   _arrow_io.py     Parquet / Arrow IPC input and output of `preprocess` (optional pyarrow, imported lazily)
-  _parallel.py     `pymecari preprocess --workers`: shards, worker processes (spawn), manifest, merge
+  _parallel.py     `preprocess --workers`: text-byte / columnar-row shards, spawn, manifest, merge
   _cpu.py          CPU budget: affinity, cgroup v2 / v1 quota, workers x threads
+  _memory.py       advisory preprocessing budgets and host/cgroup memory probes (development)
   _lib/            built native library (not in git)
   py.typed
 ```
 
 `_markup.py`, `aligner.py`, `cli.py`, `__main__.py` and `_result_cache.py` are in
 pymecari 0.2.0 or later; `_arrow_io.py`, `_parallel.py` and `_cpu.py` in 0.3.0 or later.
+Development adds `_memory.py`, Row Group / IPC file shards and direct assembly of
+committed worker streams through the single-process writer. The parent bounds
+active jobs; row buffers stay bounded, but footer/checkpoint metadata still grows
+with group/part count. Memory limits are advisory startup estimates, not OS caps.
+The C ABI and Analyzer signatures remain unchanged. Current verification and
+remaining release gates: [v0.4.0 ledger](design/v0.4.0-status.md).
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).
