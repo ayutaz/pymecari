@@ -12,6 +12,8 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Fixed
 
+- Preserve the requested shard count in new parallel manifests, so a run whose
+  input has fewer boundaries than `--shards N` can resume with the same command.
 - Keep cache-directory and memory-probe branches type-checkable on both Windows
   and Linux with strict mypy, without changing their platform behavior.
 - Refuse linked/junction staging directories before preprocessing, including nested

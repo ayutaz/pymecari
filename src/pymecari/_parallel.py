@@ -630,6 +630,9 @@ def _load_manifest(path: Path) -> dict[str, Any]:
         raise damaged(f"header_end = {header_end!r}")
     if not isinstance(shards, list) or not shards:
         raise damaged("no shards")
+    requested = data.get("requested_shards")
+    if requested is not None and (not _is_count(requested) or requested < 1):
+        raise damaged("requested_shards")
     expected = header_end
     unit = data.get("range_unit", "bytes")
     if unit not in ("bytes", "rows") or (unit == "rows" and header_end != 0):
@@ -858,7 +861,9 @@ class _Run:
                     "rerun with the same ones, or use --overwrite to start over"
                 )
                 return 2
-            if args.shards is not None and args.shards != len(self.manifest["shards"]):
+            actual = len(self.manifest["shards"])
+            requested = self.manifest.get("requested_shards", actual)
+            if args.shards is not None and args.shards not in (actual, requested):
                 cli._err(
                     f"the run was started with {len(self.manifest['shards'])} shards; "
                     "resume it without --shards (or with the same number)"
@@ -908,6 +913,7 @@ class _Run:
             else:
                 self.header_end, shards = _find_shards(self.input_path, self.in_fmt, size, n)
             self.manifest = _new_manifest(self.settings, self.output, self.header_end, shards)
+            self.manifest["requested_shards"] = args.shards
             self._save()
         self.states = [_ShardState(s, self.manifest["shards"][s.index]) for s in shards]
         return None

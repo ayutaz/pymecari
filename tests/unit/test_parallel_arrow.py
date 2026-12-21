@@ -211,6 +211,20 @@ def test_foreign_file_in_worker_staging_is_preserved(
     assert note.read_text("utf-8") == "keep me"
 
 
+def test_resume_accepts_same_requested_shards_when_fewer_boundaries_exist(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    src = _write(tmp_path / "in.parquet", "parquet")
+    out, reference = tmp_path / "out.parquet", tmp_path / "reference.parquet"
+    fake()
+    assert _run(src, reference) == 0
+    fake("文17")
+    assert _run(src, out, "--workers", "2", "--shards", "100") == 130
+    fake()
+    assert _run(src, out, "--workers", "2", "--shards", "100", "--resume") == 0
+    assert out.read_bytes() == reference.read_bytes()
+
+
 def test_assembly_io_failure_keeps_previous_output_and_finished_shards(
     tmp_path: Path, fake: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
