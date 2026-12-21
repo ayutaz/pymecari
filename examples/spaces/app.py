@@ -7,19 +7,24 @@ the model from the official Mecari release and caches it.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import gradio as gr
 
 import pymecari
+from pymecari.analyzer import usable_cpu_count
 
-MODELS = ["prons_pitch", "prons"]
+MODELS = ["prons_pitch", "prons", "readings_pitch", "readings"]
 EXAMPLES = [
     "今日は良い天気ですね。",
     "橋の端で箸を使う。",
     "東京都庁は新宿にあります。",
 ]
 MAX_CHARS = 1000
+MAX_SENTENCES = 16
+MAX_QUEUE = 16
+THREADS = min(4, usable_cpu_count())
 
 
 def _accent_mark(moras: tuple[str, ...], accent_type: int | None) -> str:
@@ -34,20 +39,45 @@ def _accent_mark(moras: tuple[str, ...], accent_type: int | None) -> str:
     return "".join(moras[:accent_type]) + "＼" + "".join(moras[accent_type:])
 
 
-def analyze(text: str, model: str) -> tuple[str, str, list[list[Any]]]:
-    text = text[:MAX_CHARS]
-    if not text.strip():
-        return "", "", []
-    result = pymecari.analyze(text, model=model)
-    if model.endswith("_pitch"):
-        accented = " ".join(_accent_mark(p.moras, p.accent_type) for p in result.accent_phrases)
-    else:
-        accented = "(choose prons_pitch for accents)"
-    tokens = [[t.surface, t.pron, t.start, t.end] for t in result.tokens]
-    return result.pron, accented, tokens
+def analyze(text: str, model: str) -> tuple[str, str, str, list[list[Any]], dict[str, Any], str]:
+    if model not in MODELS:
+        raise gr.Error("Unknown model / モデルを選んでください")
+    if len(text) > MAX_CHARS:
+        raise gr.Error(f"Use at most {MAX_CHARS} characters / 入力が長すぎます")
+    sentences = [line for line in text.splitlines() if line.strip()]
+    if len(sentences) > MAX_SENTENCES:
+        raise gr.Error(f"Use at most {MAX_SENTENCES} lines / 文の数が多すぎます")
+    if not sentences:
+        return "", "", "", [], {"model": model, "results": []}, ""
+    started = time.perf_counter()
+    # Shared analyzers are created once per model; no native object is pickled.
+    selected = pymecari.get_shared_analyzer(model).analyze_batch(sentences, num_threads=THREADS)
+    partner = "prons" if model.startswith("readings") else "readings"
+    companion = pymecari.get_shared_analyzer(partner).reading_batch(sentences, num_threads=THREADS)
+    readings = companion if model.startswith("prons") else [r.pron for r in selected]
+    prons = [r.pron for r in selected] if model.startswith("prons") else companion
+    accented = [
+        " ".join(_accent_mark(p.moras, p.accent_type) for p in r.accent_phrases)
+        if model.endswith("_pitch")
+        else "Choose a *_pitch model / アクセント付きモデルを選択"
+        for r in selected
+    ]
+    tokens = [
+        [i + 1, t.surface, t.pron, t.start, t.end]
+        for i, result in enumerate(selected)
+        for t in result.tokens
+    ]
+    rows = [r.to_dict() for r in selected]
+    for row in rows:
+        # A hosted result must not expose its server's cache path. Gradio clients
+        # also interpret a nested `path` key as a downloadable file descriptor.
+        row["model"].pop("path", None)
+    payload = {"model": model, "results": rows}
+    elapsed = f"{time.perf_counter() - started:.3f} s (model loading included / モデル読込を含む)"
+    return "\n".join(readings), "\n".join(prons), "\n".join(accented), tokens, payload, elapsed
 
 
-with gr.Blocks(title="pymecari demo") as demo:
+with gr.Blocks(title="pymecari demo", analytics_enabled=False) as demo:
     gr.Markdown(
         "# pymecari demo\n"
         "Pronunciation and pitch accent of Japanese text from "
@@ -55,20 +85,44 @@ with gr.Blocks(title="pymecari demo") as demo:
         "[pymecari](https://github.com/ayutaz/pymecari), an **unofficial** community binding "
         "(not a Google product; Mecari is Copyright Google LLC, Apache-2.0). "
         "The first request per model downloads the model, so it is slower."
+        "\n\n日本語の読み・発音・アクセントを表示する非公式のコミュニティ製デモです。"
+        "Google 公式ではありません。1 行 1 文で複数文を入力できます。"
+        f"最大 {MAX_CHARS} 文字、{MAX_SENTENCES} 文。空行は省略します。"
+        "初回はモデルを取得します。[PyPI](https://pypi.org/project/pymecari/)"
     )
     with gr.Row():
-        text = gr.Textbox(label="Text", value=EXAMPLES[0], lines=3, max_length=MAX_CHARS)
+        text = gr.Textbox(label="Japanese text / 日本語（1 行 1 文）", value=EXAMPLES[0], lines=3)
         model = gr.Radio(MODELS, value=MODELS[0], label="Model")
     button = gr.Button("Analyze", variant="primary")
-    pron = gr.Textbox(label="Pronunciation (hiragana)")
+    reading = gr.Textbox(label="Reading / 読み（ひらがな）")
+    pron = gr.Textbox(label="Pronunciation / 発音（ひらがな）")
     accented = gr.Textbox(
         label="With accents (＼ = fall after this mora, ￣ = flat, ？ = no accent info)"
     )
-    tokens = gr.Dataframe(headers=["surface", "pron", "start", "end"], label="Tokens")
-    outputs = [pron, accented, tokens]
-    button.click(analyze, [text, model], outputs, api_name="analyze")
-    text.submit(analyze, [text, model], outputs)
+    tokens = gr.Dataframe(headers=["sentence", "surface", "pron", "start", "end"], label="Tokens")
+    raw = gr.JSON(label="Selected model result / 選択したモデルの JSON")
+    elapsed = gr.Textbox(label="Time / 処理時間")
+    outputs = [reading, pron, accented, tokens, raw, elapsed]
+    button.click(
+        analyze,
+        [text, model],
+        outputs,
+        api_name="analyze",
+        concurrency_id="analysis",
+        concurrency_limit=1,
+    )
+    text.submit(
+        analyze,
+        [text, model],
+        outputs,
+        api_name="submit",
+        api_visibility="private",
+        concurrency_id="analysis",
+        concurrency_limit=1,
+    )
     gr.Examples(EXAMPLES, inputs=text)
+
+demo.queue(max_size=MAX_QUEUE, default_concurrency_limit=1, api_open=False)
 
 if __name__ == "__main__":
     demo.launch()
