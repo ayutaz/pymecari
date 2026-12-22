@@ -210,6 +210,12 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--rows", type=int, default=10000)
+    ap.add_argument(
+        "--input-parquet", type=Path, help="use an existing local corpus instead of generated ITA"
+    )
+    ap.add_argument(
+        "--input-provenance", type=Path, help="public provenance JSON for --input-parquet"
+    )
     ap.add_argument("--workers", default="0,1,2,4,8,16")
     ap.add_argument(
         "--threads", type=int, default=0, help="0: split usable CPU budget (CLI default)"
@@ -264,9 +270,28 @@ def main() -> None:
     }
     with tempfile.TemporaryDirectory(dir=args.workdir) as tmp:
         directory = Path(tmp)
-        source = directory / "input.parquet"
-        result["dataset"] = generate(source, args.rows, args.input_row_group_size)
-        result["dataset"]["input_row_group_size"] = args.input_row_group_size
+        source = args.input_parquet or directory / "input.parquet"
+        if args.input_parquet:
+            characters = 0
+            with pq.ParquetFile(source) as reader:
+                if reader.metadata.num_rows != args.rows:
+                    ap.error("--rows must match --input-parquet")
+                for batch in reader.iter_batches(
+                    batch_size=1024, columns=["text"], use_threads=False
+                ):
+                    characters += sum(len(text) for text in batch.column(0).to_pylist())
+            result["dataset"] = {
+                "rows": args.rows,
+                "characters": characters,
+                "input_bytes": source.stat().st_size,
+                "input_sha256": sha256(source),
+                "source": json.loads(args.input_provenance.read_text(encoding="utf-8"))
+                if args.input_provenance
+                else "user-provided local Parquet",
+            }
+        else:
+            result["dataset"] = generate(source, args.rows, args.input_row_group_size)
+            result["dataset"]["input_row_group_size"] = args.input_row_group_size
         # Prepare model once, outside all timers; each timed command still initializes it.
         models.ensure_model_bin(args.model)
         warm = directory / "warm.parquet"
