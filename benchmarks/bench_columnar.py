@@ -46,6 +46,21 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def dependencies(python: str) -> dict[str, Any]:
+    """Record optional dataframe dependencies without importing their runtimes."""
+    code = """
+import importlib.metadata as m, json, platform
+versions = {}
+for name in ['pyarrow', 'numpy', 'pandas', 'psutil']:
+    try:
+        versions[name] = m.version(name)
+    except m.PackageNotFoundError:
+        versions[name] = None
+print(json.dumps({'python': platform.python_version(), 'packages': versions}))
+"""
+    return json.loads(subprocess.check_output([python, "-c", code], text=True))
+
+
 def generate(path: Path, rows: int, group_size: int) -> dict[str, Any]:
     items, provenance = ita_corpus.load()
     texts = [x["text"] for x in items]
@@ -254,6 +269,10 @@ def main() -> None:
     }
     result = {
         "environment": env,
+        "dependencies": {
+            "candidate": dependencies(sys.executable),
+            "baseline": dependencies(str(args.baseline_python)) if args.baseline_python else None,
+        },
         "cpu_budget": _cpu.cpu_report(),
         "version": pymecari.__version__,
         "source_files_sha256": source_files,
