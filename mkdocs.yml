@@ -79,3 +79,4 @@ nav:
       - Architecture: ARCHITECTURE.md
       - Releasing: RELEASING.md
       - Python API contract: design/python_api_contract.md
+      - v0.4.0 development status: design/v0.4.0-status.md
