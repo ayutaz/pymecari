@@ -10,10 +10,6 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-- Add optional `preprocess --max-text-chars N` to reject oversized decoded text
-  before cache lookup/native inference, with resume identity checks. This does
-  not impose a parser/Arrow-buffer memory cap.
-
 ### Fixed
 
 - Preserve the requested shard count in new parallel manifests, so a run whose
@@ -26,15 +22,22 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- Optional `preprocess --max-text-chars N` rejects oversized decoded text
+  before cache lookup/native inference, with resume identity checks. This does
+  not impose a parser/Arrow-buffer memory cap.
+- Reproducible, pinned Wikipedia extraction and matched-dependency benchmarks
+  for one million distinct segments; all nine outputs matched by row and byte.
+  Four workers did not establish a speed gain in this workload.
 - CI source: Arrow unit checks on Windows/macOS, shared-runner performance results
   reported without timing-only failures, and optional dedicated-runner gating via
-  `PYMECARI_PERF_RUNNER`. Remote workflow execution remains unverified.
+  `PYMECARI_PERF_RUNNER`. Final integrated release checks remain pending.
 - Dated 0.3.0/columnar worker matrices, 10M memory trace, 1M hard-kill recovery and
   a compact/verbose boundary profile in `docs/benchmarks/2026-12-22/` (raw JSON/CSV).
   No blanket uncached speed-up or native optimization is claimed.
 - `benchmarks/bench_memory_cgroup.py`: Linux delegated cgroup v2 hard-limit test;
   1M warm-cache rows completed under 1GiB with all-row/hash equality and zero OOM
-  events. Cold starts, cgroup v1 and prolonged/giant-record runs remain unverified.
+  events. A separate fresh-model-cache initialization test also passed under
+  1GiB; whole-system cold starts, cgroup v1 and prolonged/giant-record runs remain unverified.
 - Spaces source: four models, separate reading/pronunciation, multiple sentences,
   JSON and elapsed time; explicit request/queue/CPU bounds and shared analyzers.
   Server model-cache paths are excluded from JSON. Gradio and released pymecari

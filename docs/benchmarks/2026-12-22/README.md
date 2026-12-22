@@ -249,6 +249,48 @@ PYTHONPATH=src python benchmarks/bench_memory_cgroup.py --rows 1000000 --limit 1
 ```
 
 1 万件の計測は `--input-row-group-size 100`、それ以外は 1,000。出力 Row Group は 10,000。
-Windows / macOS / ARM64 の規模別計測、独立した大きい公開コーパス、過去全版・公式 CLI・OpenJTalk の
+Windows / macOS / ARM64 の規模別計測、過去全版・公式 CLI・OpenJTalk の
 同条件の再比較、専用性能ランナーは未実施。FT の指定スレッド掃引は上記の追加検証を参照。
 [開発台帳](../../design/v0.4.0-status.md)にリリース前の残項目をまとめた。
+
+### Wikipedia 由来の重複しない 100 万件
+
+2026-12-22、WSL2 Linux x86_64 / Ryzen 9 5900X（24 logical CPUs、WSL memory
+33,607,856,128 bytes）/ CPython 3.12.16 / PyArrow 27.0.0 / psutil 7.2.2。
+両版を同じ Python 環境で実行し、numpy / pandas はどちらも未導入。
+モデルは `models-20261217` の `prons`、ネイティブバイナリは両版で同一。
+入力生成と照合は時間から除外し、CLI 初期化・処理・出力を含む時間を各 3 回計測した。
+CPU 予算は 24、4 ワーカー時は各 6 スレッド。バッチ等の詳細は生データに記録。
+
+| 版 / workers | 中央値 (s) | 最小–最大 (s) | 最大合計 PSS (MiB) |
+|---|---:|---:|---:|
+| 0.3.0 / 0 | 72.594 | 56.580–73.168 | 385.8 |
+| candidate / 0 | 70.470 | 67.227–72.766 | 378.0 |
+| candidate / 4 | 74.430 | 69.626–75.103 | 430.9 |
+
+全 9 回で 100 万行の列・順序と出力バイトの一致を確認した。欠落・重複はない。
+この条件では 4 ワーカーによる高速化は確認できず、ホストの変動も大きいため、
+単一プロセスの中央値差を安定した性能改善とは主張しない。
+[同条件の JSON](wiki-1m-matched.json) / [CSV](wiki-1m-matched.csv)。
+runtime source は `4ebc537`、測定スクリプトは `f2f9387`。コピー先の生成済み開発版番号は
+古いため、JSON のソースハッシュを正とする。
+
+コーパスは [Wikimedia Wikipedia の固定 revision](https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa)
+の `20231101.ja`。`benchmarks/prepare_wikipedia.py` で順序どおり読み、句点等で区切り、
+10–500 文字・日本語を含むものを SQLite で完全一致重複除去した。
+100 万件 / 43,673,884 文字 / 6,394 記事を読み取り。無作為標本や精度評価用データではない。
+利用条件はデータセットカードの CC-BY-SA 3.0 / GFDL（一部 CC-BY-SA のみ）に従う。
+記事 ID・URL・タイトルをローカル入力に保持し、本文は本リポジトリに再配布しない。
+入力ハッシュと抽出条件は JSON の provenance に保存している。
+
+```bash
+python benchmarks/prepare_wikipedia.py --rows 1000000 --out .cache/wiki-ja-1m.parquet
+PYTHONPATH=src python benchmarks/bench_columnar.py --rows 1000000 --repeat 3 \
+  --workers 0,4 --input-parquet .cache/wiki-ja-1m.parquet \
+  --input-provenance .cache/wiki-ja-1m.provenance.json \
+  --baseline-python PATH_TO_BASELINE_PYTHON --out .cache/wiki-1m.json
+```
+
+予備測定の [JSON](wiki-1m.json) / [CSV](wiki-1m.csv) も保存したが、任意依存の有無が
+両環境で異なり、第 1 ラウンドは障害試験とも重なったため、速度・メモリの版間比較には使わない。
+再現時は本測定と同様、両版の依存関係を揃える。
