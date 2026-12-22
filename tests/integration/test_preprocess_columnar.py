@@ -50,6 +50,30 @@ def test_native_columnar_workers_match_single(tmp_path: Path, fmt: str, out_fmt:
     assert single.read_bytes() == parallel.read_bytes()
 
 
+def test_native_spawn_text_limit(tmp_path: Path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    src, out = tmp_path / "in.parquet", tmp_path / "out.parquet"
+    pq.write_table(pa.table({"text": ["東京", "長" * 10000]}), src, row_group_size=1)
+    result = _preprocess(
+        str(src),
+        "-o",
+        str(out),
+        "--workers",
+        "2",
+        "--max-text-chars",
+        "100",
+        "--on-error",
+        "record",
+        "--on-input-error",
+        "skip",
+    )
+    assert result.returncode != 0
+    assert "--max-text-chars" in result.stderr
+    assert not out.exists()
+
+
 def test_native_columnar_parent_stop_and_resume(tmp_path: Path) -> None:
     from pymecari import _parallel
 

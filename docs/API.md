@@ -670,6 +670,7 @@ is part of the checkpoint settings).
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 | `--workers N\|auto` | Split input into shards processed by N workers and merge in order, byte-identical to a single-process run. `auto` uses CPU and available memory budgets. `-t/--threads` is per worker. Uncompressed TXT / JSONL / CSV / TSV; development adds Parquet / Arrow IPC files. See [Worker processes](#worker-processes-preprocess---workers). |
 | `--memory-limit 2GiB` | Development: advisory total worker/batch budget, not an OS limit. See [Memory budget](#memory-budget-development--v040-candidate). |
+| `--max-text-chars N` | Optional positive limit on decoded text, counted with Python `len` (Unicode code points). Exceeding it always stops with an input error before cache lookup/inference, regardless of skip/record policies. Default unlimited. Does not bound parsing, Arrow buffers or other columns. Resume requires the same limit; change it only when starting a new run. |
 | `--shards N` | With `--workers`: number of shards (default: the number of workers). More shards than workers balance uneven shards and make each resumable unit smaller. |
 
 - Output order equals input order; an empty text line is still one record.

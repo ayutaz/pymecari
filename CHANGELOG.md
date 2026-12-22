@@ -10,6 +10,10 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+- Add optional `preprocess --max-text-chars N` to reject oversized decoded text
+  before cache lookup/native inference, with resume identity checks. This does
+  not impose a parser/Arrow-buffer memory cap.
+
 ### Fixed
 
 - Preserve the requested shard count in new parallel manifests, so a run whose

@@ -264,6 +264,20 @@ def _csv_header_end(f: IO[bytes], delimiter: str) -> int:
     return lines.offset
 
 
+def _bounded_texts(records: Iterable[tuple[Any, str]], maximum: int) -> Iterator[tuple[Any, str]]:
+    """Reject oversized decoded text before cache lookup or native inference.
+
+    This is not a bound on parser/Arrow buffers or on other columns. Always stop:
+    silently dropping a row here would break the reader's checkpoint accounting.
+    """
+    for record, text in records:
+        if len(text) > maximum:
+            raise _InputError(
+                f"text has {len(text):,} characters, exceeding --max-text-chars {maximum:,}"
+            )
+        yield record, text
+
+
 def _iter_txt(f: Iterable[bytes]) -> Iterator[tuple[Any, str]]:
     for raw in f:
         line = raw[:-1] if raw.endswith(b"\n") else raw
@@ -836,6 +850,8 @@ def _preprocess_settings(
         "pymecari": _package_version(),
         "native": {"build": _native_build_info(), "abi_minor_version": _native_abi_minor()},
     }
+    if getattr(args, "max_text_chars", None) is not None:
+        settings["input"]["max_text_chars"] = args.max_text_chars
     if out_fmt in _arrow_io.ARROW_FORMATS:
         settings["output"]["row_group_size"] = args.row_group_size
     if arrow_in or out_fmt in _arrow_io.ARROW_FORMATS:
@@ -1392,6 +1408,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             bad.replaying = False
         if args.limit is not None:
             records = itertools.islice(records, max(0, args.limit - skip))
+        if args.max_text_chars is not None:
+            records = _bounded_texts(records, args.max_text_chars)
         # Each record carries the number of malformed records dropped before it and,
         # for text input, the input position after it (read before the next record).
         counted: Iterator[tuple[tuple[Any, int, int, int], str]]
@@ -1823,6 +1841,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--prosody-style", default="piper-plus", choices=("piper-plus", "espnet"))
     p.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
+    p.add_argument(
+        "--max-text-chars",
+        type=int,
+        default=None,
+        help="stop before inference when decoded text exceeds N characters (default: unlimited)",
+    )
     p.add_argument("--checkpoint-every", type=int, default=10_000, help="records per checkpoint")
     p.add_argument("--resume", action="store_true", help="continue from the checkpoint")
     p.add_argument("--overwrite", action="store_true", help="replace an existing output")
@@ -1938,7 +1962,7 @@ def _sigterm_as_interrupt() -> Iterator[None]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    for name in ("threads", "batch_size", "checkpoint_every", "row_group_size"):
+    for name in ("threads", "batch_size", "checkpoint_every", "row_group_size", "max_text_chars"):
         value = getattr(args, name, None)
         if value is not None and value < (0 if name == "threads" else 1):
             _err(f"--{name.replace('_', '-')} must be positive")
