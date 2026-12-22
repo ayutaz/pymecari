@@ -915,6 +915,7 @@ def _path_conflict(
         ]
         if parts:
             writes.append(("the part directory", _arrow_io.parts_dir(output)))
+            writes.append(("the temporary output", output.with_name(output.name + ".tmp")))
     if args.cache:
         writes.append(("--cache", Path(args.cache)))
     for i, (name, path) in enumerate(writes):
@@ -1266,11 +1267,18 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         # Seek to where the checkpoint's last record ended instead of re-reading.
         resume_at = None if finishing else _resume_offset(resumed, settings, skip)
         if arrow_in:
-            source = _arrow_io.ArrowInput(input_path, in_fmt, args.text_field)
+            source = _arrow_io.ArrowInput(
+                input_path, in_fmt, args.text_field, use_threads=worker is None
+            )
             stack.callback(source.close)
             header = source.names
             in_schema = source.schema
-            records = source.records(start.value[4], bad)
+            first = start.value[4]
+            end = None
+            if worker is not None:
+                first = max(first, worker.shard.start)
+                end = worker.shard.end
+            records = source.records(first, bad, end)
         else:
             if worker is not None:
                 at = resume_at[0] if resume_at is not None else None
@@ -1494,10 +1502,10 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             input_exhausted = args.limit is None or done < args.limit
         checkpoint(complete=True, input_exhausted=input_exhausted)
         if is_file:
-            if sink is not None:
+            if sink is not None and worker is None:
                 sink.assemble(output, out_fmt, args.row_group_size)
                 checkpoint(complete=True, input_exhausted=input_exhausted, assembled=True)
-            else:
+            elif sink is None:
                 out.close()
             if args.meta:
                 _write_json_atomic(
@@ -1782,14 +1790,15 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="N|auto",
         help="split the input into shards processed by N worker processes, then merge "
-        "(same output as one process); auto: from the usable CPUs (see pymecari info)",
+        "(same output as one process); TXT/JSONL/CSV/TSV, Parquet and Arrow IPC files; "
+        "auto: from the usable CPUs (see pymecari info)",
     )
     p.add_argument(
         "--shards",
         type=_positive_int,
         default=None,
         metavar="N",
-        help="with --workers: number of shards (default: the number of workers)",
+        help="with --workers: requested shard count (text: workers; columnar: up to workers x 4)",
     )
     _add_model_args(p)
     p.set_defaults(func=_cmd_preprocess)

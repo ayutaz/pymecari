@@ -78,8 +78,8 @@ pymecari preprocess data.jsonl.gz -o out.jsonl                         # gzip / 
 | `--replace-fields` | 出力する項目と同じ名前（`pron`・`moras` など）の入力の欄・列を、生成した値で置き換えてよい。指定しなければ拒否する（元の値を黙って上書きしない） |
 | `--threads`, `--batch-size` | `analyze_iter` と同じ |
 | `--progress SEC` | SEC 秒ごとに進み具合を標準エラーに出す |
-| `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。出力は 1 プロセスの場合とバイト単位で同じ。`auto` は使える CPU の数から決める。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。圧縮していない TXT・JSONL・CSV・TSV のみ |
-| `--shards N` | `--workers` のときのシャードの数（既定はワーカーの数） |
+| `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。出力は 1 プロセスの場合とバイト単位で同じ。`auto` は使える CPU の数から決める。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。TXT・JSONL・CSV・TSV（非圧縮）、開発版では Parquet / Arrow IPC ファイルも対象 |
+| `--shards N` | `--workers` のときに要求するシャードの数。既定はテキストでワーカー数、開発版の Parquet / Arrow で最大ワーカー数 × 4。入力の境界が少なければ減る |
 | `--cache FILE` | 処理済みの文のキャッシュ（SQLite）。前に処理した文（同じモデル・`--fields`・オプション・ユーザー辞書・pymecari とネイティブの版）は解析せずに結果を使う。ファイルが無ければ作る |
 
 - 出力の順序は入力と同じ。テキストの空行も 1 件として扱うので、行の対応はずれない。
@@ -178,7 +178,20 @@ pymecari preprocess data.parquet -o out.parquet --fields pron,moras,accent
 pymecari preprocess data.parquet -o out.jsonl          # Parquet → JSONL
 pymecari preprocess corpus.jsonl.gz -o out.parquet     # 圧縮 JSONL → Parquet
 pymecari preprocess data.parquet -o out.parquet --resume
+pymecari preprocess data.parquet -o out.parquet --workers auto  # 開発版（v0.4.0 候補）
 ```
+
+- **開発版の並列処理**: Parquet の Row Group、Arrow IPC ファイルの RecordBatch の境界で連続した行範囲に分ける。
+  `--workers auto` と組み合わせられる。既定はワーカー数の最大 4 倍のシャード（`--shards N` で変更できる）で、
+  空いたワーカーへ順番に割り当てる。入力の境界が少なければシャードも少なく、単一の巨大な Row Group は分割しない。
+  ワーカーは入力の行番号と処理済み Arrow 部品を記録し、再開時には完了シャードと途中のチェックポイントを再利用する。
+  最終出力は部品を順番に読み、単一プロセスと同じ処理で組み立てる。同じ入力・設定・pyarrow 版ならバイト一致する。
+  Parquet のバイト連結はしない。ワーカーごとの最終ファイルを作らないため、組み立ての重複も避けられる。
+- 並列時も列・型・null・入れ子・メタデータは既存の Arrow 経路で保持する。行グループの境界は Parquet のフッターで求める。
+  Arrow IPC は境界の探索と各ワーカーの開始行までのスキップで、バッチを 1 つずつ読む。IPC ストリーム（`.arrows`）は
+  ランダムアクセス用の索引が無いため、引き続き単一プロセスのみ。テキスト入力から Parquet / Arrow 出力への並列変換も
+  共通スキーマの推定が必要なため未対応。圧縮入力・複数ファイルとの並列処理は未対応。
+  詳細な状態・残る検証は [v0.4.0 開発台帳](design/v0.4.0-status.md)。
 
 - **入力**: レコードバッチ（Parquet は行グループ）ごとに読み、ファイル全体は読み込まない。メモリは入力の行グループの大きさと
   `--row-group-size` で決まり、ファイルの大きさにはよらない。Parquet は標準入力から読めない（フッターを読むため）。Arrow IPC のストリームは標準入力から読める。
@@ -342,9 +355,8 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --r
   - 標準入力・標準出力・`--limit`。
   - 圧縮された入力（`--compression gzip|zstd`、または `auto` で gzip / zstd と判定された入力）。圧縮ファイルは、テキストのバイト位置で
     途中から読めないので、シャードに分けられない。先に展開してから `--workers` を使う。
-  - Parquet / Arrow の入力と出力。行グループとフッターがあり、バイト列をつなげて 1 つのファイルにできない。
-    出力は `<出力>.parts/` に部分ファイルを置く方式で、`--workers` の作業ディレクトリと名前も重なる。
-    Parquet の入力を行グループ単位で分けることは、まだ実装していない。
+  - Arrow IPC ストリーム、およびテキスト入力から Parquet / Arrow への変換。
+    開発版では Parquet / Arrow IPC ファイルの並列入出力に対応（§3.1）。0.3.0 では単一プロセスのみ。
 - `--cache` は全ワーカーで共有できる（SQLite の WAL）。
 
 確認したこと（2026-12-19、WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X、Python 3.12.3、`prons_pitch`、`--fields pron,accent`）:

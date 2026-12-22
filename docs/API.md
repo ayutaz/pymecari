@@ -779,6 +779,15 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
   the file once from the start with the same `csv` settings as `preprocess` (up to the last
   boundary); every worker reads the header and then its own byte range. A shard is never empty, so a
   small file gets fewer shards. Line numbers in a worker's messages count from the start of its shard.
+- **Columnar input (development / v0.4.0 candidate).** Parquet shards end at Row Group boundaries;
+  Arrow IPC file shards end at RecordBatch boundaries. The manifest uses `range_unit: "rows"`
+  and `input_rows`; each part checkpoint stores the absolute input row and the row range.
+  The default is up to four shards per worker, limited by available boundaries. `--shards N`
+  requests at most N shards. Work is dispatched as workers finish, with at most N workers active.
+  Columns, nulls, nested values and metadata follow the existing Arrow path. Row Group boundaries
+  use Parquet footer metadata; finding IPC boundaries reads batches one at a time, and an IPC
+  worker currently reads earlier batches to find its starting row. IPC streams stay single-process.
+  Columnar workers disable PyArrow's internal read threads to avoid a second pool per worker.
 - **Workers** are started with the `spawn` method (Linux, macOS and Windows alike). The parent fetches
   the model and its uncompressed `.bin` once; each worker memory-maps it, so the model's pages are
   shared (with `PYMECARI_MMAP=0` every worker decompresses its own copy). Messages of a worker are
@@ -790,6 +799,12 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
   and lock files. When all shards are complete the parts are concatenated in order into the output
   (through a temporary file, then renamed: the disk needs room for the parts and the output at the
   end), `<output>.meta.json` is written, and `<output>.parts/` is deleted unless `--keep-checkpoint`.
+  For Parquet / Arrow output workers instead retain committed Arrow streams under
+  `part-NNNNN.<fmt>.parts/`; they do not write a duplicate assembled file. The parent passes these
+  streams in shard order through the single-process Arrow assembler. Output row groups depend only
+  on `--row-group-size`, so the same rows/options/PyArrow version give the same bytes, including
+  after resuming. Memory holds an output row group plus bounded input batches; it does not hold all
+  output rows. Part names, sizes, row counts and schemas are checked; errors keep resumable parts.
 - **Resume.** `--resume` reads the manifest, refuses any difference of the settings (as for a
   checkpoint), and runs only the shards that are not complete (each continues from its own
   checkpoint). `--workers` and `--threads` may change; the shards cannot. A damaged manifest or part
@@ -809,10 +824,10 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
   fraction of the input read, an ETA (from bytes read per second in this run) and the shards done.
 - Not combined with (status 2, with the reason): stdin input, stdout output, `--limit`, compressed
   input (`--compression gzip|zstd`, or gzip / zstd detected by `auto`: a compressed file has no byte
-  offsets into its text, so it cannot be split into shards; decompress it first), and Parquet / Arrow
-  input or output (row groups and a file footer instead of concatenable bytes, and their output is
-  staged in the same `<output>.parts/` directory; splitting Parquet input by row group is not
-  implemented yet). `--cache` may be shared by the workers.
+  offsets into its text, so it cannot be split into shards; decompress it first), Arrow IPC streams,
+  and text input with Parquet / Arrow output (requires a shared schema inference pass).
+  Parquet / Arrow file input can produce Parquet, Arrow, JSONL, CSV or TSV. `--cache` may be shared
+  by the workers. Multiple input files/globs and compressed shards are not supported yet.
 - On Linux and macOS each worker is in its own process group, so Ctrl+C reaches the parent only. If a
   script calls `pymecari.cli.main()` with `--workers`, the usual `spawn` rule applies: guard the
   script's entry point with `if __name__ == "__main__":`.

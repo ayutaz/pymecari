@@ -2,13 +2,13 @@
 
 pymecari is an unofficial, community-maintained binding for Google Mecari.
 
-The input is split into contiguous shards of records (byte ranges that start at a
-record boundary). Each shard is processed by a worker process running the normal
+The input is split into contiguous shards of records (text byte ranges, or
+columnar row ranges at row-group / record-batch boundaries). Each shard runs the normal
 single-process ``preprocess`` code (:func:`pymecari.cli._cmd_preprocess`) on that
-byte range, into a part file with its own checkpoint (format 2, with the shard's
+range, into staged output with its own checkpoint (format 2, with the shard's
 range in its settings). ``<output>.parts/manifest.json`` records the shards; when
-every shard is complete the parts are concatenated in order into the output, which
-is byte-identical to a single-process run.
+every shard is complete text parts are concatenated; columnar streams pass through
+the same Arrow writer as a single-process run, with identical output bytes.
 
 Layout of ``<output>.parts/``::
 
@@ -52,7 +52,7 @@ from multiprocessing.connection import wait as _wait_ready
 from pathlib import Path
 from typing import IO, Any, Protocol, TypeGuard
 
-from . import _cpu, cli, models
+from . import _arrow_io, _cpu, cli, models
 from .analyzer import usable_cpu_count
 from .errors import PymecariError
 
@@ -75,7 +75,10 @@ _USAGE = 2
 _STOPPED_BY_SIGINT = 130
 _STOPPED_BY_SIGTERM = 143
 _STATUSES = ("pending", "running", "done", "stopped", "failed")
-_PART_NAME = re.compile(r"^part-\d{5}\.(jsonl|csv|tsv)(\.ckpt\.json(\.tmp)?|\.lock)?$")
+_PART_NAME = re.compile(
+    r"^part-\d{5}\.(jsonl|csv|tsv|parquet|arrow)(\.ckpt\.json(\.tmp)?|\.lock)?$"
+)
+_ARROW_PARTS = re.compile(r"^part-\d{5}\.(parquet|arrow)\.parts$")
 
 #: Tests only: ``"module:function"`` that worker processes use instead of ``cli.Analyzer``.
 _ANALYZER_FACTORY: str | None = None
@@ -90,11 +93,12 @@ class _PartsError(PymecariError):
 
 @dataclass(frozen=True)
 class Shard:
-    """Records whose bytes are ``[start, end)`` of the input (``end`` exclusive)."""
+    """Records in ``[start, end)`` of the input (bytes, or columnar row positions)."""
 
     index: int
     start: int
     end: int
+    unit: str = "bytes"
 
 
 def parts_dir(output: Path) -> Path:
@@ -105,9 +109,17 @@ def _part_path(parts: Path, index: int, out_fmt: str) -> Path:
     return parts / f"part-{index:05d}.{out_fmt}"
 
 
-def _shard_identity(shard: Shard, header_end: int) -> dict[str, int]:
+def _shard_identity(shard: Shard, header_end: int) -> dict[str, Any]:
     """What a part checkpoint records about its shard (part of its settings)."""
-    return {"index": shard.index, "start": shard.start, "end": shard.end, "header_end": header_end}
+    value: dict[str, Any] = {
+        "index": shard.index,
+        "start": shard.start,
+        "end": shard.end,
+        "header_end": header_end,
+    }
+    if shard.unit != "bytes":
+        value["unit"] = shard.unit
+    return value
 
 
 def _next_line_start(f: IO[bytes], target: int, size: int) -> int:
@@ -270,7 +282,7 @@ class WorkerContext:
         """Only the first shard writes the CSV/TSV header (the parts are concatenated)."""
         return self.shard.index == 0
 
-    def identity(self) -> dict[str, int]:
+    def identity(self) -> dict[str, Any]:
         return _shard_identity(self.shard, self.header_end)
 
     def open_input(self, path: Path, resume_at: int | None = None) -> IO[bytes]:
@@ -318,7 +330,10 @@ class WorkerContext:
     def progress(self, value: tuple[int, ...]) -> None:
         """``value``: ``cli._Position.value`` (records, output position, errors, ...)."""
         records, errors = value[0], value[2]
-        consumed = self._skipped + (self._reader.consumed if self._reader is not None else 0)
+        if self.shard.unit == "rows":
+            consumed = max(0, value[4] - self.shard.start)
+        else:
+            consumed = self._skipped + (self._reader.consumed if self._reader is not None else 0)
         self._report(("progress", records, errors, consumed))
 
 
@@ -616,6 +631,9 @@ def _load_manifest(path: Path) -> dict[str, Any]:
     if not isinstance(shards, list) or not shards:
         raise damaged("no shards")
     expected = header_end
+    unit = data.get("range_unit", "bytes")
+    if unit not in ("bytes", "rows") or (unit == "rows" and header_end != 0):
+        raise damaged("range_unit")
     for k, s in enumerate(shards):
         if not isinstance(s, dict) or s.get("index") != k:
             raise damaged(f"shard {k}")
@@ -625,7 +643,8 @@ def _load_manifest(path: Path) -> dict[str, Any]:
         if s.get("status") not in _STATUSES:
             raise damaged(f"status of shard {k}: {s.get('status')!r}")
         expected = end
-    if expected != settings["input"].get("size"):
+    total = data.get("input_rows") if unit == "rows" else settings["input"].get("size")
+    if not _is_count(total) or expected != total:
         raise damaged("the shards do not cover the input")
     return data
 
@@ -643,6 +662,8 @@ def _new_manifest(
         "output": str(output.resolve()),
         "settings": settings,
         "header_end": header_end,
+        "range_unit": shards[0].unit,
+        **({"input_rows": shards[-1].end} if shards[0].unit == "rows" else {}),
         "shards": [
             {
                 "index": s.index,
@@ -667,6 +688,16 @@ def _clear_parts(parts: Path, *, keep_lock: bool) -> list[str]:
     others: list[str] = []
     for entry in sorted(parts.iterdir()):
         name = entry.name
+        if _ARROW_PARTS.fullmatch(name) and entry.is_dir() and not entry.is_symlink():
+            children = list(entry.iterdir())
+            if all(
+                _arrow_io._PART_RE.fullmatch(p.name) and p.is_file() and not p.is_symlink()
+                for p in children
+            ):
+                for child in children:
+                    child.unlink()
+                entry.rmdir()
+                continue
         ours = (
             name in (MANIFEST, MANIFEST + ".tmp", MERGED_TMP)
             or _PART_NAME.match(name) is not None
@@ -794,7 +825,18 @@ class _Run:
         if ckpt is None or not (ckpt.get("complete") is True and ckpt.get("input_exhausted")):
             return None
         part = self._part(shard)
-        size = part.stat().st_size if part.exists() else -1
+        if self.out_fmt in _arrow_io.ARROW_FORMATS:
+            try:
+                parts = _arrow_io.ArrowSink.validate_parts(
+                    _arrow_io.parts_dir(part), ckpt.get("parts")
+                )
+            except _arrow_io.ArrowError as exc:
+                raise _PartsError(str(exc)) from exc
+            size = sum(p["bytes"] for p in parts)
+            if sum(p["rows"] for p in parts) != ckpt.get("output_rows"):
+                raise _PartsError(f"{part}: output row count does not match its checkpoint")
+        else:
+            size = part.stat().st_size if part.exists() else -1
         if size != ckpt["output_bytes"]:
             raise _PartsError(
                 f"{part} has {size:,} bytes, its checkpoint {ckpt['output_bytes']:,}; "
@@ -823,7 +865,10 @@ class _Run:
                 )
                 return 2
             self.header_end = int(self.manifest["header_end"])
-            shards = [Shard(s["index"], s["start"], s["end"]) for s in self.manifest["shards"]]
+            unit = self.manifest.get("range_unit", "bytes")
+            shards = [
+                Shard(s["index"], s["start"], s["end"], unit) for s in self.manifest["shards"]
+            ]
             if self.manifest.get("state") == "merged" and self.output.exists():
                 cli._info(f"{self.output} is already complete (see {self.manifest_path})")
                 return 0
@@ -851,7 +896,17 @@ class _Run:
             cli._meta_path(self.output).unlink(missing_ok=True)
             n = args.shards if args.shards is not None else self.workers
             size = int(self.settings["input"]["size"])
-            self.header_end, shards = _find_shards(self.input_path, self.in_fmt, size, n)
+            if self.in_fmt in _arrow_io.ARROW_FORMATS:
+                source = _arrow_io.ArrowInput(self.input_path, self.in_fmt, args.text_field)
+                try:
+                    cuts = source.boundaries(args.shards or self.workers * 4)
+                finally:
+                    source.close()
+                shards = [
+                    Shard(i, a, b, "rows") for i, (a, b) in enumerate(itertools.pairwise(cuts))
+                ]
+            else:
+                self.header_end, shards = _find_shards(self.input_path, self.in_fmt, size, n)
             self.manifest = _new_manifest(self.settings, self.output, self.header_end, shards)
             self._save()
         self.states = [_ShardState(s, self.manifest["shards"][s.index]) for s in shards]
@@ -1059,7 +1114,7 @@ class _Run:
     # ---- merge
 
     def _merge(self) -> tuple[int, int, int]:
-        """Concatenate the parts into the output; returns the summed counts."""
+        """Merge completed shards in order; columnar outputs use a proper Arrow writer."""
         cli._check_input_unchanged(self.input_path, self.settings)
         totals = [0, 0, 0]
         for s in self.states:
@@ -1068,6 +1123,9 @@ class _Run:
                 raise _PartsError(f"shard {s.shard.index} is not complete")
             for k in range(3):
                 totals[k] += counts[k]
+        if self.out_fmt in _arrow_io.ARROW_FORMATS:
+            self._merge_arrow()
+            return totals[0], totals[1], totals[2]
         tmp = self.parts / MERGED_TMP
         with open(tmp, "wb") as dst:
             for s in self.states:
@@ -1076,9 +1134,39 @@ class _Run:
             dst.flush()
             os.fsync(dst.fileno())
         self.output.parent.mkdir(parents=True, exist_ok=True)
+        cli._check_input_unchanged(self.input_path, self.settings)
         os.replace(tmp, self.output)
         cli._fsync_dir(self.output.parent)
         return totals[0], totals[1], totals[2]
+
+    def _merge_arrow(self) -> None:
+        source = _arrow_io.ArrowInput(self.input_path, self.in_fmt, self.args.text_field)
+        try:
+            fields = self.settings["output"]["fields"]
+            keys = cli._output_keys(fields)
+            if self.args.on_error == "record":
+                keys += ["error"]
+            sink = _arrow_io.ArrowSink(
+                output=self.output,
+                in_schema=source.schema,
+                keys=keys,
+                replace_fields=self.args.replace_fields,
+            )
+        finally:
+            source.close()
+        # Workers commit Arrow streams, without assembling a duplicate final file.
+        # Reuse the single-process writer so output row groups ignore shard boundaries.
+        for state in self.states:
+            ckpt = self._part_checkpoint(state.shard)
+            assert ckpt is not None
+            directory = _arrow_io.parts_dir(self._part(state.shard)).name
+            sink.parts.extend({**p, "file": f"{directory}/{p['file']}"} for p in ckpt["parts"])
+        sink.assemble(
+            self.output,
+            self.out_fmt,
+            self.args.row_group_size,
+            before_replace=lambda: cli._check_input_unchanged(self.input_path, self.settings),
+        )
 
     def _write_meta(self, records: int, errors: int, input_errors: int) -> None:
         cli._write_json_atomic(
@@ -1096,6 +1184,7 @@ class _Run:
                     "workers": self.workers,
                     "threads": self.threads,
                     "header_end": self.header_end,
+                    "range_unit": self.manifest.get("range_unit", "bytes"),
                     "shards": [
                         {
                             k: s.entry[k]
@@ -1129,7 +1218,8 @@ class _Run:
             self._save("failed")
             for s in failures:
                 cli._err(
-                    f"shard {s.shard.index} (bytes {s.shard.start:,}..{s.shard.end:,} of the "
+                    f"shard {s.shard.index} ({s.shard.unit} "
+                    f"{s.shard.start:,}..{s.shard.end:,} of the "
                     f"input) failed: {s.message}"
                 )
             cli._err(
@@ -1166,7 +1256,7 @@ def _inside(path: Path, directory: Path) -> bool:
         return False
 
 
-def _unsupported(  # noqa: PLR0913, PLR0917
+def _unsupported(  # noqa: PLR0911, PLR0913, PLR0917
     args: argparse.Namespace,
     input_path: Path,
     output: Path,
@@ -1176,10 +1266,9 @@ def _unsupported(  # noqa: PLR0913, PLR0917
 ) -> str | None:
     """Why ``--workers`` cannot process this input / output, or None.
 
-    Shards are byte ranges of the input file and parts are concatenated bytes, so a
-    compressed input (no byte offsets into the text) and Parquet / Arrow input or
-    output (row groups and a file footer, staged in ``<output>.parts/`` by
-    ``_arrow_io``) are refused.
+    Text shards use byte ranges; columnar shards use row ranges. Compressed text
+    and IPC streams cannot use random access. Text -> Arrow still needs a common
+    schema inference pass and is refused rather than inferring per-shard schemas.
     """
     if str(input_path) == "-":
         return "--workers needs an input file, not stdin"
@@ -1193,8 +1282,13 @@ def _unsupported(  # noqa: PLR0913, PLR0917
             f"--workers cannot split {compression}-compressed input (shards are byte ranges "
             "of the file); decompress it first, or run without --workers"
         )
+    if out_fmt in _arrow_io.ARROW_FORMATS and in_fmt not in _arrow_io.ARROW_FORMATS:
+        return (
+            f"--workers with {out_fmt} output needs Parquet / Arrow input; "
+            "text-to-columnar conversion requires a shared schema; run without --workers"
+        )
     for what, fmt in (("input", in_fmt), ("output", out_fmt)):
-        if fmt not in ("txt", "jsonl", "csv", "tsv"):
+        if fmt not in ("txt", "jsonl", "csv", "tsv", *_arrow_io.ARROW_FORMATS):
             return (
                 f"--workers does not support {fmt} {what} yet (TXT, JSONL, CSV and TSV only); "
                 "run without --workers, or convert the file"
@@ -1289,6 +1383,12 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913
     except _PartsError as exc:
         cli._err(str(exc))
         return 2
+    except _arrow_io.ArrowInputError as exc:
+        cli._err(str(exc))
+        return 2
+    except _arrow_io.ArrowError as exc:
+        cli._err(str(exc))
+        return 1
     except cli._InputError as exc:
         cli._err(f"{input_path}: {exc}")
         return 2
