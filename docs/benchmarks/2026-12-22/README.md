@@ -193,6 +193,15 @@ PYTHONPATH=src python benchmarks/bench_freethreaded.py run \
 
 ### 追加検証: 実際のディスク容量不足からの復旧
 
+別途、実ネイティブのワーカーを強制終了する 100,000 行試験も実施した。
+WSL2 / Ryzen 9 5900X / CPython 3.12.16、2 ワーカー × 2 スレッド。
+親が異常終了を検出して他のワーカーを停止し、1,537 行のチェックポイントを再利用した。
+全行照合・正常実行とのバイト一致を確認。
+[生データ](worker-kill-100k.json)。この試験では Wikipedia ベンチマークと実行時間が重なったため、
+記録された所要時間を速度比較には使わない。再実行には
+`benchmarks/bench_columnar_recovery.py --fault worker --rows 100000 --workers 2 --threads 2 --out RESULT.json`
+を使用できる。既存の親強制終了試験は既定の `--fault parent`。
+
 2026-12-22、WSL2 Linux x86_64 / Ryzen 9 5900X / CPython 3.12.16、同じ
 v0.3.0 ネイティブライブラリ・モデルで実施。新規の専用 tmpfs（128 MiB）に
 124 MiB の予約ファイルを作り、通常のホストファイルシステムを満杯にせず ENOSPC を発生させた。
