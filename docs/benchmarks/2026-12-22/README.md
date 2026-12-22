@@ -153,6 +153,44 @@ compact では上記 native/boundary 区間が段階合計の約 87.5 %。
 
 ## 再実行
 
+### 追加検証: Free-threaded のスレッド数比較
+
+WSL2 Linux x86_64 / Ryzen 9 5900X（24 logical CPUs）、CPython 3.13.18 / 3.13.18t /
+3.14.11 / 3.14.11t、既存 v0.3.0 native / `prons_pitch` / `models-20261217`。
+ITA 424 文（9,416 文字）、`batch` と `iter`、1 / 2 / 4 / 8 / 12 / 16 / 24 / 32
+スレッド。2 ラウンドで通常版・FT 版の順を交互にし、各構成は新規プロセスで実行。
+モデル初期化・ウォームアップを除外し、各ラウンド 3 回以上・最大 8 回の反復で計測した。
+FT では解析後も GIL 無効。クラッシュはなかったが、これだけで競合が存在しないとは言えない。
+
+下表は各 API・Python の**今回の測定で最速だった構成**。速度はラウンド内中央値の
+2 ラウンド中央値、RSS はその構成の最大値。短い固定コーパスでの探索結果であり、
+他の入力に対する推奨値や新しい最適化の効果ではない。
+
+| Python | API | threads | texts/s | peak RSS MiB |
+|---|---|---:|---:|---:|
+| 3.13.18 | batch | 12 | 8,239 | 80.1 |
+| 3.13.18 | iter | 24 | 8,097 | 81.6 |
+| 3.13.18t | batch | 16 | 7,161 | 115.8 |
+| 3.13.18t | iter | 24 | 5,955 | 106.6 |
+| 3.14.11 | batch | 16 | 8,465 | 81.0 |
+| 3.14.11 | iter | 24 | 7,928 | 82.9 |
+| 3.14.11t | batch | 24 | 12,964 | 120.2 |
+| 3.14.11t | iter | 24 | 8,077 | 113.3 |
+
+3.13t と 3.14t で傾向が異なり、FT の無条件な優先は行わない。
+新しい永続プール・C++ 最適化は採用していない。
+[3.13 生データ](ft-3.13.json) / [3.14 生データ](ft-3.14.json) /
+[全構成・ラウンド間の範囲の CSV](ft-sweep.csv)。インタープリタの私有パスだけを省略し、
+元の数値を保持。実行ソースのハッシュは JSON 内に記録した。
+
+```bash
+PYTHONPATH=src python benchmarks/bench_freethreaded.py run \
+  --python PYTHON_REGULAR,PYTHON_FREETHREADED --corpus ITA_TEXT_FILE \
+  --limit 424 --apis batch,iter --threads 1,2,4,8,12,16,24,32 \
+  --rounds 2 --min-time 1 --reps 3 --max-reps 8 \
+  --out-json .cache/ft.json --out-md .cache/ft.md
+```
+
 ### 追加検証: 実際のディスク容量不足からの復旧
 
 2026-12-22、WSL2 Linux x86_64 / Ryzen 9 5900X / CPython 3.12.16、同じ
@@ -203,5 +241,5 @@ PYTHONPATH=src python benchmarks/bench_memory_cgroup.py --rows 1000000 --limit 1
 
 1 万件の計測は `--input-row-group-size 100`、それ以外は 1,000。出力 Row Group は 10,000。
 Windows / macOS / ARM64 の規模別計測、独立した大きい公開コーパス、過去全版・公式 CLI・OpenJTalk の
-同条件の再比較、FT の全スレッド掃引、専用性能ランナーは未実施。
+同条件の再比較、専用性能ランナーは未実施。FT の指定スレッド掃引は上記の追加検証を参照。
 [開発台帳](../../design/v0.4.0-status.md)にリリース前の残項目をまとめた。
