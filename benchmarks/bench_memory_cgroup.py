@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import signal
 import sys
 import tempfile
@@ -29,7 +30,9 @@ _LAUNCH = """
 import os, sys
 from pathlib import Path
 Path(sys.argv[1], 'cgroup.procs').write_text(str(os.getpid()), encoding='ascii')
-os.execv(sys.executable, [sys.executable, *sys.argv[2:]])
+if sys.argv[2]:
+    os.environ['PYMECARI_CACHE_DIR'] = sys.argv[2]
+os.execv(sys.executable, [sys.executable, *sys.argv[3:]])
 """
 
 
@@ -45,6 +48,11 @@ def main() -> None:
     ap.add_argument("--limit", default="1GiB")
     ap.add_argument("--cgroup-parent", type=Path, default=Path("/sys/fs/cgroup"))
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument(
+        "--fresh-model-cache",
+        action="store_true",
+        help="verify/decompress a private compressed model inside the constrained process",
+    )
     args = ap.parse_args()
     if not sys.platform.startswith("linux") or args.rows < 1:
         ap.error("Linux and positive rows are required")
@@ -60,9 +68,20 @@ def main() -> None:
     try:
         (group / "memory.max").write_text(str(limit), encoding="ascii")
         before = counters(group / "memory.events")
-        models.ensure_model_bin("prons")
+        if not args.fresh_model_cache:
+            models.ensure_model_bin("prons")
+        compressed = models.ensure_model("prons")
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
+            private_cache = work / "cache"
+            if args.fresh_model_cache:
+                target = private_cache / "models" / models.MODEL_RELEASE / compressed.name
+                target.parent.mkdir(parents=True)
+                shutil.copyfile(compressed, target)
+                # Only evict this test's private copied file; never drop host caches.
+                with target.open("rb") as stream:
+                    os.fsync(stream.fileno())
+                    os.posix_fadvise(stream.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
             source, output = work / "input.parquet", work / "output.parquet"
             dataset = generate(source, args.rows, 1000)
             cmd = [
@@ -70,6 +89,7 @@ def main() -> None:
                 "-c",
                 _LAUNCH,
                 str(group),
+                str(private_cache) if args.fresh_model_cache else "",
                 "-m",
                 "pymecari",
                 "preprocess",
@@ -107,7 +127,23 @@ def main() -> None:
                 "all_rows_verified": True,
                 "sha256": sha256(output),
                 "cache": False,
-                "conditions": "warm model/page cache; generator and sampler outside cgroup; no cold-start or general OOM guarantee",
+                "conditions": (
+                    "fresh private compressed-model cache; verification/decompression inside cgroup; "
+                    "private file eviction requested; other code/input pages may be warm; "
+                    "generator and sampler outside; no general OOM guarantee"
+                    if args.fresh_model_cache
+                    else "warm model/page cache; generator and sampler outside cgroup; no cold-start or general OOM guarantee"
+                ),
+                "fresh_model_cache": args.fresh_model_cache,
+                "source_files_sha256": {
+                    name: sha256(Path(name))
+                    for name in (
+                        "src/pymecari/cli.py",
+                        "src/pymecari/_parallel.py",
+                        "src/pymecari/_memory.py",
+                        "benchmarks/bench_memory_cgroup.py",
+                    )
+                },
             }
             C.write_json(args.out, result)
             print(json.dumps(result, ensure_ascii=False))

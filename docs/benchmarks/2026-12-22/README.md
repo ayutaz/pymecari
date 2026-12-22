@@ -176,6 +176,14 @@ PYTHONPATH=src python benchmarks/bench_disk_full.py --out .cache/disk-full.json
 
 ### 規模別・メモリ試験の再実行
 
+追加の [fresh model cache 試験](cgroup-fresh-1m.json) は、専用キャッシュに圧縮モデルだけを
+コピーし、検証マーカー・展開済みモデルなしで開始した。専用コピーだけにページ退避を要求し、
+ホスト全体のキャッシュは操作していない。モデル検証・展開は制限内の CLI が行った。
+同じ WSL2 / Ryzen 9 5900X / CPython 3.12.16 環境で 100 万行、OS の上限 1 GiB、
+4 ワーカー × 6 スレッド。カーネルのピークは 780,075,008 bytes（約 744 MiB）、
+OOM / OOM kill は 0、全行一致。これは OS 全体のコールドスタートではなく、コード・入力の
+ページが温まっている可能性がある単発試験。実行は次のコマンドに `--fresh-model-cache` を加える。
+
 任意依存 `pyarrow==27.0.0` と `psutil==7.2.2` を入れ、同じネイティブライブラリ・モデルを準備する。
 基準は別環境の `pymecari[parquet]==0.3.0`、同じ PyArrow 版。入力生成・検証は有界バッチで行う。
 
