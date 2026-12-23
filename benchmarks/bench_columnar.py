@@ -46,6 +46,21 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def dependencies(python: str) -> dict[str, Any]:
+    """Record optional dataframe dependencies without importing their runtimes."""
+    code = """
+import importlib.metadata as m, json, platform
+versions = {}
+for name in ['pyarrow', 'numpy', 'pandas', 'psutil']:
+    try:
+        versions[name] = m.version(name)
+    except m.PackageNotFoundError:
+        versions[name] = None
+print(json.dumps({'python': platform.python_version(), 'packages': versions}))
+"""
+    return json.loads(subprocess.check_output([python, "-c", code], text=True))
+
+
 def generate(path: Path, rows: int, group_size: int) -> dict[str, Any]:
     items, provenance = ita_corpus.load()
     texts = [x["text"] for x in items]
@@ -210,6 +225,12 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--rows", type=int, default=10000)
+    ap.add_argument(
+        "--input-parquet", type=Path, help="use an existing local corpus instead of generated ITA"
+    )
+    ap.add_argument(
+        "--input-provenance", type=Path, help="public provenance JSON for --input-parquet"
+    )
     ap.add_argument("--workers", default="0,1,2,4,8,16")
     ap.add_argument(
         "--threads", type=int, default=0, help="0: split usable CPU budget (CLI default)"
@@ -248,6 +269,10 @@ def main() -> None:
     }
     result = {
         "environment": env,
+        "dependencies": {
+            "candidate": dependencies(sys.executable),
+            "baseline": dependencies(str(args.baseline_python)) if args.baseline_python else None,
+        },
         "cpu_budget": _cpu.cpu_report(),
         "version": pymecari.__version__,
         "source_files_sha256": source_files,
@@ -264,9 +289,28 @@ def main() -> None:
     }
     with tempfile.TemporaryDirectory(dir=args.workdir) as tmp:
         directory = Path(tmp)
-        source = directory / "input.parquet"
-        result["dataset"] = generate(source, args.rows, args.input_row_group_size)
-        result["dataset"]["input_row_group_size"] = args.input_row_group_size
+        source = args.input_parquet or directory / "input.parquet"
+        if args.input_parquet:
+            characters = 0
+            with pq.ParquetFile(source) as reader:
+                if reader.metadata.num_rows != args.rows:
+                    ap.error("--rows must match --input-parquet")
+                for batch in reader.iter_batches(
+                    batch_size=1024, columns=["text"], use_threads=False
+                ):
+                    characters += sum(len(text) for text in batch.column(0).to_pylist())
+            result["dataset"] = {
+                "rows": args.rows,
+                "characters": characters,
+                "input_bytes": source.stat().st_size,
+                "input_sha256": sha256(source),
+                "source": json.loads(args.input_provenance.read_text(encoding="utf-8"))
+                if args.input_provenance
+                else "user-provided local Parquet",
+            }
+        else:
+            result["dataset"] = generate(source, args.rows, args.input_row_group_size)
+            result["dataset"]["input_row_group_size"] = args.input_row_group_size
         # Prepare model once, outside all timers; each timed command still initializes it.
         models.ensure_model_bin(args.model)
         warm = directory / "warm.parquet"

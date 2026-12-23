@@ -1,0 +1,69 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-22T11:25:21Z",
+    "os": "Linux",
+    "os_release": "6.18.58.1-microsoft-standard-WSL2",
+    "os_version": "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cpu_count_logical": 24,
+    "python": "3.12.16",
+    "python_implementation": "CPython",
+    "is_ci": false,
+    "github_actions": false,
+    "runner_os": null,
+    "runner_arch": null,
+    "runner_name": null,
+    "runner_environment": null,
+    "gil_enabled": true,
+    "memory_bytes": 33607856128
+  },
+  "dataset": {
+    "rows": 100000,
+    "characters": 2867256,
+    "source": {
+      "title": "ITA コーパス（mmorise/ita-corpus、424 文）",
+      "source": "https://github.com/mmorise/ita-corpus/tree/994844bcac6925c900fd4ab45beab11b0b9ea7bd（emotion / recitation の transcript_utf8.txt の文と読み）。実行時にダウンロード、リポジトリには含めない",
+      "license": "パブリックドメイン（ita-corpus の README）",
+      "commit": "994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+      "sha256": {
+        "emotion_transcript_utf8.txt": "4d03d760b1a5cb49deee519b357f758a63cd75cab00d5cf441694414e859a3b6",
+        "recitation_transcript_utf8.txt": "385fe5ed754ce0363510526a0ca09ebd657682e3a5097fcbaa757f6b239ffbd9"
+      },
+      "n": 424,
+      "n_accent": 0,
+      "quick_subset": false
+    },
+    "input_bytes": 2993177,
+    "input_sha256": "705c44d122345a3273ec48f33049cd74d58d7a287a89af4485b09fdd4f37a667"
+  },
+  "native": {
+    "abi_version": 1,
+    "pymecari_native_version": "0.3.0",
+    "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+    "compiler": "clang 22.1.8",
+    "cxx_stdlib": "libstdc++ 20260123",
+    "icu_data": "embedded"
+  },
+  "workers": 2,
+  "threads": 2,
+  "fault": "worker hard kill",
+  "killed_after_s": 1.7564409809999972,
+  "worker_lock_release_after_parent_exit_s": 0.0005031230000014375,
+  "records_checkpointed_before_resume": 1537,
+  "resume_to_completion_s": 20.904773062000004,
+  "uninterrupted_s": 22.37115033500001,
+  "sha256": "999b3f01749a695fb5f6cd53ca6bafa35bedb4a0ff68d5b3d4c605ff18383cef",
+  "all_rows_verified": true,
+  "byte_identical": true,
+  "errors": 0,
+  "cache": false,
+  "source_files_sha256": {
+    "src/pymecari/cli.py": "0cd001decb46faadf40f386bebed8e1d5432ef6a155eeefffe13d794f5944143",
+    "src/pymecari/_parallel.py": "58e3dcc1e2f6102f0c49f3606bee01a68d0dd8fa4cbfd8390b4017edb498ae16",
+    "src/pymecari/_arrow_io.py": "2c0b77291ef05587ddc6d1cd4b6eadbb9b73348a22f3d96c2724f305ac4e9cdb",
+    "benchmarks/bench_columnar_recovery.py": "e6450e1ed79b2f93c008ae003668dd2741a7a45f1a04a35023a2ab77e6bfb6d2"
+  },
+  "measurement_note": "A Wikipedia corpus benchmark ran concurrently; retain raw timing but do not use it for performance comparisons. Functional row/byte/recovery checks passed."
+}

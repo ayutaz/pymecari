@@ -31,6 +31,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--threads", type=int, default=6)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--fault", choices=("parent", "worker"), default="parent")
     args = ap.parse_args()
     if min(args.rows, args.workers, args.threads) < 1:
         ap.error("counts must be positive")
@@ -77,14 +78,23 @@ def main() -> None:
                 if process.poll() is not None or not list(parts.glob("part-*.ckpt.json")):
                     raise RuntimeError("run ended or did not checkpoint before the kill deadline")
                 children = psutil.Process(process.pid).children(recursive=True)
-                process.kill()  # SIGKILL / TerminateProcess: no parent cleanup
+                if args.fault == "parent":
+                    process.kill()  # SIGKILL / TerminateProcess: no parent cleanup
+                else:
+                    # multiprocessing also creates a resource tracker; kill an
+                    # actual spawned analysis worker, not that helper process.
+                    workers = [c for c in children if "spawn_main" in " ".join(c.cmdline())]
+                    if not workers:
+                        raise RuntimeError("no native analysis worker found")
+                    workers[0].kill()
                 process.wait(timeout=30)
+                assert process.returncode != 0
                 killed_after = time.perf_counter() - started
                 stopped = time.perf_counter()
                 deadline = time.monotonic() + 120
                 while _parallel._busy_shard_locks(parts):
                     if time.monotonic() >= deadline:
-                        raise RuntimeError("workers did not stop after their parent died")
+                        raise RuntimeError("workers did not release locks after injected failure")
                     time.sleep(0.05)
                 cleanup_s = time.perf_counter() - stopped
                 committed = sum(
@@ -134,9 +144,9 @@ def main() -> None:
             "native": _native.build_info(),
             "workers": args.workers,
             "threads": args.threads,
-            "fault": "parent hard kill",
+            "fault": f"{args.fault} hard kill",
             "killed_after_s": killed_after,
-            "worker_stop_after_parent_death_s": cleanup_s,
+            "worker_lock_release_after_parent_exit_s": cleanup_s,
             "records_checkpointed_before_resume": committed,
             "resume_to_completion_s": resume_s,
             "uninterrupted_s": uninterrupted_s,
@@ -145,6 +155,15 @@ def main() -> None:
             "byte_identical": True,
             "errors": meta["errors"],
             "cache": False,
+            "source_files_sha256": {
+                name: sha256(Path(name))
+                for name in (
+                    "src/pymecari/cli.py",
+                    "src/pymecari/_parallel.py",
+                    "src/pymecari/_arrow_io.py",
+                    "benchmarks/bench_columnar_recovery.py",
+                )
+            },
         }
         C.write_json(args.out, result)
         print(json.dumps(result, ensure_ascii=False))
