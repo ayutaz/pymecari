@@ -68,6 +68,7 @@ pymecari analyze "今日はいい天気です。"
 開発版では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しています。
 [v0.4.0 の作業・検証状況](docs/design/v0.4.0-status.md)と
 [前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。0.3.0 ではこれらの形式は単一プロセスで処理します。
+また、ワーカー数・バッチサイズの目標予算 `--memory-limit 2GiB` を追加しています（OS による強制メモリ上限ではありません）。
 
 上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
 `models-20261217` でも同じ出力になることを確認しました（Linux x86_64、WSL2）。

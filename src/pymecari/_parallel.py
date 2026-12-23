@@ -1181,6 +1181,11 @@ class _Run:
                 "input_exhausted": True,
                 "settings": self.settings,
                 "parallel": {
+                    **(
+                        {"memory_plan": self.args.memory_plan}
+                        if hasattr(self.args, "memory_plan")
+                        else {}
+                    ),
                     "workers": self.workers,
                     "threads": self.threads,
                     "header_end": self.header_end,
@@ -1318,7 +1323,7 @@ def _prepare_model(args: argparse.Namespace) -> None:
         models.ensure_model(spec, offline=args.offline)
 
 
-def run(  # noqa: PLR0911, PLR0912, PLR0913
+def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     args: argparse.Namespace,
     *,
     input_path: Path,
@@ -1354,6 +1359,13 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913
     workers, threads, warning = _cpu.plan_workers(
         budget, None if args.workers == "auto" else args.workers, args.threads or None
     )
+    try:
+        plan = cli._plan_memory(args, workers, auto=args.workers == "auto")
+    except (ValueError, OSError) as exc:
+        cli._err(str(exc))
+        return 2
+    if plan is not None and plan.workers != workers:
+        workers, threads, warning = _cpu.plan_workers(budget, plan.workers, args.threads or None)
     if warning:
         cli._info(f"warning: {warning}")
     try:

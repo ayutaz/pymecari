@@ -668,7 +668,8 @@ is part of the checkpoint settings).
 | `--replace-fields` | Allow input keys / columns named like an output field (`pron`, `moras`, `accent_phrases`, `phonemes`, `prosody`, `normalized_text`, `tokens`, and `error` with `--on-error record`) and replace them. Without it such inputs are refused (status 2), so a generated value never silently replaces an original one. |
 | `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch (default 1024). |
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
-| `--workers N\|auto` | Split the input into shards and process them with N worker processes, then concatenate the parts into the output: byte-identical to a single-process run, in the same order. `auto` picks N from the [CPU budget](#cpu-budget). `-t/--threads` is then per worker (default: the budget divided by N, at most 32). Uncompressed TXT / JSONL / CSV / TSV only. See [Worker processes](#worker-processes-preprocess---workers). |
+| `--workers N\|auto` | Split input into shards processed by N workers and merge in order, byte-identical to a single-process run. `auto` uses CPU and available memory budgets. `-t/--threads` is per worker. Uncompressed TXT / JSONL / CSV / TSV; development adds Parquet / Arrow IPC files. See [Worker processes](#worker-processes-preprocess---workers). |
+| `--memory-limit 2GiB` | Development: advisory total worker/batch budget, not an OS limit. See [Memory budget](#memory-budget-development--v040-candidate). |
 | `--shards N` | With `--workers`: number of shards (default: the number of workers). More shards than workers balance uneven shards and make each resumable unit smaller. |
 
 - Output order equals input order; an empty text line is still one record.
@@ -831,6 +832,38 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
 - On Linux and macOS each worker is in its own process group, so Ctrl+C reaches the parent only. If a
   script calls `pymecari.cli.main()` with `--workers`, the usual `spawn` rule applies: guard the
   script's entry point with `if __name__ == "__main__":`.
+
+### Memory budget (development / v0.4.0 candidate)
+
+`preprocess --memory-limit 2GiB` supplies an **advisory total run budget**, not an
+OS-enforced RSS/PSS limit. Binary `KiB`, `MiB`, `GiB`, `TiB` and whole bytes are
+accepted. `--workers auto` also considers currently available memory when it can
+be detected. The planner reserves headroom, caps automatic worker counts and
+batch size, and reports the selected settings and their estimated memory.
+Explicit worker counts are retained; an estimate that cannot fit is a usage error
+before output creation. Reducing the automatic worker count redistributes the CPU
+thread budget. With no explicit budget and no `auto`, existing defaults are unchanged.
+
+`pymecari info` adds `memory` with available physical memory, the smallest cgroup
+limit and headroom, the smaller available value, and `advisory_only: true`. Linux
+checks `MemAvailable` and nested cgroup v2 `memory.max`/`memory.current` or v1
+`memory.limit_in_bytes`/`memory.usage_in_bytes`, including parent/sibling usage.
+Windows uses `GlobalMemoryStatusEx`; macOS uses `vm_stat` (candidate verification
+is tracked separately). If detection fails, `auto` keeps its CPU-only plan;
+an explicit budget still works. Swap is not counted as available physical memory.
+
+The estimates allow for interpreter/buffers, the selected output fields, cache
+lookup chunks and output row groups. A model intended for mmap is counted once;
+with `PYMECARI_MMAP=0` it is estimated per worker. They are planning allowances,
+not measured peaks. A failed mmap fallback, native allocations, unusually long
+texts, large nested columns, other processes and writer buffering can exceed them.
+This does not dynamically monitor RSS, enforce an OS limit, resize Arrow row
+groups, cap the SQLite database or reject oversized records. For strict isolation,
+use an OS/container limit with appropriate margin and retain checkpoints.
+
+The execution plan is recorded in output metadata (`memory_plan`, or
+`parallel.memory_plan`). It does not affect output settings: budgets, workers and
+batch sizes can change when resuming, with identical output bytes.
 
 ### CPU budget
 

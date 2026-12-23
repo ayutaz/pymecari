@@ -12,6 +12,23 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- Spaces source: four models, separate reading/pronunciation, multiple sentences,
+  JSON and elapsed time; explicit request/queue/CPU bounds and shared analyzers.
+  Server model-cache paths are excluded from JSON. Gradio and released pymecari
+  versions are pinned; no hosted deployment is claimed.
+- Colab/Jupyter notebook: optional Parquet, portable checked CLI calls, version/model
+  cache fingerprint, streaming Dataset and a measured warm benchmark. All 15 code
+  cells passed in local Jupyter; hosted Colab execution remains unverified.
+- `scripts/verify_examples.py`: repeatable local CPU/HTTP queue and ordered notebook
+  checks in a dedicated environment, without public sharing or kernel installation.
+- Development: `preprocess --memory-limit 2GiB`, an advisory startup budget for
+  batch size and automatic worker counts; `--workers auto` now considers available
+  physical/cgroup memory as well as CPUs. `info.memory` reports host and nested
+  cgroup v1/v2 limit/headroom. Shared mmap pages are estimated once, explicit worker
+  counts are retained or refused before output creation, and selected estimates
+  are recorded in metadata. This is **not** an OS-enforced memory limit; long
+  records/wide columns and native allocations may exceed it. Budget changes are
+  compatible with resume. No new required dependencies.
 - Development / v0.4.0 candidate: `preprocess --workers N|auto` with Parquet or
   Arrow IPC **file** input, including Parquet/Arrow output. Shards use Row Group /
   RecordBatch boundaries and absolute row checkpoints, preserve input order and
