@@ -274,7 +274,8 @@ pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arr
          [--row-group-size 10000] [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
          [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
          [--on-error fail|skip|record] [--on-input-error fail|skip] [--replace-fields]
-         [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]] <model args>
+         [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]]
+         [--memory-limit BYTES|KiB|MiB|GiB|TiB] <model args>
 pymecari analyze [TEXT ...] [--fields full] <model args>
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
@@ -351,12 +352,17 @@ pymecari info
   Fixed output row groups make bytes independent of worker/checkpoint boundaries.
 - User-facing API signatures and C ABI do not change. Checkpoint version 2 and
   manifest version 1 remain; row manifests add fields instead of changing text ones.
+- New manifests also retain `requested_shards` (positive int or None). Resume
+  accepts the original request or actual shard count when fewer boundaries exist.
+  Symlink/junction staging roots and nested worker staging are refused.
 
 ### Advisory preprocessing memory budget (v0.4.0 candidate)
 
 - `_memory.memory_report()` reports current host/cgroup available bytes and
   `advisory_only`. `_memory.cgroup_memory(root, proc_cgroup)` returns smallest
-  finite limit and headroom across v1/v2 parent groups; unknown values are None.
+  finite limit and headroom across v1/v2 parent groups; unknown limits are None.
+  When usage cannot be read, a finite limit caps the planning estimate; that
+  fallback is not measured free headroom.
 - `_memory.plan(...) -> Plan` caps auto worker counts and batch size using planning
   allowances, counting the intended shared mmap once. Explicit worker counts that
   cannot fit the estimated minimum raise ValueError. It is not runtime enforcement.

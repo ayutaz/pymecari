@@ -1,0 +1,36 @@
+{
+  "scope": "Local development checkpoints; not remote CI or release readiness",
+  "native": "PyPI 0.3.0 libraries; upstream 00416d6; models-20261217; ABI 1 minor 4",
+  "linux": {
+    "platform": "WSL2 x86_64",
+    "python": "3.12.16",
+    "full_unit_and_integration_checkpoint": {"passed": 1317, "xfailed": 2},
+    "later_unit_and_native_columnar_checkpoint": {"passed": 646, "skipped": 1},
+    "latest_link_and_requested_shard_subset": {"passed": 3, "skipped": 1}
+  },
+  "windows": {
+    "platform": "Windows 11 x86_64",
+    "python": "3.12.13",
+    "latest_full_unit_checkpoint": {"passed": 639, "skipped": 3},
+    "full_native_integration_checkpoint": {"passed": 682, "xfailed": 2},
+    "later_native_columnar_checkpoint": {"passed": 5},
+    "minimum_arrow_compatibility": {"python": "3.11.10", "pyarrow": "15.0.2", "passed": 95, "skipped": 2}
+  },
+  "native_golden_thread_matrix": {
+    "tests_passed_per_interpreter": 21,
+    "interpreters": ["3.11.15", "3.13.18", "3.14.11", "3.13.18t", "3.14.11t"]
+  },
+  "expected_failures": "Existing upstream models read 鉛筆を二本 as ふたほん in readings/prons",
+  "platform_skips": "POSIX cache path/symlink cases on Windows; Windows junction case on Linux",
+  "mypy_targets": ["win32", "linux", "darwin"],
+  "ruff_check": true,
+  "ruff_format_check": true,
+  "workflow_yaml_parsed": true,
+  "github_ci_executed": false,
+  "native_sources_changed": false,
+  "warm_cache_cgroup_v2_1gib": {"records": 1000000, "all_rows_verified": true, "oom_kill": 0, "kernel_peak_bytes": 769294336},
+  "new_mac_arm64_wheels_verified": false,
+  "hosted_colab_verified": false,
+  "hosted_space_deployed": false,
+  "published": false
+}

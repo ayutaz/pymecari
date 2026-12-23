@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import errno
 import json
+import os
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -54,6 +56,37 @@ def _write(path: Path, fmt: str, n: int = 43) -> Path:
             for batch in table.to_batches(max_chunksize=7):
                 writer.write_batch(batch)
     return path
+
+
+@pytest.mark.parametrize("workers", [None, "2"])
+def test_oversized_text_never_reaches_analysis(
+    tmp_path: Path, fake: Callable[..., list[str]], workers: str | None
+) -> None:
+    import pyarrow.parquet as pq
+
+    seen = fake()
+    src, out = tmp_path / "in.parquet", tmp_path / "out.parquet"
+    pq.write_table(_arrow_io.pyarrow().table({"text": ["あ", "長" * 10000]}), src, row_group_size=1)
+    assert (
+        cli.main(
+            [
+                "preprocess",
+                str(src),
+                "-o",
+                str(out),
+                *(["--workers", workers] if workers else []),
+                "--max-text-chars",
+                "2",
+                "--on-input-error",
+                "skip",
+                "--on-error",
+                "record",
+            ]
+        )
+        != 0
+    )
+    assert not any(len(text) > 2 for text in seen)
+    assert not out.exists()
 
 
 def _run(src: Path, out: Path, *args: str) -> int:
@@ -209,6 +242,20 @@ def test_foreign_file_in_worker_staging_is_preserved(
     assert note.read_text("utf-8") == "keep me"
 
 
+def test_resume_accepts_same_requested_shards_when_fewer_boundaries_exist(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    src = _write(tmp_path / "in.parquet", "parquet")
+    out, reference = tmp_path / "out.parquet", tmp_path / "reference.parquet"
+    fake()
+    assert _run(src, reference) == 0
+    fake("文17")
+    assert _run(src, out, "--workers", "2", "--shards", "100") == 130
+    fake()
+    assert _run(src, out, "--workers", "2", "--shards", "100", "--resume") == 0
+    assert out.read_bytes() == reference.read_bytes()
+
+
 def test_assembly_io_failure_keeps_previous_output_and_finished_shards(
     tmp_path: Path, fake: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -240,3 +287,45 @@ def test_temporary_output_cannot_alias_input(
     original = src.read_bytes()
     assert _run(src, out, "--format", "parquet", "--workers", "2") == 2
     assert src.read_bytes() == original
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlink test")
+@pytest.mark.parametrize("parallel", [False, True])
+def test_linked_staging_cannot_delete_or_write_other_directory(
+    tmp_path: Path, fake: Callable[..., list[str]], parallel: bool
+) -> None:
+    fake()
+    src = _write(tmp_path / "in.parquet", "parquet")
+    out = tmp_path / "out.parquet"
+    other = tmp_path / "other"
+    other.mkdir()
+    saved = other / "part-000000.arrows"
+    saved.write_bytes(b"must survive")
+    _parallel.parts_dir(out).symlink_to(other, target_is_directory=True)
+    args = ["--workers", "2"] if parallel else []
+    assert _run(src, out, "--overwrite", *args) in (1, 2)
+    assert saved.read_bytes() == b"must survive"
+    assert not out.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction test")
+def test_windows_junction_staging_is_refused(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    fake()
+    src = _write(tmp_path / "in.parquet", "parquet")
+    out = tmp_path / "out.parquet"
+    other = tmp_path / "other"
+    other.mkdir()
+    saved = other / "part-000000.arrows"
+    saved.write_bytes(b"must survive")
+    link = _parallel.parts_dir(out)
+    result = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(other)], capture_output=True, check=False
+    )
+    assert result.returncode == 0
+    assert _arrow_io._is_link(link)
+    assert _run(src, out, "--workers", "2", "--overwrite") == 2
+    assert saved.read_bytes() == b"must survive"
+    assert _run(src, out, "--overwrite") == 1
+    assert saved.read_bytes() == b"must survive"

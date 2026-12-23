@@ -14,7 +14,9 @@ alternating rounds (A B, B A, A B, ...). Each round runs a fresh process per bui
 
 The verdict uses the median over rounds of ``candidate / baseline`` time per metric.
 A metric fails only when that ratio exceeds ``1 + --threshold`` (default 0.25): small
-differences are noise on shared runners and are reported, not judged.
+differences are reported. Use ``--report-only`` on shared runners: a measured
+regression is still recorded, but timing alone does not fail the command. Input
+and measurement failures remain errors in that mode.
 
 Each build uses the model release it pins (``pymecari.models.MODEL_RELEASE``): the
 unmeasured first run of each build may download it, even with ``PYMECARI_OFFLINE=1``.
@@ -158,6 +160,11 @@ def main() -> int:
     ap.add_argument("--batch-repeat", type=int, default=20, help="copies of the texts (batch)")
     ap.add_argument("--batch-threads", type=int, default=2)
     ap.add_argument("--threshold", type=float, default=0.25)
+    ap.add_argument(
+        "--report-only",
+        action="store_true",
+        help="report measured regressions without failing for timing (shared runners)",
+    )
     ap.add_argument("--work-dir", type=Path, default=None)
     ap.add_argument("--out", type=Path, default=None, help="JSON report (Markdown next to it)")
     args = ap.parse_args()
@@ -230,6 +237,7 @@ def main() -> int:
             "batch_repeat": args.batch_repeat,
             "batch_threads": args.batch_threads,
             "threshold": args.threshold,
+            "report_only": args.report_only,
             "baseline_wheel": args.baseline.name,
             "candidate_wheel": args.candidate.name,
             "baseline_model_release": releases["baseline"],
@@ -268,7 +276,7 @@ def main() -> int:
         args.out.with_suffix(".md").write_text(md, encoding="utf-8")
     if failed:
         print(f"ab_regress: regression in {', '.join(failed)}", file=sys.stderr)
-        return 1
+        return 0 if args.report_only else 1
     return 0
 
 

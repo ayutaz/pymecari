@@ -110,12 +110,16 @@ jobs:
           done
           if (( ${#failed[@]} )); then echo "::error::unit tests failed on Python ${failed[*]}"; exit 1; fi
 
-  # Unit tests on Windows (no native library, a few minutes): pull requests into develop do
-  # not build the Windows wheels (build-wheels.yml), and Windows differs most in paths,
-  # links and signals.
-  unit-windows:
-    name: Unit tests (Windows, Python 3.12)
-    runs-on: windows-2025
+  # Unit tests on Windows/macOS, including Arrow and actual spawned fake workers.
+  # Develop PRs do not build these native wheels, so check paths/signals and columnar
+  # multiprocessing here without adding native build jobs.
+  unit-platform:
+    name: Unit tests (${{ matrix.os }}, Python 3.12)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,8 +129,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: pytest tests/unit (no native library)
+        env:
+          PYMECARI_TEST_REQUIRE_ARROW: "1"
         run: |
-          python -m pip install -q -r scripts/ci/requirements-test.txt
+          python -m pip install -q -r scripts/ci/requirements-test.txt -r scripts/ci/requirements-unit.txt
           python -m pip install -q --no-deps -e .
           python -m pytest -p no:cacheprovider tests/unit
 
@@ -275,7 +281,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [lint-unit, unit-windows, native-linux, integration]
+    needs: [lint-unit, unit-platform, native-linux, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

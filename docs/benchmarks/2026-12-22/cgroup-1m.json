@@ -1,0 +1,578 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-21T19:44:29Z",
+    "os": "Linux",
+    "os_release": "6.18.58.1-microsoft-standard-WSL2",
+    "os_version": "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cpu_count_logical": 24,
+    "python": "3.12.16",
+    "python_implementation": "CPython",
+    "is_ci": false,
+    "github_actions": false,
+    "runner_os": null,
+    "runner_arch": null,
+    "runner_name": null,
+    "runner_environment": null,
+    "gil_enabled": true,
+    "memory_bytes": 33607864320
+  },
+  "dataset": {
+    "rows": 1000000,
+    "characters": 28669341,
+    "source": {
+      "title": "ITA コーパス（mmorise/ita-corpus、424 文）",
+      "source": "https://github.com/mmorise/ita-corpus/tree/994844bcac6925c900fd4ab45beab11b0b9ea7bd（emotion / recitation の transcript_utf8.txt の文と読み）。実行時にダウンロード、リポジトリには含めない",
+      "license": "パブリックドメイン（ita-corpus の README）",
+      "commit": "994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+      "sha256": {
+        "emotion_transcript_utf8.txt": "4d03d760b1a5cb49deee519b357f758a63cd75cab00d5cf441694414e859a3b6",
+        "recitation_transcript_utf8.txt": "385fe5ed754ce0363510526a0ca09ebd657682e3a5097fcbaa757f6b239ffbd9"
+      },
+      "n": 424,
+      "n_accent": 0,
+      "quick_subset": false
+    },
+    "input_bytes": 29937922,
+    "input_sha256": "77eb17fc866296ddb6f31c60cef4c1b74432633ca98444a3be6ddcf3ef8272a5"
+  },
+  "native": {
+    "abi_version": 1,
+    "pymecari_native_version": "0.3.0",
+    "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+    "compiler": "clang 22.1.8",
+    "cxx_stdlib": "libstdc++ 20260123",
+    "icu_data": "embedded"
+  },
+  "os_hard_limit_bytes": 1073741824,
+  "cgroup_peak_bytes": 769294336,
+  "cgroup_events_before": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0
+  },
+  "cgroup_events_after": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0
+  },
+  "parallel": {
+    "memory_plan": {
+      "workers": 4,
+      "batch_size": 1024,
+      "budget_bytes": 821519974,
+      "estimated_bytes": 725790144,
+      "model_shared": true,
+      "advisory_only": true,
+      "requested_bytes": null,
+      "available_at_start": {
+        "host_available_bytes": 32513331200,
+        "cgroup_limit_bytes": 1073741824,
+        "cgroup_available_bytes": 1026899968,
+        "available_bytes": 1026899968,
+        "advisory_only": true
+      }
+    },
+    "workers": 4,
+    "threads": 6,
+    "header_end": 0,
+    "range_unit": "rows",
+    "shards": [
+      {
+        "index": 0,
+        "start": 0,
+        "end": 63000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 1,
+        "start": 63000,
+        "end": 125000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 2,
+        "start": 125000,
+        "end": 188000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 3,
+        "start": 188000,
+        "end": 250000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 4,
+        "start": 250000,
+        "end": 313000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 5,
+        "start": 313000,
+        "end": 375000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 6,
+        "start": 375000,
+        "end": 438000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 7,
+        "start": 438000,
+        "end": 500000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 8,
+        "start": 500000,
+        "end": 563000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 9,
+        "start": 563000,
+        "end": 625000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 10,
+        "start": 625000,
+        "end": 688000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 11,
+        "start": 688000,
+        "end": 750000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 12,
+        "start": 750000,
+        "end": 813000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 13,
+        "start": 813000,
+        "end": 875000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 14,
+        "start": 875000,
+        "end": 938000,
+        "records": 63000,
+        "errors": 0,
+        "input_errors": 0
+      },
+      {
+        "index": 15,
+        "start": 938000,
+        "end": 1000000,
+        "records": 62000,
+        "errors": 0,
+        "input_errors": 0
+      }
+    ]
+  },
+  "measurement": {
+    "wall_s": 27.114478016000003,
+    "samples": [
+      {
+        "t_s": 0.0006326070000000072,
+        "rss_max_process": 5521408,
+        "pss_total": 2251776,
+        "uss_total": 978944
+      },
+      {
+        "t_s": 0.502246167,
+        "rss_max_process": 102543360,
+        "pss_total": 236315648,
+        "uss_total": 177319936
+      },
+      {
+        "t_s": 1.0123868429999998,
+        "rss_max_process": 148828160,
+        "pss_total": 401470464,
+        "uss_total": 337793024
+      },
+      {
+        "t_s": 1.5284214499999997,
+        "rss_max_process": 197316608,
+        "pss_total": 544876544,
+        "uss_total": 469704704
+      },
+      {
+        "t_s": 2.050992568,
+        "rss_max_process": 199098368,
+        "pss_total": 549611520,
+        "uss_total": 474439680
+      },
+      {
+        "t_s": 2.569302779000001,
+        "rss_max_process": 203988992,
+        "pss_total": 564029440,
+        "uss_total": 488792064
+      },
+      {
+        "t_s": 3.092830237000001,
+        "rss_max_process": 204234752,
+        "pss_total": 561063936,
+        "uss_total": 485650432
+      },
+      {
+        "t_s": 3.610903809,
+        "rss_max_process": 203010048,
+        "pss_total": 560457728,
+        "uss_total": 485044224
+      },
+      {
+        "t_s": 4.131582004,
+        "rss_max_process": 203038720,
+        "pss_total": 559245312,
+        "uss_total": 483831808
+      },
+      {
+        "t_s": 4.652629708000001,
+        "rss_max_process": 198737920,
+        "pss_total": 556042240,
+        "uss_total": 480628736
+      },
+      {
+        "t_s": 5.175728469000001,
+        "rss_max_process": 200892416,
+        "pss_total": 553740288,
+        "uss_total": 478326784
+      },
+      {
+        "t_s": 5.6928018510000005,
+        "rss_max_process": 200232960,
+        "pss_total": 555755520,
+        "uss_total": 480342016
+      },
+      {
+        "t_s": 6.206740011000001,
+        "rss_max_process": 202612736,
+        "pss_total": 554235904,
+        "uss_total": 478822400
+      },
+      {
+        "t_s": 6.7242337150000004,
+        "rss_max_process": 87580672,
+        "pss_total": 106627072,
+        "uss_total": 80891904
+      },
+      {
+        "t_s": 7.228901208,
+        "rss_max_process": 145559552,
+        "pss_total": 392781824,
+        "uss_total": 328781824
+      },
+      {
+        "t_s": 7.744469616,
+        "rss_max_process": 182304768,
+        "pss_total": 481581056,
+        "uss_total": 407937024
+      },
+      {
+        "t_s": 8.259463315,
+        "rss_max_process": 195104768,
+        "pss_total": 539375616,
+        "uss_total": 463974400
+      },
+      {
+        "t_s": 8.787389543,
+        "rss_max_process": 196251648,
+        "pss_total": 549648384,
+        "uss_total": 474181632
+      },
+      {
+        "t_s": 9.311744976,
+        "rss_max_process": 194363392,
+        "pss_total": 543676416,
+        "uss_total": 468209664
+      },
+      {
+        "t_s": 9.830352431000001,
+        "rss_max_process": 196755456,
+        "pss_total": 550758400,
+        "uss_total": 475291648
+      },
+      {
+        "t_s": 10.350052377,
+        "rss_max_process": 198029312,
+        "pss_total": 551651328,
+        "uss_total": 476184576
+      },
+      {
+        "t_s": 10.868722761,
+        "rss_max_process": 196984832,
+        "pss_total": 547850240,
+        "uss_total": 472383488
+      },
+      {
+        "t_s": 11.387302900000002,
+        "rss_max_process": 197292032,
+        "pss_total": 548501504,
+        "uss_total": 473034752
+      },
+      {
+        "t_s": 11.907736976999999,
+        "rss_max_process": 194453504,
+        "pss_total": 543967232,
+        "uss_total": 468500480
+      },
+      {
+        "t_s": 12.429228483,
+        "rss_max_process": 197292032,
+        "pss_total": 547432448,
+        "uss_total": 471965696
+      },
+      {
+        "t_s": 12.949107121,
+        "rss_max_process": 194093056,
+        "pss_total": 542590976,
+        "uss_total": 467124224
+      },
+      {
+        "t_s": 13.469829589,
+        "rss_max_process": 133234688,
+        "pss_total": 282724352,
+        "uss_total": 215592960
+      },
+      {
+        "t_s": 14.015726855,
+        "rss_max_process": 151224320,
+        "pss_total": 403355648,
+        "uss_total": 339415040
+      },
+      {
+        "t_s": 14.535735625000001,
+        "rss_max_process": 195026944,
+        "pss_total": 541799424,
+        "uss_total": 466432000
+      },
+      {
+        "t_s": 15.053817029000001,
+        "rss_max_process": 198524928,
+        "pss_total": 545002496,
+        "uss_total": 469635072
+      },
+      {
+        "t_s": 15.580986248000002,
+        "rss_max_process": 201031680,
+        "pss_total": 554882048,
+        "uss_total": 479449088
+      },
+      {
+        "t_s": 16.109273941,
+        "rss_max_process": 196763648,
+        "pss_total": 543470592,
+        "uss_total": 468037632
+      },
+      {
+        "t_s": 16.628891906,
+        "rss_max_process": 199188480,
+        "pss_total": 549655552,
+        "uss_total": 474222592
+      },
+      {
+        "t_s": 17.150039001,
+        "rss_max_process": 194191360,
+        "pss_total": 545129472,
+        "uss_total": 469696512
+      },
+      {
+        "t_s": 17.671357813,
+        "rss_max_process": 198504448,
+        "pss_total": 554333184,
+        "uss_total": 478900224
+      },
+      {
+        "t_s": 18.192617611,
+        "rss_max_process": 198529024,
+        "pss_total": 551638016,
+        "uss_total": 476205056
+      },
+      {
+        "t_s": 18.714225308,
+        "rss_max_process": 196743168,
+        "pss_total": 545051648,
+        "uss_total": 469618688
+      },
+      {
+        "t_s": 19.232517848,
+        "rss_max_process": 201314304,
+        "pss_total": 542716928,
+        "uss_total": 467283968
+      },
+      {
+        "t_s": 19.757204551,
+        "rss_max_process": 180318208,
+        "pss_total": 525613056,
+        "uss_total": 467492864
+      },
+      {
+        "t_s": 20.271173588,
+        "rss_max_process": 145457152,
+        "pss_total": 377743360,
+        "uss_total": 313864192
+      },
+      {
+        "t_s": 20.790085683,
+        "rss_max_process": 170565632,
+        "pss_total": 435490816,
+        "uss_total": 365969408
+      },
+      {
+        "t_s": 21.306874492,
+        "rss_max_process": 195092480,
+        "pss_total": 536228864,
+        "uss_total": 460836864
+      },
+      {
+        "t_s": 21.835483717,
+        "rss_max_process": 197697536,
+        "pss_total": 542101504,
+        "uss_total": 466644992
+      },
+      {
+        "t_s": 22.35955069,
+        "rss_max_process": 199819264,
+        "pss_total": 548680704,
+        "uss_total": 473223168
+      },
+      {
+        "t_s": 22.883471691,
+        "rss_max_process": 204492800,
+        "pss_total": 548963328,
+        "uss_total": 473505792
+      },
+      {
+        "t_s": 23.402222461,
+        "rss_max_process": 204673024,
+        "pss_total": 553235456,
+        "uss_total": 477777920
+      },
+      {
+        "t_s": 23.926017346000002,
+        "rss_max_process": 204705792,
+        "pss_total": 552223744,
+        "uss_total": 476766208
+      },
+      {
+        "t_s": 24.451248395,
+        "rss_max_process": 195457024,
+        "pss_total": 546673664,
+        "uss_total": 471216128
+      },
+      {
+        "t_s": 24.971037550000002,
+        "rss_max_process": 196595712,
+        "pss_total": 546585600,
+        "uss_total": 471101440
+      },
+      {
+        "t_s": 25.490108973999998,
+        "rss_max_process": 198844416,
+        "pss_total": 552471552,
+        "uss_total": 476987392
+      },
+      {
+        "t_s": 26.013745506000003,
+        "rss_max_process": 200462336,
+        "pss_total": 558590976,
+        "uss_total": 483106816
+      },
+      {
+        "t_s": 26.533773132000004,
+        "rss_max_process": 190386176,
+        "pss_total": 552320000,
+        "uss_total": 494149632
+      },
+      {
+        "t_s": 27.048788021000004,
+        "rss_max_process": 147996672,
+        "pss_total": 129383424,
+        "uss_total": 105361408
+      }
+    ],
+    "peak_rss_one_process_bytes": 204705792,
+    "peak_pss_total_bytes": 564029440,
+    "peak_uss_total_bytes": 494149632,
+    "sampled_cpu_s": 540.63,
+    "sampled_read_bytes": 46944256,
+    "sampled_write_bytes": 445411328
+  },
+  "all_rows_verified": true,
+  "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+  "cache": false,
+  "conditions": "warm model/page cache; generator and sampler outside cgroup; no cold-start or general OOM guarantee",
+  "source_files_sha256": {
+    "__init__.py": "846bdd3052739e7811e351180938a83dd08e24aaf04e700dae91cb8a59de9a97",
+    "__main__.py": "fa6c1ade2aa86be1f0f44c116e2b21bd7ac4c86fa864004c50e09d8e32443c73",
+    "_arrow_io.py": "2c0b77291ef05587ddc6d1cd4b6eadbb9b73348a22f3d96c2724f305ac4e9cdb",
+    "_convert.py": "235e27bee8c34870a32b6bcf041979976fcaf012824f18af016241b5b8887995",
+    "_cpu.py": "e6231b3ce86e72dc7ea5bcac332a5fb2864b78c89ff3da2362aea042ae323007",
+    "_markup.py": "11878edd475542082cbb2b42d8b646f16008fb5fb555219d41bb99fc98c4acf1",
+    "_memory.py": "9ba13033cbcb1798690a946ab3ba484f1546b6a8ace1106c2faa7112ec8bf367",
+    "_native.py": "1061e7563beb07e8d71608ea8f597baef6e81a7f28760a1491cc039336e15191",
+    "_parallel.py": "58e3dcc1e2f6102f0c49f3606bee01a68d0dd8fa4cbfd8390b4017edb498ae16",
+    "_result_cache.py": "77f256ca5e2e5f8d4e5ca0a13766425579e82fd798b7e1add4b449f0d98ee86d",
+    "aligner.py": "e7f809965dd25684c039d6fcda6a85978b2095a3c16ab542f285b5828f423560",
+    "analyzer.py": "dce3d785f4b3aa19b0dd010177d092260b6aee4cd052212a9b48c6b6a97fb1b6",
+    "cli.py": "618d1b650404424ddda8744a1b2222abbb327f2366fa0775c3cff263050eb188",
+    "errors.py": "7038c571fe9d886684eaf1587b00c27155ad7aaddc556f6e971ce47111bd9654",
+    "models.py": "2fbb0d36e776d0e4bb4b19e2acce2213f15adf50912ed59383e091b5a43a079e",
+    "phonemes.py": "7be5d0796141196298db9f2a93b54732872e2e782a365e2746fa971f2a4101e2",
+    "types.py": "05e4b01520caceba4a9ed78052e3a1e320f5f3981988894f837062733bf593c6"
+  },
+  "dependency_versions": {
+    "pyarrow": "27.0.0",
+    "psutil": "7.2.2",
+    "numpy": "2.5.5",
+    "datasets": "5.2.0"
+  },
+  "provenance_note": "Post-feature safety fixes; raw source hashes identify this executed copy. This later environment also had NumPy/datasets installed; timing is not an A/B comparison with earlier runs."
+}

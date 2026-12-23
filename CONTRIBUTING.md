@@ -5,6 +5,9 @@ change must follow. pymecari is an **unofficial, community-maintained** Python b
 [Google Mecari](https://github.com/google/mecari): it is **not** a Google product and is not
 affiliated with the Mecari authors.
 
+Development / v0.4.0 scope and measured/unverified boundaries are tracked in
+[the development ledger](docs/design/v0.4.0-status.md).
+
 ## Where to report what
 
 | Problem | Where |
@@ -48,6 +51,9 @@ python -m pytest tests/unit           # CI runs this without a native library
 ```
 
 Ruff, mypy and pytest are configured in `pyproject.toml`.
+The current CI source also runs Arrow-enabled unit tests on Windows/macOS 3.12.
+Performance timing on shared runners is informational; enforcement is enabled only
+when a controlled dedicated runner is configured (see [benchmarks](docs/BENCHMARKS.md)).
 
 ## Tests
 

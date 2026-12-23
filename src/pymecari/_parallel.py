@@ -603,7 +603,7 @@ _launcher: Callable[[_Job], _Handle] = _ProcessHandle
 # --------------------------------------------------------------------------- manifest
 
 
-def _load_manifest(path: Path) -> dict[str, Any]:
+def _load_manifest(path: Path) -> dict[str, Any]:  # noqa: PLR0912 - manifest validation
     """Read and validate ``manifest.json`` (raises :class:`_PartsError`)."""
     hint = f"delete {path.parent} (or rerun with --overwrite) to start over"
     try:
@@ -630,6 +630,9 @@ def _load_manifest(path: Path) -> dict[str, Any]:
         raise damaged(f"header_end = {header_end!r}")
     if not isinstance(shards, list) or not shards:
         raise damaged("no shards")
+    requested = data.get("requested_shards")
+    if requested is not None and (not _is_count(requested) or requested < 1):
+        raise damaged("requested_shards")
     expected = header_end
     unit = data.get("range_unit", "bytes")
     if unit not in ("bytes", "rows") or (unit == "rows" and header_end != 0):
@@ -688,7 +691,7 @@ def _clear_parts(parts: Path, *, keep_lock: bool) -> list[str]:
     others: list[str] = []
     for entry in sorted(parts.iterdir()):
         name = entry.name
-        if _ARROW_PARTS.fullmatch(name) and entry.is_dir() and not entry.is_symlink():
+        if _ARROW_PARTS.fullmatch(name) and entry.is_dir() and not _arrow_io._is_link(entry):
             children = list(entry.iterdir())
             if all(
                 _arrow_io._PART_RE.fullmatch(p.name) and p.is_file() and not p.is_symlink()
@@ -858,7 +861,9 @@ class _Run:
                     "rerun with the same ones, or use --overwrite to start over"
                 )
                 return 2
-            if args.shards is not None and args.shards != len(self.manifest["shards"]):
+            actual = len(self.manifest["shards"])
+            requested = self.manifest.get("requested_shards", actual)
+            if args.shards is not None and args.shards not in (actual, requested):
                 cli._err(
                     f"the run was started with {len(self.manifest['shards'])} shards; "
                     "resume it without --shards (or with the same number)"
@@ -908,6 +913,7 @@ class _Run:
             else:
                 self.header_end, shards = _find_shards(self.input_path, self.in_fmt, size, n)
             self.manifest = _new_manifest(self.settings, self.output, self.header_end, shards)
+            self.manifest["requested_shards"] = args.shards
             self._save()
         self.states = [_ShardState(s, self.manifest["shards"][s.index]) for s in shards]
         return None
@@ -1341,6 +1347,9 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
         cli._err(f"{output} was started without --workers; resume it without --workers")
         return 2
     parts = parts_dir(output)
+    if _arrow_io._is_link(parts):
+        cli._err(f"staging directory is a link or junction: {parts}")
+        return 2
     reads = [("the input", input_path)]
     reads += [
         (name, Path(p))

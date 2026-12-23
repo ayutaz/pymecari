@@ -1,0 +1,202 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-21T19:05:15Z",
+    "os": "Linux",
+    "os_release": "6.18.58.1-microsoft-standard-WSL2",
+    "os_version": "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cpu_count_logical": 24,
+    "python": "3.12.16",
+    "python_implementation": "CPython",
+    "is_ci": false,
+    "github_actions": false,
+    "runner_os": null,
+    "runner_arch": null,
+    "runner_name": null,
+    "runner_environment": null,
+    "gil_enabled": true,
+    "memory_bytes": 33607852032
+  },
+  "cpu_budget": {
+    "os_cpu_count": 24,
+    "affinity": 24,
+    "cgroup_quota": null,
+    "PYMECARI_NUM_THREADS": null,
+    "usable": 24,
+    "default_threads": 24,
+    "preprocess_workers_auto": {
+      "workers": 4,
+      "threads": 6
+    }
+  },
+  "version": "0.3.1.dev3+ged9584c07",
+  "source_files_sha256": {
+    "__init__.py": "846bdd3052739e7811e351180938a83dd08e24aaf04e700dae91cb8a59de9a97",
+    "__main__.py": "fa6c1ade2aa86be1f0f44c116e2b21bd7ac4c86fa864004c50e09d8e32443c73",
+    "_arrow_io.py": "448f691629780e7b5bc66035d20a53b37d1a74a7a7163dae1d74b1a5745f11c1",
+    "_convert.py": "235e27bee8c34870a32b6bcf041979976fcaf012824f18af016241b5b8887995",
+    "_cpu.py": "e6231b3ce86e72dc7ea5bcac332a5fb2864b78c89ff3da2362aea042ae323007",
+    "_markup.py": "11878edd475542082cbb2b42d8b646f16008fb5fb555219d41bb99fc98c4acf1",
+    "_memory.py": "069b90b00e84616dfbd0756bef7f7f30f25bebcc5f672e3c330e8f30fb224b2e",
+    "_native.py": "1061e7563beb07e8d71608ea8f597baef6e81a7f28760a1491cc039336e15191",
+    "_parallel.py": "f4c0b701ebf4caa23b8c7227996e68d552dbdf8fb6589bdeef926e3224654efd",
+    "_result_cache.py": "77f256ca5e2e5f8d4e5ca0a13766425579e82fd798b7e1add4b449f0d98ee86d",
+    "aligner.py": "e7f809965dd25684c039d6fcda6a85978b2095a3c16ab542f285b5828f423560",
+    "analyzer.py": "dce3d785f4b3aa19b0dd010177d092260b6aee4cd052212a9b48c6b6a97fb1b6",
+    "cli.py": "618d1b650404424ddda8744a1b2222abbb327f2366fa0775c3cff263050eb188",
+    "errors.py": "7038c571fe9d886684eaf1587b00c27155ad7aaddc556f6e971ce47111bd9654",
+    "models.py": "c208c873415b58cdad6b606f06e0c9cdc6e41d33676d9be00183e05743344aac",
+    "phonemes.py": "7be5d0796141196298db9f2a93b54732872e2e782a365e2746fa971f2a4101e2",
+    "types.py": "05e4b01520caceba4a9ed78052e3a1e320f5f3981988894f837062733bf593c6"
+  },
+  "native": {
+    "abi_version": 1,
+    "pymecari_native_version": "0.3.0",
+    "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+    "compiler": "clang 22.1.8",
+    "cxx_stdlib": "libstdc++ 20260123",
+    "icu_data": "embedded"
+  },
+  "model": "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9",
+  "pyarrow": "27.0.0",
+  "cache": true,
+  "fields": "pron",
+  "batch_size": 1024,
+  "row_group_size": 10000,
+  "timing": "startup, initialization, processing, checkpoints, assembly; validation excluded",
+  "sampling": "0.5s; CPU/I/O counters sampled, short-lived processes may be missed",
+  "runs": [
+    {
+      "version": "candidate",
+      "repeat": 0,
+      "workers": "auto",
+      "threads": 0,
+      "effective_threads": 12,
+      "shards": 8,
+      "effective_workers": 2,
+      "memory_plan": {
+        "workers": 2,
+        "batch_size": 1024,
+        "budget_bytes": 536870912,
+        "estimated_bytes": 474131904,
+        "model_shared": true,
+        "advisory_only": true,
+        "requested_bytes": 536870912,
+        "available_at_start": {
+          "host_available_bytes": 32492339200,
+          "cgroup_limit_bytes": null,
+          "cgroup_available_bytes": null,
+          "available_bytes": 32492339200,
+          "advisory_only": true
+        }
+      },
+      "wall_s": 4.2722796829998515,
+      "samples": [
+        {
+          "t_s": 0.0005766639999364997,
+          "rss_max_process": 3104768,
+          "pss_total": 798720,
+          "uss_total": 233472
+        },
+        {
+          "t_s": 0.501634963000015,
+          "rss_max_process": 152424448,
+          "pss_total": 256660480,
+          "uss_total": 200372224
+        },
+        {
+          "t_s": 1.0199146859999928,
+          "rss_max_process": 171618304,
+          "pss_total": 296089600,
+          "uss_total": 239022080
+        },
+        {
+          "t_s": 1.526943140999947,
+          "rss_max_process": 88039424,
+          "pss_total": 140573696,
+          "uss_total": 90284032
+        },
+        {
+          "t_s": 2.0318738309999844,
+          "rss_max_process": 146395136,
+          "pss_total": 243604480,
+          "uss_total": 186605568
+        },
+        {
+          "t_s": 2.5383042939999996,
+          "rss_max_process": 150114304,
+          "pss_total": 249356288,
+          "uss_total": 192598016
+        },
+        {
+          "t_s": 3.0439979809998476,
+          "rss_max_process": 78352384,
+          "pss_total": 96967680,
+          "uss_total": 71536640
+        },
+        {
+          "t_s": 3.5483675329999187,
+          "rss_max_process": 146268160,
+          "pss_total": 241398784,
+          "uss_total": 184532992
+        },
+        {
+          "t_s": 4.054045854999913,
+          "rss_max_process": 138534912,
+          "pss_total": 120531968,
+          "uss_total": 97222656
+        }
+      ],
+      "peak_rss_one_process_bytes": 171618304,
+      "peak_pss_total_bytes": 296089600,
+      "peak_uss_total_bytes": 239022080,
+      "sampled_cpu_s": 12.09,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 348008448,
+      "records": 1000000,
+      "records_per_s": 234067.0728976792,
+      "characters_per_s": 6710548.729775423,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 1/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 0/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 3/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 2/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 4/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 5/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 6/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 7/8: cache: 125,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 11.791128797220589
+    }
+  ],
+  "dataset": {
+    "rows": 1000000,
+    "characters": 28669341,
+    "source": {
+      "title": "ITA コーパス（mmorise/ita-corpus、424 文）",
+      "source": "https://github.com/mmorise/ita-corpus/tree/994844bcac6925c900fd4ab45beab11b0b9ea7bd（emotion / recitation の transcript_utf8.txt の文と読み）。実行時にダウンロード、リポジトリには含めない",
+      "license": "パブリックドメイン（ita-corpus の README）",
+      "commit": "994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+      "sha256": {
+        "emotion_transcript_utf8.txt": "4d03d760b1a5cb49deee519b357f758a63cd75cab00d5cf441694414e859a3b6",
+        "recitation_transcript_utf8.txt": "385fe5ed754ce0363510526a0ca09ebd657682e3a5097fcbaa757f6b239ffbd9"
+      },
+      "n": 424,
+      "n_accent": 0,
+      "quick_subset": false
+    },
+    "input_bytes": 29937922,
+    "input_sha256": "77eb17fc866296ddb6f31c60cef4c1b74432633ca98444a3be6ddcf3ef8272a5",
+    "input_row_group_size": 1000
+  },
+  "core_source_reference": "4d6a9de21cbe73c85e63c3f60b7522b9978e3ca3",
+  "provenance_note": "Raw module hashes identify the executed copy; generated version label may reflect its initial editable installation."
+}

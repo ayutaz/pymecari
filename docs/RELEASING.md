@@ -26,6 +26,11 @@ passed in both online (empty model cache initially) and offline phases, and
 `pymecari.reading("東京")` returned `とうきょう` ✅. The Colab quickstart remains unverified
 🚧. <!-- TODO(verify): run examples/colab/pymecari_quickstart.ipynb on Colab with 0.3.0 from PyPI. -->
 
+Development candidate 0.4.0 is not published or tagged. Local code, scale/recovery
+measurements and open release gates are in the [development ledger](design/v0.4.0-status.md)
+and [draft notes](release-notes/v0.4.0-draft.md). The expanded notebook's 15 code cells
+passed locally; this does not change the hosted-Colab verification status above.
+
 ## Versioning
 
 - [Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
@@ -132,7 +137,10 @@ Release (`main` and `develop` are protected: changes go from a work branch to `d
 10. Approve the `pypi` deployment, then check and publish the draft GitHub Release.
 11. In a clean environment, `pip install pymecari==X.Y.Z` from PyPI and run the `python -c`
     check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). Also run the Colab notebook
-    `examples/colab/pymecari_quickstart.ipynb`, which installs `pymecari>=0.2.1` from PyPI.
+    `examples/colab/pymecari_quickstart.ipynb`. It currently pins `pymecari[parquet]==0.3.0`;
+    update its and the Spaces demo's package pins only after the new version exists on
+    PyPI, then repeat `scripts/verify_examples.py` in a dedicated environment and perform
+    the separate hosted Colab/Space checks. Local execution is not a hosted-platform pass.
 
 Never move or delete a pushed release tag, and never force-push.
 

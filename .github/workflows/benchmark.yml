@@ -246,16 +246,17 @@ jobs:
           retention-days: 90
 
   # A10: regression check. Shared runners differ from run to run, so the candidate wheel
-  # is compared with a baseline wheel on the same runner, alternately
-  # (benchmarks/ab_regress.py). Only a median slowdown above 25% fails the job; smaller
-  # differences are reported, not judged.
+  # is compared with a baseline wheel on the same runner, alternately.
+  # Shared runners report timing only. Set PYMECARI_PERF_RUNNER to a controlled,
+  # dedicated runner label to enable the regression gate (measurement failures
+  # always fail; --report-only suppresses only a measured timing regression).
   regression:
-    name: Regression check (linux-x86_64, A/B on one runner)
+    name: Performance reference (optional dedicated regression gate)
     needs: [source, wheels]
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
       (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.PYMECARI_PERF_RUNNER || 'ubuntu-24.04' }}
     permissions:
       contents: read
       actions: read # find the baseline run and download its artifacts
@@ -336,9 +337,12 @@ jobs:
         if: steps.baseline.outputs.run-id != ''
         env:
           PYMECARI_OFFLINE: "1"
+          PERF_RUNNER: ${{ vars.PYMECARI_PERF_RUNNER }}
         run: |
+          flags=()
+          if [[ -z "$PERF_RUNNER" ]]; then flags+=(--report-only); fi
           python benchmarks/ab_regress.py --baseline _baseline/*.whl --candidate _candidate/*.whl \
-            --out benchmarks/results/ab_regress.json
+            --out benchmarks/results/ab_regress.json "${flags[@]}"
 
       - name: Job summary
         if: always() && steps.baseline.outputs.run-id != ''
@@ -350,7 +354,7 @@ jobs:
             echo "# Regression check (linux-x86_64)"
             echo
             echo "Candidate: commit \`${HEAD_SHA}\`. Baseline: wheel of run ${BASELINE}. Alternating rounds on one runner;"
-            echo "the job fails only when the median candidate / baseline time exceeds 1.25."
+            echo "shared runners report timing only; a configured dedicated runner enforces the regression threshold."
             echo
             if [[ -f benchmarks/results/ab_regress.md ]]; then cat benchmarks/results/ab_regress.md; else echo "(no result)"; fi
           } >> "$GITHUB_STEP_SUMMARY"

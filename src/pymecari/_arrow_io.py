@@ -3,8 +3,9 @@
 pyarrow is optional (``pip install "pymecari[parquet]"``) and imported only when
 one of these formats is used, never when pymecari is imported.
 
-Input is read record batch by record batch (Parquet: row group by row group), so
-memory does not grow with the file. A resumed run starts at an input row: Parquet
+Input row buffers are bounded by record batches (Parquet: row groups); footer and
+checkpoint metadata can still grow with the group/part count. A resumed run starts
+at an input row: Parquet
 row groups before it are skipped from the footer metadata without being read.
 
 Output is staged in ``<output>.parts/`` as Arrow IPC stream files, one per
@@ -56,6 +57,7 @@ FLUSH_ROWS = 4096
 JSONL_SCHEMA_SAMPLE = 1000
 _PART_RE = re.compile(r"part-(\d{6})\.arrows(\.tmp)?")
 _INSTALL_HINT = 'pip install "pymecari[parquet]"'
+_WINDOWS_JUNCTION_TAG = 0xA0000003  # stat.IO_REPARSE_TAG_MOUNT_POINT (also on Python 3.11)
 
 
 class ArrowError(PymecariError):
@@ -501,6 +503,16 @@ def parts_dir(output: Path) -> Path:
     return output.with_name(output.name + ".parts")
 
 
+def _is_link(path: Path) -> bool:
+    """Symlink or Windows directory junction; staging must stay in its own directory."""
+    if path.is_symlink():
+        return True
+    try:
+        return bool(getattr(path.lstat(), "st_reparse_tag", 0) == _WINDOWS_JUNCTION_TAG)
+    except OSError:
+        return False
+
+
 def _fsync_dir(path: Path) -> None:
     try:
         fd = os.open(path, os.O_RDONLY)
@@ -550,6 +562,8 @@ class ArrowSink:
         fields = self._in_fields + [pa.field(k, types[k]) for k in self._keys]
         self.schema = pa.schema(fields, metadata=in_schema.metadata)
         self.dir = parts_dir(output)
+        if _is_link(self.dir):
+            raise ArrowError(f"staging directory is a link or junction: {self.dir}")
         #: Committed parts: ``{"file": name, "rows": n, "bytes": size}``.
         self.parts: list[dict[str, Any]] = []
         self.committed_rows = 0
@@ -569,6 +583,8 @@ class ArrowSink:
     @staticmethod
     def validate_parts(directory: Path, parts: Any) -> list[dict[str, Any]]:
         """Validate checkpoint part names, counters and sizes without modifying files."""
+        if _is_link(directory):
+            raise ArrowError(f"staging directory is a link or junction: {directory}")
         if not isinstance(parts, list):
             raise ArrowError("the checkpoint is damaged (parts)")
         for i, part in enumerate(parts):

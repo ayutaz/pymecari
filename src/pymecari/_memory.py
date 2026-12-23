@@ -111,18 +111,19 @@ def _windows_available() -> int | None:
     return int(status.avail_phys) if query(ctypes.byref(status)) else None
 
 
-def host_available() -> int | None:
+def host_available() -> int | None:  # noqa: PLR0911 - OS-specific probe exits
     """Available physical memory, excluding swap; None if not observable."""
     if sys.platform == "win32":
         return _windows_available()
-    if sys.platform.startswith("linux"):
+    elif sys.platform.startswith("linux"):
         for line in (_read(Path("/proc/meminfo")) or "").splitlines():
             if line.startswith("MemAvailable:"):
                 try:
                     return max(0, int(line.split()[1]) * 1024)
                 except (ValueError, IndexError):
                     return None
-    if sys.platform == "darwin":
+        return None
+    elif sys.platform == "darwin":
         try:
             result = subprocess.run(
                 ["/usr/bin/vm_stat"], capture_output=True, text=True, check=True, timeout=5
@@ -138,7 +139,9 @@ def host_available() -> int | None:
                 return pages * int(match[1])
         except (OSError, subprocess.SubprocessError):
             return None
-    return None
+        return None
+    else:
+        return None
 
 
 def memory_report() -> dict[str, Any]:

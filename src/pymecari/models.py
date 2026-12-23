@@ -244,7 +244,8 @@ def cache_dir() -> Path:
         local = os.environ.get("LOCALAPPDATA")
         base = Path(local) if local else Path.home() / "AppData" / "Local"
         return base / "pymecari" / "Cache"
-    return Path.home() / ".cache" / "pymecari"
+    else:
+        return Path.home() / ".cache" / "pymecari"
 
 
 def model_path(name: str | ModelSpec = "prons_pitch") -> Path:

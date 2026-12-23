@@ -670,6 +670,7 @@ is part of the checkpoint settings).
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 | `--workers N\|auto` | Split input into shards processed by N workers and merge in order, byte-identical to a single-process run. `auto` uses CPU and available memory budgets. `-t/--threads` is per worker. Uncompressed TXT / JSONL / CSV / TSV; development adds Parquet / Arrow IPC files. See [Worker processes](#worker-processes-preprocess---workers). |
 | `--memory-limit 2GiB` | Development: advisory total worker/batch budget, not an OS limit. See [Memory budget](#memory-budget-development--v040-candidate). |
+| `--max-text-chars N` | Optional positive limit on decoded text, counted with Python `len` (Unicode code points). Exceeding it always stops with an input error before cache lookup/inference, regardless of skip/record policies. Default unlimited. Does not bound parsing, Arrow buffers or other columns. Resume requires the same limit; change it only when starting a new run. |
 | `--shards N` | With `--workers`: number of shards (default: the number of workers). More shards than workers balance uneven shards and make each resumable unit smaller. |
 
 - Output order equals input order; an empty text line is still one record.
@@ -789,6 +790,8 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
   use Parquet footer metadata; finding IPC boundaries reads batches one at a time, and an IPC
   worker currently reads earlier batches to find its starting row. IPC streams stay single-process.
   Columnar workers disable PyArrow's internal read threads to avoid a second pool per worker.
+  New manifests retain the requested `--shards` value, so the same command resumes even
+  if the input supplied fewer boundaries. For older manifests, omit `--shards` when resuming.
 - **Workers** are started with the `spawn` method (Linux, macOS and Windows alike). The parent fetches
   the model and its uncompressed `.bin` once; each worker memory-maps it, so the model's pages are
   shared (with `PYMECARI_MMAP=0` every worker decompresses its own copy). Messages of a worker are
@@ -814,6 +817,7 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
 - **No duplicate work.** The parent holds an OS lock on `<output>.parts/lock` (a second run on the
   same output is refused) and every worker one on its part. OS locks are released when a process
   dies, so a killed run never leaves a stale lock.
+  Symlink/junction staging roots are refused; shard staging directories are checked too.
 - **Signals and failures.** SIGINT / SIGTERM to the parent are passed to the workers, which stop at a
   record boundary and write a checkpoint; the parent exits with 130 / 143. A second signal stops them
   at once (their checkpoints stay consistent). If the parent dies, its workers notice and stop the
@@ -851,6 +855,8 @@ checks `MemAvailable` and nested cgroup v2 `memory.max`/`memory.current` or v1
 Windows uses `GlobalMemoryStatusEx`; macOS uses `vm_stat` (candidate verification
 is tracked separately). If detection fails, `auto` keeps its CPU-only plan;
 an explicit budget still works. Swap is not counted as available physical memory.
+If a finite cgroup limit is readable but current usage is not, the limit is used
+as an upper planning cap; this fallback is not measured free headroom.
 
 The estimates allow for interpreter/buffers, the selected output fields, cache
 lookup chunks and output row groups. A model intended for mmap is counted once;
