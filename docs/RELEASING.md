@@ -26,7 +26,8 @@ passed in both online (empty model cache initially) and offline phases, and
 `pymecari.reading("東京")` returned `とうきょう` ✅. The Colab quickstart remains unverified
 🚧. <!-- TODO(verify): run examples/colab/pymecari_quickstart.ipynb on Colab with 0.3.0 from PyPI. -->
 
-Development candidate 0.4.0 is not published or tagged. Local code, scale/recovery
+Release 0.4.0 is authorized and its changelog was prepared on 2026-12-23, but it
+is not published or tagged at this checkpoint. Local code, scale/recovery
 measurements and open release gates are in the [development ledger](design/v0.4.0-status.md)
 and [draft notes](release-notes/v0.4.0-draft.md). The expanded notebook's 15 code cells
 passed locally; this does not change the hosted-Colab verification status above.
