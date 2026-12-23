@@ -72,6 +72,7 @@ The development version adds Parquet / Arrow IPC file multiprocessing. See the
 [v0.4.0 work and verification status](docs/design/v0.4.0-status.md) and
 [preprocessing guide](docs/DATASET_PREPROCESSING.md); 0.3.0 handles these formats in one process.
 It also adds `--memory-limit 2GiB`, an advisory worker/batch budget (not an OS memory limit).
+Use `--max-text-chars N` to stop before inference on oversized decoded text; it does not bound input parsing or other columns.
 See [usage patterns](docs/USE_CASES.md) for dataset and interactive examples.
 
 The outputs above were produced with the `models-20261212` models by a local macOS arm64 build, and are unchanged

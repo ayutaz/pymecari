@@ -42,6 +42,51 @@ def _lines(path: Path) -> list[dict[str, Any]]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
 
 
+@pytest.mark.parametrize("cache", [False, True])
+def test_text_limit_rejects_before_inference(
+    tmp_path: Path, counting_fake: list[str], cache: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    src, out = tmp_path / "input.txt", tmp_path / "output.jsonl"
+    src.write_text("あ😀\n" + "長" * 10000 + "\n", encoding="utf-8")
+    args = ["preprocess", str(src), "-o", str(out), "--max-text-chars", "2"]
+    if cache:
+        args += ["--cache", str(tmp_path / "cache.sqlite")]
+    assert cli.main(args) == 2
+    assert not any(len(text) > 2 for text in counting_fake)
+    assert "--max-text-chars 2" in capsys.readouterr().err
+
+
+def test_text_limit_resume_identity(tmp_path: Path, counting_fake: list[str]) -> None:
+    src, out = tmp_path / "input.txt", tmp_path / "output.jsonl"
+    src.write_text("あ😀\nい\n", encoding="utf-8")
+    args = ["preprocess", str(src), "-o", str(out), "--max-text-chars", "2"]
+    assert cli.main([*args, "--limit", "1", "--keep-checkpoint"]) == 0
+    before = out.read_bytes()
+    assert cli.main([*args, "--resume", "--max-text-chars", "3"]) == 2
+    assert out.read_bytes() == before
+    assert cli.main([*args, "--resume"]) == 0
+    assert [row["text"] for row in _lines(out)] == ["あ😀", "い"]
+
+
+@pytest.mark.parametrize("maximum", ["0", "-1"])
+def test_text_limit_invalid_without_output(tmp_path: Path, maximum: str) -> None:
+    out = tmp_path / "out.jsonl"
+    assert (
+        cli.main(
+            [
+                "preprocess",
+                str(tmp_path / "missing.txt"),
+                "-o",
+                str(out),
+                "--max-text-chars",
+                maximum,
+            ]
+        )
+        == 2
+    )
+    assert not out.exists()
+
+
 def test_txt_to_jsonl_keeps_order_and_empty_lines(
     tmp_path: Path, use_fake: Callable[..., None]
 ) -> None:

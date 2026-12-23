@@ -58,6 +58,37 @@ def _write(path: Path, fmt: str, n: int = 43) -> Path:
     return path
 
 
+@pytest.mark.parametrize("workers", [None, "2"])
+def test_oversized_text_never_reaches_analysis(
+    tmp_path: Path, fake: Callable[..., list[str]], workers: str | None
+) -> None:
+    import pyarrow.parquet as pq
+
+    seen = fake()
+    src, out = tmp_path / "in.parquet", tmp_path / "out.parquet"
+    pq.write_table(_arrow_io.pyarrow().table({"text": ["あ", "長" * 10000]}), src, row_group_size=1)
+    assert (
+        cli.main(
+            [
+                "preprocess",
+                str(src),
+                "-o",
+                str(out),
+                *(["--workers", workers] if workers else []),
+                "--max-text-chars",
+                "2",
+                "--on-input-error",
+                "skip",
+                "--on-error",
+                "record",
+            ]
+        )
+        != 0
+    )
+    assert not any(len(text) > 2 for text in seen)
+    assert not out.exists()
+
+
 def _run(src: Path, out: Path, *args: str) -> int:
     return cli.main(
         [
