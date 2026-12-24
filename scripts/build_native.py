@@ -590,7 +590,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.with_cli and not sys.platform.startswith("linux") and not args.force_cli:
         raise SystemExit(
             "--with-cli: the official CLI (//mecari:mecari_analyze_main) uses gloop fibers and "
-            "InitGoogle (Linux-only code in gloop). It is only known to build on Linux. "
+            "other Linux-specific Gloop code. It is only verified on Linux. "
             "Build it on Linux, or pass --force-cli to try anyway."
         )
     bazel = shutil.which(args.bazel) or args.bazel

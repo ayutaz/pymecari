@@ -41,10 +41,19 @@ The patched files are those of the components named here; the upstream source in
 
 ### Mecari models (not redistributed)
 
-The models (`mecari_*.bin.xz`, release
-[`models-20261217`](https://github.com/google/mecari/releases/tag/models-20261217)) are published by
+The models (`mecari_*.bin` in the current release, with legacy `.bin.xz` accepted; release
+[`models-20261223`](https://github.com/google/mecari/releases/tag/models-20261223)) are published by
 Google under the Apache License 2.0. pymecari does **not** bundle them; they are downloaded from the
 official release at runtime and verified with SHA256.
+
+### Google Tenji (candidate v0.5 integration)
+
+The optional Tenji converter follows the separate [google/tenji](https://github.com/google/tenji)
+project. Its source is pinned for the v0.5 candidate at commit
+`18dbfae69ce89557cf8c4c9a14490e8ce2849590` and its license text is retained in
+`licenses/tenji-LICENSE`. The whitespace model `ja_tenji_whitespace.bin` is downloaded from the
+Tenji `models-20261222` release and is not redistributed. The candidate native build must still
+confirm the final static dependency graph before this becomes a released wheel component.
 
 ## 2. Statically linked into the native library
 

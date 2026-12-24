@@ -1,55 +1,11 @@
 diff --git a/.bazelrc b/.bazelrc
-index 394c653..825a11f 100644
+index 42a70ad..e9b9c6e 100644
 --- a/.bazelrc
 +++ b/.bazelrc
-@@ -24,27 +24,69 @@ common --repo_env=DO_NOT_TRACK=1
- # requiring a system python3 in PATH.
- build --@rules_python//python/config_settings:bootstrap_impl=script
+@@ -59,6 +59,43 @@ build:gcc_like --copt=-Wno-sign-compare --host_copt=-Wno-sign-compare
+ build:gcc_like --copt=-Wno-unused-parameter --host_copt=-Wno-unused-parameter
+ build:gcc_like --copt=-Wno-nullability-completeness --host_copt=-Wno-nullability-completeness
  
-+# pymecari: GCC/Clang-driver style flags are grouped in `gcc_like`, applied on
-+# Linux and macOS via --enable_platform_specific_config. Windows (clang-cl)
-+# gets MSVC-driver equivalents in `build:windows`.
-+common --enable_platform_specific_config
-+build:linux --config=gcc_like
-+build:macos --config=gcc_like
-+build:freebsd --config=gcc_like
-+
- # Mecari requires C++20 and Clang (for Gloop and Subako NLP).
--build --cxxopt=-std=c++20 --host_cxxopt=-std=c++20
--build --cxxopt=-fsized-deallocation --host_cxxopt=-fsized-deallocation
-+build:gcc_like --cxxopt=-std=c++20 --host_cxxopt=-std=c++20
-+build:gcc_like --cxxopt=-fsized-deallocation --host_cxxopt=-fsized-deallocation
- 
- # Enable threadsafe death tests and Abseil flags support for GTest.
--build --copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"' --host_copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"'
-+build:gcc_like --copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"' --host_copt=-DGTEST_DEFAULT_DEATH_TEST_STYLE='"threadsafe"'
- build --define=absl=1
- 
- # Build with unsigned chars and without exceptions (except marisa-trie).
--build --copt=-funsigned-char --host_copt=-funsigned-char
--build --copt=-fno-exceptions --host_copt=-fno-exceptions
--build --per_file_copt=external/.*marisa.*@-fexceptions --host_per_file_copt=external/.*marisa.*@-fexceptions
-+build:gcc_like --copt=-funsigned-char --host_copt=-funsigned-char
-+build:gcc_like --copt=-fno-exceptions --host_copt=-fno-exceptions
-+build:gcc_like --per_file_copt=external/.*marisa.*@-fexceptions --host_per_file_copt=external/.*marisa.*@-fexceptions
- 
- # Disable noisy warnings from external dependencies.
--build --copt=-Wno-deprecated-declarations --host_copt=-Wno-deprecated-declarations
--build --copt=-Wno-attributes --host_copt=-Wno-attributes
--build --copt=-Wno-unknown-warning-option --host_copt=-Wno-unknown-warning-option
--build --copt=-Wno-deprecated --host_copt=-Wno-deprecated
--build --copt=-Wno-sign-compare --host_copt=-Wno-sign-compare
--build --copt=-Wno-unused-parameter --host_copt=-Wno-unused-parameter
--build --copt=-Wno-nullability-completeness --host_copt=-Wno-nullability-completeness
-+build:gcc_like --copt=-Wno-deprecated-declarations --host_copt=-Wno-deprecated-declarations
-+build:gcc_like --copt=-Wno-attributes --host_copt=-Wno-attributes
-+build:gcc_like --copt=-Wno-unknown-warning-option --host_copt=-Wno-unknown-warning-option
-+build:gcc_like --copt=-Wno-deprecated --host_copt=-Wno-deprecated
-+build:gcc_like --copt=-Wno-sign-compare --host_copt=-Wno-sign-compare
-+build:gcc_like --copt=-Wno-unused-parameter --host_copt=-Wno-unused-parameter
-+build:gcc_like --copt=-Wno-nullability-completeness --host_copt=-Wno-nullability-completeness
-+
-+
 +# pymecari: build the portable subset of Gloop outside its Linux-only support
 +# matrix (see ci/gloop_portable.patch).
 +build --copt=-DGLOOP_PORTABLE_BUILD=1 --host_copt=-DGLOOP_PORTABLE_BUILD=1
@@ -66,11 +22,9 @@ index 394c653..825a11f 100644
 +build:windows --copt=/EHs-c- --host_copt=/EHs-c-
 +build:windows --copt=-D_HAS_EXCEPTIONS=0 --host_copt=-D_HAS_EXCEPTIONS=0
 +build:windows --copt=-DNOMINMAX --host_copt=-DNOMINMAX
-+# windows.h's GDI ERROR macro breaks ABSL_RAW_LOG(ERROR, ...).
 +build:windows --copt=-DNOGDI --host_copt=-DNOGDI
 +build:windows --copt=/utf-8 --host_copt=/utf-8
 +build:windows --copt=/Zc:__cplusplus --host_copt=/Zc:__cplusplus
-+# Drop rules_cc's default /std:c++17 (the /std:c++20 cxxopt is used instead).
 +build:windows --features=-default_cpp_std --host_features=-default_cpp_std
 +build:windows --copt=-DWIN32_LEAN_AND_MEAN --host_copt=-DWIN32_LEAN_AND_MEAN
 +build:windows --copt=-D_CRT_SECURE_NO_WARNINGS --host_copt=-D_CRT_SECURE_NO_WARNINGS
@@ -82,21 +36,16 @@ index 394c653..825a11f 100644
 +build:windows --per_file_copt=external/.*marisa.*@/EHsc --host_per_file_copt=external/.*marisa.*@/EHsc
 +build:windows --per_file_copt=external/.*marisa.*@/clang:-fexceptions --host_per_file_copt=external/.*marisa.*@/clang:-fexceptions
 +build:windows --per_file_copt=external/.*marisa.*@-D_HAS_EXCEPTIONS=1 --host_per_file_copt=external/.*marisa.*@-D_HAS_EXCEPTIONS=1
- 
- # Register explicit C++ toolchain from @docker_toolchain.
- # This can be overridden by test docker images to inject custom toolchains.
-@@ -92,3 +134,11 @@ test:tsan --build_tag_filters=-nosan,-notsan
- 
- build:libstdc++-base --features=libstdc++
- build:libstdc++ --config=libstdc++-base --config=asan --copt=-DGLOOP_I_ACKNOWLEDGE_THAT_GLOOP_DOES_NOT_SUPPORT_LIBSTDCXX=1 --host_copt=-DGLOOP_I_ACKNOWLEDGE_THAT_GLOOP_DOES_NOT_SUPPORT_LIBSTDCXX=1
 +
 +# pymecari: Windows on Arm64 host (windows-11-arm).
 +build:windows_arm64 --extra_toolchains=@local_config_cc//:cc-toolchain-arm64_windows-clang-cl
 +build:windows_arm64 --extra_execution_platforms=//ci/platforms:arm64_windows-clang-cl
-+# LLVM ARM64 COFF backend crash ("Failed to evaluate function length in SEH
-+# unwind info") in upb's encoder.c: build that file without unwind tables.
 +build:windows_arm64 --per_file_copt=external/protobuf.*/upb/wire/internal/encoder\.c@/clang:-fno-asynchronous-unwind-tables,/clang:-fno-unwind-tables
 +build:windows_arm64 --host_per_file_copt=external/protobuf.*/upb/wire/internal/encoder\.c@/clang:-fno-asynchronous-unwind-tables,/clang:-fno-unwind-tables
++
+ # Register explicit C++ toolchain from @docker_toolchain.
+ # This can be overridden by test docker images to inject custom toolchains.
+ build --extra_toolchains=@docker_toolchain//:all
 diff --git a/ci/platforms/BUILD b/ci/platforms/BUILD
 new file mode 100644
 index 0000000..7cf46ad
