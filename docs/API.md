@@ -50,7 +50,7 @@ Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 
-# Auxiliary models and Tenji conversion (C ABI v1 minors 4--8 candidate)
+# Auxiliary models and Tenji conversion (C ABI v1 minors 4--9 candidate)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
 pymecari.PronAligner(*, model_path=None, offline=None)
 PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
@@ -607,7 +607,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 ## Auxiliary models
 
 Auxiliary Mecari/Tenji models and the explicit analysis/diagnostics entry points are available
-with the candidate C ABI v1 minors 4--8 integration. The final installed-wheel matrix remains
+with the candidate C ABI v1 minors 4--9 integration. The final installed-wheel matrix remains
 open; this page does not claim that 0.5.0 has been published.
 
 ```python

@@ -39,3 +39,18 @@ def test_release_ledger_matches_remaining_work() -> None:
                 assert (ROOT / path).is_file(), (row["id"], path)
     if ledger["release_ready"]:
         assert all(r["status"] != "incomplete" for r in rows if r["priority"] == "P0")
+
+
+def test_documented_native_minor_tracks_header() -> None:
+    header = (ROOT / "native/include/pymecari/mecari_capi.h").read_text(encoding="utf8")
+    match = re.search(r"^#define MECARI_CAPI_ABI_MINOR_VERSION (\d+)$", header, re.MULTILINE)
+    assert match
+    minor = match[1]
+    architecture = (ROOT / "docs/ARCHITECTURE.md").read_text(encoding="utf8")
+    assert f"`MECARI_CAPI_ABI_MINOR_VERSION` (currently `{minor}`)" in architecture
+    table = architecture.split("| Minor | Function | Purpose |")[1].split("\n\n")[0]
+    assert {int(n) for n in re.findall(r"^\| (\d+) \|", table, re.MULTILINE)} == set(
+        range(int(minor) + 1)
+    )
+    api = (ROOT / "docs/API.md").read_text(encoding="utf8")
+    assert f"C ABI v1 minors 4--{minor}" in api

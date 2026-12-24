@@ -201,7 +201,7 @@ Functions of ABI v1. This is the complete list (the same names as
 `native/mecari_capi.def`). Minor versions only add functions; a binding checks
 `mecari_capi_abi_minor_version()` before it uses them. A library older than
 minor 1 does not have that symbol (minor 0). pymecari 0.1.0 shipped minor 0;
-pymecari 0.2.0 ships minor 4; the 0.5 candidate adds minors 5--8.
+pymecari 0.2.0 ships minor 4; the 0.5 candidate adds minors 5--9.
 
 | Minor | Function | Purpose |
 |---|---|---|
@@ -228,6 +228,7 @@ pymecari 0.2.0 ships minor 4; the 0.5 candidate adds minors 5--8.
 | 6 | `mecari_engine_analyze_ex()` | One in-memory upstream analysis with explicit input/output formats and normalization/markup flags. |
 | 7 | `mecari_engine_analyze_diagnostics()` | Explicit, bounded diagnostic JSON; it does not expose unverified probabilities or N-best scores. |
 | 8 | `mecari_cancel_flag_store()` | Atomic update of a caller-owned batch cancellation flag. |
+| 9 | `MECARI_INPUT_LTSV` for `mecari_engine_analyze_ex()` | One LTSV sentence with mcorpus or LTSV output. Check minor 9 before sending this format. |
 
 The header is the specification (argument order, formats, error cases). A
 `MecariPronAligner*` follows the same rules as a `MecariEngine*`: immutable
@@ -255,7 +256,7 @@ The per-model tables retain their measured version, OS and loading mode.
 incompatible change of the header **or** of the JSON schema, and the Python
 side's `EXPECTED_ABI_VERSION` is bumped in the same change. Compatible additions
 (a new optional JSON field, a new function) do not bump the ABI version; new
-functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `8`). Bindings must
+functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `9`). Bindings must
 ignore unknown JSON fields.
 The same compatibility rule is recorded in [CONTRIBUTING.md](../CONTRIBUTING.md#changing-the-contracts).
 
@@ -770,7 +771,7 @@ Python binding; other bindings live in their own projects.
 - Treat offsets as UTF-8 bytes and convert to the host language's string units
   ([§9](#9-text-utf-8-and-offsets)).
 
-**Adopting ABI v1 minors 1–8.** The function list, output formats and
+**Adopting ABI v1 minors 1–9.** The function list, output formats and
 ownership are in [§3](#3-c-abi) and the header; they are not repeated here.
 
 - **Nothing breaks.** The twelve minor-0 functions and the JSON schema are
