@@ -53,7 +53,11 @@ void AnalyzeBatch(const Engine& engine, absl::Span<const absl::string_view> text
         if (cancel_flag != nullptr) {
           // atomic_ref gives the caller-owned int32_t an atomic read without
           // pretending that its storage contains a std::atomic object.
-          const std::atomic_ref<const int32_t> cancel(*cancel_flag);
+          // The C API exposes a read-only pointer here, but the backing flag is
+          // mutable caller-owned storage (mecari_cancel_flag_store writes it).
+          // libc++ in Xcode 16.4 cannot instantiate atomic_ref<const int32_t>.
+          const std::atomic_ref<int32_t> cancel(
+              *const_cast<int32_t*>(cancel_flag));
           cancelled = cancel.load(std::memory_order_relaxed) != 0;
         }
         if (cancelled) {
