@@ -90,5 +90,5 @@ nav:
       - Releasing: RELEASING.md
       - Python API contract: design/python_api_contract.md
       - v0.4.0 development status: design/v0.4.0-status.md
-      - v0.4.0 PR plan: design/v0.4.0-pr-plan.md
+      - v0.4.0 integration history: design/v0.4.0-pr-plan.md
       - v0.4.0 release draft: release-notes/v0.4.0-draft.md

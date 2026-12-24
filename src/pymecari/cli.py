@@ -1833,7 +1833,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="N",
         help=f"rows per Parquet row group / Arrow record batch (default: {DEFAULT_ROW_GROUP_SIZE})",
     )
-    p.add_argument("--text-field", default="text", help="JSONL key / CSV column with the text")
+    p.add_argument(
+        "--text-field",
+        default="text",
+        help="JSONL key or CSV/TSV/Parquet/Arrow column with the text",
+    )
     p.add_argument(
         "--fields",
         default="pron",
@@ -1902,7 +1906,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="N|auto",
         help="split the input into shards processed by N worker processes, then merge "
         "(same output as one process); TXT/JSONL/CSV/TSV, Parquet and Arrow IPC files; "
-        "auto: from the usable CPUs (see pymecari info)",
+        "auto: usable CPU and available memory budgets (see pymecari info)",
     )
     p.add_argument(
         "--shards",

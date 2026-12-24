@@ -62,13 +62,13 @@ From the command line (large files, in order, resumable):
 
 ```bash
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
-pymecari preprocess corpus.txt -o out.jsonl --resume   # continue after an interruption
-pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4   # 4 worker processes, same output
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # continue after an interruption
+pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 worker processes, same output
 pymecari preprocess data.parquet -o out.parquet --workers auto  # development version; needs [parquet]
 pymecari analyze "今日はいい天気です。"
 ```
 
-The development version adds Parquet / Arrow IPC file multiprocessing. See the
+The v0.4.0 candidate (not yet published; see [release status](docs/RELEASING.md)) adds Parquet / Arrow IPC file multiprocessing. See the
 [v0.4.0 work and verification status](docs/design/v0.4.0-status.md) and
 [preprocessing guide](docs/DATASET_PREPROCESSING.md); 0.3.0 handles these formats in one process.
 It also adds `--memory-limit 2GiB`, an advisory worker/batch budget (not an OS memory limit).
@@ -84,13 +84,13 @@ Every field is described in [docs/API.md](docs/API.md).
 
 ## Features
 
-- Runs the **official Mecari C++ core** in-process via a small C ABI and `ctypes` (no re-implementation, no subprocess).
+- Runs the **official Mecari C++ core** in-process via a small C ABI and `ctypes` (no re-implementation). The CLI can run multiple worker processes.
 - All four official models: `readings`, `readings_pitch`, `prons`, `prons_pitch`.
 - Structured output: tokens, pronunciation parts, accent phrase boundaries and accent nucleus,
   with character **and** UTF-8 byte offsets into both the original and the normalized text.
 - Automatic model download with SHA256 verification, a local cache and an offline mode.
 - ICU data is embedded in the native library, so results do not depend on the ICU version of your OS.
-- The GIL is released during native calls. `Analyzer.analyze_batch` and the streaming `Analyzer.analyze_iter` analyze on native threads, and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files (gzip / zstd compressed too) and, with `pip install "pymecari[parquet]"`, Parquet / Arrow files, with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
+- The GIL is released during native calls. Batch/streaming APIs use native threads; free-threaded `analyze_batch` can parallelize result construction on Python threads ([threading](docs/ARCHITECTURE.md#7-threading-and-the-gil)), and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files (gzip / zstd compressed too) and, with `pip install "pymecari[parquet]"`, Parquet / Arrow files, with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
 - Forced readings and accents on spans of a text, and user dictionaries (`Analyzer.analyze_with`, `UserDictionary`, `--user-dict`), using upstream's constrained analysis ([API](docs/API.md#forced-readings-and-user-dictionaries)).
 - Upstream's auxiliary models: character-level alignment of a word and its reading, reading-to-pronunciation conversion (`PronAligner`), and foreign words to kana (`Analyzer.foreign_to_kana`) ([API](docs/API.md#auxiliary-models)).

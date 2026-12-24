@@ -10,7 +10,7 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-23
+## [0.4.0] - Unreleased candidate
 
 Resumable Parquet / Arrow multiprocessing, advisory memory budgets and input-length
 guards. Same upstream Mecari commit (`00416d6d72baf77b68d848cb88bb68dd93cab6fe`),

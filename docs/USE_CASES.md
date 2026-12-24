@@ -16,7 +16,9 @@ they do not measure active users, private use or dataset quality.
 
 For this development cycle, the ITA-based 1M/10M Parquet workloads and their exact
 limitations are recorded in [the measured results](benchmarks/2026-12-22/README.md).
-Repeated public-domain texts test processing mechanics; they do not establish
+The same report also includes three matched-dependency rounds on one million distinct
+Wikipedia-derived segments, with source/license provenance; four workers did not
+improve elapsed time. Repeated public-domain ITA texts test processing mechanics; they do not establish
 linguistic accuracy on millions of distinct sentences. Keep numerical, output-
 compatibility and human-quality claims separate. Third-party integrations are
 outside the current development scope.

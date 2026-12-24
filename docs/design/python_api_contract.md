@@ -275,7 +275,7 @@ pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arr
          [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
          [--on-error fail|skip|record] [--on-input-error fail|skip] [--replace-fields]
          [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]]
-         [--memory-limit BYTES|KiB|MiB|GiB|TiB] <model args>
+         [--memory-limit BYTES|KiB|MiB|GiB|TiB] [--max-text-chars N] <model args>
 pymecari analyze [TEXT ...] [--fields full] <model args>
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
@@ -295,6 +295,11 @@ pymecari info
   imported only when used; missing pyarrow is a usage error (2). Their output is staged in
   `<output>.parts/` and assembled into `<output>` when the run completes (docs/API.md). zstd input needs
   `compression.zstd` (3.14+) or `zstandard` (`pymecari[zstd]`).
+- `--max-text-chars N` is an optional positive code-point limit on decoded analysis
+  text. Exceeding it always stops with input-error status 2 before cache/native calls,
+  even with skip/record policies. It does not bound parsing or other columns. When
+  set, it is part of checkpoint settings and must match on resume; when absent,
+  existing settings retain their shape.
 - `cli.main(argv=None) -> int` and `cli.build_parser()` are the entry points.
 
 ## `preprocess --workers` and the CPU budget (internal modules `_parallel`, `_cpu`)

@@ -6,16 +6,34 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-**Development / v0.4.0 candidate:** the released-wheel matrix below is historical
-evidence, not a claim that the new columnar/memory paths ran on every platform.
-Current candidate checks cover Windows 11 and WSL2 Linux x86_64 with real native
-models, output equality and restart. Linux native/golden/threading subsets also
-passed on 3.11/3.13/3.14/3.13t/3.14t; free-threaded runtime probes keep the GIL off.
-New macOS/ARM64 wheel/runtime checks remain unverified; macOS/Windows Arrow unit
-jobs are configured but not yet run on GitHub. See the
-[development ledger](design/v0.4.0-status.md) and
-[measured environments](benchmarks/2026-12-22/README.md).
-<!-- TODO(verify): current candidate macOS/ARM64/all-wheel CI before release. -->
+## Current candidate evidence (2026-12-24 checkpoint)
+
+The release is still in preparation; [Releasing](RELEASING.md) owns publication
+status. Successful candidate runs are tied to their source commits:
+
+- [Six-wheel build/install run 51355117988](https://github.com/ayutaz/pymecari/actions/runs/51355117988),
+  `7c1ac94`: all six platform jobs passed, with CPython 3.11–3.15 and
+  3.13t–3.15t install tests, golden outputs and GIL-state checks.
+- [CI run 51204365734](https://github.com/ayutaz/pymecari/actions/runs/51204365734),
+  `3763257`: Linux 3.11–3.14 and Windows/macOS 3.12 unit tests passed;
+  the unit jobs require optional Arrow support.
+- [Official CLI comparison 51087612146](https://github.com/ayutaz/pymecari/actions/runs/51087612146),
+  `5f7b27c`: both Linux architectures passed the four-model comparison.
+- Local Windows 11 and WSL2 Linux x86_64 runs cover real-native columnar
+  multiprocessing, output equality and restart. See the
+  [development ledger](design/v0.4.0-status.md) and
+  [measured environments](benchmarks/2026-12-22/README.md).
+
+Wheel install tests install the base package and test requirements, not PyArrow;
+optional Arrow tests can be deselected. Thus a six-wheel pass does **not** establish
+native columnar or memory-planner coverage on all six platforms. The final
+integrated release source and published distributions need their own checks.
+<!-- TODO(verify): final release SHA/artifacts; native Arrow on remaining platforms. -->
+
+## Historical platform evidence
+
+The matrix below records the established wheel targets. The dated runs that follow
+are historical evidence, not newly executed tests of every v0.4.0 path.
 
 | Platform | Wheel platform tag | Wheel builds | Install test (Python 3.11–3.15, 3.13t–3.15t) | Matches official CLI |
 |---|---|---|---|---|
@@ -69,7 +87,8 @@ In that environment it:
 3. repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache,
 4. checks that `PYMECARI_OFFLINE=1` with an empty cache raises `ModelNotFoundError`.
 
-The CI install tests run only on Ubuntu 26.04 (x86_64) and 24.04 (aarch64). Older glibc
+The separate Linux install jobs use Ubuntu runners; macOS/Windows install tests
+run inside their wheel jobs. Older glibc
 (2.28, Rocky / AlmaLinux 8) was checked by hand; see
 [the manual checks](#linux-distributions-and-python-versions-manual-checks).
 <!-- TODO(verify): an older glibc distribution in CI; arm64 hardware with glibc 2.28 (only QEMU so far). -->
@@ -118,8 +137,9 @@ CPython 3.13.18t / 3.14.11t / 3.15.3t against 3.13.18 / 3.14.11 / 3.15.3, 2026-1
 - 3.14t or later is recommended over 3.13t for multi-threaded use.
 - The thread-safety stress tests (`tests/integration/test_thread_safety.py`: concurrent batch calls, `close()`
   while busy, cancelling `analyze_iter`, shared analyzers) pass on 3.13t, 3.14t and 3.15t on that machine.
-  🚧 Not run in CI yet (they are part of the integration tests that the wheel install tests run).
-  <!-- TODO(verify): the stress tests in the wheel install tests on all six platforms (3.13t–3.15t). -->
+  They are also part of the integration suite run by the successful six-wheel
+  candidate install tests linked above. These checks are not a proof of freedom
+  from races under every workload.
 
 ## Linux distributions and Python versions (manual checks)
 

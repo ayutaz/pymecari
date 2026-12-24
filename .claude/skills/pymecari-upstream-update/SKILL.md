@@ -92,8 +92,8 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
 2. golden の作り直し: `PYMECARI_CACHE_DIR=… PYTHONPATH=src python scripts/update_golden.py`（Linux か macOS で。Windows では作らない）。
    差分（`git diff --stat tests/data/golden`）を見て、変わった文と内容を把握する。CHANGELOG に書く材料になる。
 3. テスト: `pytest tests`（WSL。`PYMECARI_CACHE_DIR`、`PYMECARI_OFFLINE=1`、`PYTHONPATH=src`、`MECARI_TEST_MODEL_DIR` に新モデルのディレクトリ）。
-   ruff と mypy は WSL の venv に入っていないので、Windows 側で scratchpad の venv（`pip install ruff mypy`）から実行する。
-   ローカルの mypy は環境の違いで既存のエラーが 2 件出る。変更前（`git stash`）と同じ件数なら、変更による問題ではない。
+   ruff と mypy は現在の仮想環境を確認し、CI と同じ依存で実行する。過去のエラー件数を許容基準にしない。
+   既存問題との切り分けには独立した変更前の checkout を使い、無関係な作業を stash しない。
 4. README・API.md・PIPER_PLUS.md の出力例を新しいモデルで実行し、変わっていれば直す（「models-YYYYMMDD の出力」と書いてある箇所）。
    **WSL の `src/` を同期してから実行する。** 同期前の `models.py`（古い `MODEL_RELEASE`）のままだと、キャッシュにある旧モデルで動き、
    「変わっていない」と誤って判断してしまう（0.2.1 の作業で一度起きた）。実行時に `pymecari.models.MODEL_RELEASE` を表示して確かめる。

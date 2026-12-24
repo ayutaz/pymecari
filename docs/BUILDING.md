@@ -106,7 +106,7 @@ Python-version-independent: it is tagged `py3-none-<platform>` (one wheel per
 platform serves CPython 3.11–3.15 and the free-threaded builds).
 
 Release wheels are built by `.github/workflows/build-wheels.yml` (called by
-`release.yml` without the Bazel cache). Each wheel is checked with
+`release.yml` with read-only build caches by default; `no-cache: true` disables them). Each wheel is checked with
 `scripts/ci/check_wheel.py` and `scripts/ci/check_native_deps.py --strict-exports`,
 then install-tested on Python 3.11–3.15 and 3.13t–3.15t.
 
@@ -187,7 +187,11 @@ python -m mkdocs serve               # http://127.0.0.1:8000/
 
 Links from `docs/` to files outside it (`../README.md`, `../examples/...`) point at the
 repository on the site (`scripts/mkdocs_hooks.py`). The `Docs site` workflow (`docs.yml`) builds
-it with `--strict` on every change. Every push to `main` also publishes it to GitHub Pages: the
+it with `--strict` when its documented path filters match (`docs/`, package sources,
+MkDocs configuration/hooks/requirements and the workflow). Matching pushes to `main`
+also publish it to GitHub Pages: the
 repository variable `PYMECARI_PAGES` is `true` and Pages uses GitHub Actions as its source. Pull
 requests and `develop` only build the site.
-<!-- TODO(verify): check the published site after the first deployment from main. -->
+The published home page returned HTTP 200 with guide navigation on 2026-12-24.
+This checks the deployed main site; candidate documentation is published only after
+its main merge and successful Docs workflow.
