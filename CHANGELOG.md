@@ -10,6 +10,15 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+Resumable Parquet / Arrow multiprocessing, advisory memory budgets and input-length
+guards. Same upstream Mecari commit (`00416d6d72baf77b68d848cb88bb68dd93cab6fe`),
+models (`models-20261217`), patches and native C ABI 1 (minor 4) as 0.3.0.
+No intentional change to readings or accents. Existing checkpoints remain tied
+to their original package/model/native identity; complete old runs with that version.
+Release publication status is tracked in `docs/RELEASING.md`.
+
 ### Fixed
 
 - Preserve the requested shard count in new parallel manifests, so a run whose
@@ -47,7 +56,7 @@ pymecari is an **unofficial**, community-maintained Python binding for
   cells passed in local Jupyter; hosted Colab execution remains unverified.
 - `scripts/verify_examples.py`: repeatable local CPU/HTTP queue and ordered notebook
   checks in a dedicated environment, without public sharing or kernel installation.
-- Development: `preprocess --memory-limit 2GiB`, an advisory startup budget for
+- `preprocess --memory-limit 2GiB`, an advisory startup budget for
   batch size and automatic worker counts; `--workers auto` now considers available
   physical/cgroup memory as well as CPUs. `info.memory` reports host and nested
   cgroup v1/v2 limit/headroom. Shared mmap pages are estimated once, explicit worker
@@ -55,7 +64,7 @@ pymecari is an **unofficial**, community-maintained Python binding for
   are recorded in metadata. This is **not** an OS-enforced memory limit; long
   records/wide columns and native allocations may exceed it. Budget changes are
   compatible with resume. No new required dependencies.
-- Development / v0.4.0 candidate: `preprocess --workers N|auto` with Parquet or
+- `preprocess --workers N|auto` with Parquet or
   Arrow IPC **file** input, including Parquet/Arrow output. Shards use Row Group /
   RecordBatch boundaries and absolute row checkpoints, preserve input order and
   columns, and resume only unfinished work. Workers retain committed Arrow streams;
@@ -368,7 +377,8 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.3.0...develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.4.0...develop
+[0.4.0]: https://github.com/ayutaz/pymecari/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ayutaz/pymecari/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ayutaz/pymecari/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ayutaz/pymecari/compare/v0.1.0...v0.2.0
