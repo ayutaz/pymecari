@@ -97,3 +97,25 @@ and contains only the expected `libmecari_capi.so` native binary. The isolated
 offline installed smoke was rerun for all five models, foreign-to-kana,
 pron-aligner, and Tenji and ended with `smoke_installed (offline): OK`.
 This remains a working development snapshot, not a release candidate.
+
+## Local candidate builds
+
+An initial packaging run at `863d985` set only the Python package version.
+The resulting Linux wheel advertised `0.5.0rc1` while the native library
+reported `0.4.1.dev19+g863d985`. Discard such artifacts from release
+consideration. In a clean checkout, set both variables **before compiling**
+and leave them set through packaging. For example, on Linux with the
+[native build prerequisites](../BUILDING.md) installed, run
+
+```bash
+export PYMECARI_NATIVE_VERSION=0.5.0rc1
+export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PYMECARI=0.5.0rc1
+python scripts/build_native.py --with-cli --test
+uv build --wheel --sdist --out-dir dist
+```
+
+Install the wheel in a new environment outside the checkout. With a populated
+model cache, set `PYMECARI_OFFLINE=1` and run `scripts/ci/smoke_installed.py
+--require-site-packages --phase offline` using that environment's interpreter.
+The release smoke check compares package metadata, the imported Python
+version and the version embedded in the loaded library.

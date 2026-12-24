@@ -18,9 +18,13 @@ import os
 import sys
 import sysconfig
 from collections.abc import Callable
+from importlib.metadata import version
 from pathlib import Path
 from typing import NoReturn
 
+import pymecari
+from pymecari import ForeignToKanaConverter, PronAligner, TenjiConverter, _native, models
+from pymecari.errors import ModelNotFoundError
 
 # Keep this list in sync with ``pymecari.models`` through the public model
 # registry, rather than repeating filenames here.  The installed-wheel smoke
@@ -58,19 +62,26 @@ def is_kana(s: str) -> bool:
 
 
 def location_checks(require_site_packages: bool) -> None:
-    import pymecari
-    from pymecari import _native
-
     lib = _native.load_library()
     lib_path = getattr(lib, "_name", None)
     print(f"pymecari {getattr(pymecari, '__version__', '?')} from {pymecari.__file__}")
     print(f"native library: {lib_path}")
     print(f"abi_version: {_native.abi_version()}")
-    print(f"build_info: {json.dumps(_native.build_info(), ensure_ascii=False)}")
+    info = _native.build_info()
+    print(f"build_info: {json.dumps(info, ensure_ascii=False)}")
     if not (isinstance(lib_path, str) and Path(lib_path).is_file()):
         fail(f"native library path {lib_path!r} is not a file")
     assert isinstance(lib_path, str)
     if require_site_packages:
+        installed = version("pymecari")
+        check(pymecari.__version__ == installed, "Python version differs from wheel metadata")
+        # Development wheels can omit the local Git suffix or reuse the
+        # previous patch release's native build. RCs and releases must match.
+        if ".dev" not in installed:
+            check(
+                info.get("pymecari_native_version") == installed,
+                f"Native version differs from installed release {installed}",
+            )
         roots = sorted({sysconfig.get_paths()["purelib"], sysconfig.get_paths()["platlib"]})
         check(
             under(pymecari.__file__, roots),
@@ -92,8 +103,6 @@ def ensure_release_models(*, offline: bool | None) -> None:
     analysis models and has no standalone Analyzer constructor.
     """
 
-    from pymecari import models
-
     for name in (*ANALYZER_MODELS, *AUXILIARY_MODELS):
         path = models.ensure_model(name, offline=offline)
         check(path.is_file(), f"{name}: resolved model is not a file: {path}")
@@ -113,14 +122,12 @@ def _check_result(text: str, result: object, label: str) -> None:
         )
         check(
             encoded[token.byte_start : token.byte_end].decode("utf-8") == token.surface,
-            f"{label}: byte offsets {token.byte_start}:{token.byte_end} do not match {token.surface!r}",
+            f"{label}: byte offsets {token.byte_start}:{token.byte_end} "
+            f"do not match {token.surface!r}",
         )
 
 
 def feature_checks(*, offline: bool | None) -> None:
-    import pymecari
-    from pymecari import PronAligner, TenjiConverter
-
     ensure_release_models(offline=offline)
 
     r = pymecari.reading("今日は良い天気です。")
@@ -168,12 +175,17 @@ def feature_checks(*, offline: bool | None) -> None:
     )
     print(f"batch: {len(batch)} results, consistent with analyze()")
 
-    # The standalone auxiliary model must load, while foreign-to-kana itself
-    # is intentionally exercised through the embedded model in a normal
-    # analysis model (Tenji does not embed it).
+    auxiliary_checks(offline=offline)
+
+
+def auxiliary_checks(*, offline: bool | None) -> None:
+    # Test standalone and embedded conversion separately.
+    with ForeignToKanaConverter(offline=offline) as converter:
+        check(converter.convert("hello") == [("hello", "はろー")], "standalone conversion failed")
     with pymecari.Analyzer("prons", offline=offline) as an:
-        foreign = an.foreign_to_kana("emperor world")
-        check(len(foreign) == 2, f"foreign_to_kana returned {foreign!r}")
+        words = "emperor world"
+        foreign = an.foreign_to_kana(words)
+        check(len(foreign) == len(words.split()), f"foreign_to_kana returned {foreign!r}")
         check(all(isinstance(surface, str) for surface, _ in foreign), "bad foreign surfaces")
         print(f"foreign_to_kana: {foreign}")
     with PronAligner(offline=offline) as aligner:
@@ -190,17 +202,19 @@ def feature_checks(*, offline: bool | None) -> None:
         braille = converter.japanese_to_tenji("東京の23区")
         back = converter.tenji_to_hiragana(braille.output)
         check(kana.output, "Tenji Japanese-to-kana returned empty output")
-        check(braille.output and any("\u2800" <= c <= "\u28ff" for c in braille.output), "Tenji output has no braille cells")
+        check(
+            braille.output and any("\u2800" <= c <= "\u28ff" for c in braille.output),
+            "Tenji output has no braille cells",
+        )
         check(back.output, "Tenji reverse conversion returned empty output")
-        check(kana.edits and braille.edits and back.edits, "Tenji conversion did not return edit spans")
+        check(
+            kana.edits and braille.edits and back.edits,
+            "Tenji conversion did not return edit spans",
+        )
         print(f"tenji: kana={kana.output!r}, braille={braille.output!r}, reverse={back.output!r}")
 
 
 def missing_checks() -> None:
-    import pymecari
-    from pymecari import models
-    from pymecari.errors import ModelNotFoundError
-
     check(os.environ.get("PYMECARI_OFFLINE") == "1", "phase 'missing' requires PYMECARI_OFFLINE=1")
     cache = Path(os.environ.get("PYMECARI_CACHE_DIR", ""))
     check(
