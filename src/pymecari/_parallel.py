@@ -396,14 +396,26 @@ def _prepare_text_arrow_schema(
     output depend on the worker count.
     """
     if in_fmt == "jsonl":
-        sample, _ = cli._jsonl_sample(
-            input_path, settings["input"].get("compression", "none"), io.BytesIO(), args.text_field
-        )
+        sample: list[dict[str, Any]] = []
+        inputs = settings["input"].get("files") or [{"path": str(input_path)}]
+        silent = cli._InputErrors("skip")
+        silent.replaying = True
+        for entry in inputs:
+            with contextlib.ExitStack() as stack:
+                stream = cli._open_binary(
+                    Path(entry["path"]), settings["input"].get("compression", "none"), stack
+                )
+                records = cli._iter_jsonl(stream, args.text_field, silent)
+                remaining = _arrow_io.JSONL_SCHEMA_SAMPLE - len(sample)
+                sample.extend(obj for obj, _ in itertools.islice(records, remaining))
+            if len(sample) >= _arrow_io.JSONL_SCHEMA_SAMPLE:
+                break
         schema = _arrow_io.jsonl_schema(sample, args.text_field)
         sample_size = len(sample)
     elif in_fmt in ("csv", "tsv"):
         bad = cli._InputErrors("fail")
-        with open(input_path, "rb") as f:
+        with contextlib.ExitStack() as stack:
+            f = cli._open_binary(input_path, settings["input"].get("compression", "none"), stack)
             header, _, _ = cli._open_records(f, in_fmt, args.text_field, bad)
         schema = _arrow_io.text_schema(header)
         sample_size = 0
@@ -1394,6 +1406,14 @@ def _prepare_model(args: argparse.Namespace) -> None:
     """Fetch the model and its uncompressed ``.bin`` once, before the workers map it."""
     if args.model_path:
         return
+    fields = {
+        field.strip() for field in str(getattr(args, "fields", "")).split(",") if field.strip()
+    }
+    if fields and fields <= cli.REVERSE_FIELDS:
+        # Reverse Braille conversion is rule based and model free.  Do not
+        # download the default prons_pitch model merely because workers were
+        # requested for this preprocessing job.
+        return
     from .analyzer import _mmap_enabled  # noqa: PLC0415
 
     spec = models.resolve_model(args.model)
@@ -1406,7 +1426,7 @@ def _prepare_model(args: argparse.Namespace) -> None:
 def _stage_compressed_input(input_path: Path, compression: str, in_fmt: str) -> Path:
     """Materialize compressed text once so workers can use byte-range shards.
 
-    gzip and zstd streams cannot be resumed or split at arbitrary compressed
+    gzip, XZ and zstd streams cannot be resumed or split at arbitrary compressed
     offsets.  Staging is explicit and bounded by disk space rather than RAM;
     the original compressed path remains the checkpoint identity.
     """
@@ -1451,7 +1471,12 @@ def _stage_arrow_stream(input_path: Path) -> Path:
         raise
 
 
-def _stage_text_inputs(paths: tuple[Path, ...], in_fmt: str, compression: str) -> Path:
+def _stage_text_inputs(
+    paths: tuple[Path, ...],
+    in_fmt: str,
+    compression: str,
+    spans: list[tuple[int, int]] | None = None,
+) -> Path:
     """Concatenate ordered text inputs into one bounded staging stream.
 
     CSV/TSV headers are copied only from the first file; quoted newlines are
@@ -1477,94 +1502,94 @@ def _stage_text_inputs(paths: tuple[Path, ...], in_fmt: str, compression: str) -
             expected_header = headers[0]
             if any(header != expected_header for header in headers[1:]):
                 raise cli._InputError("CSV/TSV input files have different headers")
-        previous_last = b"\n"
         with staged.open("wb") as target:
             for index, path in enumerate(paths):
                 with contextlib.ExitStack() as stack:
                     source = cli._open_binary(path, compression, stack)
+                    header_bytes = 0
                     if index and in_fmt in ("csv", "tsv"):
-                        cli._csv_header_end(source, delimiter)
-                    if index and previous_last != b"\n":
-                        target.write(b"\n")
-                    while True:
-                        chunk = source.read(1 << 20)
-                        if not chunk:
-                            break
+                        lines = cli._CsvLines(source)
+                        next(csv.reader(lines, delimiter=delimiter), None)
+                        header_bytes = lines.offset
+                        # A lone CR can leave bytes already read past the header.
+                        pending = b"".join(lines._pending)
+                    else:
+                        pending = b""
+                    start = target.tell() - header_bytes
+                    last = b""
+                    if pending:
+                        target.write(pending)
+                        last = pending[-1:]
+                    while chunk := source.read(1 << 20):
                         target.write(chunk)
-                        previous_last = chunk[-1:]
+                        last = chunk[-1:]
+                    if index + 1 < len(paths) and last and last != b"\n":
+                        target.write(b"\n")
+                    if spans is not None:
+                        spans.append((target.tell(), start))
         return staged
     except BaseException:
         staged.unlink(missing_ok=True)
         raise
 
 
-def _stage_columnar_inputs(paths: tuple[Path, ...], in_fmt: str) -> Path:  # noqa: PLR0912
-    """Combine ordered Parquet/Arrow inputs through PyArrow record batches.
-
-    Files are never byte-concatenated.  Every source schema, including field
-    metadata, must match exactly; batches are copied one at a time to a private
-    temporary file so memory is bounded by the largest batch.
-    """
+def _stage_columnar_inputs(  # noqa: PLR0912
+    paths: tuple[Path, ...], in_fmt: str, spans: list[tuple[int, int]] | None = None
+) -> Path:
+    """Stage one source at a time, retaining only schema, row boundaries and one batch."""
     pa = _arrow_io.pyarrow()
     fd, name = tempfile.mkstemp(prefix="pymecari-workers-", suffix=f".{in_fmt}")
     os.close(fd)
     staged = Path(name)
+    rows = 0
     try:
         import pyarrow.parquet as pq  # noqa: PLC0415
 
-        readers: list[Any] = []
-        schemas: list[Any] = []
-        for path in paths:
-            if in_fmt == "parquet":
-                reader = pq.ParquetFile(str(path))
-                schemas.append(reader.schema_arrow)
-            else:
-                source = pa.OSFile(str(path), "rb")
-                reader = (
-                    pa.ipc.open_file(source)
-                    if _arrow_io._is_ipc_file(path)
-                    else pa.ipc.open_stream(source)
-                )
-                schemas.append(reader.schema)
-            readers.append(reader)
-        schema = schemas[0]
-        if any(not schema.equals(other, check_metadata=True) for other in schemas[1:]):
-            raise cli._InputError("columnar input files have different schemas or metadata")
-        if in_fmt == "parquet":
-            writer: Any = pq.ParquetWriter(str(staged), schema)
-            try:
-                for reader in readers:
-                    for batch in reader.iter_batches(batch_size=_arrow_io.READ_BATCH_ROWS):
-                        writer.write_batch(batch)
-            finally:
-                writer.close()
-        else:
-            output_schema = _arrow_io._without_dictionaries(schema)
-            with (
-                pa.OSFile(str(staged), "wb") as target,
-                pa.ipc.new_file(target, output_schema) as writer,
-            ):
-                for reader in readers:
-                    batches = (
-                        (reader.get_batch(i) for i in range(reader.num_record_batches))
-                        if hasattr(reader, "num_record_batches")
-                        else iter(reader)
-                    )
+        schema = None
+        with contextlib.ExitStack() as output:
+            for path in paths:
+                with contextlib.ExitStack() as source:
+                    if in_fmt == "parquet":
+                        reader = source.enter_context(pq.ParquetFile(str(path)))
+                        current = reader.schema_arrow
+                        batches = reader.iter_batches(batch_size=_arrow_io.READ_BATCH_ROWS)
+                    else:
+                        stream = source.enter_context(pa.OSFile(str(path), "rb"))
+                        if _arrow_io._is_ipc_file(path):
+                            reader = pa.ipc.open_file(stream)
+                            batches = map(reader.get_batch, range(reader.num_record_batches))
+                        else:
+                            reader = source.enter_context(pa.ipc.open_stream(stream))
+                            batches = iter(reader)
+                        current = reader.schema
+                    if schema is None:
+                        schema = current
+                        if in_fmt == "parquet":
+                            output_schema = schema
+                            writer = output.enter_context(pq.ParquetWriter(str(staged), schema))
+                        else:
+                            output_schema = _arrow_io._without_dictionaries(schema)
+                            target = output.enter_context(pa.OSFile(str(staged), "wb"))
+                            writer = output.enter_context(pa.ipc.new_file(target, output_schema))
+                    elif not schema.equals(current, check_metadata=True):
+                        raise cli._InputError(
+                            "columnar input files have different schemas or metadata"
+                        )
+                    start = rows
                     for batch in batches:
-                        output_batch = batch
+                        if not batch.num_rows:
+                            continue
                         if not output_schema.equals(batch.schema, check_metadata=True):
-                            output_batch = (
-                                pa.Table.from_batches([batch]).cast(output_schema).to_batches()[0]
-                            )
-                        writer.write_batch(output_batch)
-        for reader in readers:
-            with contextlib.suppress(Exception):
-                reader.close()
+                            table = pa.Table.from_batches([batch]).cast(output_schema)
+                            for decoded in table.to_batches():
+                                writer.write_batch(decoded)
+                        else:
+                            writer.write_batch(batch)
+                        rows += batch.num_rows
+                    if spans is not None:
+                        spans.append((rows, start))
         return staged
     except BaseException:
-        for reader in locals().get("readers", []):
-            with contextlib.suppress(Exception):
-                reader.close()
         staged.unlink(missing_ok=True)
         raise
 
@@ -1586,6 +1611,9 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     if out_fmt in _arrow_io.ARROW_FORMATS and in_fmt not in _arrow_io.ARROW_FORMATS:
         try:
             _prepare_text_arrow_schema(args, input_path, in_fmt, settings)
+        except cli._decompression_errors() as exc:
+            cli._err(f"cannot decompress input: {exc}")
+            return 2
         except (cli._InputError, _arrow_io.ArrowError, OSError) as exc:
             cli._err(f"{input_path}: {exc}")
             return 2
@@ -1623,13 +1651,25 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
         for name, p in (
             ("--user-dict", args.user_dict),
             ("--model-path", args.model_path),
+            ("--whitespace-model-path", getattr(args, "whitespace_model_path", None)),
+            ("--pron-aligner-model-path", getattr(args, "pron_aligner_model_path", None)),
             ("--cache", args.cache),
         )
         if p
     ]
     for name, path in reads:
-        if path.resolve() == output.resolve():
+        if cli._same_file(path, output):
             cli._err(f"{name} and output are the same file; nothing was written")
+            return 2
+        if any(
+            cli._same_file(path, sidecar)
+            for sidecar in (
+                cli._meta_path(output),
+                cli._checkpoint_path(output),
+                output.with_name(output.name + ".tmp"),
+            )
+        ):
+            cli._err(f"{name} conflicts with an output sidecar; nothing was written")
             return 2
         if _inside(path, parts):
             cli._err(f"{name} is inside {parts}, which this run writes and deletes")
@@ -1658,6 +1698,7 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
         compression = settings["input"].get("compression", "none")
         input_files = tuple(Path(item["path"]) for item in settings["input"].get("files", []))
         if len(input_files) > 1:
+            args._source_spans = []
             actual_compressions = [cli._detect_compression(path, "auto") for path in input_files]
             if len(set(actual_compressions)) != 1 or actual_compressions[0] != compression:
                 cli._err(
@@ -1675,20 +1716,22 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
                         cli._err(f"all input files must use compression {compression!r}: {path}")
                         return 2
             if in_fmt in _arrow_io.ARROW_FORMATS:
-                staged_input = _stage_columnar_inputs(input_files, in_fmt)
+                staged_input = _stage_columnar_inputs(input_files, in_fmt, args._source_spans)
                 input_path = staged_input
                 args._original_input_paths = [str(path) for path in input_files]
                 args._original_input_path = str(input_files[0])
                 args._worker_input_path = str(staged_input)
             elif compression not in (None, "none"):
                 cli._info(f"staging {compression}-compressed input files for parallel processing")
-                staged_input = _stage_text_inputs(input_files, in_fmt, compression or "none")
+                staged_input = _stage_text_inputs(
+                    input_files, in_fmt, compression or "none", args._source_spans
+                )
                 input_path = staged_input
                 args._original_input_paths = [str(path) for path in input_files]
                 args._original_input_path = str(input_files[0])
                 args._worker_input_path = str(staged_input)
             elif in_fmt in ("txt", "jsonl", "csv", "tsv"):
-                staged_input = _stage_text_inputs(input_files, in_fmt, "none")
+                staged_input = _stage_text_inputs(input_files, in_fmt, "none", args._source_spans)
                 input_path = staged_input
                 args._original_input_paths = [str(path) for path in input_files]
                 args._original_input_path = str(input_files[0])
@@ -1738,6 +1781,9 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     except cli._InputError as exc:
         cli._err(f"{input_path}: {exc}")
         return 2
+    except cli._decompression_errors() as exc:
+        cli._err(f"cannot decompress input: {exc}")
+        return 2
     except cli._InputChanged as exc:
         cli._err(str(exc))
         return 1
@@ -1752,6 +1798,11 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
             staged_input.unlink(missing_ok=True)
         # Do not leak implementation-only transport values into callers that
         # reuse the argparse namespace (or into diagnostics).
-        for name in ("_original_input_path", "_original_input_paths", "_worker_input_path"):
+        for name in (
+            "_original_input_path",
+            "_original_input_paths",
+            "_worker_input_path",
+            "_source_spans",
+        ):
             with contextlib.suppress(AttributeError):
                 delattr(args, name)

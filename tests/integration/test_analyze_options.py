@@ -53,3 +53,40 @@ def test_corpus_markup_constraints(get_analyzer) -> None:  # type: ignore[no-unt
     assert isinstance(out, str)
     assert "東京" in out
     assert "とーきょー" in out
+
+
+@pytest.mark.parametrize("out_format", ["ltsv", "mcorpus"])
+def test_cli_preserves_sentence_boundaries(get_analyzer, tmp_path, out_format):
+    from pymecari import cli
+
+    _needs_options()
+    analyzer = get_analyzer("prons_pitch")
+    lines = [
+        analyzer.analyze_options(t, output_format="mcorpus") for t in ("東京の23区", "京都へ行く")
+    ]
+    source = tmp_path / "in.mcorpus"
+    output = tmp_path / "sentences"
+    source.write_text("".join(lines), encoding="utf8")
+    expected = "".join(
+        analyzer.analyze_options(line.rstrip("\n"), input_format="corpus", output_format=out_format)
+        for line in lines
+    )
+    assert (
+        cli.main(
+            [
+                "corpus",
+                str(source),
+                "-o",
+                str(output),
+                "--model-path",
+                str(analyzer.model_info.path),
+                "--output-format",
+                out_format,
+                "--offline",
+            ]
+        )
+        == 0
+    )
+    assert output.read_bytes() == expected.encode()
+    if out_format == "ltsv":
+        assert output.read_bytes().count(b"\n\n") == 2

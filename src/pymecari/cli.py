@@ -4,7 +4,7 @@ pymecari is an unofficial, community-maintained binding for Google Mecari.
 
 Subcommands:
 
-* ``preprocess``: analyze a large text / JSONL / CSV / TSV (gzip / zstd compressed
+* ``preprocess``: analyze a large text / JSONL / CSV / TSV (gzip / zstd / XZ compressed
   too), Parquet or Arrow IPC file in order, with bounded memory, periodic
   checkpoints and ``--resume`` (see
   docs/DATASET_PREPROCESSING.md). It uses :meth:`pymecari.Analyzer.analyze_iter`,
@@ -27,20 +27,24 @@ import importlib
 import io
 import itertools
 import json
+import lzma
 import os
 import re
 import signal
 import sqlite3
 import sys
+import tempfile
 import threading
 import time
 import zlib
+from bisect import bisect_left
 from collections import Counter, deque
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import IO, Any, cast
+from typing import IO, Any, Literal, cast
 
 from . import _arrow_io, _cpu, _memory, models
+from ._compression import open_xz
 from ._input_set import InputSetError, expand_inputs, identities
 from ._markup import UserDictionary
 from ._result_cache import ResultCache, text_key
@@ -52,6 +56,7 @@ from .types import AnalysisResult
 
 __all__ = ["main"]
 
+REVERSE_FIELDS = frozenset({"tenji_hiragana", "tenji_hiragana_edits"})
 FIELDS = (
     "pron",
     "moras",
@@ -64,11 +69,13 @@ FIELDS = (
     "tenji",
     "tenji_kana_edits",
     "tenji_edits",
+    "tenji_hiragana",
+    "tenji_hiragana_edits",
 )
 INPUT_FORMATS = ("txt", "jsonl", "csv", "tsv", "parquet", "arrow")
 OUTPUT_FORMATS = ("jsonl", "csv", "tsv", "parquet", "arrow")
 #: Compression of text input (Parquet and Arrow files compress internally).
-COMPRESSIONS = ("auto", "none", "gzip", "zstd")
+COMPRESSIONS = ("auto", "none", "gzip", "zstd", "xz")
 #: Default rows per Parquet row group / Arrow record batch of the output.
 DEFAULT_ROW_GROUP_SIZE = 10_000
 #: Format of ``<output>.ckpt.json`` (1: pymecari 0.2.x, refused when resuming).
@@ -114,28 +121,31 @@ def _detect_output_format(output: Path, in_fmt: str) -> str:
 
 _GZIP_MAGIC = b"\x1f\x8b"
 _ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
+_XZ_MAGIC = b"\xfd7zXZ\x00"
 
 
 def _detect_compression(path: Path, compression: str) -> str:
     """``compression``, or from the first bytes of the input (``auto``).
 
-    gzip and zstd start with bytes that valid UTF-8 text cannot start with.
+    gzip, XZ and zstd start with bytes that valid UTF-8 text cannot start with.
     """
     if compression != "auto":
         return compression
     try:
         if str(path) == "-":
             peek = getattr(sys.stdin.buffer, "peek", None)
-            head = peek(4)[:4] if peek is not None else b""
+            head = peek(6)[:6] if peek is not None else b""
         else:
             with open(path, "rb") as f:
-                head = f.read(4)
+                head = f.read(6)
     except (OSError, ValueError, AttributeError):  # reported when the input is opened
         return "none"
     if head.startswith(_GZIP_MAGIC):
         return "gzip"
     if head.startswith(_ZSTD_MAGIC):
         return "zstd"
+    if head.startswith(_XZ_MAGIC):
+        return "xz"
     return "none"
 
 
@@ -167,12 +177,14 @@ def _open_binary(path: Path, compression: str, stack: contextlib.ExitStack) -> I
         return cast(IO[bytes], stack.enter_context(gzip.GzipFile(fileobj=raw, mode="rb")))
     if compression == "zstd":
         return stack.enter_context(_zstd_reader(raw))
+    if compression == "xz":
+        return stack.enter_context(open_xz(raw))
     return raw
 
 
 def _decompression_errors() -> tuple[type[BaseException], ...]:
     """Exceptions of a damaged compressed input (zstd ones only once a reader exists)."""
-    errors: list[type[BaseException]] = [gzip.BadGzipFile, zlib.error, EOFError]
+    errors: list[type[BaseException]] = [gzip.BadGzipFile, zlib.error, lzma.LZMAError, EOFError]
     for module, name in (("compression.zstd", "ZstdError"), ("zstandard", "ZstdError")):
         error = getattr(sys.modules.get(module), name, None)
         if isinstance(error, type) and issubclass(error, BaseException):
@@ -200,8 +212,11 @@ class _InputErrors:
         self.policy = policy
         self.count = 0
         self.replaying = False
+        self.location: Callable[[str], str] | None = None
 
     def __call__(self, where: str, message: str) -> None:
+        if self.location is not None:
+            where = self.location(where)
         if self.policy == "fail":
             raise _InputError(f"{where}: {message}")
         if self.replaying:
@@ -211,6 +226,33 @@ class _InputErrors:
             _info(f"skipped malformed input ({where}): {message}")
             if self.count == _REPORTED_INPUT_ERRORS:
                 _info("further malformed input records are skipped without a message")
+
+
+def _source_location(spans: list[tuple[int, int]], offset: int, *, columnar: bool) -> str:
+    """Identify the original input by ordinal, without embedding paths or text."""
+    # Inclusive ends permit empty files, even when several are adjacent.
+    index = bisect_left(spans, (offset,))
+    position = offset - spans[index][1]
+    unit = "row" if columnar else "staged byte end"
+    return f"input {index + 1}, {unit} {position}"
+
+
+def _failed_records(
+    records: Iterator[tuple[Any, str]], header: list[str], fmt: str
+) -> Iterator[tuple[Any, str]]:
+    """Select failures before batching, cache lookup and checkpoint replay."""
+    column = header.index("error") if fmt != "jsonl" else -1
+    for record, text in records:
+        if isinstance(record, _arrow_io.Row):
+            error = record.holder.batch.column(column)[record.index].as_py()
+        elif isinstance(record, list):
+            error = record[column]
+        else:
+            error = record.get("error")
+        if error is not None and not isinstance(error, str):
+            raise _InputError("--retry-errors expects a string or null in error")
+        if error:
+            yield record, text
 
 
 class _LineCounter:
@@ -417,6 +459,7 @@ def _field_values(  # noqa: PLR0912
         out: dict[str, Any] = {}
         kana = tenji_result.kana
         braille = tenji_result.braille
+        hiragana = getattr(tenji_result, "hiragana", None)
         if "tenji_kana" in fields and kana is not None:
             out["tenji_kana"] = kana.output
         if "tenji" in fields and braille is not None:
@@ -425,6 +468,10 @@ def _field_values(  # noqa: PLR0912
             out["tenji_kana_edits"] = _tenji_edits(kana)
         if "tenji_edits" in fields and braille is not None:
             out["tenji_edits"] = _tenji_edits(braille)
+        if "tenji_hiragana" in fields and hiragana is not None:
+            out["tenji_hiragana"] = hiragana.output
+        if "tenji_hiragana_edits" in fields and hiragana is not None:
+            out["tenji_hiragana_edits"] = _tenji_edits(hiragana)
         return out
     if isinstance(result, str):  # output="pron" fast path
         return {"pron": result}
@@ -576,6 +623,9 @@ class _Writer:
                         "or use --replace-fields to replace them"
                     )
                 obj = dict(record)
+                if self.replace_fields:
+                    for key in self.keys:
+                        obj.pop(key, None)
             elif isinstance(record, list):
                 obj = {
                     name: record[i]
@@ -787,6 +837,7 @@ def _cache_settings(settings: dict[str, Any]) -> dict[str, Any]:
         "pymecari": settings["pymecari"],
         "native": settings["native"]["build"],
         "model_sha256": settings["model"]["sha256"],
+        **({"tenji": settings["model"]} if "auxiliary" in settings["model"] else {}),
         "fields": settings["output"]["fields"],
         "prosody_style": settings["output"]["prosody_style"],
         "user_dict_sha256": settings["user_dict_sha256"],
@@ -867,6 +918,27 @@ def _cached_source(
                 close()
 
 
+def _validate_tenji_fields(args: argparse.Namespace, fields: list[str]) -> tuple[bool, bool]:
+    """Return whether Tenji was requested and whether it needs no model."""
+    tenji_fields = [f for f in fields if f.startswith("tenji")]
+    model_free_tenji = [f for f in tenji_fields if f in REVERSE_FIELDS]
+    if model_free_tenji and len(model_free_tenji) != len(tenji_fields):
+        raise ValueError("reverse Tenji fields cannot be combined with forward conversion")
+    if model_free_tenji and any(
+        getattr(args, key, None)
+        for key in (
+            "model_path",
+            "whitespace_model_path",
+            "pron_aligner_model_path",
+            "use_pron_aligner",
+        )
+    ):
+        raise ValueError("reverse Tenji fields are model-free and take no model paths or aligner")
+    if tenji_fields and not model_free_tenji and args.model != "tenji":
+        raise ValueError("Tenji fields require --model tenji")
+    return bool(tenji_fields), bool(model_free_tenji)
+
+
 def _preprocess_settings(
     args: argparse.Namespace,
     in_fmt: str,
@@ -881,9 +953,7 @@ def _preprocess_settings(
     """
     arrow_in = in_fmt in _arrow_io.ARROW_FORMATS
     compression = "none" if arrow_in else _detect_compression(Path(args.input), args.compression)
-    tenji_fields = [f for f in fields if f.startswith("tenji")]
-    if tenji_fields and args.model != "tenji":
-        raise ValueError("Tenji fields require --model tenji")
+    tenji_fields, model_free_tenji = _validate_tenji_fields(args, fields)
     settings: dict[str, Any] = {
         "checkpoint_version": CHECKPOINT_VERSION,
         "input": {
@@ -900,12 +970,16 @@ def _preprocess_settings(
             "on_input_error": args.on_input_error,
             "replace_fields": args.replace_fields,
         },
-        "model": _model_identity(args),
+        "model": (
+            {"name": "tenji-rules", "file": None, "release": None, "sha256": "model-free"}
+            if model_free_tenji
+            else _model_identity(args)
+        ),
         "user_dict_sha256": user_dict_sha256,
         "pymecari": _package_version(),
         "native": {"build": _native_build_info(), "abi_minor_version": _native_abi_minor()},
     }
-    if tenji_fields:
+    if tenji_fields and not model_free_tenji:
         auxiliary: dict[str, Any] = {}
         for name, path_arg in (
             ("tenji_whitespace", "whitespace_model_path"),
@@ -934,6 +1008,8 @@ def _preprocess_settings(
             "use_pron_aligner": bool(getattr(args, "use_pron_aligner", False))
             or bool(getattr(args, "pron_aligner_model_path", None))
         }
+    if getattr(args, "retry_errors", False):
+        settings["input"]["retry_errors"] = True
     if getattr(args, "max_text_chars", None) is not None:
         settings["input"]["max_text_chars"] = args.max_text_chars
     if out_fmt in _arrow_io.ARROW_FORMATS:
@@ -1013,6 +1089,9 @@ def _path_conflict(
         reads.append(("--user-dict", Path(args.user_dict)))
     if args.model_path:
         reads.append(("--model-path", Path(args.model_path)))
+    for field in ("whitespace_model_path", "pron_aligner_model_path"):
+        if path_arg := getattr(args, field, None):
+            reads.append(("--" + field.replace("_", "-"), Path(path_arg)))
     writes: list[tuple[str, Path]] = []
     if str(output) != "-":
         writes += [
@@ -1230,6 +1309,31 @@ def _int_or_zero(data: dict[str, Any], key: str) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
+def _model_budget(args: argparse.Namespace, mmap_enabled: bool) -> tuple[int, bool]:
+    """Include all active models. Legacy compressed paths can require private copies."""
+    fields = {f.strip() for f in args.fields.split(",") if f.strip()}
+    if fields and fields <= REVERSE_FIELDS:
+        return 0, False
+    sources = [(args.model, args.model_path)]
+    if any(f.startswith("tenji") for f in fields):
+        sources.append(("tenji_whitespace", getattr(args, "whitespace_model_path", None)))
+        aligner = getattr(args, "pron_aligner_model_path", None)
+        if aligner or getattr(args, "use_pron_aligner", False):
+            sources.append(("pron_aligner", aligner))
+    size = 0
+    for name, explicit in sources:
+        if explicit:
+            path = Path(explicit)
+            if path.suffix.lower() == ".bin":
+                size += path.stat().st_size
+            else:
+                size += 512 << 20
+                mmap_enabled = False
+        else:
+            size += models.resolve_model(name).bin_size or (512 << 20)
+    return size, mmap_enabled
+
+
 def _plan_memory(
     args: argparse.Namespace, workers: int, *, auto: bool = False
 ) -> _memory.Plan | None:
@@ -1248,13 +1352,7 @@ def _plan_memory(
     if budget is None:  # unknown platform: retain the CPU-only plan
         _info("available memory is unknown; retaining CPU-based workers/batch size")
         return None
-    spec = models.resolve_model(args.model)
-    model_bytes = spec.bin_size or (512 << 20)
-    shared = _mmap_enabled()
-    if args.model_path:
-        path = Path(args.model_path)
-        shared = shared and path.suffix.lower() == ".bin"
-        model_bytes = path.stat().st_size if path.suffix.lower() == ".bin" else (512 << 20)
+    model_bytes, shared = _model_budget(args, _mmap_enabled())
     plan = _memory.plan(
         budget=budget,
         workers=workers,
@@ -1301,6 +1399,17 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     output = Path(args.output)
     in_fmt = _detect_format(input_path, args.format)
     out_fmt = args.output_format or _detect_output_format(output, in_fmt)
+    if getattr(args, "retry_errors", False) and (
+        in_fmt == "txt"
+        or not args.replace_fields
+        or args.on_error != "record"
+        or args.text_field == "error"
+    ):
+        _err(
+            "--retry-errors needs --replace-fields --on-error record and structured "
+            "input with separate text and error fields"
+        )
+        return 2
     fields = [f.strip() for f in args.fields.split(",") if f.strip()]
     unknown = [f for f in fields if f not in FIELDS]
     if unknown or not fields:
@@ -1310,6 +1419,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     standard_fields = [field for field in fields if not field.startswith("tenji")]
     if tenji_fields and standard_fields:
         _err("Tenji fields cannot be combined with standard analysis fields")
+        return 2
+    if tenji_fields and args.user_dict:
+        _err("--user-dict cannot be combined with Tenji fields")
         return 2
     if str(input_path) == "-" and args.resume:
         _err("--resume needs a file input, not stdin")
@@ -1440,9 +1552,6 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         return 2
 
     if any(field.startswith("tenji") for field in fields):
-        if user_dict is not None:
-            _err("--user-dict cannot be combined with Tenji fields")
-            return 2
         analyzer: Analyzer | TenjiPreprocessAnalyzer = TenjiPreprocessAnalyzer(
             fields=fields,
             mecari_model_path=args.model_path,
@@ -1542,6 +1651,23 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                     return 2
         else:
             writer = _Writer(out_fmt, in_fmt, header, keys, replace_fields=args.replace_fields)
+        spans = getattr(args, "_source_spans", None)
+        base_offset = worker.shard.start - worker.header_end if worker is not None else 0
+        if spans:
+            if arrow_in:
+                bad.location = lambda label: _source_location(
+                    spans, int(label.removeprefix("row ")), columnar=True
+                )
+            else:
+                assert where is not None
+                cursor = where
+                bad.location = lambda label: _source_location(
+                    spans, cursor.offset + base_offset, columnar=False
+                )
+        if getattr(args, "retry_errors", False):
+            if in_fmt != "jsonl" and header.count("error") != 1:
+                raise _InputError("--retry-errors needs exactly one error column")
+            records = _failed_records(records, header, in_fmt)
         if finishing:
             records = iter(())
         elif not arrow_in and resume_at is None:  # others start at the checkpoint's record
@@ -1675,12 +1801,17 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                     result = _with_user_dict(analyzer, user_dict, text, raw_result)
                     if isinstance(result, AnalysisError):
                         error = 1
+                        detail = str(result)
+                        if spans:
+                            end_offset = rec.row + 1 if arrow_in else in_off + base_offset
+                            location = _source_location(spans, end_offset, columnar=arrow_in)
+                            detail = f"{location}: {detail}"
                         if args.on_error == "fail":
                             checkpoint()
-                            _err(f"record {pos.value[0] + 1}: {result}")
+                            _err(f"record {pos.value[0] + 1}: {detail}")
                             return 1
                         if args.on_error == "record":
-                            n_out = emit(rec, text, {"error": str(result)})
+                            n_out = emit(rec, text, {"error": detail})
                     else:
                         values = _field_values(result, fields, settings["output"])
                         if cache is not None and key is not None:
@@ -1843,6 +1974,107 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
                 else {"text": r.text, **_field_values(r, fields, {"prosody_style": "piper-plus"})}
             )
             sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    return 0
+
+
+def _corpus_input_format(path: Path, requested: str) -> str:
+    """Resolve the official corpus input mode from an explicit mode or suffix."""
+    if requested != "detect":
+        return requested
+    suffix = path.suffix.lower() if str(path) != "-" else ""
+    if suffix == ".ltsv":
+        return "ltsv"
+    return "corpus" if suffix == ".mcorpus" else "plain"
+
+
+def _iter_corpus_units(stream: IO[str], limit: int | None) -> Iterator[tuple[int, str | None]]:
+    """Read one plain or mcorpus sentence per nonempty physical line."""
+    number = 0
+    size = -1 if limit is None else limit + 2
+    while line := stream.readline(size):
+        number += 1
+        text = line.rstrip("\r\n")
+        if limit is not None and len(text) > limit:
+            while line and not line.endswith(("\n", "\r")):
+                line = stream.readline(65536)
+            yield number, None
+        elif text:
+            yield number, text
+
+
+@contextlib.contextmanager
+def _corpus_output(path: Path) -> Iterator[IO[str]]:
+    """Publish a complete file exclusively, even if two converters race."""
+    if str(path) == "-":
+        yield sys.stdout
+        return
+    if os.path.lexists(path):
+        raise FileExistsError(f"output already exists: {path}")
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".pymecari-") as directory:
+        staged = Path(directory) / "output"
+        with staged.open("x", encoding="utf-8", newline="") as output:
+            yield output
+        # Windows rename already refuses existing destinations. POSIX rename replaces.
+        if os.name == "nt":
+            staged.rename(path)
+        else:
+            os.link(staged, path)
+
+
+def _cmd_corpus(args: argparse.Namespace) -> int:
+    """Process plain or mcorpus sentences and preserve native output delimiters."""
+    input_path, output_path = Path(args.input), Path(args.output)
+    mode = _corpus_input_format(input_path, args.input_format)
+    if mode != "plain" and input_path.suffix.lower() == ".ltsv":
+        _err("LTSV input needs the upstream corpus loader. Supply .mcorpus or plain text.")
+        return 2
+    if mode == "plain" and (args.apply_markup_constraints or args.ignore_markup_pitch_accent):
+        _err("markup options require corpus input")
+        return 2
+    if args.output != "-" and any(
+        _same_file(output_path, Path(path))
+        for path in (args.input, args.model_path)
+        if path and path != "-"
+    ):
+        _err("output conflicts with the input or model file")
+        return 2
+    try:
+        with _corpus_output(output_path) as output, contextlib.ExitStack() as stack:
+            stream = (
+                sys.stdin
+                if args.input == "-"
+                else stack.enter_context(input_path.open("r", encoding="utf-8"))
+            )
+            analyzer = stack.enter_context(
+                Analyzer(args.model, model_path=args.model_path, offline=args.offline)
+            )
+            for index, text in _iter_corpus_units(stream, args.max_text_chars):
+                try:
+                    if text is None:
+                        raise ValueError("text exceeds --max-text-chars")
+                    result = analyzer.analyze_options(
+                        text,
+                        input_format=cast(Literal["plain", "corpus"], mode),
+                        output_format=args.output_format,
+                        normalize_input=args.normalize_input,
+                        predict_accents=args.predict_accents,
+                        apply_markup_constraints=args.apply_markup_constraints,
+                        ignore_markup_pitch_accent=args.ignore_markup_pitch_accent,
+                    )
+                except (AnalysisError, ValueError) as exc:
+                    if args.on_error == "skip":
+                        _info(f"skipped line {index}: {exc}")
+                        continue
+                    raise _InputError(f"line {index}: {exc}") from exc
+                if isinstance(result, str):
+                    output.write(
+                        result if args.output_format in ("ltsv", "mcorpus") else result + "\n"
+                    )
+                else:
+                    output.write(json.dumps(result.to_dict(), ensure_ascii=False) + "\n")
+    except (OSError, UnicodeError, _InputError) as exc:
+        _err(str(exc))
+        return 2
     return 0
 
 
@@ -2120,6 +2352,12 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         help="per-record analysis errors: stop, drop the record, or write it with an error field",
     )
     p.add_argument(
+        "--retry-errors",
+        action="store_true",
+        help="only process rows with a nonempty error from a prior --on-error "
+        "record output; requires --replace-fields --on-error record",
+    )
+    p.add_argument(
         "--on-input-error",
         choices=("fail", "skip"),
         default="fail",
@@ -2175,6 +2413,37 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("--fields", default="full", help="'full' (default) or fields as in preprocess")
     _add_model_args(p)
     p.set_defaults(func=_cmd_analyze)
+
+    p = sub.add_parser(
+        "corpus",
+        help="process plain or mcorpus lines with explicit options",
+    )
+    p.add_argument("input", help="input file or - for stdin")
+    p.add_argument("-o", "--output", default="-", help="output file or - for stdout")
+    p.add_argument(
+        "--input-format",
+        choices=("plain", "corpus", "detect"),
+        default="detect",
+        help="plain lines or mcorpus sentences. Detect uses .mcorpus. LTSV is output only",
+    )
+    p.add_argument(
+        "--output-format",
+        choices=("json", "compact", "pron", "mcorpus", "ltsv"),
+        default="ltsv",
+    )
+    p.add_argument("--normalize-input", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--predict-accents", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--apply-markup-constraints", action="store_true")
+    p.add_argument("--ignore-markup-pitch-accent", action="store_true")
+    p.add_argument("--on-error", choices=("fail", "skip"), default="fail")
+    p.add_argument(
+        "--max-text-chars",
+        type=_positive_int,
+        default=1 << 20,
+        help="maximum characters per line (default 1048576)",
+    )
+    _add_model_args(p)
+    p.set_defaults(func=_cmd_corpus)
 
     p = sub.add_parser(
         "diagnostics",

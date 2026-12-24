@@ -257,6 +257,24 @@ explicit `PronAligner` may narrow them to an aligner source chunk, marked
 Failed alignment falls back to token-granular spans. The function never constructs an aligner,
 downloads a model, or claims character-level positions that the aligner did not provide.
 
+The two coordinate spaces are independent: `original` is sliced from
+`AnalysisResult.text`, while `normalized` is sliced from
+`AnalysisResult.normalized_text`. Both use half-open `[start, end)` ranges, so an empty
+normalization span is valid (for example, when a source character is removed). Byte offsets are
+computed from the UTF-8 encoding of the corresponding complete text; they are not UTF-16 offsets
+and must not be used as Python string indices. This distinction is important for combining marks,
+emoji, full-width characters, and NFKC changes.
+
+An aligner result is accepted only when its pairs cover the complete token surface and
+pronunciation. Inserted pronunciation text, deleted source text, or a non-contiguous source union
+does not justify a fabricated character position: the affected unit falls back to the containing
+token span. `granularity="aligned"` therefore means “the aligner supplied a contiguous source
+chunk”, not “this mora or phoneme is known to start and end at these exact characters”.
+Whitespace and other uncovered input are returned as explicit `GapMapping` records. Non-whitespace
+uncovered text is `ignored`, special pronunciation markers are `pause` or `ignored`, and no
+character-level alignment is invented for any of them. A normalized string is not a reversible
+representation of the original string.
+
 ## Additions for auxiliary models (2026-12-24, ABI v1 minor 5 candidate)
 
 Native (`pymecari._native`), available when `abi_minor_version() >= 4`:
@@ -297,10 +315,10 @@ aligner raises `NativeLibraryError` with a library older than minor 4 and `Pymec
 
 ```text
 pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arrow]
-         [--output-format jsonl|csv|tsv|parquet|arrow] [--compression auto|none|gzip|zstd]
+         [--output-format jsonl|csv|tsv|parquet|arrow] [--compression auto|none|gzip|zstd|xz]
          [--row-group-size 10000] [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
          [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
-         [--on-error fail|skip|record] [--on-input-error fail|skip] [--replace-fields]
+         [--on-error fail|skip|record] [--retry-errors] [--on-input-error fail|skip] [--replace-fields]
          [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]]
          [--memory-limit BYTES|KiB|MiB|GiB|TiB] [--max-text-chars N] <model args>
 pymecari analyze [TEXT ...] [--fields full] <model args>
@@ -310,7 +328,9 @@ pymecari info
 ```
 
 - `--fields`: comma-separated `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,
-  `tokens`; `analyze` also takes `full` (`to_dict()`). `-t 0` = `usable_cpu_count()` (max 32).
+  `tokens`, or the Tenji-only fields `tenji_kana`, `tenji`, `tenji_kana_edits`,
+  `tenji_hiragana`, and `tenji_hiragana_edits`; `analyze` also takes `full` (`to_dict()`).
+  `-t 0` = `usable_cpu_count()` (max 32).
 - Exit status: 0 success, 1 `PymecariError` or an I/O error (or the input changed during a run), 2 usage
   or input error, 130 SIGINT / 143 SIGTERM (preprocess stops at a record boundary and writes a checkpoint
   first).
@@ -429,10 +449,11 @@ tenji_to_hiragana(tenji) -> TenjiResult
 validated Python code-point spans. It does not promise recovery of the original kanji or other
 information removed by normalization. `kana_to_tenji` and `tenji_to_hiragana` are model-free.
 The native model-backed path requires `mecari_tenji.bin` and `ja_tenji_whitespace.bin`, with the
-pronunciation aligner optional. This section is 🚧 until the candidate native build and official
-Tenji vectors pass.
+pronunciation aligner optional. The local Linux native build and independent upstream reference
+comparison cover 29 Tenji conversion cases and 411 structured-analysis cases. The final installed
+wheel matrix remains a release gate; this contract does not claim that 0.5.0 has been published.
 
-## Standalone foreign-to-kana contract (ABI minor 6 candidate)
+## Standalone foreign-to-kana contract (ABI minor 4 candidate)
 
 `pymecari.ForeignToKanaConverter` explicitly loads the separate
 `mecari_foreign_to_kana.bin` model. It is independent of `Analyzer` and is never
@@ -451,5 +472,19 @@ The result order and surfaces come directly from upstream's whitespace-delimited
 path for that word; pymecari does not guess or substitute a pronunciation.
 Raw and XZ models are verified by the native FlatBuffers adapter, which owns a
 16-byte aligned model copy. `close()` is idempotent, and a handle inherited
-across a process boundary must be recreated in the child. This section remains
-🚧 until the candidate native build and real auxiliary-model smoke tests pass.
+across a process boundary must be recreated in the child. The local auxiliary
+reference comparison covered five foreign-to-kana inputs and four alignment/
+pronunciation operations with zero mismatches. The final installed-wheel matrix
+remains a release gate; this contract does not claim that 0.5.0 has been published.
+
+### Corpus streaming and failed-record selection (0.5 candidate)
+
+The `corpus` subcommand maps each nonempty line to one `analyze_options` call.
+Filename detection selects mcorpus for `.mcorpus`. LTSV input is rejected.
+Native LTSV output keeps its sentence separator. See [the CLI reference](../API.md#corpus-conversion-05-candidate).
+
+`preprocess --retry-errors --on-error record --replace-fields` filters prior
+structured output before cache lookup and inference. It writes a separate
+ordered subset and records the selection in checkpoint identity.
+Forward and reverse Tenji field families are mutually exclusive. The reverse
+family uses no model. Forward cache keys include auxiliary SHA-256 and aligner mode.

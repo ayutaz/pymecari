@@ -27,9 +27,20 @@ reported before workers start and leaves no output parts from that attempt.
 The manifest records every source identity and resume checks all of them.
 Text files must use the same format, compression, and (for CSV/TSV) exact
 header.  Inputs are concatenated as a stream, so memory does not grow with the
-number of files.  Per-record diagnostics currently refer to the flattened
-worker range rather than exposing a source filename/row mapping; this remains
-an audit limitation and is not presented as source-level error attribution.
+number of files.  Malformed-input and analysis diagnostics identify the
+one-based input ordinal.  Text diagnostics use the source-relative staged byte
+end; Parquet/Arrow diagnostics use the source-relative row.  Paths and full
+input text are intentionally not embedded in the diagnostic string.
+
+The following recovery/output controls are part of the audited contract:
+
+| Control | Verified behavior |
+|---|---|
+| `--on-error record` | Keeps the record and writes an `error` field instead of dropping it; the diagnostic includes the input ordinal and source-relative byte end/row when multiple inputs are staged. |
+| `--retry-errors` | Reprocesses only records with a non-empty `error` value from a prior recorded run. It requires structured input, one error column, `--on-error record`, and `--replace-fields`; invalid combinations fail before output. |
+| `--replace-fields` | Allows generated fields to replace colliding input keys/columns. Without it, collisions are rejected to avoid silent overwrite. |
+| `tenji_hiragana`, `tenji_hiragana_edits` | Reverse Tenji fields return hiragana and validated edit spans; they do not reconstruct original kanji. |
+| `xz` input | Bounded XZ decoder for single-process text and temporary staging for parallel workers. Both support concatenated streams. |
 
 | Input | Output | `--workers` | Resume/order/schema | Evidence | Status |
 |---|---|---:|---|---|---|
@@ -40,8 +51,8 @@ an audit limitation and is not presented as source-level error attribution.
 | Parquet | Parquet / Arrow IPC file | yes | bounded Arrow parts, schema/metadata/null/nested preservation, ordered assembly | `tests/unit/test_cli_arrow.py`, `_parallel._merge_arrow` | ✅ verified in the existing Arrow test suite |
 | Arrow IPC file | Parquet / Arrow IPC file | yes | bounded Arrow parts and ordered assembly | `_arrow_io.ArrowInput`, `_parallel._merge_arrow`; Arrow tests | ✅ implemented; full spawned Arrow matrix is still limited by optional native/model fixtures |
 | Arrow IPC stream (`.arrows`) | any | yes | parent copies RecordBatches to a temporary IPC file, then uses row-batch shards | `_parallel._stage_arrow_stream`; `tests/unit/test_parallel_arrow.py::test_ipc_stream_is_staged_for_workers`, `test_ipc_stream_staging_resume_matches_uninterrupted` | ✅ verified with byte comparison and resume; requires temporary disk space |
-| gzip / zstd text | any with `--workers` | yes | parent stages a bounded stream to a temporary file, then uses ordinary byte shards; original compressed identity is retained for resume | `_parallel._stage_compressed_input`; `tests/unit/test_parallel.py::test_compressed_input_is_staged_for_parallel_workers` | ✅ verified for gzip; zstd depends on the optional decoder and remains unverified here |
-| xz text | any with `--workers` | yes | no xz text decoder is exposed by the CLI input contract | `_parallel._unsupported` | ❌ rejected before output |
+| gzip / zstd text | any with `--workers` | yes | parent stages a bounded stream to a temporary file, then uses ordinary byte shards; original compressed identity is retained for resume | `_parallel._stage_compressed_input`; `tests/unit/test_parallel.py::test_compressed_input_is_staged_for_parallel_workers`; `tests/unit/test_fault_recovery.py::test_zstd_multiple_inputs_stage_and_resume_without_reordering` | ✅ verified for gzip and zstd staging/resume with the optional `zstandard` decoder |
+| XZ text | text or columnar | yes | stages decoded bytes before sharding | `tests/unit/test_compression.py`, `tests/unit/test_failure_selection.py` | Multi-input XZ → Parquet tested with inline workers |
 | TXT / CSV / TSV | Parquet / Arrow IPC file | yes | parent freezes the deterministic text/header schema before workers start | `_parallel._prepare_text_arrow_schema`; `tests/unit/test_parallel.py::test_text_to_arrow_parallel_matches_single_process` | ✅ implemented and byte-compared with single process |
 | JSONL | Parquet / Arrow IPC file | yes | first 1,000 valid records define one schema; the serialized schema is shared by all workers | `_arrow_io.schema_to_bytes`; `tests/unit/test_parallel.py::test_text_to_arrow_parallel_matches_single_process` | ✅ implemented and byte-compared with single process |
 | multiple TXT / JSONL / CSV / TSV files | text output | yes | explicit order, sorted globs, all-source identity in manifest; CSV/TSV headers must match | `_input_set.expand_inputs`; `tests/unit/test_parallel.py::test_ordered_multiple_inputs_and_glob_are_byte_stable`; native smoke `tests/integration/test_preprocess_staged_inputs.py` | ✅ verified; source-level error attribution remains limited |
@@ -111,18 +122,25 @@ gzip JSONL multi-input to Parquet, quoted-newline CSV, Arrow IPC stream staging
 with completed resume, and multi-Parquet input, comparing each result with a
 single-input logical reference.
 
+Focused fault/recovery gate (Windows 11 host, CPython 3.12.13, PyArrow 27.0.0,
+optional `zstandard` installed, fake analyzer, 2026-12-25) passed **6 tests**:
+`tests/unit/test_fault_recovery.py`.  It exercises repeated
+interruptions followed by resume, a killed worker followed by resume, disk-full
+assembly without replacing an existing output, replacement of a secondary
+multi-input source (rejected by checkpoint identity), zstd multi-input staging
+with order preservation, and Arrow IPC stream staging with full resume byte
+equality.  This is a deterministic fault gate, not a native throughput or
+large-dataset result.
+
 ## Remaining text-to-columnar checks
 
-The implementation should be extended with:
+Further checks remain outside this focused gate:
 
-- `txt/jsonl/csv/tsv -> parquet/arrow` at 1, 2, and 4 workers;
-- byte equality with the single-process result under the same PyArrow version;
-- schema metadata, nulls, nested JSON values, late keys and malformed rows;
-- SIGINT/SIGTERM, parent kill, worker crash, and `--resume` full-table equality;
-- a manifest/checkpoint schema fingerprint mismatch refusal;
-- an assertion that each worker's Arrow IPC schema is equal before assembly;
-- zstd staging on a host with the optional decoder, and a large-input disk-space
-  failure on the target filesystems.
+- a large-input disk-space failure on each target filesystem (the focused gate
+  injects `ENOSPC` at final assembly and checks output preservation, but does
+  not fill a real filesystem);
+- parent kill/SIGTERM recovery on each supported target OS;
+- the full native-model 1/2/4/8-worker benchmark matrix.
 
 The remaining coverage gap is a large native-model run and the full 1/2/4/8
 worker benchmark matrix; the unit tests use the repository fake analyzer and

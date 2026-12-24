@@ -153,6 +153,8 @@ def generated_types() -> dict[str, Any]:
         "tenji": s,
         "tenji_kana_edits": pa.list_(edit),
         "tenji_edits": pa.list_(edit),
+        "tenji_hiragana": s,
+        "tenji_hiragana_edits": pa.list_(edit),
         "error": s,
     }
 

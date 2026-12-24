@@ -176,3 +176,52 @@ def test_preprocess_tenji_fields_uses_only_requested_conversion(
     row = json.loads(output.read_text(encoding="utf-8"))
     assert row["tenji_kana"] == "とうきょう"
     assert "braille" not in seen
+
+
+def test_preprocess_model_free_hiragana_resumes_without_model(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "input.txt"
+    output = tmp_path / "output.jsonl"
+    cache = tmp_path / "cache.sqlite"
+    source.write_text("⠞\n⠞⠒\n", encoding="utf-8")
+
+    class FakeAnalyzer:
+        def __init__(self, *, fields: Any, **_: Any) -> None:
+            assert fields == ["tenji_hiragana", "tenji_hiragana_edits"]
+            self.model_info = type("Info", (), {"has_pitch_accent": False})()
+
+        def analyze_iter(self, texts: Any, **_: Any) -> Any:
+            for text in texts:
+                yield type(
+                    "Result",
+                    (),
+                    {
+                        "source": text,
+                        "kana": None,
+                        "braille": None,
+                        "hiragana": _result(text, "と", "tenji_to_hiragana"),
+                    },
+                )()
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(cli, "TenjiPreprocessAnalyzer", FakeAnalyzer)
+    args = [
+        "preprocess",
+        str(source),
+        "-o",
+        str(output),
+        "--fields",
+        "tenji_hiragana,tenji_hiragana_edits",
+        "--cache",
+        str(cache),
+        "--checkpoint-every",
+        "1",
+        "--keep-checkpoint",
+    ]
+    assert cli.main(args) == 0
+    assert cli.main([*args, "--resume"]) == 0
+    rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+    assert [row["tenji_hiragana"] for row in rows] == ["と", "と"]
