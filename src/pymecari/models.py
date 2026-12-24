@@ -6,10 +6,14 @@ lazily by :func:`ensure_model` (used by the analyzer) or explicitly with
 
 Cache layout::
 
-    <cache_dir()>/models/<MODEL_RELEASE>/<filename>            the model
-    <cache_dir()>/models/<MODEL_RELEASE>/<filename>.verified   verification marker (JSON)
-    <cache_dir()>/models/<MODEL_RELEASE>/<filename>.lock       inter-process download lock
-    <cache_dir()>/models/<MODEL_RELEASE>/mecari_<name>.bin     uncompressed (ensure_model_bin)
+    <cache_dir()>/models/<release>/<filename>                  the model
+    <cache_dir()>/models/<release>/<filename>.verified         verification marker (JSON)
+    <cache_dir()>/models/<release>/<filename>.lock             inter-process download lock
+    <cache_dir()>/models/<release>/mecari_<name>.bin           uncompressed (ensure_model_bin)
+
+Models with a non-``None`` ``cache_namespace`` use
+``models/<cache_namespace>/<release>/``.  The namespace is omitted for the
+historical Mecari cache layout.
 
 Environment variables (read on every call, never cached):
 
@@ -66,8 +70,11 @@ __all__ = [
     "verify_model",
 ]
 
-MODEL_RELEASE: Final = "models-20261217"
-_DEFAULT_BASE_URL: Final = f"https://github.com/google/mecari/releases/download/{MODEL_RELEASE}"
+MODEL_RELEASE: Final = "models-20261223"
+_DEFAULT_PROJECT: Final = "google/mecari"
+_DEFAULT_BASE_URL: Final = (
+    f"https://github.com/{_DEFAULT_PROJECT}/releases/download/{MODEL_RELEASE}"
+)
 
 PronType = Literal["readings", "prons", "tenji"]
 
@@ -107,6 +114,13 @@ class ModelSpec:
     #: "analyzer" (a model for :class:`pymecari.Analyzer`) or the auxiliary model it
     #: is ("pron_aligner"); ``pron_type`` / ``has_pitch_accent`` mean nothing for the latter.
     kind: str = "analyzer"
+    #: Release tag and repository that provide this artifact.  These defaults
+    #: preserve the constructor and cache layout used by pre-0.5 callers.
+    release: str = MODEL_RELEASE
+    project: str = _DEFAULT_PROJECT
+    #: Optional cache namespace for artifacts from a different repository.  A
+    #: ``None`` namespace keeps the historical ``models/<release>/`` layout.
+    cache_namespace: str | None = None
 
     @property
     def is_compressed(self) -> bool:
@@ -128,18 +142,26 @@ def _spec(  # noqa: PLR0913, PLR0917
     has_pitch_accent: bool,
     bin_size: int | None = None,
     bin_sha256: str | None = None,
+    *,
+    filename: str | None = None,
+    release: str = MODEL_RELEASE,
+    project: str = _DEFAULT_PROJECT,
+    cache_namespace: str | None = None,
 ) -> ModelSpec:
-    filename = f"mecari_{name}.bin.xz"
+    filename = filename or f"mecari_{name}.bin.xz"
     return ModelSpec(
         name=name,
         filename=filename,
         sha256=sha256,
         size=size,
-        url=f"{_DEFAULT_BASE_URL}/{filename}",
+        url=f"https://github.com/{project}/releases/download/{release}/{filename}",
         pron_type=pron_type,
         has_pitch_accent=has_pitch_accent,
         bin_size=bin_size,
         bin_sha256=bin_sha256,
+        release=release,
+        project=project,
+        cache_namespace=cache_namespace,
     )
 
 
@@ -148,55 +170,63 @@ MODELS: dict[str, ModelSpec] = {
     for s in (
         _spec(
             "readings",
-            "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec",
-            14992520,
+            "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3",
+            17814192,
             "readings",
             False,
-            17234280,
-            "047efa62dc1c20090ff11d8ae31cb766e2e43451a1db73ac67c240887491fd27",
+            17814192,
+            "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3",
+            filename="mecari_readings.bin",
         ),
         _spec(
             "readings_pitch",
-            "6432854b18cd850b2f3108121c892c431891884235fb7aadbbc3155e015d7234",
-            26280884,
+            "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea",
+            29896240,
             "readings",
             True,
-            29793944,
-            "d2e70b363b6c63934a0f5332bca1491266d1a496ea9a9de616cae61381318c47",
+            29896240,
+            "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea",
+            filename="mecari_readings_pitch.bin",
         ),
         _spec(
             "prons",
-            "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9",
-            15178696,
+            "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+            17806848,
             "prons",
             False,
-            17444288,
-            "c2593581e9689c17b47ec26eee2016a3fd440689b843eb66187c1b68c5623b71",
+            17806848,
+            "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+            filename="mecari_prons.bin",
         ),
         _spec(
             "prons_pitch",
-            "661a8400f6e15a846ba435a8cb00023c32d87fa724ef3b0850cb06c93bcef3d8",
-            25312888,
+            "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+            31335104,
             "prons",
             True,
-            28460512,
-            "addba190b3e97e6076aa93fbe03a1b392c6181ea09be5232b57dd441b0ec966a",
+            31335104,
+            "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+            filename="mecari_prons_pitch.bin",
         ),
         _spec(
             "tenji",
-            "a592d7afd1431ddfdcb57583411e7be2819b9b7dd8c9b285f820608d74cbb1f5",
-            12717308,
+            "bffd8bcc0a4df0cf92d6f44b0c5e5b206e4fd532e7f493dc8912e54eb28a7125",
+            15419296,
             "tenji",
             False,
+            15419296,
+            "bffd8bcc0a4df0cf92d6f44b0c5e5b206e4fd532e7f493dc8912e54eb28a7125",
+            filename="mecari_tenji.bin",
         ),
     )
 }
 
 
-#: Auxiliary models of the same release (not for :class:`pymecari.Analyzer`).
-#: ``pron_aligner``: :class:`pymecari.PronAligner`. The release's
-#: ``mecari_foreign_to_kana.bin`` is not listed: every analysis model but tenji
-#: embeds it (:meth:`pymecari.Analyzer.foreign_to_kana`).
+#: Auxiliary models (not for :class:`pymecari.Analyzer`).
+#: ``pron_aligner`` is used by :class:`pymecari.PronAligner`; the standalone
+#: foreign-to-kana model is retained for explicit model inspection and future
+#: native paths.  ``tenji_whitespace`` belongs to the separate google/tenji
+#: release and therefore gets its own cache namespace.
 AUX_MODELS: dict[str, ModelSpec] = {
     "pron_aligner": ModelSpec(
         name="pron_aligner",
@@ -207,6 +237,35 @@ AUX_MODELS: dict[str, ModelSpec] = {
         pron_type="prons",
         has_pitch_accent=False,
         kind="pron_aligner",
+        bin_size=556696,
+        bin_sha256="f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+    ),
+    "foreign_to_kana": ModelSpec(
+        name="foreign_to_kana",
+        filename="mecari_foreign_to_kana.bin",
+        sha256="1e84189d7b74b5e32adafb0ef6f60ec3cc80fa18324a8b7f3c72a2b59c6d758a",
+        size=1885512,
+        url=f"{_DEFAULT_BASE_URL}/mecari_foreign_to_kana.bin",
+        pron_type="prons",
+        has_pitch_accent=False,
+        bin_size=1885512,
+        bin_sha256="1e84189d7b74b5e32adafb0ef6f60ec3cc80fa18324a8b7f3c72a2b59c6d758a",
+        kind="foreign_to_kana",
+    ),
+    "tenji_whitespace": ModelSpec(
+        name="tenji_whitespace",
+        filename="ja_tenji_whitespace.bin",
+        sha256="8affe6b4b2e150c27d2a253635d698f6243c747f01b5fb174559274674f494ed",
+        size=2392672,
+        url="https://github.com/google/tenji/releases/download/models-20261222/ja_tenji_whitespace.bin",
+        pron_type="tenji",
+        has_pitch_accent=False,
+        bin_size=2392672,
+        bin_sha256="8affe6b4b2e150c27d2a253635d698f6243c747f01b5fb174559274674f494ed",
+        kind="tenji_whitespace",
+        release="models-20261222",
+        project="google/tenji",
+        cache_namespace="google-tenji",
     ),
 }
 
@@ -271,7 +330,10 @@ def cache_dir() -> Path:
 def model_path(name: str | ModelSpec = "prons_pitch") -> Path:
     """Return where the model is (or would be) cached."""
     spec = resolve_model(name)
-    return cache_dir() / "models" / MODEL_RELEASE / spec.filename
+    root = cache_dir() / "models"
+    if spec.cache_namespace:
+        root /= spec.cache_namespace
+    return root / spec.release / spec.filename
 
 
 def bin_path(name: str | ModelSpec = "prons_pitch") -> Path:
@@ -335,7 +397,14 @@ def _write_marker(path: Path, spec: ModelSpec) -> None:
     tmp = marker.with_name(f"{marker.name}.{os.getpid()}.tmp")
     try:
         st = path.stat()
-        payload = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": spec.sha256}
+        payload = {
+            "filename": spec.filename,
+            "release": spec.release,
+            "project": spec.project,
+            "size": st.st_size,
+            "mtime_ns": st.st_mtime_ns,
+            "sha256": spec.sha256,
+        }
         tmp.write_text(json.dumps(payload), encoding="utf-8")
         os.replace(tmp, marker)
     except OSError:
@@ -355,16 +424,22 @@ def _marker_matches(path: Path, spec: ModelSpec, st: os.stat_result) -> bool:
         return False
     return (
         isinstance(data, dict)
+        and data.get("filename") == spec.filename
+        and data.get("release") == spec.release
+        and data.get("project") == spec.project
         and data.get("size") == st.st_size
         and data.get("mtime_ns") == st.st_mtime_ns
         and data.get("sha256") == spec.sha256
     )
 
 
-def _is_valid_cached(path: Path, spec: ModelSpec) -> bool | None:
+def _is_valid_cached(path: Path, spec: ModelSpec, *, use_marker: bool = False) -> bool | None:
     """Return None if missing, True if size+SHA-256 match, False if corrupted.
 
-    A ``.verified`` marker with matching size/mtime_ns lets us skip hashing.
+    ``use_marker`` is retained for compatibility with internal callers, but a
+    marker is metadata only and never an integrity shortcut. The cache file is
+    always hashed before it can be returned to the native loader: a local cache
+    writer can replace a same-sized file and preserve its mtime and marker.
     """
     try:
         st = path.stat()
@@ -372,8 +447,6 @@ def _is_valid_cached(path: Path, spec: ModelSpec) -> bool | None:
         return None
     if st.st_size != spec.size:
         return False
-    if _marker_matches(path, spec, st):
-        return True
     try:
         ok = _sha256_file(path) == spec.sha256
     except OSError:
@@ -457,6 +530,25 @@ def _download_url(spec: ModelSpec) -> str:
     return url
 
 
+def _check_final_url(url: str, response: object) -> None:
+    """Reject a redirect that downgrades an HTTPS model URL.
+
+    Explicit ``http`` and ``file`` mirrors remain supported.  ``urlopen``
+    follows redirects before returning, so checking only the configured URL is
+    insufficient for HTTPS callers.
+    """
+    initial_scheme = urllib.parse.urlsplit(url).scheme.lower()
+    geturl = getattr(response, "geturl", None)
+    final_url = geturl() if callable(geturl) else url
+    final_scheme = urllib.parse.urlsplit(final_url).scheme.lower()
+    if final_scheme not in _ALLOWED_SCHEMES:
+        raise ModelDownloadError(f"unsupported redirect scheme {final_scheme!r} for {url!r}")
+    if initial_scheme == "https" and final_scheme != "https":
+        raise ModelDownloadError(
+            f"refusing HTTPS model download redirected to {final_scheme!r}: {final_url!r}"
+        )
+
+
 def _user_agent() -> str:
     try:
         v = _pkg_version("pymecari")
@@ -496,6 +588,7 @@ def _fetch_once(url: str, tmp: Path, spec: ModelSpec, progress: _Progress) -> No
     request = urllib.request.Request(url, headers={"User-Agent": _user_agent()})
     try:
         with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
+            _check_final_url(url, response)
             length = response.headers.get("Content-Length")
             if length is not None:
                 try:
@@ -606,9 +699,9 @@ def ensure_model(
 ) -> Path:
     """Return the path of a verified cached model, downloading it if needed.
 
-    The cached file is checked for size and SHA-256 (the hash is skipped when the
-    ``.verified`` marker matches the file's size and mtime). A corrupted file is
-    deleted and downloaded again.
+    The cached file is checked for size and SHA-256 on every access. The
+    ``.verified`` sidecar records provenance and diagnostics but is not trusted
+    as an integrity boundary. A corrupted file is deleted and downloaded again.
 
     ``offline=None`` follows ``PYMECARI_OFFLINE``. When offline, a missing model raises
     :class:`ModelNotFoundError` and a corrupted one :class:`ModelIntegrityError`.
@@ -634,7 +727,6 @@ def ensure_model(
 def _is_valid_bin_cached(path: Path, spec: ModelSpec) -> bool:
     """Return whether an uncompressed cache has the pinned bytes.
 
-    The compressed artifact uses a marker to avoid hashing on every access.
     The uncompressed sidecar is mmap'd by the native engine, so a same-sized
     stale or corrupted file must not be accepted as a valid mmap candidate.
     Keep this check local to the sidecar path; a ``.bin`` release artifact is

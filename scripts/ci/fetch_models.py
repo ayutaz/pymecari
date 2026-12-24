@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Download the official Mecari models into the pymecari cache layout and verify SHA256.
 
-CI-only helper. It does not import pymecari, so it can prepare models for the
-official CLI (compatibility workflow) and for jobs that test an installed wheel.
+CI-only helper. It imports only the source model manifest (not the native
+library or any network-backed API), so it can prepare models before installing
+the wheel for the official CLI compatibility workflow.
 
 Layout (same as pymecari.models): <cache-dir>/models/<release>/<filename>
 
@@ -21,45 +22,27 @@ import time
 import urllib.request
 from pathlib import Path
 
-RELEASE = "models-20261217"
-BASE_URL = f"https://github.com/google/mecari/releases/download/{RELEASE}"
+# Keep this helper runnable directly from a source checkout.  Importing the
+# model manifest has no network side effect and avoids maintaining a second set
+# of release filenames and digests in CI code.  ``pymecari`` itself is not
+# installed in the wheel-building jobs yet, so add only the source directory.
+_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
 
-# name -> (filename, sha256, size). Digests taken from the GitHub release asset
-# metadata of google/mecari@models-20261217 (also listed in its SHA256SUMS.txt).
-MODELS: dict[str, tuple[str, str, int]] = {
-    "readings": (
-        "mecari_readings.bin.xz",
-        "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec",
-        14992520,
-    ),
-    "readings_pitch": (
-        "mecari_readings_pitch.bin.xz",
-        "6432854b18cd850b2f3108121c892c431891884235fb7aadbbc3155e015d7234",
-        26280884,
-    ),
-    "prons": (
-        "mecari_prons.bin.xz",
-        "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9",
-        15178696,
-    ),
-    "prons_pitch": (
-        "mecari_prons_pitch.bin.xz",
-        "661a8400f6e15a846ba435a8cb00023c32d87fa724ef3b0850cb06c93bcef3d8",
-        25312888,
-    ),
-    "tenji": (
-        "mecari_tenji.bin.xz",
-        "a592d7afd1431ddfdcb57583411e7be2819b9b7dd8c9b285f820608d74cbb1f5",
-        12717308,
-    ),
-    # Auxiliary model (pymecari.PronAligner); raw FlatBuffer, not XZ.
-    "pron_aligner": (
-        "mecari_pron_aligner.bin",
-        "f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
-        556696,
-    ),
-}
-DEFAULT_SET = ("readings", "readings_pitch", "prons", "prons_pitch", "pron_aligner")
+from pymecari import models as _model_manifest  # noqa: E402
+
+AUX_MODELS = _model_manifest.AUX_MODELS
+ANALYSIS_MODELS = _model_manifest.MODELS
+ModelSpec = _model_manifest.ModelSpec
+resolve_model = _model_manifest.resolve_model
+
+
+# Compatibility aliases for callers that imported these constants from this
+# CI helper before the manifest was consolidated into pymecari.models.
+RELEASE = next(iter(ANALYSIS_MODELS.values())).release
+MODELS: dict[str, ModelSpec] = {**ANALYSIS_MODELS, **AUX_MODELS}
+DEFAULT_SET = tuple(MODELS)
 
 
 def sha256_of(path: Path) -> str:
@@ -71,11 +54,16 @@ def sha256_of(path: Path) -> str:
 
 
 def model_path(cache_dir: Path, name: str) -> Path:
-    return cache_dir / "models" / RELEASE / MODELS[name][0]
+    spec = resolve_model(name)
+    root = cache_dir / "models"
+    if spec.cache_namespace:
+        root /= spec.cache_namespace
+    return root / spec.release / spec.filename
 
 
 def fetch(cache_dir: Path, name: str, retries: int = 4) -> Path:
-    filename, sha256, size = MODELS[name]
+    spec = MODELS[name]
+    sha256, size = spec.sha256, spec.size
     dest = model_path(cache_dir, name)
     if dest.is_file():
         actual = sha256_of(dest)
@@ -85,7 +73,7 @@ def fetch(cache_dir: Path, name: str, retries: int = 4) -> Path:
         print(f"[fetch_models] {name}: cached file has wrong sha256 {actual}; re-downloading")
         dest.unlink()
     dest.parent.mkdir(parents=True, exist_ok=True)
-    url = f"{BASE_URL}/{filename}"
+    url = spec.url
     tmp = dest.with_suffix(dest.suffix + ".part")
     last_err: Exception | None = None
     for attempt in range(1, retries + 1):
