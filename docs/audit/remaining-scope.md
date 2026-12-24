@@ -160,5 +160,21 @@ Evidence: `.cache/v050/integration-linux-updated.log`, `native-retest.log`,
 - Windows x64 passed focused reruns of `CapiTest.NormalizeAndMoras` and
   `FilesystemTest.GetBinaryProtoTest` on the development build. The former
   now sequences C API output writes before reading the pointers, and the
-  latter writes serialized bytes in binary mode. The full clean build and
-  six-wheel matrix still require verification.
+  latter writes serialized bytes in binary mode.
+
+## PR #85 validation at `863d985`
+
+The [local verification record](rc1-verification.json) distinguishes the
+development binaries used by the test suites from the RC-versioned Linux
+build used for the CLI comparison. Windows x64 rebuilt in a fresh workspace
+with the Bazel disk cache enabled. Native tests reported 60 passed and three
+skipped, including a cached Tenji target. The Python smoke check passed.
+On Linux x86_64, the combined unit and integration run reported 1,482 passed,
+three skipped and three warnings. The Linux CLI comparison matched all 411
+eligible units per model in mcorpus and LTSV. The 14 excluded units and
+diagnostic tokenization differences remain separate from those byte checks.
+
+The hosted [CI](https://github.com/ayutaz/pymecari/actions/runs/51618336703),
+[compatibility](https://github.com/ayutaz/pymecari/actions/runs/51618336576)
+and [wheel](https://github.com/ayutaz/pymecari/actions/runs/51618349044)
+runs must be checked independently before release.

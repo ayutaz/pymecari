@@ -29,7 +29,7 @@ SBOM generated from the actual native build and an OSV/NVD scan of that SBOM.
 
 ## Findings
 
-### F-01: the verified model marker is forgeable by a local cache writer (fixed in working tree)
+### F-01: verified-model marker integrity (fixed)
 
 The previous implementation accepted a cache file when its size and `mtime_ns`
 matched the JSON marker and the marker contained the expected SHA-256
@@ -54,48 +54,49 @@ the non-mmap path previously passed the modified compressed bytes to the native
 loader. The normal release download still checks the digest before the marker
 is written, but the cache is not an authenticity boundary after that point.
 
-The working tree now treats the marker only as optional metadata and rehashes
+The current implementation treats the marker only as metadata and rehashes
 model paths before `ensure_model()` returns them; the mmap path also retains its
 explicit mapped-byte hash. Marker metadata includes the artifact identity
-(filename, release and project). `tests/unit/test_model_security.py` reproduces
-the timestamp-preserving replacement and asserts that the default validation
-rejects it. The old unit expectation that a marker skips hashing must be
-updated to match this security behavior.
+(filename, release and project). `tests/unit/test_models.py` reproduces the
+timestamp-preserving replacement and asserts that the default validation
+rejects it. The marker is therefore not an integrity boundary, although the
+cache directory remains writable by its owning local account.
 
-### F-02: structurally valid modified raw FlatBuffers can still crash the process
+### F-02: adversarial raw-model validation still needs fuzz/sanitizer evidence
 
 The public C ABI documents that `flatbuffers::Verifier` checks structure but
 not the encoded dictionaries, and that a deliberately or randomly modified raw
 FlatBuffer can crash the process (`native/include/pymecari/mecari_capi.h:92-99`).
-`Engine::Create()` runs the verifier and selected table/index checks
-(`native/src/engine.cc:1010-1078`), but this documented residual behavior means
-the raw-model API is not safe for attacker-controlled model bytes. This also
-conflicts with the repository rule that invalid input must not abort the
-process.
+`Engine::Create()` now runs the FlatBuffers verifier and semantic checks for the
+feature indexer, Elias--Fano keys, floating-point weights, quantized codebooks
+and weight indices (`native/src/engine.cc`). The native regression tests mutate
+the static lookup cache and weight tables and assert rejection before inference
+(`native/tests/capi_test.cc`). These checks remove the previously demonstrated
+out-of-range cache/weight cases, but they are not a proof that every
+structurally valid, attacker-controlled model is safe.
 
-Release disposition: **block** until semantic model validation is strengthened
-or the API is explicitly restricted to authenticated release models and the
-raw-model contract is changed accordingly. Required evidence is a fuzz corpus
-for all five model kinds and the aligner, with ASan/UBSan runs and a separate
-process timeout/crash check. Existing sanitizer results for the normal models
-do not cover this finding.
+Release disposition: **still open for the security gate** until a fuzz corpus
+for all five model kinds and the aligner is run under ASan/UBSan with a
+separate-process timeout/crash check. Existing sanitizer results for the normal
+models and the new deterministic mutation tests do not cover the full raw-model
+input space.
 
-### F-03: the C ABI has no hard text or batch-size resource bound
+### F-03: C ABI resource bounds (fixed)
 
-The C ABI accepts an explicit `text_len` and arbitrary `n` for
-`mecari_engine_analyze_batch()` (`native/src/mecari_capi.cc:254-281`). The
-library validates UTF-8, but there is no maximum input length or maximum batch
-item count at this boundary. The batch path allocates a `std::vector` sized by
-`n` and creates result storage proportional to the input
-(`native/src/mecari_capi.cc:274-296`); analysis also allocates structures and
-JSON proportional to text size. The Python CLI has input-length controls, but a
-direct ctypes/C caller can bypass them.
+The C ABI now rejects a text length greater than `INT32_MAX` or a non-null
+length with a null text pointer through `BadText()` in
+`native/src/mecari_capi.cc`. Batch calls also reject more than
+`pymecari::kMaxBatchItems` (currently `1 << 20`) before traversing caller-owned
+arrays or allocating result vectors, returning `MECARI_RESOURCE_EXHAUSTED`.
+The public header documents the text bound.
 
-This is primarily a denial-of-service risk when input or a native caller is
-untrusted. Add explicit limits with `MECARI_RESOURCE_EXHAUSTED` (and test the
-boundary) or document that the C ABI is only for trusted callers. Allocation
-failure paths also need an independent sanitizer/timeout test because the
-native build is configured without C++ exceptions.
+These bounds limit the directly controllable allocation surface. They do not
+provide an OS-level memory quota for a caller that submits many valid,
+near-limit requests. `native/tests/capi_test.cc` covers both the oversized text
+length (using an invalid pointer to ensure it is rejected before dereference)
+and the oversized batch count. Allocation-failure behavior still needs an
+independent sanitizer/timeout test because the native build is configured
+without C++ exceptions.
 
 ### F-04: redirects were not constrained to the configured transport (fixed in working tree)
 
@@ -149,8 +150,8 @@ binary scan remains incomplete as described above.
   selected resources are built (`native/src/engine.cc:1010-1078`).
 - Downloads check declared/received size and SHA-256 and atomically replace the
   destination (`src/pymecari/models.py:494-582`); inter-process lock files
-  serialize downloads (`src/pymecari/models.py:389-432`). These controls do not
-  remove F-01 because the marker shortcut is separately writable.
+  serialize downloads (`src/pymecari/models.py:389-432`). Marker metadata is
+  rehash-backed, so it is not used as a trust shortcut (F-01 is fixed).
 - Arrow/Parquet is optional and lazily imported (`src/pymecari/_arrow_io.py:78-86,
   341-387`). The code processes batches rather than deserializing Python
   objects, but the parser and its native dependency still need adversarial
@@ -163,7 +164,9 @@ binary scan remains incomplete as described above.
 | Equal-size cache replacement with preserved `mtime_ns` | **Reproduced before fix**; the default path now rehashes and rejects it (F-01). |
 | Download size/digest and atomic replacement review | **Source reviewed**; no bypass found in the normal download path. |
 | ctypes ownership and close/in-flight review | **Source reviewed**; returned buffers are freed in `finally`; no sanitizer proof in this audit. |
-| Malformed raw-model fuzzing | **Not run in this audit**; required for F-02. |
+| Semantic malformed-model mutation tests | **Passed in the native candidate**; lookup-cache and weight-table mutations are rejected by `Engine::Create()` (F-02). |
+| Malformed raw-model fuzzing | **Not run in this audit**; still required for F-02. |
+| C ABI oversized text and batch tests | **Passed in the native candidate**; `BadText()` rejects the invalid/oversized text case and `kMaxBatchItems` rejects the oversized batch before dereference/allocation (F-03). |
 | ASan / UBSan on the pinned native gtests (before RSS measurement fix) | **Executed in isolated WSL workspace**: `53 passed`, `3 skipped`, `1 failed` out of 57. No ASan/UBSan report or crash occurred. The failure was the RSS regression test under the default ASan allocator (`120.99 MiB` growth in a direct rerun; the full run measured `48.57 MiB`), above its unsanitized-oriented `40 MiB` threshold. |
 | ASan + LSan native gtests after sanitizer-aware RSS measurement | **Passed**: both `capi_test` and `tenji_test` passed with `ASAN_OPTIONS=detect_leaks=1`; no ASan/UBSan/LSan report. The RSS test reported `87.6 -> 91.2 MiB` (`3.6 MiB` growth) after `__sanitizer_purge_allocator()` was called only at measurement boundaries. |
 | TSan or adversarial fuzz execution | **Not run** in this audit; the dedicated fuzz harness exists but requires a separate sanitizer build and corpus run. |
@@ -191,11 +194,13 @@ The final full run used the default ASan quarantine with
 workload. The ordinary build keeps the original 40 MiB RSS assertion and does
 not include the sanitizer header or call.
 
-1. Keep the F-01 regression test and update the legacy marker-skip expectation.
-2. Decide and enforce the raw-model trust boundary; add semantic validation,
-   fuzzing, and sanitizer evidence for F-02.
-3. Add deterministic C ABI resource limits or document/reject untrusted callers
-   for F-03, including batch-count and text-length tests.
+1. Keep the F-01 timestamp-preserving replacement regression test; marker
+   metadata must never become an integrity shortcut again.
+2. Run the raw-model fuzz corpus under ASan/UBSan with a separate-process
+   timeout/crash check for F-02; the deterministic semantic checks are already
+   present.
+3. Keep the F-03 boundary tests and add allocation-failure/timeout coverage;
+   the deterministic text and batch bounds are implemented.
 4. Keep redirect downgrade rejection and test the final URL/scheme for F-04.
 5. Verify and record optional/build dependency versions (raise a floor only
    when a fixed release and compatibility evidence exist), then scan the exact

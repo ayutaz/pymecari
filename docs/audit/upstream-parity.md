@@ -10,9 +10,10 @@ wheel and the corresponding native tests exercise it.
 | Component | Revision used for this audit | Evidence and consequence |
 | --- | --- | --- |
 | `google/tenji` | `18dbfae69ce89557cf8c4c9a14490e8ce2849590` (`main`, 2026-12-23) | `.cache/v050/tenji`; source contains the C++ converter, embedded rule tables, web demo, and tests. |
-| Tenji Mecari pin | `ff0b7ea4807b7977d67d478d5ace3a0b55405b19` (`models-20261223`) | `tenji/MODULE.bazel`; this is a descendant of pymecari's current submodule `00416d6d72baf77b68d848cb88bb68dd93cab6fe` (`models-20261217`). It still requires a dedicated upstream update and compatibility run; a newer model/revision must not be silently mixed into the existing pin. |
-| Tenji whitespace model | `ja_tenji_whitespace.bin` from the matching Tenji release | The converter requires this FlatBuffer in addition to `mecari_tenji.bin`; its release hash and size must be added to the v0.5 model manifest before publication. |
-| Mecari Tenji model | `mecari_tenji.bin` (or the release's `.bin.xz`) from `models-20261223` | The current model release entry exists in pymecari but its uncompressed digest is not pinned and its `Analyzer("tenji")` path is intentionally unsupported. |
+| Mecari integration pin | `e6e47b6bf48fe26dff37d8eb224374674626a676` (`models-20261223` candidate) | This is the current pymecari native source at checkpoint `863d985`; the final release must retain the exact SHA in the build manifest. |
+| Tenji Mecari pin | `ff0b7ea4807b7977d67d478d5ace3a0b55405b19` (`models-20261223`) | `tenji/MODULE.bazel` uses this compatible Mecari model pin. The integrated build uses one resolved native dependency graph; it must not link a second Mecari/ICU copy. |
+| Tenji whitespace model | `ja_tenji_whitespace.bin`, 2,392,672 bytes, SHA-256 `8affe6b4b2e150c27d2a253635d698f6243c747f01b5fb174559274674f494ed` | Downloaded from `google/tenji` `models-20261222` and recorded in [model-assets.json](model-assets.json). |
+| Mecari Tenji model | `mecari_tenji.bin`, 15,419,296 bytes, SHA-256 `bffd8bcc0a4df0cf92d6f44b0c5e5b206e4fd532e7f493dc8912e54eb28a712` | Raw asset from `models-20261223`, verified against the official manifest and exercised by the native/API comparisons below. |
 | Fine alignment model | `mecari_pron_aligner.bin` from the matching Mecari release | Optional in the official converter. It is needed for fine-grained kanji-to-reading edits; coarse subnode alignment remains valid without it. |
 
 Tenji's `MODULE.bazel` also pins Subako NLP `56c1f956ba336cbff24255c93a65836b8e9fe93d`, Gloop
@@ -103,53 +104,59 @@ The fixed upstream README's acceptance chain is:
 
 ## Current pymecari parity
 
+**Historical 0.4 snapshot (superseded):** the earlier audit described
+`Analyzer("tenji")` as unsupported and recorded Mecari `00416d6` with
+`models-20261217`. Those statements describe the pre-integration baseline only;
+they are retained here to explain the migration and are not the current parity
+result below.
+
 | Area | Current state | Evidence | v0.5 action / blocker |
 | --- | --- | --- | --- |
-| Five Mecari model names | Partial: `MODELS` has a `tenji` entry, but `Analyzer("tenji")` is documented and tested as unsupported. | `src/pymecari/models.py`, `docs/MODELS.md`, `tests/unit/test_models.py` | Replace the unsupported branch only after the `models-20261223` model and matching Tenji graph pass native compatibility tests. |
-| `Analyzer(model="tenji")` | Absent as a usable end-to-end API. | `src/pymecari/analyzer.py` and current docs reject or disclaim the model. | Add a model-backed Tenji analyzer/converter with explicit whitespace model loading; do not fabricate pitch fields. |
+| Five Mecari model names | Implemented and exercised, including `tenji`; raw `models-20261223` assets and auxiliary manifest entries are pinned. | `src/pymecari/models.py`, `docs/audit/model-assets.json`, Linux integration evidence. | Repeat on the final committed source and every release wheel; no claim that all platform wheels are complete yet. |
+| `Analyzer(model="tenji")` | Usable for the tested analyzer scope and intentionally has no pitch-accent fields. | Independent Tenji analyzer comparison: 411 cases, 0 mismatches; `docs/audit/reference-testing.md`. | Keep Tenji output separate from readings/prons pitch APIs and retain the explicit no-pitch contract. |
 | `normalize(..., for_braille=True)` | Existing Mecari normalization entry point. | `native/src/engine.cc`, `src/pymecari/_native.py` | Reuse and compare it with Tenji `NormalizeInput`; preserve trailing whitespace behavior and record edits separately. |
-| Kana → Unicode Braille | Newly staged native adapter in `native/src/tenji.{h,cc}`; BUILD/C ABI wiring is present in the working tree but not yet wheel-validated. | Adapter calls official `tenji::KanaToTenji`, validates UTF-8, serializes byte edits, and returns supported prefix length. | Finish ctypes/public Python/CLI wiring and run a clean wheel test. The adapter is not a shipped feature until that test passes. |
-| Unicode Braille → Hiragana | Newly staged native adapter in `native/src/tenji.{h,cc}`; BUILD/C ABI wiring is present in the working tree but not yet wheel-validated. | Adapter calls official `tenji::TenjiToHiragana` and serializes byte edits. | Finish ctypes/public Python/CLI wiring and test context-sensitive spaces, numbers, Latin, punctuation, pass-through, and invalid UTF-8. |
-| Japanese → Tenji kana | Absent from current native/Python surface. | Current C ABI has no Tenji converter symbol; Tenji source's `JapaneseToTenjiConverter::ToKanaForTenji` is not linked. | Add aligned model ownership, verifier checks, converter lifecycle, and a structured result containing kana plus edits/diagnostics. |
-| Japanese → Unicode Braille | Absent from current native/Python surface. | Same C ABI gap; current `tenji` model only exposes Mecari analysis if loaded. | Compose Japanese→kana and kana→Tenji edits exactly as upstream; preserve order and inserted/deleted spans. |
-| PronAligner for fine edits | Existing `PronAligner` API is usable separately. | `native/src/engine.*`, C ABI minor 4, `src/pymecari/aligner.py`. | Pass its verified FlatBuffer into Tenji converter when requested; do not make it a hidden second conversion path. |
-| Whitespace insertion | Absent from current pymecari. | Tenji `TenjiWhitespaceModel` and `ja_tenji_whitespace.bin` are not in current native BUILD/API. | Add the matching model manifest, verifier and bounded diagnostics; no arbitrary pitch-boundary whitespace heuristic. |
-| Position information | Existing Mecari tokens expose original and normalized UTF-8/code-point spans; no Tenji edit chain. | `native/include/pymecari/mecari_capi.h`, `_convert.py`. | Expose both code-point and byte spans where applicable; use byte-unit edit records and explicit mapping helpers. |
+| Kana → Unicode Braille | Implemented through the official Tenji rule API with UTF-8 edit serialization. | 5 independent reference cases, 0 mismatches; native/API tests in the v0.5 evidence. | Keep the model-free path available in installed wheels and rerun it in the final artifact. |
+| Unicode Braille → Hiragana | Implemented through the official reverse conversion API. | 4 independent reference cases, 0 mismatches; malformed UTF-8 and lifecycle tests are present. | Preserve U+0020/U+2800/U+3000 distinctions and verify the final wheel. |
+| Japanese → Tenji kana | Implemented with the official model-backed converter and whitespace model. | 10 independent reference cases, 0 mismatches; actual model smoke passed. | Complete final installed-wheel and dataset-column coverage. |
+| Japanese → Unicode Braille | Implemented as the official staged conversion with edits and diagnostics. | 10 independent reference cases, 0 mismatches; 29/29 total conversion cases. | Complete final installed-wheel and large-column coverage; do not claim untested inputs. |
+| PronAligner for fine edits | Existing `PronAligner` is passed explicitly to the Tenji converter when requested. | Verified aligner asset and 29-case reference comparison; no hidden foreign-to-kana dependency. | Keep it optional and preserve coarse alignment when omitted. |
+| Whitespace insertion | Implemented with the verified Google Tenji whitespace model and bounded diagnostics. | Model manifest plus model-backed reference comparison; native tests cover malformed model handling. | Keep the model in its separate cache namespace and verify packaged offline loading. |
+| Position information | UTF-8 byte edits and validated Python code-point spans are exposed. | 29 conversion cases compare complete edit streams; `TenjiResult` tests cover boundaries and gaps. | Complete final wheel and columnar position tests. |
 | Batch / iter / preprocess | No Tenji conversion fields or column operation. | `src/pymecari/analyzer.py`, `cli.py`, `_arrow_io.py`. | Add selected-field output (`tenji_kana`, `tenji`, optionally `tenji_reverse`) without loading unused models; test ordered, resumed, null, and error rows. |
-| Model-free dependency footprint | Not yet linked. | Current `native/BUILD` has no Tenji targets. | Prefer a single Bazel module graph; model-free symbols should not force Tenji models or a second Mecari/ICU copy. |
-| ABI / symbol safety | Existing ABI v1 minor 4 has no Tenji symbols. | `mecari_capi.h`, `native/mecari_capi.def`, linker scripts. | Add compatible minor symbols with capability checks; keep old libraries loadable and avoid calling absent symbols. |
+| Model-free dependency footprint | Rule-only conversion is available without Tenji model files. | `kana_to_tenji` and `tenji_to_hiragana` tests pass independently. | Keep model-free imports lazy and do not add a second ICU/Mecari graph. |
+| ABI / symbol safety | Tenji symbols are added as ABI minor 5 capabilities with old-library checks. | C++ native tests: 60 passed, 3 documented skips; Python ctypes lifecycle tests pass. | Re-run exports and ABI checks on the final wheel; preserve old-library capability errors. |
 | Reverse conversion fidelity | Not promised. | Official Tenji docs say inverse output is Hiragana and may choose full-width spaces. | Document non-invertibility and test only defined round trips. |
 
 ## Acceptance matrix for the Tenji P0 scope
 
 | Required case | Official behavior to verify | Current result |
 | --- | --- | --- |
-| `東京の23区` four-stage example | Exact strings above and all three edit stages | Not run in pymecari; upstream source/test vector confirmed. |
-| Model-free kana rules | Kana, long vowel, dakuten/handakuten, yōon, sokuon, ASCII/full-width spaces, Braille passthrough | Upstream unit tests contain broad coverage; pymecari adapter wiring test pending. |
-| Numbers and units | Number sign, decimals, comma, units, mixed kana/numbers | Upstream `kana_to_tenji_test.cc` covers representative cases; wheel test pending. |
-| Latin and punctuation | Latin span indicators, case, punctuation, URL/email contexts | Upstream tests cover these; wheel test pending. |
-| Reverse context | Japanese/Latin/number contexts, U+3000 insertion, newline reset, non-Braille pass-through | Upstream `tenji_to_kana_test.cc` covers these; wheel test pending. |
-| Empty and invalid UTF-8 | Empty output; malformed UTF-8 rejected before upstream call | Empty behavior is upstream-defined; adapter rejects malformed UTF-8; C ABI test pending. |
-| Japanese numerals | `五`, `十九`, `三百五十五`, `二〇二六`, `〇〇`, `〇三`, `3000本`, `3千本`, `3千3百円`, dates/times/amounts | Tenji source has `kanji_numerals` implementation and tests; no pymecari integration evidence yet. |
-| `は` / `へ` / `を`, `東京`, `平成` | Tenji pronunciation and whitespace follow the pinned upstream model | Requires `mecari_tenji.bin` + `ja_tenji_whitespace.bin`; not run in current tree. |
-| Coarse vs fine alignment | Optional PronAligner changes granularity only, not output text | Source contract confirmed; integration test pending. |
-| `icu::Edits` positions | Insert/delete/replace spans use UTF-8 bytes; Python mapping remains explicit | Adapter serializer uses byte records; C ABI and Python mapping pending. |
+| `東京の23区` four-stage example | Exact strings above and all three edit stages | Included in the 29-case independent reference comparison, 0 mismatches. |
+| Model-free kana rules | Kana, long vowel, dakuten/handakuten, yōon, sokuon, ASCII/full-width spaces, Braille passthrough | 5 rule conversion cases and native/Python tests pass; final wheel rerun remains. |
+| Numbers and units | Number sign, decimals, comma, units, mixed kana/numbers | Included in the model-backed reference vectors; 0 mismatches in the recorded scope. |
+| Latin and punctuation | Latin span indicators, case, punctuation, URL/email contexts | Covered by the reference and upstream vectors used by the comparison driver. |
+| Reverse context | Japanese/Latin/number contexts, U+3000 insertion, newline reset, non-Braille pass-through | 4 reverse conversion cases, 0 mismatches; broader final-wheel matrix remains. |
+| Empty and invalid UTF-8 | Empty output; malformed UTF-8 rejected before upstream call | Native and Python validation tests pass; malformed-model fixture limits remain documented separately. |
+| Japanese numerals | `五`, `十九`, `三百五十五`, `二〇二六`, `〇〇`, `〇三`, `3000本`, `3千本`, `3千3百円`, dates/times/amounts | Included in the 10 Japanese-to-kana/Tenji reference cases, 0 mismatches. |
+| `は` / `へ` / `を`, `東京`, `平成` | Tenji pronunciation and whitespace follow the pinned upstream model | Actual model smoke and independent reference comparison passed for the recorded cases. |
+| Coarse vs fine alignment | Optional PronAligner changes granularity only, not output text | Optional aligner path is exercised in the model-backed reference setup; broader alignment matrix remains. |
+| `icu::Edits` positions | Insert/delete/replace spans use UTF-8 bytes; Python mapping remains explicit | Complete edit streams compare 29/29; Python span validation tests pass. |
 | Thread lifecycle | Rule functions are safe for independent calls; converter is thread-compatible | Must serialize converter calls or give each worker a converter; no shared mutable scratch without a lock. |
 | Close and model cache | Model buffers outlive converter; close is idempotent; offline cache is atomic | Existing model cache helpers need Tenji specs and concurrent-download tests. |
-| Columnar / large input | Ordered output, bounded memory, checkpoint/resume, error rows | Existing preprocess has no Tenji fields; implementation and million-row test pending. |
+| Columnar / large input | Ordered output, bounded memory, checkpoint/resume, error rows | General 1M recovery equality is complete; Tenji-specific column output and multi-model memory tests remain open. |
 
 ## Integration blockers and explicit non-claims
 
-1. The current pymecari submodule is `00416d6`, while Tenji's fixed module
-   requests its descendant `ff0b7ea`. A Tenji model cannot be declared
-   compatible until the native graph is built at one chosen Mecari revision
-   and compared with the official Tenji tests. The update must be a dedicated
-   upstream change, with the full SHA and model hashes recorded.
+1. The current pymecari native source is pinned to `e6e47b6` at checkpoint
+   `863d985`, while Tenji's fixed module records its own Mecari model pin
+   `ff0b7ea`. The local Linux graph and reference comparisons are complete for
+   the recorded scope, but the final release must preserve one resolved graph,
+   record the full SHAs, and rerun the wheel matrix after any pin change.
 2. Tenji's model-backed converter needs ICU and aligned FlatBuffer backing.
    A normal `std::string` from XZ decompression does not by contract guarantee
    the 16-byte alignment used by Tenji's web demo. A dedicated aligned owner is
    required; it must keep model memory alive until converter destruction.
-   The staged adapter routes Mecari validation through the existing
+   The integrated adapter routes Mecari validation through the existing
    `Engine::Create` path, including feature-indexer static-cache and scorer
    checks, instead of maintaining a weaker duplicate table check. Whitespace
    validation additionally checks nested MaxEnt entries and constructs the
@@ -161,9 +168,11 @@ The fixed upstream README's acceptance chain is:
 4. `mecari_foreign_to_kana.bin` is not an implicit Tenji dependency. The Tenji
    model does not embed Mecari's foreign-to-kana model; explicit standalone
    conversion, if retained, must remain a separate API.
-5. No speed, memory, accuracy, or full-platform support claim follows from the
-   source inspection. Those require an installed wheel, matching models, and
-   the P0 compatibility/performance matrix.
+5. The 29/29 conversion and 411/411 structured-reference results establish
+   equality only for those fixed inputs and the tested Linux build. They do
+   not establish speed, memory, independent accuracy labels, or full-platform
+   support. Those require the installed-wheel and P0 compatibility/performance
+   matrix.
 
 ## Reproduction pointers
 
