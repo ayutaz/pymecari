@@ -50,6 +50,8 @@ def command(  # noqa: PLR0913
     workers: int | None,
     threads: int,
     limit: int | None,
+    model: str,
+    fields: str,
     resume: bool = False,
 ) -> list[str]:
     args = [
@@ -61,9 +63,9 @@ def command(  # noqa: PLR0913
         "-o",
         str(output),
         "--model",
-        "prons",
+        model,
         "--fields",
-        "pron",
+        fields,
         "--threads",
         str(threads),
         "--batch-size",
@@ -124,13 +126,23 @@ def kill_and_resume(
     env: dict[str, str],
     workers: int,
     threads: int,
+    model: str,
+    fields: str,
 ) -> tuple[str, int]:
     parts = output.with_name(output.name + ".parts")
     output.parent.mkdir(parents=True, exist_ok=True)
     interrupted_log = output.with_name(output.name + ".interrupted.log")
     log = interrupted_log.open("wb")
     process = subprocess.Popen(
-        command(input_path, output, workers=workers, threads=threads, limit=None),
+        command(
+            input_path,
+            output,
+            workers=workers,
+            threads=threads,
+            limit=None,
+            model=model,
+            fields=fields,
+        ),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=log,
@@ -174,6 +186,8 @@ def kill_and_resume(
             workers=workers,
             threads=threads,
             limit=None,
+            model=model,
+            fields=fields,
             resume=True,
         ),
         env=env,
@@ -197,6 +211,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=10_000)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--threads", type=int, default=6)
+    parser.add_argument("--model", default="prons")
+    parser.add_argument("--fields", default="pron")
     args = parser.parse_args()
     if args.limit < 1 or args.workers < 1 or args.threads < 1:
         parser.error("limit, workers and threads must be positive")
@@ -218,11 +234,27 @@ def main() -> None:
     parallel = args.output_dir / "parallel.parquet"
     resumed = args.output_dir / "resumed.parquet"
     run(
-        command(bounded, sequential, workers=None, threads=1, limit=None),
+        command(
+            bounded,
+            sequential,
+            workers=None,
+            threads=1,
+            limit=None,
+            model=args.model,
+            fields=args.fields,
+        ),
         env=env,
     )
     run(
-        command(bounded, parallel, workers=args.workers, threads=args.threads, limit=None),
+        command(
+            bounded,
+            parallel,
+            workers=args.workers,
+            threads=args.threads,
+            limit=None,
+            model=args.model,
+            fields=args.fields,
+        ),
         env=env,
     )
     sequential_hash = sha256(sequential)
@@ -235,6 +267,8 @@ def main() -> None:
         env=env,
         workers=args.workers,
         threads=args.threads,
+        model=args.model,
+        fields=args.fields,
     )
     if resumed_hash != sequential_hash:
         raise RuntimeError("resumed Parquet output differs from sequential output")
@@ -244,6 +278,8 @@ def main() -> None:
         "limit": effective_limit,
         "workers": args.workers,
         "threads": args.threads,
+        "model": args.model,
+        "fields": args.fields.split(","),
         "sequential_sha256": sequential_hash,
         "parallel_sha256": parallel_hash,
         "resumed_sha256": resumed_hash,
