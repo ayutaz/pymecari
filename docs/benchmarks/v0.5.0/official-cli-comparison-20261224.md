@@ -32,6 +32,15 @@ path has no equivalent flag. The evaluator now records those JSON structural
 metrics as not applicable for Tenji. Its mcorpus and LTSV output match the CLI
 for all 411 units, and the self-consistency check also matches 411/411.
 
+A separate independent C++ reference now covers the equivalent braille-specific
+JSON path: all **411 cases matched** for normalized text, token surfaces and
+pronunciation parts. It uses Tenji `18dbfae69ce89557cf8c4c9a14490e8ce2849590`
+and its resolved Mecari `ff0b7ea4807b7977d67d478d5ace3a0b55405b19`; the wrapper
+uses Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676`. See the
+[reference method](../../audit/reference-testing.md) and
+[per-case hashes](../../audit/tenji-reference-results.json). This separate
+result does not make the two CLI normalization modes equivalent.
+
 Raw machine-readable reports are retained in the isolated WSL evidence
 directory during RC work:
 

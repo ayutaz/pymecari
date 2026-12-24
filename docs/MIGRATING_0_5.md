@@ -97,4 +97,4 @@ Tenji JSON analysis follows braille-specific normalization. The ordinary
 official CLI plain-input normalization is not equivalent for every whitespace
 or numeric symbol; these paths must not be compared without aligning their
 normalization options. See the [comparison report](benchmarks/v0.5.0/official-cli-comparison-20261224.md)
-for the tested scope and remaining reference coverage.
+for the tested scope and the independent reference coverage.
