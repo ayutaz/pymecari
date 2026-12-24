@@ -188,3 +188,29 @@ complete-audit claims:
 The audit does not make an Android, WASM, or full ICU support claim for
 pymecari. It records upstream hooks and the local patch rationale so those
 claims can be tested or explicitly kept out of the v0.5 support matrix.
+
+## Configured Linux dependency closure, 2026-12-25
+
+On WSL2 x86_64 with Bazel 9.4.0 and Clang 18, the RC1 overlay plus the
+native changes from `4580537` built the shared library and both test targets.
+For the concrete Linux target (including implicit dependencies) run in
+`build/ws`:
+
+```sh
+bazelisk cquery 'deps(//pymecari_native:libmecari_capi.so)' --config=opt --output=label
+bazelisk aquery 'mnemonic("CppLink", //pymecari_native:libmecari_capi.so)' --config=opt --output=text
+```
+
+The 4,677 configured labels include Google RPC status protobuf targets.
+The link command uses `google/rpc/_objs/status_proto/status.pb.pic.o`
+and `tcmalloc/_objs/malloc_extension/malloc_extension.pic.o`. Neither
+the configured labels nor the link action reference `envoy_api`,
+`com_google_googleapis_imports`, the TCMalloc allocator implementation
+`tcmalloc.cc`, or an allocator override. In particular, excluding the
+unresolved extension cannot be used to exclude all of googleapis from the
+component list. The full module graph still reports a repository mapping
+error outside this configured dependency set.
+
+The plain opt build (`aabbe6e969029534cf7bacadca2ee1c86d2b97164a0142d58778096e1dfbd80e`)
+uses dynamic libstdc++ and libgcc_s. Check the separate
+`--config=pymecari_static_cxx` build for wheel distribution.

@@ -55,3 +55,16 @@ python benchmarks/bench_windows_v040_rc1.py --orchestrate --model $model `
 
 raw 計測値: [`perf_windows_v040_rc1.json`](perf_windows_v040_rc1.json)
 再現スクリプト: [`bench_windows_v040_rc1.py`](../../../benchmarks/bench_windows_v040_rc1.py)
+
+## 追加調査: PDEP と低負荷 CPU 時間
+
+DLL の逆アセンブルでは v0.4.0 に PDEP が 11 箇所、RC1 に 0 箇所あった。固定 Gloop の `nthbit.h` は `__BMI2__` と `__builtin_elementwise_pdep` がある場合だけ PDEP 経路をコンパイルし、`nthbit.cc` の `SupportsBmi2()` と AMD Naples/Rome 除外で実行時にもガードする。RC1 の Windows `.bazelrc` は `GLOOP_PORTABLE_BUILD` を設定するが `-mbmi2` は設定しないため、clang-cl では `__BMI2__` が定義されず `NthbitSlow` のみが DLL に入る。v0.4.0 の DLL は同じ Windows x64 環境でも PDEP を含むビルドだった。
+
+1論理 CPU に各子プロセスを固定し、同じモデル・256行・5 outer repeats（各4 inner samples）で CPU 時間も取得した結果:
+
+| output | v0.4.0 wall / CPU | RC1 wall / CPU | RC1 スループット差（旧秒数 / 新秒数 − 1） | semantic output |
+|---|---:|---:|---:|---|
+| pron | 0.484088 / 0.445313 s | 0.621073 / 0.585938 s | -22.1% | 一致 |
+| full | 0.649846 / 0.585938 s | 0.753354 / 0.679688 s | -13.7% | 一致 |
+
+CPU 時間でも同じ方向の差が出たため、通常計測の差は scheduler だけでは説明しにくく、PDEP 経路の有無は原因候補の一つ。ただし、PDEP を有効にした TEST-only DLL は、隔離 Bazel の Bzlmod 解析が実用時間内に完了せず生成できなかった。従って `-mbmi2` を配布 wheel に追加せず、今回の調査は「有力な原因の特定」までとする。低負荷 raw データと命令数は [`perf_windows_dispatch.json`](perf_windows_dispatch.json)、再現スクリプトは [`bench_windows_dispatch.py`](../../../benchmarks/bench_windows_dispatch.py) に保存した。

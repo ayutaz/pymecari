@@ -68,3 +68,34 @@ jobs.
 The two local `whl` archives have identical SHA-256 digests for all 45 extracted files. Container hashes differ.
 
 The two `tar.gz` archives differ in the following extracted files: `pymecari-0.5.0rc1/src/pymecari.egg-info/SOURCES.txt`.
+
+## Recheck at e2833a877de6548e5c20e5b0d713701b916872af
+
+On WSL2 Linux x86_64, Ryzen 9 5900X, CPython 3.12.16, Bazel 9.4.0 and
+Clang 18, a fresh checkout and independent sdist extraction both used
+`PYMECARI_NATIVE_VERSION=0.5.0rc1`,
+`SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PYMECARI=0.5.0rc1` and
+`python scripts/build_native.py --extra-config=pymecari_static_cxx --bazel-arg=--jobs=3`.
+The local wheel tag is `py3-none-linux_x86_64`. No manylinux repair or
+other platform verification is implied.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| sdist | 2249027 | `76d2c731f27bd987ccc261a8e4fd0fb4f6e566d0eaabf3ac66880ce5796e5871` |
+| wheel from checkout | 2916111 | `92a830fa7d32537359479e503459ff6faef6a83eddb92220c2f829911f75a2a1` |
+| wheel from sdist | 2916111 | `58ca0a2d7b56ded91bc74a4a379245f9b556a58d48aeb25c3dbf9bfe9c436173` |
+
+All 46 unpacked members matched. After clearing only DOS timestamp bytes
+in ZIP local and central headers, both hashes were
+`1ea9736bc4b243d40fb0740981ade6c9d79a45ded50d2b98586cb12b5c9e621d`.
+The shared library hash was
+`ea29f3de749d6df4969f54c3ce4c1de38cf955d3bdc5ff33a45d5acd3b246f93`.
+ELF dependencies were libm, libc and the x86-64 dynamic loader. No
+RUNPATH/RPATH, dynamic libgcc_s or dynamic libstdc++ was present.
+
+Both wheels passed `python -I scripts/ci/smoke_installed.py --require-site-packages --phase offline`
+from outside the source tree with freshly created environments. The first
+also passed `scripts/ci/check_installed_preprocess.py` from a directory with
+Japanese characters and spaces. Its 80-row forward output hash matched the
+[Windows check](p0-verification.json), with 80 model-free reverse records
+and exactly 16 requested retries.
