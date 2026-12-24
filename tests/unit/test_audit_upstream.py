@@ -165,3 +165,28 @@ def test_compare_same_json_has_zero_exit_shape(tmp_path: Path) -> None:
     result = audit.compare_inventories(inventory, json.loads(path.read_text(encoding="utf-8")))
     assert result["same"] is True
     assert result["changes"] == []
+
+
+def test_auxiliary_model_parser_does_not_match_filename_suffix() -> None:
+    source = """
+    ModelSpec(
+        name="pron_aligner",
+        filename="mecari_pron_aligner.bin",
+        sha256="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        size=12,
+        kind="pron_aligner",
+    )
+    ModelSpec(
+        name="foreign_to_kana",
+        filename="mecari_foreign_to_kana.bin",
+        sha256="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        size=13,
+        kind="foreign_to_kana",
+    )
+    """
+    matches = list(audit._AUX_MODEL.finditer(source))
+    assert [match.group("name") for match in matches] == ["pron_aligner", "foreign_to_kana"]
+    assert [match.group("filename") for match in matches] == [
+        "mecari_pron_aligner.bin",
+        "mecari_foreign_to_kana.bin",
+    ]

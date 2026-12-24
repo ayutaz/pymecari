@@ -1,14 +1,16 @@
 # v0.5.0 dependency and upstream audit
 
-Status: audit snapshot, 2026-12-24 UTC/JST. This document records the
+Status: audit snapshot, 2026-12-25 JST. This document records the RC1
 dependency state observed in the working tree; it does not move the repository
-submodule or change a Bazel pin.
+submodule or change a Bazel pin. The RC1 source identity used for the generated
+SPDX report is `863d9858c3ccffdc6c0693d677fea6669ae0e049` (the detached
+source used by the RC1 package build).
 
 ## Fixed points inspected
 
 | Component | pymecari 0.4 fixed point | v0.5 investigation point | Evidence |
 |---|---|---|---|
-| pymecari | `96d81b5d3769f8b4b081f01579017b19441270f9` | same working tree | `git rev-parse HEAD` |
+| pymecari | `96d81b5d3769f8b4b081f01579017b19441270f9` | `863d9858c3ccffdc6c0693d677fea6669ae0e049` (detached RC1 package build) | `rc1-versioned-build-package.log` |
 | Mecari source submodule | `00416d6d72baf77b68d848cb88bb68dd93cab6fe` (`models-20261217`) | `e6e47b6bf48fe26dff37d8eb224374674626a676` (`main`, 2026-12-23) | `git -C third_party/mecari show-ref`, `git log` |
 | Mecari model release | `models-20261217` | `models-20261223` points to `ff0b7ea4807b7977d67d478d5ace3a0b55405b19` | upstream tag ref |
 | Tenji source candidate | n/a | `18dbfae69ce89557cf8c4c9a14490e8ce2849590` (`main`, 2026-12-23) | `.cache/v050/tenji` |
@@ -86,12 +88,46 @@ absence from ELF `NEEDED` is expected. This link inspection covers Linux
 x86_64 only. macOS, Windows and Linux aarch64 still require independent
 link/dependency scans.
 
+## Reproducible SPDX and vulnerability evidence
+
+The deterministic generator is `scripts/generate_sbom.py`. The RC1 report was
+generated without changing the build workspace with:
+
+```text
+python scripts/generate_sbom.py \
+  --artifact-report .cache/v050/rc1-versioned-artifact-audit.json \
+  --components docs/audit/sbom-components-v0.5.0.json \
+  --source-sha 863d9858c3ccffdc6c0693d677fea6669ae0e049 \
+  --build-tool "Bazel 9.4.0 (bazelisk)" \
+  --build-tool "clang-18 (Linux candidate)" \
+  --test-command "bazelisk cquery deps(//pymecari_native:mecari_capi) --output=label --noimplicit_deps" \
+  --test-command "native capi_test + tenji_test (candidate)" \
+  --runtime "Linux x86_64 RC1 candidate" \
+  --output .cache/v050/remaining-work/pymecari-v050-rc1.spdx.json
+```
+
+The generated report contains the RC1 Linux x86_64 wheel and sdist inventory,
+the resolved native component pins, and the four target-specific cquery
+closures. It is intentionally marked **incomplete**: the isolated module-graph
+replay reported the `googleapis/envoy_api` extension error, and final macOS,
+Windows and Linux aarch64 closures are not present. The generated private
+scratch report is not a release asset; regenerate it from the exact final
+artifact report before publication.
+
+Vulnerability applicability is recorded separately in
+[`dependency-security.md`](dependency-security.md). The current review covers
+the optional Python packages and the exact CI pins (`ruff==0.17.7`,
+`mypy==2.4.1`, `pytest==9.2.0`) but is not a native-Bazel vulnerability scan.
+The OSV records and their scope must be rescanned against the final build
+environment; no blanket "all dependencies clean" claim is made here.
+
 ## Patch disposition
 
-The six existing pymecari patches were checked against an exported clean
-Mecari `e6e47b6` tree. None of the six applies unchanged. This is expected for
-patches that target the old `MODULE.bazel` context, but it must be resolved
-before changing `native/UPSTREAM_COMMIT`.
+The tracked pymecari portability patches were checked against an exported
+clean Mecari `e6e47b6` tree. The retained v0.5 set is 0001, 0002, 0004, 0007,
+0008, 0009 and 0010; 0003, 0005 and 0006 are historical entries whose fixes
+are already present upstream. The current source and patch pins must remain
+fixed while the RC1 artifact evidence is reviewed.
 
 | Patch | Current finding | v0.5 action |
 |---|---|---|
@@ -132,25 +168,21 @@ corresponding fixes are already upstream. The native
 target on each supported host. In particular, the rebased Windows filewrapper
 patch requires a compile test; a textual patch application is insufficient.
 
-## Required follow-up checks
+## Remaining release checks
 
-Before adopting `e6e47b6` and `models-20261223` in the release candidate:
+The RC1 evidence closes the Linux x86_64 configured graph and artifact
+inventory, but the following remain open and must not be silently converted to
+complete-audit claims:
 
-1. Resolve the actual Bzlmod graph with the repository's Bazel/Bazelisk version
-   and save the graph/build configuration in the v0.5 evidence directory.
-2. Rebase and test the remaining portability patches, then verify the built
-   workspace is identical between `git apply` and the built-in sdist applier.
-3. Build the native library and run the native tests against the new Mecari
-   source. Include a clean upstream CLI comparison for all five Mecari model
-   kinds and the Tenji path once the Tenji overlay is integrated.
-4. Verify the new stripped ICU data path in a wheel and an unpacked sdist,
-   including a process whose current directory is outside the repository and
-   a run with `RUNFILES_DIR` unset.
-5. Verify the new Subako static cache with cache-present, cache-absent,
-   malformed-cache and quantized/pruned model fixtures. Compare output and
-   memory to the uncached decoder; do not infer a speedup from the commit
-   message.
-6. Re-run the model manifest and SHA-256 checks for `models-20261223`. The
+1. Resolve the isolated `googleapis/envoy_api` extension error, or document
+   why that training/WASM-side extension is outside the RC1 inference closure.
+2. Capture exact setuptools and wheel versions in the isolated build
+   environment and rescan the final sdist/wheels with the OSV database version
+   and timestamp retained.
+3. Produce independent native link/dependency scans for macOS, Windows and
+   Linux aarch64 wheels. The Linux x86_64 `readelf`/`ldd` result does not cover
+   those platforms.
+4. Re-run the model manifest and SHA-256 checks for `models-20261223`. The
    source update and model update are separate compatibility claims.
 
 The audit does not make an Android, WASM, or full ICU support claim for

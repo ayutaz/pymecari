@@ -350,5 +350,55 @@
     "offline": "passed",
     "empty_cache": "passed",
     "sdist": "includes pinned Mecari tree and all seven patches; archive inspection only"
+  },
+  "windows_rc1": {
+    "wheel": "pymecari-0.5.0rc1-py3-none-win_amd64.whl",
+    "sha256": "0fd786b138c74f6f80c5e812d32b836a821341676a309cbba074969d8d22e654",
+    "size": 2594801,
+    "dll_sha256": "a1ad64ef80e878224119ddc7245d6b171b501580d4ca8e2e9c1c2d4667c18b55",
+    "native_version": "0.5.0rc1",
+    "installed_offline": [
+      "3.12.7",
+      "3.14.7t"
+    ],
+    "gil_enabled_314t": false,
+    "prons_8_threads_matches_sequential": 32,
+    "host": "Windows x64",
+    "tenji_preprocess": {
+      "input": "48 rows, four Japanese texts repeated 12 times, offline",
+      "fields": [
+        "tenji_kana",
+        "tenji",
+        "tenji_kana_edits",
+        "tenji_edits"
+      ],
+      "jsonl": "1 and 2 workers, ordered IDs and byte-identical output",
+      "parquet": "CPython 3.12.13, PyArrow 27.0.0, 1/2/4 workers, all rows and metadata equal, nested nulls preserved, completed resume verified against initial outputs",
+      "scope": "Compared preserved columns against the input Parquet readback because serialization can change list child field names. No process kill or memory profiling in this probe."
+    }
+  },
+  "follow_up": {
+    "head": "a89fc0f4fbd7b10a4b412de4c7b517a50442f574",
+    "checked_at": "2026-12-24T16:06:51.548736+00:00",
+    "source_revisions": [
+      {
+        "project": "google/mecari",
+        "branch": "main",
+        "revision": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+      },
+      {
+        "project": "google/tenji",
+        "branch": "main",
+        "revision": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+      }
+    ],
+    "model_tags": {
+      "google/mecari": "models-20261223",
+      "google/tenji": "models-20261222"
+    },
+    "unchanged_assets": 15,
+    "inventory_base": "0c0592e86e0f60f841790991fd89cb92f7d3a538",
+    "inventory_changes": 413,
+    "scope": "Mechanical snapshot differences, including metadata. The inventory base is an early development commit, not the released 0.4.0 wheel. The online check compared upstream HEADs, release tags, asset sizes and SHA-256 metadata."
   }
 }

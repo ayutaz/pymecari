@@ -43,6 +43,29 @@ selected upstream/Subako/Gloop revisions; carrying them would duplicate or
 conflict with upstream changes. The table entries for those patch numbers are
 historical records only; no file with those names is applied now.
 
+## Clean-tree re-audit (2026-12-25)
+
+The seven tracked overlays (`0001`, `0002`, `0004`, `0007`--`0010`) apply in
+lexical order to a clean Mecari archive at the pinned commit. The nested
+TCMalloc sequence (`tcmalloc_emscripten.patch`, `tcmalloc_portable.patch`, and
+`tcmalloc_windows.patch`) also applies to the pinned TCMalloc archive.
+
+The effective Gloop nested order is
+`gloop_emscripten.patch`, `gloop_sysinfo_wasm.patch`, `gloop_portable.patch`,
+`gloop_windows.patch`, `gloop_linux_old_headers.patch`,
+`gloop_windows_extra.patch`, then `gloop_android.patch`; all seven apply to
+the clean pinned Gloop archive. The TCMalloc nested order also applies. A
+previous standalone test of `gloop_portable.patch` was invalid because it
+omitted the two upstream Gloop patches that precede it in the Bzlmod override.
+`0004` remains an isolated Android/Bionic overlay from uMecari; pymecari does
+not formally support Android.
+
+The audit applied the outer files with `git apply --no-index` to a `git
+archive` of the pinned Mecari tree. Bazel applies the inner Bzlmod override
+entries through the repository rule's `ctx.patch`; their order is the explicit
+order in `MODULE.bazel`, which is why the two upstream Gloop patches precede
+the local portable patch.
+
 Verified with these patches (`6d5ecda` and the v0.5 rebase):
 
 - native owner, 2026-12-15: macOS 26 arm64, Xcode clang 17 (Bazel's default

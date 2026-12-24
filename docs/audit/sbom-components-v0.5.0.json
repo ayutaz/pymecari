@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_sha": "e90b44d7436751ae5227263e432b7d07581d063f",
+  "source_sha": "863d9858c3ccffdc6c0693d677fea6669ae0e049",
   "native_graph_resolved": true,
   "resolution": {
     "scope": "Linux x86_64 native candidate build",
@@ -241,10 +241,10 @@
   ],
   "unresolved": [
     "Isolated bazel mod graph reported a googleapis/envoy_api extension error; verify the complete graph with the exact release workspace.",
-    "Final sdist and six platform wheel checksums were not supplied to this manifest.",
+    "The RC1 Linux x86_64 wheel and sdist are recorded; the remaining platform wheel checksums were not supplied to this manifest.",
     "Exact setuptools and wheel versions used by the isolated build were not captured.",
     "macOS, Windows and Linux aarch64 native link closures were not independently scanned.",
     "The manifest does not prove that every listed graph component is statically linked into libmecari_capi.so; symbol closure requires the final artifact audit."
   ],
-  "source_sha_role": "base commit recorded during an uncommitted working-tree build; not an exact RC source identity"
+  "source_sha_role": "RC1 source identity from the detached package-build checkout; native closure evidence remains Linux x86_64 only"
 }

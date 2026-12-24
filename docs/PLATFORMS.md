@@ -37,6 +37,31 @@ the [v0.4.0 benchmark report](benchmarks/2026-12-22/README.md). Hosted demos,
 musllinux and other unlisted environments are outside this release's verified
 scope.
 
+## v0.5.0 candidate coverage (2026-12-25 checkpoint)
+
+The six wheel targets include CPython 3.11–3.15 and free-threaded
+3.13t–3.15t installation tests. The [Linux reference comparison](https://github.com/ayutaz/pymecari/actions/runs/51626243800)
+passed on x86_64 and aarch64 at `f0a237a`. Check the [platform audit](audit/platform-compatibility.md)
+for wheel coverage and the [Windows worker incident](audit/security-audit.md)
+before relying on a candidate build.
+
+Local evidence is narrower and is recorded separately in
+[the v0.5 audit](audit/platform-compatibility.md) and
+[the remaining-scope record](audit/remaining-scope.md):
+
+- Windows CPython 3.12 unit tests passed, and a Windows free-threaded unit run
+  confirmed that the GIL remained disabled. These are Python-only checks.
+- Linux native tests and the five-model/Tenji integration checks passed in an
+  isolated build, but this does not substitute for an installed wheel matrix.
+- An isolated development wheel passed the online/offline Tenji smoke path;
+  the artifact is not a release candidate and has not been published.
+
+Before v0.5 can claim platform support, rerun the hosted six-wheel matrix at a
+single final commit, record each interpreter result separately, and distinguish
+wheel build, online model fetch, offline inference, GIL-state, and optional
+Arrow coverage. Windows ARM64 remains experimental until its non-optional
+build and install result is recorded.
+
 ## Historical platform evidence
 
 The matrix below records the established wheel targets. The dated runs that follow

@@ -59,7 +59,10 @@ _MODEL_SPEC = re.compile(
     re.DOTALL,
 )
 _AUX_MODEL = re.compile(
-    r"name\s*=\s*['\"](?P<name>[^'\"]+)['\"].*?"
+    # ``filename=`` itself ends in ``name=``; require an identifier boundary
+    # so an auxiliary model is not accidentally paired with the next model's
+    # filename.
+    r"(?<![A-Za-z_])name\s*=\s*['\"](?P<name>[^'\"]+)['\"].*?"
     r"filename\s*=\s*['\"](?P<filename>[^'\"]+)['\"].*?"
     r"sha256\s*=\s*['\"](?P<sha256>[0-9a-fA-F]{64})['\"].*?"
     r"size\s*=\s*(?P<size>\d+).*?kind\s*=\s*['\"](?P<kind>[^'\"]+)['\"]",

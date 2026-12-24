@@ -3,6 +3,57 @@
 Status: **not release-ready**. This is an active development record, not a
 release announcement. No 0.5 tag or publication is authorized by this work.
 
+## 残課題と実施順（2026-12-25 JST）
+
+[PR #85](https://github.com/ayutaz/pymecari/pull/85) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
+[台帳](v0.5.0-ledger.json) の35項目中、13項目は定義した範囲で検証済み。残る22項目は P0 が19件、P1 が3件。
+各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
+
+### マージ前の確認
+
+1. PR が同じリポジトリの `feat/v050-integration` から `develop` 向けで、レビューと競合が解決済みか確認する。
+2. macOS 用の TCMalloc 修正 `f0a237a` の [CI](https://github.com/ayutaz/pymecari/actions/runs/51626243818)、
+   [公式比較](https://github.com/ayutaz/pymecari/actions/runs/51626243800)、
+   [全環境の配布物](https://github.com/ayutaz/pymecari/actions/runs/51626243798) と[文書](https://github.com/ayutaz/pymecari/actions/runs/51626243772)を含む必須チェックを確認する。
+   6環境のビルドとインストールの個別結果も確認する。更新後は最新 SHA の run に読み替える。
+3. 全必須試験の成功後に同じ SHA を指定してマージし、`develop` のマージコミットと CI を確認する。
+
+### 公開前の残作業
+
+最初に配布・安全性とデータ欠損につながる問題を確認する。修正後の版を固定し、精度と性能の再測定を経て最終監査を行う。
+
+| 優先度 | 作業 | 台帳 ID | 完了条件と次の確認 |
+|---|---|---|---|
+| P0 | 配布と移植性 | PATCH-01, DIST-01, DIST-02 | Linux・Windows x64 でローカル動作確認済み。6環境の wheel を新規環境へインストールし、Python 3.11〜3.15 と 3.13t〜3.15t の起動・推論・GIL 状態を確認。sdist から再ビルドし、同梱ライセンス・シンボル・ICU・差分の理由を記録する。 |
+| P0 | 安全性と依存関係 | DEP-01, MODEL-03, THREAD-01, SAFE-01, SAFE-02 | 破損モデル、同時取得、mmap、close と処理中の競合を独立プロセスで検査。ASan の通常試験に加え、不正モデル試験と TSan の結果を残す。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
+| P0 | 前処理と復旧 | DATA-01, DATA-02, DATA-04, SCALE-01 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、複数圧縮入力、IPC stream、失敗行の再実行を各OSで確認し、メモリ予算と実測を照合。最終バイナリで100万件の全件照合と1,000万件のメモリ推移を記録する。 |
+| P0 | 出力互換性と精度 | API-01, QUAL-01 | 旧新の上流コードとモデルを組み替え、読み込める組み合わせを独立した公式ビルドと照合する。LTSV 入力は上流ファイル用パーサーと単文 ABI の差を解消してから有効にする。 |
+| P0 | 性能と省メモリ | API-05, PERF-01, PERF-02 | 0.4.0 と同一モデル・入力・出力・並列度で複数回計測し、速度・起動・RSS/PSS と選択フィールドの生成コストを比較する。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
+| P0 | 最終監査 | INV-01, FINAL-01 | 修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。CIの対象SHAと検証した配布物のハッシュを紐付けて公開可否を再判定する。 |
+| P1 | 同一サイクルの補足 | TOOLS-01, COMP-01, DOC-01 | 公式の検査・評価・学習ツールの範囲と利用条件を確認する。比較対象は同じ機能に限定し、日英ガイド、CLI例、Notebook、Spacesを実行して移行手順を確かめる。外部へのデプロイは別途承認が必要。 |
+
+### 確認済みの範囲
+
+- モデル配布と旧形式（MODEL-01、MODEL-02）、5モデルと点字・位置対応（TENJI-01、TENJI-02、TENJI-03）。
+- 補助モデル（API-02）、診断（API-03）、辞書の保存・更新（API-04）、原文・正規化文との位置対応（MAP-01）。
+- 障害時の復旧（DATA-03）、[点字のメモリと再開](../benchmarks/v0.5.0/tenji-memory.json)（DATA-05）、ラベル付き評価と差分分析（QUAL-02）、上流監視（MON-01）。評価完了は精度向上を意味しない。
+- [Windows インストール試験](p0-verification.json) には再梱包した wheel と DLL の SHA-256、実行コマンド、検証件数を記録。
+- [RC1 検証記録](rc1-verification.json) にローカルの配布物とテストの対象を記載した。Linux と Windows x64 の結果だけでは全環境の合格を判定できない。
+- [100万件](../benchmarks/v0.5.0/real-preprocess-1m.json) は異なる文で逐次・並列・中断後の再開がバイト一致。
+  [1,000万件](../benchmarks/v0.5.0/preprocess-stability-10m.json) は424文の反復による連続処理。再開と独立した逐次比較は100万件の試験に限る。
+- 点字と通常解析の列を一度に指定する処理、標準入力からの途中再開、圧縮ファイルへの直接出力は現状 CLI が拒否する。対応する入力経路は[入出力表](dataset-matrix.md)を参照。
+- 新規のGPU推論・学習基盤・別言語SDK・外部TTS統合・新規OSの正式サポートは今回の実装範囲外。公開には別途明示承認が必要。
+
+### 追加の検証記録
+
+- [0.4.0 からの変更](inventory-0.4-to-0.5.md)、[実モデルと CLI の比較](cli-parity.md)、[点字数詞と補助モデル](auxiliary-reference.md)
+- [ソース配布物からの再ビルド](sdist-verification.md)、[同時実行](concurrency.md)、[CPU 命令](simd.md)
+- [点字1万件の復旧](../benchmarks/v0.5.0/tenji-preprocess-resume-10k-rc1.json)、[精度](../benchmarks/v0.5.0/quality-ita-jsut-20261225.md)、[Windows 実測](../benchmarks/v0.5.0/perf_windows_v040_rc1.md)
+
+## Historical checkpoints
+
+The following dated notes describe earlier snapshots. Use the checklist above and the linked evidence for the current decision.
+
 ## Fixed starting points (2026-12-24)
 
 - Published baseline: pymecari `v0.4.0`, source
@@ -30,27 +81,6 @@ The Tenji whitespace asset is recorded separately under google/tenji.
 The installed 0.4 baseline, its models and existing benchmark evidence are
 preserved. New model downloads are isolated from the baseline model cache.
 Windows and WSL build/model directories must remain separate.
-
-## Required work still open
-
-The [machine-readable ledger](v0.5.0-ledger.json) tracks parent requirements.
-Child tests and evidence must be added as each implementation is inspected;
-the initial parent list is not a claim of a complete semantic audit.
-
-- Upstream/patch migration and six-platform clean builds.
-- Five-model compatibility and semantic validation, including static cache data.
-- Complete Tenji conversion and position mapping, auxiliary APIs and lifecycle.
-- Native selectable output, profiling and verified parallel safety.
-- Expanded preprocessing formats, error handling and full-output recovery.
-- Independent official comparisons, quality and scale measurements.
-- Sanitizers, fuzzing, dependency/SBOM review and installed RC verification.
-- Documentation/example migration and independent final audit.
-
-No open P0/P1 requirement is waived by this list. No unsupported feature is
-relabeled complete. New platform support, a new training service, another
-language SDK and integration into external TTS applications are outside the
-requested implementation scope; their effects on existing paths still need
-inspection.
 
 ## Resume procedure
 
@@ -82,16 +112,8 @@ remains open, as do the machine-readable parent release gates.
 Recovery/build scripts and logs are under `.cache/v050/`; preserve the
 independent 0.4 wheel environment, old model cache and WSL checkout.
 
-## Priority adjustment (2026-12-24)
 
-The user requested spending less time on low-return work and prioritizing the
-critical path. Further API and audit-framework expansion is paused. Work now
-focuses on successful native builds, actual five-model/Tenji behavior, data
-integrity and resume, and installed artifacts. Existing unfinished checks remain
-explicitly open; this change does not turn unexecuted tests into passes.
-
-
-### Current verification checkpoint
+### Earlier verification checkpoint
 
 The fixed-source Windows CPython 3.12.13 unit run passed 754 tests with six
 platform-conditional skips. The source fingerprints before and after the run
@@ -134,7 +156,7 @@ zero-multiplier mutation. These remaining fixture coverage limits are explicit.
 Evidence: `.cache/v050/integration-linux-updated.log`, `native-retest.log`,
 `capi_test.xml`, and `tenji_test.xml`.
 
-## Active handoff checkpoint
+## Earlier handoff checkpoint
 
 - Branch: `feat/v050-integration`; the latest integration checkpoint is
   `2d8f223` (independent Tenji reference comparison). Core integration,

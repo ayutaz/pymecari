@@ -5,6 +5,22 @@ tree on 2026-12-24. It records checked controls, concrete findings, and tests
 that are still required. It is not a claim that the native library is safe for
 untrusted models or arbitrarily large input.
 
+## Open Windows worker crash (2026-12-25)
+
+One Windows x64 installed-wheel run failed in the Arrow IPC file to Arrow
+IPC file test. The child covering rows [200, 300) exited with access violation
+`0xC0000005`. The parent reported the failed shard and required a resume.
+The Windows event and local dump place the fault in `ntdll!RtlAllocateHeap`
+during module loading. Both the native library and PyArrow were loaded.
+This is insufficient to identify the cause. No dump or machine-specific
+paths are included here.
+
+The [reproduction record](p0-verification.json) includes all three commands.
+Eight isolated reruns passed, as did 12 native dataset tests in a separate
+environment without pandas. These passes do not resolve the crash. Repeat
+with the final Windows build, diagnostics enabled and both dependency sets.
+Keep the full-suite failure visible until the cause or a fix is established.
+
 ## Scope and evidence
 
 The review covered:

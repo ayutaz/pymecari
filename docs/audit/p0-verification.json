@@ -1,0 +1,65 @@
+{
+  "date_jst": "2026-12-25",
+  "release_ready": false,
+  "python_source": "a091549cb492e7fca9fcc9ae5e6c2876180cad1e",
+  "native_source": "863d9858c3ccffdc6c0693d677fea6669ae0e049",
+  "scope": "Local offline repack using the tested RC1 Windows DLL. This does not exercise the updated macOS overlay or establish cross-platform release readiness.",
+  "environment": "Windows x64 CPython 3.12.13, PyArrow 27, PYMECARI_OFFLINE=1, no PYTHONPATH, native override, RUNFILES_DIR or ICU_DATA",
+  "wheel": "pymecari-0.5.0rc1-py3-none-win_amd64.whl",
+  "sha256": "40e05274c4a579862148a71bd29bfa61176d33f8e4eac94186245507135d67b8",
+  "dll_sha256": "a1ad64ef80e878224119ddc7245d6b171b501580d4ca8e2e9c1c2d4667c18b55",
+  "checks": [
+    {
+      "command": "python scripts/ci/smoke_installed.py --require-site-packages --phase offline",
+      "result": "passed",
+      "analyzer_models": 5,
+      "auxiliary": [
+        "foreign_to_kana",
+        "pron_aligner",
+        "ja_tenji_whitespace"
+      ]
+    },
+    {
+      "command": "python -I -X utf8 scripts/ci/check_installed_preprocess.py",
+      "result": "passed",
+      "xz_files": 2,
+      "tenji_parquet_rows": 80,
+      "resume_workers": [
+        2,
+        4
+      ],
+      "same_rows_schema_and_metadata": true,
+      "reverse_empty_cache_arrow_rows": 80,
+      "retried_ids_only": 16,
+      "parquet_sha256": "1fb97bab70900d676296e36c35c15150f1882368352c54aaa75f176523da4db9"
+    },
+    {
+      "command": "python -m pytest -q -rs tests/integration/test_foreign_conversion.py tests/unit/test_real_preprocess_harness.py",
+      "scope": "working source with the same Windows DLL, separate from installed smoke tests",
+      "passed": 9,
+      "embedded_vs_standalone": 24
+    },
+    {
+      "command": "python -m pytest tests -q -rs --tb=short",
+      "passed": 1530,
+      "skipped": 16,
+      "failed": 1,
+      "error": "Windows spawn worker access violation 0xC0000005, arrow-arrow, shard 2, rows [200,300). Root cause unresolved.",
+      "skips": {
+        "missing_reference_environment": 10,
+        "POSIX_only": 6
+      }
+    },
+    {
+      "command": "python -m pytest -q 'tests/integration/test_preprocess_columnar.py::test_native_columnar_workers_match_single[arrow-arrow]'",
+      "environment": "same interpreter and wheel, PYTHONFAULTHANDLER=1",
+      "iterations": 8,
+      "passed": 8
+    },
+    {
+      "command": "python -m pytest tests/integration/test_preprocess_columnar.py tests/integration/test_preprocess_staged_inputs.py tests/integration/test_preprocess_workers.py -q -rs --tb=short",
+      "environment": "fresh venv without pandas, same Windows wheel, CPython 3.12.13, PyArrow 27.0.0, pytest 9.2.0, psutil 7.2.2, zstandard 0.26.0",
+      "passed": 12
+    }
+  ]
+}

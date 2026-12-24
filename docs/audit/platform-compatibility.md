@@ -7,10 +7,25 @@ work. The initial snapshot at `0c0592e86e0f60f841790991fd89cb92f7d3a538`
 was an unbuilt historical checkpoint; it must not be read as the current build
 state. One local checkpoint is `2d8f223`, where the Linux native library,
 CLI, native tests, and actual-model integration subsets have run successfully.
-No 0.5 GitHub Actions matrix has completed yet. See [the current verification record](remaining-scope.md) for subsequent
+The full six-platform installation gate is still open. See [the current verification record](remaining-scope.md) for subsequent
 Windows, sanitizer and scale tests.
 Source changes must still be rechecked after the Mecari/Tenji submodules and
 model manifest are frozen.
+
+The first candidate hosted runs were cancelled before their
+matrices completed: [CI 51618336703](https://github.com/ayutaz/pymecari/actions/runs/51618336703),
+[compatibility 51618336576](https://github.com/ayutaz/pymecari/actions/runs/51618336576),
+and [Build wheels 51618349044](https://github.com/ayutaz/pymecari/actions/runs/51618349044).
+They are recorded as incomplete runs, not as passed coverage.
+
+The subsequent `a89fc0f` [Linux compatibility run](https://github.com/ayutaz/pymecari/actions/runs/51620069133)
+passed on both architectures. The [macOS ARM64 build](https://github.com/ayutaz/pymecari/actions/runs/51620069100/job/159557673676)
+exposed Linux CPU-set APIs in TCMalloc. Commit `f0a237a` guards the Linux
+headers and selects the portable CPU count on macOS. Its [Linux comparison](https://github.com/ayutaz/pymecari/actions/runs/51626243800) passed on both architectures. Track its
+[wheel matrix](https://github.com/ayutaz/pymecari/actions/runs/51626243798)
+separately from the [local sdist rebuild](sdist-verification.md).
+
+The local Windows [worker failure](security-audit.md) is a separate release blocker.
 
 ## Published 0.4.0 evidence
 
@@ -75,6 +90,14 @@ were the expected optional `datasets` dependency, POSIX-only fork tests, the
 POSIX default model location and POSIX symlink cases. No native library was
 loaded in this run, so this is core Python evidence only and does not establish
 native or Tenji free-threaded support.
+
+The install-test workflow is configured to run eight interpreters per wheel:
+CPython 3.11, 3.12, 3.13, 3.14, 3.15 and free-threaded 3.13t, 3.14t, 3.15t.
+Its smoke sequence is online model acquisition, integration tests, offline
+smoke using the populated cache, and an empty-cache `ModelNotFoundError` check.
+The configuration itself is verified by YAML review; no v0.5 hosted run has
+completed all eight rows. The local free-threaded result above covers unit
+tests only and must not be promoted to native or wheel-level GIL evidence.
 
 The native build is driven by `scripts/build_native.py` and the local
 `.github/actions/build-native` action. The wheel is `py3-none-*`; the C ABI is

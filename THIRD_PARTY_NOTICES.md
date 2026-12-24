@@ -8,17 +8,19 @@ The native library shipped in pymecari wheels (`libmecari_capi.so`, `libmecari_c
 third-party components listed below. This file lists each component, the version pinned by the
 build, its license and where the license text comes from.
 
-Status of this document: the list is derived from the upstream `MODULE.bazel` (Mecari commit
-`00416d6d72baf77b68d848cb88bb68dd93cab6fe`) and from the license files of the pinned upstream
-versions, checked on 2026-12-15. On 2026-12-18 the upstream commit moved from `8c688b8` to `00416d6`;
-in `MODULE.bazel` only the Subako NLP commit changed (`28bdd87` → `c02a6f3`, a training-code change),
-so no component was added or removed. On 2026-12-17 the dependency graph of the shared library
-(`bazel cquery 'deps(//pymecari_native:mecari_capi)'`) and the symbols of the built Linux x86_64
-library (`nm`, pymecari with patches 0001-0006) were checked against this list: every component of
-section 2 is in the graph, and the section 3 libraries that are in the graph (TCMalloc, zlib,
-BoringSSL, googletest) have no symbols in the library.
-🚧 The symbol check covers the Linux x86_64 build only.
-<!-- TODO(verify): repeat the symbol check for the macOS and Windows builds. -->
+Status of this document: the v0.5 RC1 list is derived from the resolved
+Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676` overlay and the pinned
+license files, checked on 2026-12-25. The candidate also pins Google Tenji at
+`18dbfae69ce89557cf8c4c9a14490e8ce2849590`. The Linux x86_64 candidate
+dependency graph was checked with target-specific Bazel `cquery` closures and
+the native ELF `readelf`/`ldd` result; the latter reports only system runtime
+libraries because the Mecari/Tenji stack is statically represented in the
+closure. 🚧 macOS, Windows and Linux aarch64 link scans remain open, and the
+isolated full module-graph replay reported a `googleapis/envoy_api` extension
+error. See [`docs/audit/dependency-audit.md`](docs/audit/dependency-audit.md)
+and [`docs/audit/sbom-components-v0.5.0.json`](docs/audit/sbom-components-v0.5.0.json)
+for the exact SHA-256 evidence and unresolved scope. The RC1 package-build
+source was detached at `863d9858c3ccffdc6c0693d677fea6669ae0e049`.
 
 Every wheel ships the full license texts: see section 4.
 
@@ -27,15 +29,15 @@ Every wheel ships the full license texts: see section 4.
 | | |
 |---|---|
 | Component | Mecari C++ core |
-| Version | git commit `00416d6d72baf77b68d848cb88bb68dd93cab6fe` (submodule `third_party/mecari`) |
+| Version | git commit `e6e47b6bf48fe26dff37d8eb224374674626a676` (v0.5 RC1 overlay; repository submodule remains separately pinned) |
 | Copyright | Copyright Google LLC |
 | License | Apache-2.0 |
 | Source | <https://github.com/google/mecari> |
 | License text | `third_party/mecari/LICENSE` |
 
-Mecari is "not an official Google Product" (upstream README). pymecari applies small patches from
-`patches/` to an extracted copy of the upstream tree at build time (build portability, a Windows
-correctness fix in subako_nlp, and a lookup cache in subako_nlp / gloop; see `patches/README.md`).
+Mecari is "not an official Google Product" (upstream README). pymecari applies the retained
+portability and Tenji/Windows patches from `patches/` to an extracted copy of the upstream tree at
+build time; fixes already present in the selected upstream/Subako/Gloop revisions are not duplicated.
 The patched files are those of the components named here; the upstream source in
 `third_party/mecari` is unchanged in the repository.
 
@@ -52,8 +54,8 @@ The optional Tenji converter follows the separate [google/tenji](https://github.
 project. Its source is pinned for the v0.5 candidate at commit
 `18dbfae69ce89557cf8c4c9a14490e8ce2849590` and its license text is retained in
 `licenses/tenji-LICENSE`. The whitespace model `ja_tenji_whitespace.bin` is downloaded from the
-Tenji `models-20261222` release and is not redistributed. The candidate native build must still
-confirm the final static dependency graph before this becomes a released wheel component.
+Tenji `models-20261222` release and is not redistributed. The Linux x86_64 candidate graph includes
+the Tenji path; other platform link scans remain unverified and are not implied by this notice.
 
 ## 2. Statically linked into the native library
 
@@ -63,10 +65,10 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 
 | Component | Version built | License (SPDX) | Upstream | License file checked |
 |---|---|---|---|---|
-| Abseil C++ | `20260817.0`, overridden to commit `eff33cfb3b55efb344cd6f82cbebde6335c0175c` | Apache-2.0 | <https://github.com/abseil/abseil-cpp> | [LICENSE](https://github.com/abseil/abseil-cpp/blob/20260817.0/LICENSE) |
-| Gloop | commit `a6633c520b1324de046a5b55cd3662aaa20e379f` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/abseil/gloop> | [LICENSE](https://github.com/abseil/gloop/blob/a6633c520b1324de046a5b55cd3662aaa20e379f/LICENSE) |
-| Subako NLP | commit `c02a6f39035a1172ad12bc27c2e1301d6f01fe2b` (+ pymecari patches) | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/c02a6f39035a1172ad12bc27c2e1301d6f01fe2b/LICENSE) |
-| Protocol Buffers | `37.0` | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf> | [LICENSE](https://github.com/protocolbuffers/protobuf/blob/v37.0/LICENSE) |
+| Abseil C++ | `20260817.0`, overridden to commit `c74b5eef58a62c50fff819c69773e93ef9afd356` | Apache-2.0 | <https://github.com/abseil/abseil-cpp> | [LICENSE](https://github.com/abseil/abseil-cpp/blob/20260817.0/LICENSE) |
+| Gloop | commit `ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/abseil/gloop> | [LICENSE](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/LICENSE) |
+| Subako NLP | commit `56c1f956ba336cbff24255c93a65836b8e9fe93d` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/56c1f956ba336cbff24255c93a65836b8e9fe93d/LICENSE) |
+| Protocol Buffers | `37.1` | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf> | [LICENSE](https://github.com/protocolbuffers/protobuf/blob/v37.1/LICENSE) |
 | FlatBuffers | `25.12.19` (BCR `25.12.19.bcr.1`) | Apache-2.0 | <https://github.com/google/flatbuffers> | [LICENSE](https://github.com/google/flatbuffers/blob/v25.12.19/LICENSE) |
 | ICU (ICU4C) | `78.2` (BCR `78.2.bcr.3`, with upstream `ci/icu_asan_odr.patch`) | Unicode-3.0, plus the third-party terms in ICU's LICENSE (see below) | <https://github.com/unicode-org/icu> | [LICENSE](https://github.com/unicode-org/icu/blob/release-78.2/LICENSE) |
 | RE2 | `2025-11-05` (BCR `2025-11-05.bcr.1`) | BSD-3-Clause | <https://github.com/google/re2> | [LICENSE](https://github.com/google/re2/blob/2025-11-05/LICENSE) |
@@ -113,12 +115,13 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 
 These appear in the Bazel dependency graph but, as far as we can tell, are **not** linked into the
 shipped library (build tooling, dev-only dependencies, or Gloop dependencies not reached by Mecari).
-Checked on 2026-12-17 for the Linux x86_64 build: TCMalloc, zlib, BoringSSL and googletest are in the
-`bazel cquery` graph but none of their symbols is in the library (`nm`). 🚧 macOS / Windows not checked.
+Checked on 2026-12-25 for the Linux x86_64 candidate: TCMalloc, zlib, BoringSSL and googletest are in the
+`bazel cquery` graph but none of their symbols is in the library (`readelf`/`ldd` and symbol review).
+🚧 macOS, Windows and Linux aarch64 are not independently scanned.
 
 | Component | Why it is in the graph | License |
 |---|---|---|
-| TCMalloc (`google/tcmalloc`, override commit `0c30c0f9…`) | non-dev dependency of Gloop; Mecari overrides it | Apache-2.0 |
+| TCMalloc (`google/tcmalloc`, override commit `5cdc16a61ceb97d4e06a4fa6f8957f8aca353684`) | non-dev dependency of Gloop; Mecari overrides it; not present in the Linux candidate ELF NEEDED set | Apache-2.0 |
 | zlib, BoringSSL, gRPC, googleapis | non-dev dependencies of Gloop | Zlib / Apache-2.0 & others / Apache-2.0 / Apache-2.0 |
 | googletest, Google Benchmark, protobuf-matchers, fuzztest | test / benchmark only (dev dependencies) | BSD-3-Clause / Apache-2.0 / Apache-2.0 / Apache-2.0 |
 | emsdk | WebAssembly toolchain for the upstream web demo only | MIT / NCSA (Emscripten) |
