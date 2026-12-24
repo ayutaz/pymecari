@@ -10,6 +10,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Fixed
+
+- Prepare model caching for raw `.bin` releases: return the verified artifact
+  directly, retain `.bin`/`.bin.xz` aliases, and verify compressed-model mmap
+  sidecar hashes before reuse. The default model release is unchanged.
+
 ## [0.4.0] - Unreleased candidate
 
 Resumable Parquet / Arrow multiprocessing, advisory memory budgets and input-length

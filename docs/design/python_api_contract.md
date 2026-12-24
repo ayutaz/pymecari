@@ -39,6 +39,7 @@ AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner" (minor 4, see below)
 @dataclass(frozen=True, slots=True) class ModelSpec: name, filename, sha256, size, url, pron_type: PronType, has_pitch_accent,
                                           bin_size: int | None = None, bin_sha256: str | None = None,  # uncompressed .bin (pinned)
                                           kind: str = "analyzer"                                       # or "pron_aligner"
+    is_compressed: bool                      # property: release filename ends in .xz
 def resolve_model(name: str | ModelSpec) -> ModelSpec   # unknown name -> ValueError; other types -> TypeError
 def cache_dir() -> Path                       # PYMECARI_CACHE_DIR > XDG_CACHE_HOME/pymecari (absolute only) > %LOCALAPPDATA%\pymecari\Cache (Windows) / ~/.cache/pymecari
 def model_path(name="prons_pitch") -> Path    # path where the model is (or would be) cached
@@ -50,6 +51,12 @@ def bin_path(name="prons_pitch") -> Path      # <cache>/models/<release>/mecari_
 def ensure_model_bin(name="prons_pitch", *, offline=None, progress=False) -> Path | None  # create the .bin once from the verified .xz; None = use the .xz
 DOWNLOAD_RETRIES = 3; RETRY_BACKOFF = 1.0; DOWNLOAD_TIMEOUT = 60.0; LOCK_TIMEOUT = 1800.0  # module-level tunables
 ```
+
+For a raw `.bin` ModelSpec, `ensure_model_bin` returns the verified release
+artifact directly; it never decompresses or overwrites that file as a sidecar.
+Both `.bin` and `.bin.xz` filename aliases resolve to the registered logical
+model. Existing compressed-model sidecars are size- and SHA256-checked before
+reuse, including in offline mode.
 
 ## Types: `pymecari.types` (frozen, slotted dataclasses; all have `to_dict()`)
 

@@ -108,6 +108,17 @@ class ModelSpec:
     #: is ("pron_aligner"); ``pron_type`` / ``has_pitch_accent`` mean nothing for the latter.
     kind: str = "analyzer"
 
+    @property
+    def is_compressed(self) -> bool:
+        """Whether the release artifact is an XZ-compressed model.
+
+        Mecari releases have historically used ``.bin.xz`` artifacts, but newer
+        releases may publish the FlatBuffer directly as ``.bin``.  Deriving this
+        from the filename keeps the existing :class:`ModelSpec` constructor and
+        the public model metadata backward compatible.
+        """
+        return self.filename.endswith(".xz")
+
 
 def _spec(  # noqa: PLR0913, PLR0917
     name: str,
@@ -219,7 +230,16 @@ def resolve_model(name: str | ModelSpec) -> ModelSpec:
         return spec
     for candidate in (*MODELS.values(), *AUX_MODELS.values()):
         stem = candidate.filename.removesuffix(".xz").removesuffix(".bin")
-        if name in (candidate.filename, stem, stem + ".bin"):
+        # Accept both release layouts for the same logical model.  This is
+        # useful when a caller stores a model name from a newer uncompressed
+        # release while still passing the traditional .bin.xz spelling.
+        aliases = {
+            candidate.filename,
+            stem,
+            stem + ".bin",
+            stem + ".bin.xz",
+        }
+        if name in aliases:
             return candidate
     known = ", ".join([*sorted(MODELS), *sorted(AUX_MODELS)])
     raise ValueError(f"unknown model {name!r}; known models: {known}")
@@ -611,7 +631,26 @@ def ensure_model(
     return _locked_download(spec, path, force=False, progress=progress)
 
 
-def ensure_model_bin(
+def _is_valid_bin_cached(path: Path, spec: ModelSpec) -> bool:
+    """Return whether an uncompressed cache has the pinned bytes.
+
+    The compressed artifact uses a marker to avoid hashing on every access.
+    The uncompressed sidecar is mmap'd by the native engine, so a same-sized
+    stale or corrupted file must not be accepted as a valid mmap candidate.
+    Keep this check local to the sidecar path; a ``.bin`` release artifact is
+    validated by :func:`ensure_model` instead.
+    """
+    if spec.bin_size is None or spec.bin_sha256 is None:
+        return False
+    try:
+        if path.stat().st_size != spec.bin_size:
+            return False
+        return _sha256_file(path) == spec.bin_sha256
+    except OSError:
+        return False
+
+
+def ensure_model_bin(  # noqa: PLR0911
     name: str | ModelSpec = "prons_pitch",
     *,
     offline: bool | None = None,
@@ -631,12 +670,19 @@ def ensure_model_bin(
     hash, the :mod:`lzma` module is missing, or the cache directory is not writable.
     """
     spec = resolve_model(name)
+
+    # A release may already contain the uncompressed FlatBuffer.  In that case
+    # the model artifact and the mmap target are the same path.  Calling
+    # ``lzma.open(path)`` here would read and overwrite the same file, so return
+    # the verified release artifact through the normal download/cache path.
+    if not spec.is_compressed:
+        return ensure_model(spec, offline=offline, progress=progress)
+
     if spec.bin_size is None or spec.bin_sha256 is None:
         return None
     path = bin_path(spec)
-    with contextlib.suppress(OSError):
-        if path.stat().st_size == spec.bin_size:
-            return path
+    if _is_valid_bin_cached(path, spec):
+        return path
     xz = ensure_model(spec, offline=offline, progress=progress)
     try:
         import lzma  # noqa: PLC0415 - optional in some Python builds
@@ -645,9 +691,8 @@ def ensure_model_bin(
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
         with _file_lock(path.with_name(path.name + ".lock"), LOCK_TIMEOUT):
-            with contextlib.suppress(OSError):
-                if path.stat().st_size == spec.bin_size:
-                    return path
+            if _is_valid_bin_cached(path, spec):
+                return path
             digest = hashlib.sha256()
             size = 0
             with lzma.open(xz) as src, open(tmp, "wb") as dst:

@@ -193,7 +193,8 @@ def test_spec_is_frozen() -> None:
 
 
 @pytest.mark.parametrize(
-    "alias", ["prons_pitch", "mecari_prons_pitch", "mecari_prons_pitch.bin.xz"]
+    "alias",
+    ["prons_pitch", "mecari_prons_pitch", "mecari_prons_pitch.bin", "mecari_prons_pitch.bin.xz"],
 )
 def test_resolve_aliases(alias: str) -> None:
     assert models.resolve_model(alias) is models.MODELS["prons_pitch"]
@@ -600,6 +601,24 @@ def _xz_spec(server: FakeServer, raw: bytes = RAW, *, bin_sha256: str | None = N
     return spec
 
 
+def _raw_spec(server: FakeServer, raw: bytes = RAW, name: str = "tinyraw") -> ModelSpec:
+    """Create a release spec whose artifact is already an uncompressed .bin."""
+    digest = hashlib.sha256(raw).hexdigest()
+    spec = ModelSpec(
+        name=name,
+        filename=f"mecari_{name}.bin",
+        sha256=digest,
+        size=len(raw),
+        url=f"{server.base_url}/m/mecari_{name}.bin",
+        pron_type="prons",
+        has_pitch_accent=True,
+        bin_size=len(raw),
+        bin_sha256=digest,
+    )
+    server.add(spec, Route(raw))
+    return spec
+
+
 def test_pinned_bin_hashes_for_release_models() -> None:
     for name in ("readings", "readings_pitch", "prons", "prons_pitch"):
         spec = models.MODELS[name]
@@ -644,6 +663,52 @@ def test_ensure_model_bin_offline_missing_raises(server: FakeServer) -> None:
     spec = _xz_spec(server)
     with pytest.raises(ModelNotFoundError):
         models.ensure_model_bin(spec, offline=True)
+
+
+def test_uncompressed_release_model_downloads_without_self_overwrite(server: FakeServer) -> None:
+    spec = _raw_spec(server)
+    path = models.ensure_model_bin(spec)
+    assert path == models.model_path(spec) == models.bin_path(spec)
+    assert path.read_bytes() == RAW
+    assert spec.is_compressed is False
+    assert server.count(spec) == 1
+    assert not path.with_name(path.name + ".tmp").exists()
+    # A verified raw artifact is reusable in offline mode and is not passed
+    # through the XZ decompressor a second time.
+    assert models.ensure_model_bin(spec, offline=True) == path
+    assert server.count(spec) == 1
+
+
+def test_uncompressed_release_model_rejects_corruption_offline(server: FakeServer) -> None:
+    spec = _raw_spec(server)
+    path = models.model_path(spec)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x" * len(RAW))
+    with pytest.raises(ModelIntegrityError, match="corrupted"):
+        models.ensure_model_bin(spec, offline=True)
+    assert server.count(spec) == 0
+
+
+def test_uncompressed_release_model_redownloads_corruption(server: FakeServer) -> None:
+    spec = _raw_spec(server)
+    path = models.model_path(spec)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x" * len(RAW))
+    rebuilt = models.ensure_model_bin(spec)
+    assert rebuilt is not None
+    assert rebuilt.read_bytes() == RAW
+    assert server.count(spec) == 1
+
+
+def test_corrupted_uncompressed_sidecar_is_rebuilt(server: FakeServer) -> None:
+    spec = _xz_spec(server)
+    path = models.bin_path(spec)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x" * len(RAW))
+    rebuilt = models.ensure_model_bin(spec)
+    assert rebuilt is not None
+    assert rebuilt.read_bytes() == RAW
+    assert server.count(spec) == 1
 
 
 @pytest.mark.parametrize(
