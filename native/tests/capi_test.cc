@@ -13,24 +13,30 @@
 // limitations under the License.
 //
 // Tests of the mecari_capi C ABI. Model-dependent tests read
-// $MECARI_TEST_MODEL_DIR/mecari_<name>.bin.xz and are skipped without it.
+// $MECARI_TEST_MODEL_DIR/mecari_<name>.bin or .bin.xz and are skipped without it.
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <random>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
 #include "lzma.h"
+#include "mecari/japanese_model_linear.lite.fbs.h"
+#include "mecari/japanese_model_linear_pron_only.lite.fbs.h"
 #include "pymecari/mecari_capi.h"
+#include "pymecari_native/src/batch.h"
 #include "pymecari_native/src/engine.h"
 
 #if defined(__APPLE__)
@@ -40,6 +46,13 @@
 #endif
 
 namespace {
+
+// FlatBuffers models with a static Subako lookup cache require a 16-byte
+// aligned base.  This storage makes the alignment requirement explicit in the
+// no-copy tests instead of relying on the allocator's incidental alignment.
+struct alignas(16) AlignedModelStorage {
+  std::byte bytes[16];
+};
 
 std::optional<std::string> ReadFile(const std::string& path) {
   std::ifstream f(path, std::ios::binary);
@@ -55,7 +68,13 @@ std::string ModelDir() {
 std::optional<std::string> ReadModel(const std::string& name) {
   const std::string dir = ModelDir();
   if (dir.empty()) return std::nullopt;
-  return ReadFile(dir + "/mecari_" + name + ".bin.xz");
+  // Current releases publish raw `.bin` models; older test caches contain
+  // `.bin.xz`. Prefer the compressed fixture when both are present so the
+  // corruption tests retain their CRC path, while accepting either format.
+  if (auto compressed = ReadFile(dir + "/mecari_" + name + ".bin.xz")) {
+    return compressed;
+  }
+  return ReadFile(dir + "/mecari_" + name + ".bin");
 }
 
 #define REQUIRE_MODEL(var, name)                                      \
@@ -138,6 +157,8 @@ std::string XzCompress(const std::string& in) {
   out.resize(pos);
   return out;
 }
+
+std::string XzDecompressForTest(const std::string& in);
 
 std::string RandomBytes(size_t n, uint32_t seed) {
   std::mt19937 rng(seed);
@@ -289,40 +310,46 @@ TEST(CapiTest, CorruptModelsWithoutRealModel) {
 
 TEST(CapiModelTest, CorruptRealModels) {
   REQUIRE_MODEL(xz, "readings");
-  // Truncated XZ streams.
+  const bool compressed =
+      xz->size() >= 6 && std::memcmp(xz->data(), "\xFD" "7zXZ\x00", 6) == 0;
+  std::string raw = XzDecompressForTest(*xz);
+  ASSERT_FALSE(raw.empty());
+
+  // Always exercise the XZ integrity path.  When the fixture comes from a
+  // current raw `.bin` release, create one temporary compressed copy for this
+  // test only; no generated model is committed or used by other tests.
+  const std::string compressed_fixture = compressed ? *xz : XzCompress(raw);
   for (const double frac : {0.0001, 0.1, 0.5, 0.99}) {
-    ExpectModelRejected(xz->substr(0, static_cast<size_t>(xz->size() * frac)),
-                        "truncated xz");
+    ExpectModelRejected(
+        compressed_fixture.substr(
+            0, static_cast<size_t>(compressed_fixture.size() * frac)),
+        "truncated xz");
   }
-  // Bit flip inside the compressed data (CRC / LZMA errors).
-  std::string flipped = *xz;
+  std::string flipped = compressed_fixture;
   flipped[flipped.size() / 2] ^= 0x55;
   ExpectModelRejected(flipped, "flipped xz");
-
-  absl::StatusOr<std::string> raw = pymecari::XzDecompress(*xz, 1ULL << 30);
-  ASSERT_TRUE(raw.ok()) << raw.status();
   // Raw FlatBuffer truncated at various points.
   for (const double frac : {0.0, 0.01, 0.5, 0.999}) {
-    ExpectModelRejected(raw->substr(0, 8 + static_cast<size_t>(
-                                               (raw->size() - 8) * frac)),
+    ExpectModelRejected(raw.substr(0, 8 + static_cast<size_t>(
+                                             (raw.size() - 8) * frac)),
                         "truncated raw");
   }
   // Only the root offset + file identifier are right; the rest is garbage.
-  ExpectModelRejected(raw->substr(0, 8) + RandomBytes(1 << 20, 5),
+  ExpectModelRejected(raw.substr(0, 8) + RandomBytes(1 << 20, 5),
                       "identifier + garbage");
-  ExpectModelRejected(XzCompress(raw->substr(0, 8) + RandomBytes(1 << 16, 6)),
+  ExpectModelRejected(XzCompress(raw.substr(0, 8) + RandomBytes(1 << 16, 6)),
                       "xz(identifier + garbage)");
   // Random identifier with the real payload.
-  std::string wrong_id = *raw;
+  std::string wrong_id = raw;
   std::memcpy(wrong_id.data() + 4, "ZZZZ", 4);
   ExpectModelRejected(wrong_id, "unknown identifier");
-  // Bounded decompression of the real model.
-  ExpectModelRejected(*xz, "max_decompressed_bytes", MECARI_RESOURCE_EXHAUSTED,
-                      /*max_bytes=*/1 << 20);
+  // Bounded decompression of the generated compressed fixture.
+  ExpectModelRejected(compressed_fixture, "max_decompressed_bytes",
+                      MECARI_RESOURCE_EXHAUSTED, /*max_bytes=*/1 << 20);
 
   // The raw (uncompressed) model is accepted too.
   MecariEngine* engine = nullptr;
-  const CallResult ok = Create(*raw, &engine);
+  const CallResult ok = Create(raw, &engine);
   ASSERT_EQ(ok.rc, MECARI_OK) << ok.err;
   EXPECT_EQ(Analyze(engine, "今日").rc, MECARI_OK);
   mecari_engine_destroy(engine);
@@ -383,6 +410,52 @@ TEST_P(PerModelTest, AnalyzeEdgeInputs) {
   mecari_engine_destroy(engine);
 }
 
+TEST_P(PerModelTest, RejectsOversizedTextBeforePointerDereference) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+
+  // The pointer is deliberately invalid.  The length check must reject it
+  // before constructing a string_view or touching the pointed-to memory.
+  const char* poison = reinterpret_cast<const char*>(uintptr_t{1});
+  const size_t too_large =
+      static_cast<size_t>(std::numeric_limits<int32_t>::max()) + 1;
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t out_len = 0;
+  EXPECT_EQ(mecari_engine_analyze_json(engine, poison, too_large, &out,
+                                       &out_len, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(out, nullptr);
+  EXPECT_NE(err, nullptr);
+  mecari_free(err);
+
+  const char* texts[] = {poison};
+  const size_t lengths[] = {too_large};
+  MecariBatch* batch = nullptr;
+  err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_batch(
+                engine, texts, lengths, 1, MECARI_OUTPUT_JSON, 1, nullptr,
+                &batch, &err),
+            MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(batch, nullptr);
+  mecari_free(err);
+
+  // An oversized count is rejected before the caller-owned arrays are
+  // traversed or the result vectors are allocated.
+  const char* one_text = "x";
+  const size_t one_length = 1;
+  err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_batch(
+                engine, &one_text, &one_length,
+                pymecari::kMaxBatchItems + 1, MECARI_OUTPUT_JSON, 1, nullptr,
+                &batch, &err),
+            MECARI_RESOURCE_EXHAUSTED);
+  EXPECT_EQ(batch, nullptr);
+  mecari_free(err);
+  mecari_engine_destroy(engine);
+}
+
 TEST_P(PerModelTest, ConcurrentAnalyze16Threads) {
   REQUIRE_MODEL(xz, GetParam());
   MecariEngine* engine = nullptr;
@@ -416,9 +489,38 @@ TEST_P(PerModelTest, ConcurrentAnalyze16Threads) {
   mecari_engine_destroy(engine);
 }
 
+TEST_P(PerModelTest, InfoReportsExactPronTypeAndPitchCapability) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  ASSERT_EQ(mecari_engine_info_json(engine, &out, &len, &err), MECARI_OK)
+      << (err == nullptr ? "" : err);
+  const std::string info(out, len);
+  mecari_free(out);
+  mecari_free(err);
+  const std::string model = GetParam();
+  const std::string expected_type =
+      model == "tenji" ? "tenji"
+                       : (model.find("readings") != std::string::npos
+                              ? "readings"
+                              : "prons");
+  EXPECT_NE(info.find("\"pron_type\":\"" + expected_type + "\""),
+            std::string::npos)
+      << info;
+  const bool has_pitch = model.ends_with("_pitch");
+  EXPECT_NE(info.find(std::string("\"has_pitch_accent\":") +
+                      (has_pitch ? "true" : "false")),
+            std::string::npos)
+      << info;
+  mecari_engine_destroy(engine);
+}
+
 INSTANTIATE_TEST_SUITE_P(Models, PerModelTest,
                          ::testing::Values("readings", "readings_pitch",
-                                           "prons", "prons_pitch"));
+                                           "prons", "prons_pitch", "tenji"));
 
 TEST(CapiModelTest, CreateDestroyRepeatedlyDoesNotGrow) {
   REQUIRE_MODEL(xz, "prons_pitch");
@@ -469,6 +571,15 @@ TEST(CapiTest, MinorVersionAndBatchArguments) {
   mecari_free(err);
   EXPECT_EQ(mecari_batch_view(nullptr, nullptr, nullptr, nullptr, nullptr), 0u);
   mecari_batch_destroy(nullptr);  // no-op
+}
+
+TEST(CapiTest, CancelFlagStoreIsNullSafeAndAtomic) {
+  int32_t flag = 0;
+  mecari_cancel_flag_store(&flag, 1);
+  EXPECT_EQ(flag, 1);
+  mecari_cancel_flag_store(&flag, 0);
+  EXPECT_EQ(flag, 0);
+  mecari_cancel_flag_store(nullptr, 1);
 }
 
 TEST_P(PerModelTest, AnalyzeFormatsAndBatchMatchJson) {
@@ -573,6 +684,10 @@ TEST_P(PerModelTest, AnalyzeFormatsAndBatchMatchJson) {
 // ---------------------------------------------------------------------------
 
 std::string XzDecompressForTest(const std::string& in) {
+  static constexpr char kXzMagic[] = "\xFD" "7zXZ\x00";
+  if (in.size() < 6 || std::memcmp(in.data(), kXzMagic, 6) != 0) {
+    return in;
+  }
   std::string out(256u << 20, '\0');
   uint64_t memlimit = UINT64_MAX;
   size_t in_pos = 0, out_pos = 0;
@@ -583,6 +698,161 @@ std::string XzDecompressForTest(const std::string& in) {
   EXPECT_EQ(rc, LZMA_OK);
   out.resize(out_pos);
   return out;
+}
+
+// The static cache is part of the released model FlatBuffer, so exercise the
+// validation against a real model rather than a hand-written byte sequence.
+// Older model releases may not contain a cache; those releases are skipped.
+const subako_nlp::FeatureLookupCache* NodeLookupCache(
+    std::string* raw, subako_nlp::FeatureIndexerData** indexer_out) {
+  const auto* root = mecari::GetJapaneseAnalyzerWithLinearNodeScorerData(
+      reinterpret_cast<const uint8_t*>(raw->data()));
+  if (root == nullptr || root->node_scorer_nested_root() == nullptr ||
+      root->node_scorer_nested_root()->indexer() == nullptr) {
+    return nullptr;
+  }
+  auto* indexer = const_cast<subako_nlp::FeatureIndexerData*>(
+      root->node_scorer_nested_root()->indexer());
+  if (indexer_out != nullptr) *indexer_out = indexer;
+  return indexer->lookup_cache();
+}
+
+TEST(CapiModelTest, RejectsMalformedStaticLookupCache) {
+  const std::string dir = ModelDir();
+  if (dir.empty()) GTEST_SKIP() << "MECARI_TEST_MODEL_DIR not set";
+  std::string raw;
+  bool have_cache = false;
+  for (const char* name : {"readings", "readings_pitch", "prons",
+                           "prons_pitch", "tenji"}) {
+    const auto model = ReadModel(name);
+    if (!model.has_value()) continue;
+    std::string candidate = XzDecompressForTest(*model);
+    subako_nlp::FeatureIndexerData* indexer = nullptr;
+    const auto* cache = NodeLookupCache(&candidate, &indexer);
+    if (cache != nullptr && cache->entries() != nullptr) {
+      raw = std::move(candidate);
+      have_cache = true;
+      break;
+    }
+  }
+  if (!have_cache) GTEST_SKIP() << "models have no static lookup cache";
+  subako_nlp::FeatureIndexerData* indexer = nullptr;
+  const auto* cache = NodeLookupCache(&raw, &indexer);
+  ASSERT_NE(indexer, nullptr);
+  ASSERT_NE(cache, nullptr);
+  ASSERT_NE(cache->entries(), nullptr);
+
+  // A zero hash multiplier violates the cache header invariant.  FlatBuffers
+  // omits fields equal to their schema default, so only run this subcase when
+  // a released fixture stores the scalar explicitly; do not mistake an
+  // omitted-field default for coverage of the zero-value check.
+  bool zero_hash_multiplier_tested = false;
+  {
+    std::string malformed = raw;
+    subako_nlp::FeatureIndexerData* malformed_indexer = nullptr;
+    const auto* malformed_cache = NodeLookupCache(&malformed, &malformed_indexer);
+    ASSERT_NE(malformed_cache, nullptr);
+    auto* mutable_cache = const_cast<subako_nlp::FeatureLookupCache*>(
+        malformed_cache);
+    auto* cache_table = reinterpret_cast<flatbuffers::Table*>(mutable_cache);
+    if (cache_table->SetField<uint32_t>(
+            subako_nlp::FeatureLookupCache::VT_HASH_MULTIPLIER, 0u)) {
+      zero_hash_multiplier_tested = true;
+      auto engine = pymecari::Engine::Create(malformed, 0);
+      EXPECT_FALSE(engine.ok());
+    }
+  }
+
+  // A non-empty slot with an out-of-range id must be rejected before the
+  // upstream fast path can use it as a weight index.
+  {
+    std::string malformed = raw;
+    subako_nlp::FeatureIndexerData* malformed_indexer = nullptr;
+    const auto* malformed_cache = NodeLookupCache(&malformed, &malformed_indexer);
+    ASSERT_NE(malformed_cache, nullptr);
+    auto* mutable_cache = const_cast<subako_nlp::FeatureLookupCache*>(
+        malformed_cache);
+    bool changed = false;
+    for (uint32_t i = 0; i < mutable_cache->entries()->size(); ++i) {
+      auto* entry = const_cast<subako_nlp::FeatureLookupCacheEntry*>(
+          mutable_cache->entries()->Get(i));
+      if (entry->fingerprint() != 0) {
+        const auto replacement = subako_nlp::FeatureLookupCacheEntry(
+            entry->fingerprint(), 0xFFFFFFFEu);
+        std::memcpy(entry, &replacement, sizeof(replacement));
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) GTEST_SKIP() << "model cache has no non-empty slot";
+    auto engine = pymecari::Engine::Create(malformed, 0);
+    EXPECT_FALSE(engine.ok());
+  }
+
+  // A fingerprint/id pair that does not agree with the Elias--Fano key list
+  // must not be accepted merely because the id is in range.  Otherwise a
+  // stale or transplanted cache could silently return the wrong feature
+  // weight while all FlatBuffer structural checks still pass.
+  {
+    std::string malformed = raw;
+    subako_nlp::FeatureIndexerData* malformed_indexer = nullptr;
+    const auto* malformed_cache = NodeLookupCache(&malformed, &malformed_indexer);
+    ASSERT_NE(malformed_cache, nullptr);
+    bool changed = false;
+    for (uint32_t i = 0; i < malformed_cache->entries()->size(); ++i) {
+      auto* entry = const_cast<subako_nlp::FeatureLookupCacheEntry*>(
+          malformed_cache->entries()->Get(i));
+      if (entry->fingerprint() == 0) continue;
+      const uint32_t id = entry->id();
+      const auto replacement = subako_nlp::FeatureLookupCacheEntry(
+          entry->fingerprint(), id == std::numeric_limits<uint32_t>::max()
+                                     ? 0u
+                                     : (id ^ 1u));
+      std::memcpy(entry, &replacement, sizeof(replacement));
+      changed = true;
+      break;
+    }
+    if (!changed) GTEST_SKIP() << "model cache has no non-empty slot";
+    auto engine = pymecari::Engine::Create(malformed, 0);
+    EXPECT_FALSE(engine.ok());
+  }
+  RecordProperty("zero_hash_multiplier_subcase",
+                 zero_hash_multiplier_tested ? "tested"
+                                              : "omitted_default_fixture");
+}
+
+TEST(CapiModelTest, RejectsMalformedWeights) {
+  const std::string dir = ModelDir();
+  if (dir.empty()) GTEST_SKIP() << "MECARI_TEST_MODEL_DIR not set";
+
+  // Validation is intentionally independent of the optional static lookup
+  // cache.  Use the official model bytes and corrupt a supported float-weight
+  // payload; this catches malformed weights in both cached and cacheless
+  // layouts without relying on a model release that happens to omit a cache.
+  for (const char* name : {"readings", "prons", "readings_pitch",
+                           "prons_pitch", "tenji"}) {
+    const auto model = ReadModel(name);
+    if (!model.has_value()) continue;
+    std::string raw = XzDecompressForTest(*model);
+    subako_nlp::FeatureIndexerData* indexer = nullptr;
+    NodeLookupCache(&raw, &indexer);
+    if (indexer == nullptr) {
+      continue;
+    }
+    auto* weights = const_cast<subako_nlp::FeatureWeightsFloats*>(
+        indexer->weights_as_FeatureWeightsFloats());
+    if (weights == nullptr || weights->weights() == nullptr ||
+        weights->weights()->size() == 0) {
+      continue;
+    }
+    flatbuffers::WriteScalar(
+        const_cast<uint8_t*>(weights->weights()->Data()),
+        std::numeric_limits<float>::quiet_NaN());
+    auto engine = pymecari::Engine::Create(raw, 0);
+    EXPECT_FALSE(engine.ok());
+    return;
+  }
+  GTEST_SKIP() << "no official float-weight model available";
 }
 
 TEST(CapiTest, CreateExRejectsUnknownFlags) {
@@ -598,15 +868,32 @@ TEST(CapiTest, CreateExRejectsUnknownFlags) {
 
 TEST_P(PerModelTest, CreateNoCopyMatchesXz) {
   REQUIRE_MODEL(xz, GetParam());
-  MecariEngine* from_xz = nullptr;
-  ASSERT_EQ(Create(*xz, &from_xz).rc, MECARI_OK);
+  const bool compressed =
+      xz->size() >= 6 && std::memcmp(xz->data(), "\xFD" "7zXZ\x00", 6) == 0;
   const std::string raw = XzDecompressForTest(*xz);
   ASSERT_FALSE(raw.empty());
+  const std::string compressed_fixture = compressed ? *xz : XzCompress(raw);
+  MecariEngine* from_xz = nullptr;
+  ASSERT_EQ(Create(compressed_fixture, &from_xz).rc, MECARI_OK);
 
-  // 8-byte aligned copy of the raw FlatBuffer, plus a misaligned one.
-  std::vector<uint64_t> aligned((raw.size() + 7) / 8 + 1);
+  // A 16-byte aligned copy, an 8-byte-but-not-16-byte aligned copy, and a
+  // deliberately misaligned copy.  The latter two must safely fall back to a
+  // private aligned copy even when borrow/no-copy was requested.
+  std::vector<AlignedModelStorage> aligned(
+      (raw.size() + sizeof(AlignedModelStorage) - 1) /
+          sizeof(AlignedModelStorage) +
+      1);
   std::memcpy(aligned.data(), raw.data(), raw.size());
   const auto* aligned_bytes = reinterpret_cast<const uint8_t*>(aligned.data());
+  ASSERT_EQ(reinterpret_cast<uintptr_t>(aligned_bytes) % 16, 0u);
+  std::vector<AlignedModelStorage> eight_aligned(
+      (raw.size() + 8 + sizeof(AlignedModelStorage) - 1) /
+          sizeof(AlignedModelStorage) +
+      1);
+  auto* eight_aligned_bytes =
+      reinterpret_cast<uint8_t*>(eight_aligned.data()) + 8;
+  std::memcpy(eight_aligned_bytes, raw.data(), raw.size());
+  ASSERT_EQ(reinterpret_cast<uintptr_t>(eight_aligned_bytes) % 16, 8u);
   std::vector<uint8_t> misaligned_store(raw.size() + 1);
   std::memcpy(misaligned_store.data() + 1, raw.data(), raw.size());
 
@@ -618,6 +905,12 @@ TEST_P(PerModelTest, CreateNoCopyMatchesXz) {
         0, nullptr, /*borrow=*/true);
     ASSERT_TRUE(borrowed.ok()) << borrowed.status();
     EXPECT_TRUE((*borrowed)->borrows_model_bytes());
+    auto copied_from_eight = pymecari::Engine::Create(
+        absl::string_view(reinterpret_cast<const char*>(eight_aligned_bytes),
+                          raw.size()),
+        0, nullptr, /*borrow=*/true);
+    ASSERT_TRUE(copied_from_eight.ok()) << copied_from_eight.status();
+    EXPECT_FALSE((*copied_from_eight)->borrows_model_bytes());
     auto copied = pymecari::Engine::Create(
         absl::string_view(
             reinterpret_cast<const char*>(misaligned_store.data() + 1),
@@ -625,7 +918,8 @@ TEST_P(PerModelTest, CreateNoCopyMatchesXz) {
         0, nullptr, /*borrow=*/true);
     ASSERT_TRUE(copied.ok()) << copied.status();
     EXPECT_FALSE((*copied)->borrows_model_bytes());
-    auto xz_engine = pymecari::Engine::Create(*xz, 0, nullptr, true);
+    auto xz_engine =
+        pymecari::Engine::Create(compressed_fixture, 0, nullptr, true);
     ASSERT_TRUE(xz_engine.ok());
     EXPECT_FALSE((*xz_engine)->borrows_model_bytes());
   }
@@ -693,7 +987,34 @@ TEST(CapiTest, MarkupArguments) {
   mecari_free(err);
 }
 
+TEST(CapiTest, AnalyzeExArguments) {
+  EXPECT_GE(mecari_capi_abi_minor_version(), 6u);
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  EXPECT_EQ(mecari_engine_analyze_ex(
+                nullptr, "a", 1, MECARI_INPUT_PLAIN, MECARI_OUTPUT_JSON, 0,
+                &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_ex(
+                nullptr, "a", 1, MECARI_INPUT_DETECT, MECARI_OUTPUT_JSON, 0,
+                &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_ex(
+                nullptr, "a", 1, MECARI_INPUT_PLAIN, MECARI_OUTPUT_JSON,
+                0x80000000u, &out, &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+}
+
 TEST_P(PerModelTest, MarkupConstraints) {
+  if (std::string(GetParam()) == "tenji") {
+    GTEST_SKIP() << "Tenji does not expose pitch/markup constraints";
+  }
   REQUIRE_MODEL(xz, GetParam());
   MecariEngine* engine = nullptr;
   ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
@@ -827,6 +1148,9 @@ TEST(CapiTest, AuxModelArguments) {
 }
 
 TEST_P(PerModelTest, ForeignToKana) {
+  if (std::string(GetParam()) == "tenji") {
+    GTEST_SKIP() << "Tenji has no embedded foreign_to_kana model";
+  }
   REQUIRE_MODEL(xz, GetParam());
   MecariEngine* engine = nullptr;
   ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
@@ -922,7 +1246,8 @@ TEST(CapiModelTest, PronAligner) {
     EXPECT_TRUE(r.rc == MECARI_OK || r.rc == MECARI_INVALID_ARGUMENT)
         << r.err;
   }
-  // NO_COPY on an 8-byte aligned copy gives the same results.
+  // NO_COPY on an aligned copy gives the same results.  The engine-level test
+  // above verifies that an 8-byte-only address takes the copy fallback.
   std::vector<uint64_t> aligned((data->size() + 7) / 8);
   std::memcpy(aligned.data(), data->data(), data->size());
   MecariPronAligner* b = nullptr;

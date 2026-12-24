@@ -30,8 +30,12 @@ namespace pymecari {
 
 void AnalyzeBatch(const Engine& engine, absl::Span<const absl::string_view> texts,
                   Engine::OutputKind kind, int num_threads,
-                  const std::atomic<int32_t>* cancel, BatchResult* out) {
+                  const int32_t* cancel_flag, BatchResult* out) {
   const size_t n = texts.size();
+  // The C ABI checks this before constructing the span. Keep the invariant
+  // here as well for native callers so this function cannot silently create a
+  // multi-gigabyte metadata allocation.
+  if (n > kMaxBatchItems) return;
   std::vector<std::string> items(n);
   out->status.assign(n, 0);
 
@@ -45,7 +49,14 @@ void AnalyzeBatch(const Engine& engine, absl::Span<const absl::string_view> text
       if (begin >= n) return;
       const size_t end = std::min(n, begin + kGrain);
       for (size_t i = begin; i < end; ++i) {
-        if (cancel != nullptr && cancel->load(std::memory_order_relaxed) != 0) {
+        bool cancelled = false;
+        if (cancel_flag != nullptr) {
+          // atomic_ref gives the caller-owned int32_t an atomic read without
+          // pretending that its storage contains a std::atomic object.
+          const std::atomic_ref<const int32_t> cancel(*cancel_flag);
+          cancelled = cancel.load(std::memory_order_relaxed) != 0;
+        }
+        if (cancelled) {
           out->status[i] = static_cast<int32_t>(absl::StatusCode::kCancelled);
           items[i] = "Cancelled.";
           continue;

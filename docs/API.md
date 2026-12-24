@@ -20,7 +20,7 @@ Supported platforms and what was tested where: [PLATFORMS.md](PLATFORMS.md) (sta
 - [Accent information](#accent-information)
 - [Errors](#errors-pymecarierrors)
 - [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
-- [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`
+- [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`, Tenji conversion
 - [Command line](#command-line): `pymecari preprocess`, `analyze`, `download`, `info`
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
@@ -50,11 +50,14 @@ Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 
-# Auxiliary models (C ABI v1 minor 4)
+# Auxiliary models and Tenji conversion (C ABI v1 minor 5 candidate)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
 pymecari.PronAligner(*, model_path=None, offline=None)
 PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
 PronAligner.to_pron(surface, reading, *, for_tenji=False) -> str
+pymecari.TenjiConverter(*, model_path=None, offline=None)
+pymecari.kana_to_tenji(kana) -> TenjiResult
+pymecari.tenji_to_hiragana(tenji) -> TenjiResult
 
 # Text utilities (no model needed)
 pymecari.normalize(text: str, *, for_braille: bool = False) -> str
@@ -84,7 +87,7 @@ model may download it (see [MODELS.md](MODELS.md)), so it takes longer than late
 | `g2p(text, kana=False)` | `prons_pitch` | Phonemes from [`pymecari.phonemes.to_phonemes`](#phonemes-pymecariphonemes); with `kana=True`, katakana moras instead. |
 | `analyze(text, model=...)` | `model` (default `prons_pitch`) | Full structured result (`AnalysisResult`). |
 
-Example (real output of the `models-20261212` models; unchanged with `models-20261217`):
+Example (real output of the `models-20261223` models):
 
 ```python
 >>> pymecari.reading("今日はいい天気です。")
@@ -137,7 +140,7 @@ with Analyzer("prons_pitch") as a:
 
 | Parameter | Meaning |
 |---|---|
-| `model` | Model key: `"readings"`, `"readings_pitch"`, `"prons"`, `"prons_pitch"`. The file stem (`"mecari_prons_pitch"`) and file names (`"mecari_prons_pitch.bin.xz"`, `"mecari_prons_pitch.bin"`) are accepted too. Unknown names raise `ValueError`. `"tenji"` is accepted but not supported (see [MODELS.md](MODELS.md#tenji-not-supported)). |
+| `model` | Model key: `"readings"`, `"readings_pitch"`, `"prons"`, `"prons_pitch"`, or `"tenji"`. File stems and both raw `.bin` and legacy `.bin.xz` names are accepted. Unknown names raise `ValueError`. Tenji accent fields are unavailable; use `TenjiConverter` for staged kana/braille conversion. |
 | `model_path` | Load this local file instead of the cache (`.bin.xz` or raw `.bin`). No download and **no SHA256 check**. `model` is ignored and `model_info.name` is derived from the file name. A missing file raises `ModelNotFoundError`. |
 | `offline` | `True` forbids downloading, `False` allows it, `None` follows `PYMECARI_OFFLINE`. |
 | `max_decompressed_bytes` | Upper bound on XZ output when loading the model. `0` means the library default (512 MiB). A negative value raises `ValueError`. |
@@ -230,24 +233,24 @@ pymecari.cache_dir()                                   # the cache root (not cre
 The full module `pymecari.models`:
 
 ```python
-MODEL_RELEASE = "models-20261217"
+MODEL_RELEASE = "models-20261223"
 PronType = Literal["readings", "prons", "tenji"]
-MODELS: dict[str, ModelSpec]   # "readings", "readings_pitch", "prons", "prons_pitch", "tenji" (tenji: not supported)
+MODELS: dict[str, ModelSpec]   # five analyzer models, including "tenji"
 
-AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner" (see Auxiliary models)
+AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner", "foreign_to_kana", "tenji_whitespace"
 
 @dataclass(frozen=True, slots=True)
 class ModelSpec:
     name: str
-    filename: str                # "mecari_<name>.bin.xz" ("mecari_pron_aligner.bin" for the aligner)
+    filename: str                # raw "mecari_<name>.bin" by default; legacy .bin.xz accepted
     sha256: str
     size: int                    # size of the downloaded file in bytes
     url: str
     pron_type: PronType          # "readings" | "prons" | "tenji"
     has_pitch_accent: bool
-    bin_size: int | None = None      # uncompressed .bin: pinned size (None: no .bin cache)
+    bin_size: int | None = None      # raw .bin: pinned size
     bin_sha256: str | None = None    # uncompressed .bin: pinned SHA256
-    kind: str = "analyzer"           # "analyzer" or the auxiliary model's role ("pron_aligner")
+    kind: str = "analyzer"           # "analyzer" or the auxiliary model's role
 
 def resolve_model(name: str | ModelSpec) -> ModelSpec
 def cache_dir() -> Path
@@ -278,14 +281,13 @@ LOCK_TIMEOUT = 1800.0     # seconds to wait for another process' download lock
 | `ensure_model` | Returns the path of a verified cached model, downloading it if needed. See below. |
 | `download_model` | Without `force`, same as `ensure_model`. With `force=True`, always downloads again; in offline mode that raises `ModelDownloadError`. |
 | `verify_model` | Raises `ModelNotFoundError` if the file does not exist and `ModelIntegrityError` on a size or SHA256 mismatch. |
-| `AUX_MODELS` | Auxiliary models of the same release: `"pron_aligner"` (`mecari_pron_aligner.bin`, used by `PronAligner`). `resolve_model`, `model_path`, `ensure_model` and `download_model` accept it; `Analyzer` rejects it with `ValueError`. `ModelSpec.kind` is `"analyzer"` for `MODELS` and the model's role for these. |
+| `AUX_MODELS` | Auxiliary models: `"pron_aligner"`, standalone `"foreign_to_kana"`, and `"tenji_whitespace"`. `resolve_model`, `model_path`, `ensure_model` and `download_model` accept them; `Analyzer` rejects them with `ValueError`. |
 | `bin_path` | Where the uncompressed copy (`mecari_<name>.bin`) is (or would be) cached. |
-| `ensure_model_bin` | Creates the uncompressed copy once from the verified `.bin.xz` (checked against the pinned `ModelSpec.bin_size` / `bin_sha256`, written atomically) and returns its path. Returns `None` when the model has no pinned uncompressed hash (`tenji`), the `lzma` module is missing, the cache is not writable or the hash does not match. `Analyzer` calls it; you rarely need to. |
+| `ensure_model_bin` | Returns the verified raw `.bin` directly. For legacy `.bin.xz`, it creates a verified raw copy atomically when possible. Cached files are checked for size and SHA256 on every access; the marker is diagnostic only. |
 
-- `ensure_model` checks the cached file's size and SHA256. The hash is skipped when the
-  `.verified` marker next to it matches the file's size and mtime. A corrupted file is deleted
-  and downloaded again. When offline, a missing model raises `ModelNotFoundError` and a corrupted
-  one `ModelIntegrityError`.
+- `ensure_model` checks the cached file's size and SHA256 on every access. A corrupted file is
+  deleted and downloaded again. When offline, a missing model raises `ModelNotFoundError` and a
+  corrupted one `ModelIntegrityError`.
 - `offline=None` follows `PYMECARI_OFFLINE`.
 - `progress=True` writes download progress to stderr.
 - `bin_path` / `ensure_model_bin` live in `pymecari.models` (not re-exported at the top level).
@@ -439,7 +441,7 @@ not end it. If a phrase boundary falls inside a token, that token appears in bot
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | `str` | Model key, e.g. `"prons_pitch"` (derived from the file name when loaded with `model_path`). |
-| `release` | `str` | Upstream model release, `"models-20261217"`. |
+| `release` | `str` | Upstream model release, `"models-20261223"` for the default models. |
 | `sha256` | `str \| None` | Expected SHA256 of the cached model; `None` when loaded with `model_path`. |
 | `path` | `str \| None` | Path of the loaded file. |
 | `pron_type` | `str` | Reported by the engine: `"readings"`, `"prons"`, `"tenji"` or `"unknown"`. |
@@ -574,6 +576,13 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 - `UserDictionary` matches surfaces as plain substrings, leftmost first and then longest, without
   overlaps; it does not look at word boundaries (`京都` also matches inside `東京都`). Where an
   explicit override and a dictionary match cover the same characters, the override wins.
+- `pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` exposes token,
+  mora, phoneme, and uncovered-text records. Python `start`/`end` and UTF-8 `byte_start`/`byte_end`
+  are separate coordinates. Without an explicit `PronAligner`, unit spans are token-granular and
+  `exact` is false. A supplied aligner may narrow a unit to an aligner source chunk, marked
+  `granularity="aligned"`; this remains non-exact when one source chunk covers multiple moras.
+  Failed alignment safely falls back to token-level spans. No aligner is created or downloaded
+  implicitly.
 - Cost: about two analyses per text plus Python work, so only texts that need it should go
   through `analyze_with` (the CLI's `--user-dict` re-analyzes only texts with a dictionary match).
 - Compatibility: for the markup `to_markup()` builds, the constrained analysis equals the
@@ -587,8 +596,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 
 ## Auxiliary models
 
-Two more models of the upstream release, available with a native library with C ABI v1 minor 4
-(pymecari 0.2.0 or later).
+Auxiliary Mecari/Tenji models are available with the candidate C ABI v1 minor 5 integration.
 
 ```python
 import pymecari
@@ -605,8 +613,8 @@ with pymecari.PronAligner() as al:      # downloads mecari_pron_aligner.bin (556
 ```
 
 - `Analyzer.foreign_to_kana(text)` runs upstream's foreign-word-to-kana model on its own. It is
-  embedded in every released analysis model except `tenji` (the release's separate
-  `mecari_foreign_to_kana.bin` is not needed), and the analysis already uses it for foreign words.
+  embedded in every released analysis model except `tenji`; the standalone
+  `mecari_foreign_to_kana.bin` is available for explicit conversion.
   The text is split on spaces and tabs; each word gets its kana, or `None` when the model finds no
   conversion. Non-`str` input raises `TypeError`; a text that cannot be encoded as UTF-8 raises
   `AnalysisError`. Thread-safe.
@@ -630,6 +638,25 @@ with pymecari.PronAligner() as al:      # downloads mecari_pron_aligner.bin (556
 - `PronAlignment(surface, pron, pairs, cost)` (frozen, in `pymecari.types`) has `aligned` and
   `to_dict()`.
 
+### Tenji conversion
+
+```python
+from pymecari import TenjiConverter, kana_to_tenji, tenji_to_hiragana
+
+kana_to_tenji("とーきょー")
+tenji_to_hiragana("⠞⠒⠈⠪⠒")
+with TenjiConverter() as converter:
+    converter.japanese_to_kana_for_tenji("東京の23区")
+    converter.japanese_to_tenji("東京の23区")
+```
+
+`kana_to_tenji` and `tenji_to_hiragana` are model-free. The model-backed converter uses
+`mecari_tenji.bin` and `ja_tenji_whitespace.bin`; the pronunciation aligner is optional. Results
+contain the converted text, UTF-8 byte-level `icu::Edits` spans, validated Python code-point
+spans, and diagnostics. Reverse conversion recovers hiragana and braille structure only; it does
+not restore the original kanji. This native model-backed path is 🚧 until the candidate build and
+official Tenji vectors pass.
+
 ## Command line
 
 Installing the package adds a `pymecari` command (also `python -m pymecari`). It is a thin layer
@@ -639,7 +666,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 |---|---|
 | `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV, TSV (gzip / zstd compressed too), Parquet or Arrow IPC file (or `-` for stdin) in order, writing JSONL / CSV / TSV / Parquet / Arrow with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
 | `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
-| `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner` only when named). `-q/--quiet` hides the progress output. |
+| `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner`, `foreign_to_kana`, and `tenji_whitespace` when named). `-q/--quiet` hides the progress output. |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
@@ -831,7 +858,7 @@ cache hits and a `parallel` object with the shards, workers, threads and memory 
 - Not combined with (status 2, with the reason): stdin input, stdout output, `--limit`, compressed
   input (`--compression gzip|zstd`, or gzip / zstd detected by `auto`: a compressed file has no byte
   offsets into its text, so it cannot be split into shards; decompress it first), Arrow IPC streams,
-  and text input with Parquet / Arrow output (requires a shared schema inference pass).
+  and text input with Parquet / Arrow output (the parent freezes one shared schema inference pass before workers start).
   Parquet / Arrow file input can produce Parquet, Arrow, JSONL, CSV or TSV. `--cache` may be shared
   by the workers. Multiple input files/globs and compressed shards are not supported yet.
 - On Linux and macOS each worker is in its own process group, so Ctrl+C reaches the parent only. If a
@@ -899,19 +926,20 @@ runs anyway. The Python API's defaults are unchanged.
 With a native library of C ABI v1 minor 2 or later (`mecari_engine_create_ex`, pymecari 0.2.0 or
 later), `Analyzer` loads a model by name like this:
 
-1. `pymecari.models.ensure_model_bin()` makes sure the uncompressed `mecari_<name>.bin` exists
-   next to the `.bin.xz` (created once, from the SHA256-verified `.bin.xz`).
+1. `pymecari.models.ensure_model_bin()` verifies the raw `mecari_<name>.bin` supplied by the
+   current release. For a legacy `.bin.xz`, it creates a verified raw `.bin` atomically when
+   possible.
 2. The `.bin` is memory-mapped (copy-on-write, never written), its SHA256 is checked against the
    pinned `ModelSpec.bin_sha256` on every load, and the native engine uses the mapped bytes in
    place (`MECARI_CREATE_NO_COPY`) after the usual FlatBuffers Verifier checks.
-3. If any step is not possible (no pinned hash, read-only cache, hash mismatch, old library,
-   `PYMECARI_MMAP=0`), it falls back to reading and decompressing the `.bin.xz`. A `.bin`
-   whose hash does not match is deleted and made again next time.
+3. If any step is not possible (read-only cache, hash mismatch, old library, `PYMECARI_MMAP=0`),
+   it falls back to the copy-based path. Legacy `.bin.xz` input is bounded before native loading.
 
 The analysis output is the same either way. What changes is load time and memory: no XZ
 decompression, and processes that load the same model share one copy of it in the page cache.
 `model_info.path` names the file that was loaded (the `.bin` or the `.bin.xz`); `model_info.sha256`
-is always the `.bin.xz` hash of the release. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading); measurements: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
+is the digest of the loaded verified artifact. How it works:
+[ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading); measurements: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 
 A raw `.bin` given with `model_path=` is memory-mapped too (with no SHA256 check, like any
 `model_path` file).

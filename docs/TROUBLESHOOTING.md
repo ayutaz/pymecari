@@ -17,7 +17,7 @@ message or symptom in the list below. If it is not here, see
   - [`ModelLoadError`](#modelloaderror)
   - [High memory use when loading a model](#high-memory-use-when-loading-a-model)
   - [I cannot find (or want to move) the model cache](#i-cannot-find-or-want-to-move-the-model-cache)
-  - [The `tenji` model does not work as expected](#the-tenji-model-does-not-work-as-expected)
+  - [The `tenji` model or converter does not work as expected](#the-tenji-model-or-converter-does-not-work-as-expected)
 - Results
   - [I need part-of-speech tags or base forms](#i-need-part-of-speech-tags-or-base-forms)
   - [Offsets do not match in JavaScript / C# / Java](#offsets-do-not-match-in-javascript--c--java)
@@ -97,7 +97,7 @@ Building from source on Alpine with Bazel 9 from Alpine's `edge/testing` reposit
 
 ### `ModelDownloadError`
 
-Models are downloaded from `https://github.com/google/mecari/releases/download/models-20261217/`.
+Models are downloaded from `https://github.com/google/mecari/releases/download/models-20261223/`.
 
 | Cause | Fix |
 |---|---|
@@ -112,7 +112,7 @@ Models are downloaded from `https://github.com/google/mecari/releases/download/m
 **Cause.** `PYMECARI_OFFLINE=1` (or `offline=True`) is set and the model is not in the cache.
 
 **Fix.** Download it first while online (`pymecari.download_model("prons_pitch")`), or place the
-file at `<cache>/models/models-20261217/<file>`.
+file at `<cache>/models/models-20261223/<file>`.
 
 ### `ModelIntegrityError`
 
@@ -144,11 +144,11 @@ sources.
 
 ### High memory use when loading a model
 
-**Cause.** With a native library of C ABI v1 minor 2 or later (pymecari 0.2.0 or later), a model
-loaded by name is memory-mapped from an uncompressed `.bin` in the cache, and processes share it.
-pymecari falls back to decompressing the `.bin.xz` into memory, one copy per `Analyzer`, when that
-is not possible: `PYMECARI_MMAP=0`, a cache directory that is not writable, an older native
-library, or `model_path=` pointing at a `.bin.xz`. How it works: [API.md](API.md#model-loading).
+**Cause.** With a native library of C ABI v1 minor 2 or later, a named current model is
+memory-mapped from a verified raw `.bin`, and processes share it. pymecari falls back to a
+copy-based path when that is not possible: `PYMECARI_MMAP=0`, a cache directory that is not
+writable, an older native library, or `model_path=` pointing at a legacy `.bin.xz`. How it works:
+[API.md](API.md#model-loading).
 
 **Fix.**
 
@@ -170,14 +170,20 @@ print(pymecari.model_path("prons_pitch"))
 ```
 
 Set `PYMECARI_CACHE_DIR` to move it. The layout is described in [MODELS.md](MODELS.md#cache).
-The cache also keeps an uncompressed `.bin` next to each `.bin.xz` (17–29 MB each, see
-[MODELS.md](MODELS.md#sizes)); `PYMECARI_MMAP=0` stops pymecari from making them.
+The current `models-20261223` cache contains verified raw `.bin` artifacts. Legacy `.bin.xz`
+files may produce a raw `.bin` sidecar (17–31 MB, see [MODELS.md](MODELS.md#sizes));
+`PYMECARI_MMAP=0` selects the copy-based path.
 
-### The `tenji` model does not work as expected
+### The `tenji` model or converter does not work as expected
 
-**Cause.** `mecari_tenji.bin.xz` is ❌ not supported (experimental at most).
+**Cause.** The `tenji` analyzer and model-backed Tenji conversion require the v0.5 native adapter,
+`mecari_tenji.bin`, and `ja_tenji_whitespace.bin`. The candidate Python and C ABI paths remain 🚧
+until the native build and official-vector integration tests pass.
 
-**Fix.** Use `readings` or `prons`. See [MODELS.md](MODELS.md#tenji-not-supported).
+**Fix.** For model-free conversion use `pymecari.kana_to_tenji()` or
+`pymecari.tenji_to_hiragana()`. For model-backed conversion, download the two models explicitly,
+set `PYMECARI_OFFLINE=0`, and verify that the loaded native library reports ABI minor 5. See
+[MODELS.md](MODELS.md#tenji) and [API.md](API.md#tenji-conversion).
 
 ## Results
 

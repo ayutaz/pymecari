@@ -18,7 +18,7 @@
 
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//mecari/bazel:icu_wasm_data.bzl", "build_icu_wasm_data")
+load("//mecari/bazel:icu_data.bzl", "build_icu_wasm_data")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -66,6 +66,7 @@ cc_library(
     copts = PYMECARI_COPTS,
     local_defines = ["PYMECARI_EMBED_ICU_DATA=1"],
     deps = [
+        "//mecari:analyzer_diagnostics",
         "//mecari:corpus_cc_proto",
         "//mecari:corpus_to_ltsv",
         "//mecari:detokenizer",
@@ -108,6 +109,7 @@ cc_library(
         "@flatbuffers//:runtime_cc",
         "@icu//icu4c/source/common:platform",
         "@subako_nlp//subako_nlp/unicode:utf8_decode",
+        "@subako_nlp//subako_nlp/structured_perceptron:feature_indexer",
         "@xz//:lzma",
     ],
 )
@@ -127,6 +129,37 @@ cc_library(
 )
 
 cc_library(
+    name = "tenji",
+    srcs = ["src/tenji.cc"],
+    hdrs = ["src/tenji.h"],
+    copts = PYMECARI_COPTS,
+    deps = [
+        ":engine",
+        "@tenji//tenji:japanese_to_tenji_converter",
+        "@tenji//tenji:kana_to_tenji",
+        "@tenji//tenji:tenji_to_kana",
+        "@tenji//tenji/whitespace:tenji_whitespace_model_data_cc_fbs",
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/base",
+        "@subako_nlp//subako_nlp/maxent:maxent_classifier",
+        "//mecari:japanese_feature_extractor_cc_fbs",
+        "//mecari:japanese_lattice_populator_cc_fbs",
+        "//mecari:japanese_model_linear_pron_only_cc_fbs",
+        "//mecari/pron_converter:pron_aligner_data",
+        "//mecari/pron_converter:pron_aligner_data_cc_fbs",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
+        "@flatbuffers//:runtime_cc",
+        "@subako_nlp//subako_nlp/maxent:maxent_classifier_data_cc_fbs",
+        "@icu//icu4c/source/common:platform",
+    ],
+)
+
+cc_library(
     name = "capi_impl",
     srcs = [
         "src/build_info.h",
@@ -138,6 +171,8 @@ cc_library(
         ":batch",
         ":capi_header",
         ":engine",
+        ":foreign",
+        ":tenji",
         "//mecari:japanese_moras",
         "//mecari:special_prons",
         "@abseil-cpp//absl/status",
@@ -146,6 +181,23 @@ cc_library(
         "@abseil-cpp//absl/strings:string_view",
     ],
     alwayslink = True,
+)
+
+cc_library(
+    name = "foreign",
+    srcs = ["src/foreign.cc"],
+    hdrs = ["src/foreign.h"],
+    copts = PYMECARI_COPTS,
+    deps = [
+        "//mecari/foreign_script/foreign_to_kana:foreign_to_kana",
+        "//mecari/foreign_script/foreign_to_kana:foreign_to_kana_model_data_cc_fbs_lite",
+        ":engine",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
+        "@flatbuffers//:runtime_cc",
+    ],
 )
 
 cc_binary(

@@ -31,10 +31,10 @@ defers destruction until in-flight calls finish.
 ## Models: `pymecari.models`
 
 ```python
-MODEL_RELEASE = "models-20261217"
+MODEL_RELEASE = "models-20261223"
 PronType = Literal["readings", "prons", "tenji"]
-MODELS: dict[str, ModelSpec]   # keys: "readings", "readings_pitch", "prons", "prons_pitch", "tenji" (tenji: not supported)
-AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner" (minor 4, see below)
+MODELS: dict[str, ModelSpec]   # keys: "readings", "readings_pitch", "prons", "prons_pitch", "tenji"
+AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner", "foreign_to_kana", "tenji_whitespace"
 # aliases accepted: "mecari_prons_pitch", "mecari_prons_pitch.bin.xz", "mecari_prons_pitch.bin"
 @dataclass(frozen=True, slots=True) class ModelSpec: name, filename, sha256, size, url, pron_type: PronType, has_pitch_accent,
                                           bin_size: int | None = None, bin_sha256: str | None = None,  # uncompressed .bin (pinned)
@@ -135,7 +135,9 @@ an unknown `style`.
 
 ## Notes fixed after implementation (2026-12-15)
 
-- `pron` is **hiragana for all four models** (prons models write long vowels with `ー` and particles as わ/お).
+- `pron` is **hiragana for the reading/pronunciation models** (prons models write long vowels with `ー`
+  and particles as わ/お). The `tenji` model exposes the upstream Tenji reading form and has no
+  pitch-accent fields.
   Special prons (`sil-*`, `*`, `∅`) are excluded from readings, moras and phrases. See `docs/ARCHITECTURE.md` §10.
 - Additions: `models.resolve_model`, `ensure_model(name, *, offline=None, progress=False)`,
   `download_model(..., offline=None)`, env `PYMECARI_MODEL_BASE_URL`, `get_shared_analyzer` / `close_shared_analyzers`,
@@ -197,14 +199,14 @@ NativeEngine(data, *, max_decompressed_bytes=0, no_copy=True)
     # no_copy=True with an older library -> PymecariError
 ```
 
-Models: `ModelSpec.bin_size` / `bin_sha256` (pinned for the four supported models, `None` for tenji),
+Models: `ModelSpec.bin_size` / `bin_sha256` (pinned for the current raw Mecari models),
 `bin_path()`, `ensure_model_bin()` (see above).
 
-`Analyzer(model)` (by name): `ensure_model_bin()` -> mmap the `.bin` -> check `bin_sha256` on every
-load -> `NativeEngine(..., no_copy=True)`. It falls back to the `.bin.xz` when any step is not
-possible (no pinned hash, cache not writable, hash mismatch (the `.bin` is deleted), library older
-than minor 2, `PYMECARI_MMAP` = `0` / `false` / `no` / `off`). `Analyzer(model_path=...)` maps a raw
-`.bin` too (no hash check). Results are identical; `model_info.sha256` stays the `.bin.xz` hash.
+`Analyzer(model)` (by name): `ensure_model_bin()` -> mmap the verified `.bin` -> check `bin_sha256`
+on every load -> `NativeEngine(..., no_copy=True)`. Legacy `.bin.xz` files are decompressed into a
+verified `.bin` when possible. `PYMECARI_MMAP` = `0` / `false` / `no` / `off` selects the copy path.
+`Analyzer(model_path=...)` accepts a raw `.bin` or legacy `.bin.xz`; explicit paths are not checked
+against a release pin. Results are identical; `model_info.sha256` is the loaded artifact digest.
 
 ## Additions for forced readings (2026-12-17, ABI v1 minor 3)
 
@@ -223,7 +225,7 @@ Public:
 
 ```python
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)  # types
-pymecari.UserDictionary(entries=())            # pymecari._markup; .add(), .load(path), .find(text)
+pymecari.UserDictionary(entries=())            # pymecari._markup; .add(), .load(path), .save(path), .find(text)
 Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 Analyzer.to_markup(text, overrides=(), *, dictionary=None) -> str
 Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
@@ -238,12 +240,30 @@ Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
 - `analyze_markup_corpus` is byte-identical to the official CLI with
   `--input_format=corpus --apply_markup_constraints` (`scripts/compare_markup_with_cli.py`).
 
-## Additions for auxiliary models (2026-12-17, ABI v1 minor 4)
+`UserDictionary` accepts UTF-8 TSV or CSV files (including a UTF-8 BOM and quoted CSV fields).
+`load(path, format="auto", duplicate="replace")` validates the three columns
+`surface`, `pron`, and optional `accent_type`; `duplicate="error"` rejects repeated surfaces.
+`save(path, format="auto")` writes a deterministic LF-delimited file through a temporary file and
+atomic replacement. `copy()`, `snapshot()`, `with_entry()`, `updated()`, `without()`, and
+`remove()` return independent dictionaries and do not mutate the source. A dictionary snapshot is
+used for one analysis configuration, so concurrent updates cannot change an in-flight lookup.
+
+`pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` returns an
+`AnalysisMapping` containing token, mora, phoneme, and uncovered-text records. `TextSpan.start`
+and `end` are Python code-point offsets; `byte_start` and `byte_end` are UTF-8 byte offsets.
+Without `aligner`, mora and phoneme spans are deliberately token-granular (`exact=False`). An
+explicit `PronAligner` may narrow them to an aligner source chunk, marked
+`granularity="aligned"`; this remains non-exact when one source chunk covers multiple moras.
+Failed alignment falls back to token-granular spans. The function never constructs an aligner,
+downloads a model, or claims character-level positions that the aligner did not provide.
+
+## Additions for auxiliary models (2026-12-24, ABI v1 minor 5 candidate)
 
 Native (`pymecari._native`), available when `abi_minor_version() >= 4`:
 
 ```python
 def has_aux_api() -> bool
+def has_tenji_api() -> bool
 class NativeEngine:
     def foreign_to_kana(self, text: str) -> list[dict[str, Any]]   # [{"surface", "pron" | None}]
 class NativePronAligner:                                          # mecari_pron_aligner_*
@@ -344,6 +364,12 @@ pymecari info
   (`AUTO_THREADS_PER_WORKER = 6`, `MAX_DEFAULT_THREADS = 32`), `cpu_report() -> dict` (`pymecari info`
   key `cpu`). `analyzer._cgroup_cpu_limit()` delegates to it; the Python API's defaults are unchanged.
 
+### Explicit upstream analysis options (ABI v1 minor 6)
+
+`Analyzer.analyze_options(text, *, input_format="plain", output_format="compact", normalize_input=True, predict_accents=True, apply_markup_constraints=False, ignore_markup_pitch_accent=False)` exposes one in-memory line of the upstream `mecari_analyze_main` pipeline. `input_format="corpus"` accepts one mcorpus sentence; `"detect"` is rejected because this API has no filename. `output_format="json"` and `"compact"` return `AnalysisResult`; `"pron"`, `"mcorpus"`, and `"ltsv"` return UTF-8 `str`.
+
+The four boolean options map directly to the upstream flags. Markup options require corpus input. The native method is optional and requires C ABI v1 minor 6; existing `Analyzer.analyze()` and older native libraries retain their previous behavior.
+
 ### Columnar process additions (v0.4.0 candidate; ABI unchanged)
 
 - `Shard.unit` defaults to `"bytes"` (old manifests remain readable), or `"rows"`.
@@ -386,3 +412,44 @@ pymecari info
 - `preprocess --memory-limit BYTES|KiB|MiB|GiB|TiB` and `info.memory` are additions.
   Execution plans go in metadata, not checkpoint settings: changing a budget is
   resume-compatible. Analyzer public API/defaults and native ABI are unchanged.
+
+## Tenji conversion contract (ABI minor 5 candidate)
+
+`pymecari.tenji.TenjiConverter` is the explicit bridge to Google Tenji. It does not silently add
+foreign-script conversion to the `tenji` analyzer. The model-backed methods are:
+
+```python
+TenjiConverter.japanese_to_kana_for_tenji(text) -> TenjiResult
+TenjiConverter.japanese_to_tenji(text) -> TenjiResult
+kana_to_tenji(kana) -> TenjiResult
+tenji_to_hiragana(tenji) -> TenjiResult
+```
+
+`TenjiResult.edits` uses UTF-8 byte offsets for native `icu::Edits`; `TenjiResult` also exposes
+validated Python code-point spans. It does not promise recovery of the original kanji or other
+information removed by normalization. `kana_to_tenji` and `tenji_to_hiragana` are model-free.
+The native model-backed path requires `mecari_tenji.bin` and `ja_tenji_whitespace.bin`, with the
+pronunciation aligner optional. This section is 🚧 until the candidate native build and official
+Tenji vectors pass.
+
+## Standalone foreign-to-kana contract (ABI minor 6 candidate)
+
+`pymecari.ForeignToKanaConverter` explicitly loads the separate
+`mecari_foreign_to_kana.bin` model. It is independent of `Analyzer` and is never
+loaded during import or ordinary analysis:
+
+```python
+ForeignToKanaConverter(model_path=None, *, offline=None,
+                       max_decompressed_bytes=0)
+converter.convert(text) -> list[tuple[str, str | None]]
+converter.convert_batch(texts) -> list[list[tuple[str, str | None]]]
+converter.iter_convert(texts) -> Iterator[list[tuple[str, str | None]]]
+```
+
+The result order and surfaces come directly from upstream's whitespace-delimited
+`WordResult` list. `None` means the upstream Viterbi decoder found no complete
+path for that word; pymecari does not guess or substitute a pronunciation.
+Raw and XZ models are verified by the native FlatBuffers adapter, which owns a
+16-byte aligned model copy. `close()` is idempotent, and a handle inherited
+across a process boundary must be recreated in the child. This section remains
+🚧 until the candidate native build and real auxiliary-model smoke tests pass.

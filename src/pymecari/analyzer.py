@@ -32,6 +32,8 @@ class _Engine(Protocol):
 
     def info(self) -> dict[str, Any]: ...
     def analyze(self, text: str) -> dict[str, Any]: ...
+    def analyze_ex(self, text: str, input_format: int, output_format: int, flags: int) -> bytes: ...
+    def diagnostics(self, text: str, *, max_output_bytes: int = 0) -> dict[str, Any]: ...
     def close(self) -> None: ...
 
 
@@ -112,6 +114,15 @@ def _check_num_threads(num_threads: object) -> None:
 _Output = Literal["result", "pron"]
 #: Texts per native batch call in analyze_iter() when batch_size is None.
 DEFAULT_BATCH_SIZE = 1024
+
+
+def _set_cancel_flag(engine: Any, cancel: ctypes.c_int32) -> None:
+    setter = getattr(engine, "set_cancel_flag", None)
+    if callable(setter):
+        setter(cancel, 1)
+    else:
+        # Compatibility with test fakes and pre-v0.5 native builds.
+        cancel.value = 1
 
 
 class Analyzer:
@@ -253,6 +264,111 @@ class Analyzer:
             return build_result_compact(json.loads(raw_bytes), text, self._model_info)
         raw = engine.analyze(text)
         return build_result(raw, text, self._model_info, self._split_moras)
+
+    def diagnostics(self, text: str, *, max_output_bytes: int = 0) -> dict[str, Any]:
+        """Return an explicit, bounded upstream diagnostics report.
+
+        The report contains normalization metadata and upstream diagnostic
+        messages only. It does not claim to expose lattice scores, probabilities,
+        or N-best candidates. A native library with ABI minor 7 or newer is
+        required; ordinary :meth:`analyze` calls do not pay the diagnostics cost.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
+            raise TypeError("max_output_bytes must be an integer")
+        if max_output_bytes < 0:
+            raise ValueError("max_output_bytes must be >= 0")
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not hasattr(engine, "diagnostics") or (
+            isinstance(engine, _native.NativeEngine) and not _native.has_diagnostics_api()
+        ):
+            raise PymecariError(
+                "diagnostics needs a native library with C ABI v1 minor >= 7 "
+                "(mecari_engine_analyze_diagnostics)"
+            )
+        return engine.diagnostics(text, max_output_bytes=max_output_bytes)
+
+    def analyze_options(  # noqa: PLR0912, PLR0913
+        self,
+        text: str,
+        *,
+        input_format: Literal["plain", "corpus", "detect"] = "plain",
+        output_format: Literal[
+            "json", "compact", "compact_json", "pron", "mcorpus", "ltsv"
+        ] = "compact",
+        normalize_input: bool = True,
+        predict_accents: bool = True,
+        apply_markup_constraints: bool = False,
+        ignore_markup_pitch_accent: bool = False,
+    ) -> AnalysisResult | str:
+        """Analyze one line with the upstream CLI's explicit options.
+
+        ``input_format="corpus"`` accepts one mcorpus sentence. ``detect``
+        requires a filename and is intentionally rejected by this in-memory
+        API. JSON and compact JSON return :class:`AnalysisResult`; ``pron``,
+        ``mcorpus`` and ``ltsv`` return their UTF-8 text serialization.
+        The native option API requires C ABI v1 minor 6 or newer.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        if input_format not in {"plain", "corpus"}:
+            raise ValueError("input_format must be 'plain' or 'corpus'")
+        if output_format == "compact_json":
+            output_format = "compact"
+        if output_format not in {"json", "compact", "pron", "mcorpus", "ltsv"}:
+            raise ValueError("unknown output_format")
+        for name, value in (
+            ("normalize_input", normalize_input),
+            ("predict_accents", predict_accents),
+            ("apply_markup_constraints", apply_markup_constraints),
+            ("ignore_markup_pitch_accent", ignore_markup_pitch_accent),
+        ):
+            if not isinstance(value, bool):
+                raise TypeError(f"{name} must be bool")
+        if input_format == "plain" and (apply_markup_constraints or ignore_markup_pitch_accent):
+            raise ValueError("markup options require input_format='corpus'")
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        if not hasattr(engine, "analyze_ex") or (
+            isinstance(engine, _native.NativeEngine) and not _native.has_analyze_ex_api()
+        ):
+            raise PymecariError(
+                "analyze_options needs a native library with C ABI v1 minor >= 6 "
+                "(mecari_engine_analyze_ex)"
+            )
+        input_kind = _native.INPUT_PLAIN if input_format == "plain" else _native.INPUT_CORPUS
+        output_kinds = {
+            "json": _native.OUTPUT_JSON,
+            "compact": _native.OUTPUT_COMPACT_JSON,
+            "pron": _native.OUTPUT_PRON,
+            "mcorpus": _native.OUTPUT_MCORPUS,
+            "ltsv": _native.OUTPUT_LTSV,
+        }
+        flags = 0
+        if normalize_input:
+            flags |= _native.ANALYZE_NORMALIZE_INPUT
+        if predict_accents:
+            flags |= _native.ANALYZE_PREDICT_ACCENTS
+        if apply_markup_constraints:
+            flags |= _native.ANALYZE_APPLY_MARKUP_CONSTRAINTS
+        if ignore_markup_pitch_accent:
+            flags |= _native.ANALYZE_IGNORE_MARKUP_PITCH_ACCENT
+        raw = engine.analyze_ex(text, input_kind, output_kinds[output_format], flags)
+        if output_format == "pron" or output_format in {"mcorpus", "ltsv"}:
+            return raw.decode("utf-8")
+        payload: dict[str, Any] | list[Any] = json.loads(raw)
+        if output_format == "compact":
+            if not isinstance(payload, list):
+                raise AnalysisError("native compact JSON output was not an array")
+            source = _markup.text_of_compact(payload) if input_format == "corpus" else text
+            return build_result_compact(payload, source, self._model_info)
+        if not isinstance(payload, dict):
+            raise AnalysisError("native JSON output was not an object")
+        return build_result(payload, text, self._model_info, self._split_moras)
 
     def analyze_with(
         self,
@@ -596,7 +712,7 @@ class Analyzer:
                     else:
                         yield build_result_compact(json.loads(raw), t, info)
         finally:
-            cancel.value = 1
+            _set_cancel_flag(engine, cancel)
             for _, fut in pending:
                 fut.cancel()
             pool.shutdown(wait=True)
@@ -748,10 +864,42 @@ def _item_error(status: int, raw: bytes) -> AnalysisError:
 
 _shared: dict[str, Analyzer] = {}
 _shared_lock = threading.Lock()
+_shared_pid = os.getpid()
+
+
+def _reset_shared_after_fork() -> None:
+    """Discard process-owned shared analyzers in a fork child.
+
+    A shared Analyzer contains a native handle and Python locks.  Neither is
+    safe to reuse after a POSIX fork, especially when another thread held one
+    of the locks at the instant of the fork.  Replacing the registry and its
+    lock without acquiring the inherited lock lets the child lazily construct
+    a fresh Analyzer on its first request.  NativeEngine's PID guard prevents
+    an inherited handle from being destroyed by the child when the old object
+    is released.
+    """
+    global _shared, _shared_lock, _shared_pid  # noqa: PLW0603
+    _shared = {}
+    _shared_lock = threading.Lock()
+    _shared_pid = os.getpid()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_shared_after_fork)
+
+
+def _ensure_shared_process() -> None:
+    """Reset the shared registry if the process changed without a fork hook."""
+    if os.getpid() != _shared_pid:
+        # Do not acquire the inherited lock here.  This fallback covers
+        # runtimes that do not provide os.register_at_fork and also makes the
+        # invariant explicit for embedding environments.
+        _reset_shared_after_fork()
 
 
 def get_shared_analyzer(model: str) -> Analyzer:
     """Process-wide analyzer per model, created lazily (thread-safe)."""
+    _ensure_shared_process()
     name = models.resolve_model(model).name
     analyzer = _shared.get(name)
     if analyzer is not None and not analyzer.closed:
@@ -766,6 +914,7 @@ def get_shared_analyzer(model: str) -> Analyzer:
 
 def close_shared_analyzers() -> None:
     """Close every shared analyzer (frees model memory)."""
+    _ensure_shared_process()
     with _shared_lock:
         items = list(_shared.values())
         _shared.clear()
