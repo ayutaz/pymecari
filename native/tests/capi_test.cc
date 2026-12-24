@@ -857,34 +857,36 @@ TEST(CapiModelTest, RejectsMalformedWeights) {
   const std::string dir = ModelDir();
   if (dir.empty()) GTEST_SKIP() << "MECARI_TEST_MODEL_DIR not set";
 
-  // Validation is intentionally independent of the optional static lookup
-  // cache.  Use the official model bytes and corrupt a supported float-weight
-  // payload; this catches malformed weights in both cached and cacheless
-  // layouts without relying on a model release that happens to omit a cache.
+  // Current releases use quantized models. Mutate the actual float payload
+  // (a direct weight or a codebook entry) without breaking the FlatBuffer.
+  // The shared linear node scorer is present in both model layouts.
   for (const char* name : {"readings", "prons", "readings_pitch",
                            "prons_pitch", "tenji"}) {
-    const auto model = ReadModel(name);
-    if (!model.has_value()) continue;
+    SCOPED_TRACE(name);
+    REQUIRE_MODEL(model, name);
     std::string raw = XzDecompressForTest(*model);
     subako_nlp::FeatureIndexerData* indexer = nullptr;
     NodeLookupCache(&raw, &indexer);
-    if (indexer == nullptr) {
-      continue;
+    ASSERT_NE(indexer, nullptr);
+    const flatbuffers::Vector<float>* values = nullptr;
+    if (const auto* plain = indexer->weights_as_FeatureWeightsFloats()) {
+      values = plain->weights();
+    } else if (const auto* fixed8 =
+                   indexer->weights_as_FeatureWeightsQuantizedFixed8()) {
+      values = fixed8->codebook();
+    } else if (const auto* fixed16 =
+                   indexer->weights_as_FeatureWeightsQuantizedFixed16()) {
+      values = fixed16->codebook();
     }
-    auto* weights = const_cast<subako_nlp::FeatureWeightsFloats*>(
-        indexer->weights_as_FeatureWeightsFloats());
-    if (weights == nullptr || weights->weights() == nullptr ||
-        weights->weights()->size() == 0) {
-      continue;
-    }
-    flatbuffers::WriteScalar(
-        const_cast<uint8_t*>(weights->weights()->Data()),
-        std::numeric_limits<float>::quiet_NaN());
+    ASSERT_NE(values, nullptr);
+    ASSERT_GT(values->size(), 0u);
+    flatbuffers::WriteScalar(const_cast<uint8_t*>(values->Data()),
+                             std::numeric_limits<float>::quiet_NaN());
     auto engine = pymecari::Engine::Create(raw, 0);
-    EXPECT_FALSE(engine.ok());
-    return;
+    ASSERT_FALSE(engine.ok());
+    EXPECT_NE(engine.status().message().find("non-finite"), std::string::npos)
+        << engine.status();
   }
-  GTEST_SKIP() << "no official float-weight model available";
 }
 
 TEST(CapiTest, CreateExRejectsUnknownFlags) {
@@ -1044,9 +1046,7 @@ TEST(CapiTest, AnalyzeExArguments) {
 }
 
 TEST_P(PerModelTest, MarkupConstraints) {
-  if (std::string(GetParam()) == "tenji") {
-    GTEST_SKIP() << "Tenji does not expose pitch/markup constraints";
-  }
+  // Pronunciation constraints also apply to the pitchless Tenji model.
   REQUIRE_MODEL(xz, GetParam());
   MecariEngine* engine = nullptr;
   ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
@@ -1180,13 +1180,21 @@ TEST(CapiTest, AuxModelArguments) {
 }
 
 TEST_P(PerModelTest, ForeignToKana) {
-  if (std::string(GetParam()) == "tenji") {
-    GTEST_SKIP() << "Tenji has no embedded foreign_to_kana model";
-  }
   REQUIRE_MODEL(xz, GetParam());
   MecariEngine* engine = nullptr;
   ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
   CallResult r = ForeignToKana(engine, "emperor  world");
+  if (std::string(GetParam()) == "tenji") {
+    // No hidden fallback to the standalone converter, even on repeated use.
+    EXPECT_EQ(r.rc, MECARI_NOT_FOUND) << r.err;
+    EXPECT_TRUE(r.out.empty());
+    EXPECT_FALSE(r.err.empty());
+    EXPECT_EQ(ForeignToKana(engine, "world").rc, MECARI_NOT_FOUND);
+    EXPECT_EQ(ForeignToKana(engine, std::string("\xff", 1)).rc,
+              MECARI_INVALID_ARGUMENT);
+    mecari_engine_destroy(engine);
+    return;
+  }
   ASSERT_EQ(r.rc, MECARI_OK) << r.err;
   EXPECT_NE(r.out.find("\"surface\":\"emperor\",\"pron\":\""),
             std::string::npos)

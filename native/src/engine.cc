@@ -370,6 +370,12 @@ absl::Status ValidateFeatureIndexerDataImpl(
         return absl::InvalidArgumentError(
             "Model has invalid quantized 8-bit feature weights.");
       }
+      for (uint32_t i = 0; i < weights->codebook()->size(); ++i) {
+        if (!std::isfinite(weights->codebook()->Get(i))) {
+          return absl::InvalidArgumentError(
+              "Model has a non-finite weight codebook entry.");
+        }
+      }
       for (uint32_t i = 0; i < weights->weight_indices()->size(); ++i) {
         if (weights->weight_indices()->Get(i) >= weights->codebook()->size()) {
           return absl::InvalidArgumentError(
@@ -387,6 +393,12 @@ absl::Status ValidateFeatureIndexerDataImpl(
           weights->weight_indices()->size() != num_keys) {
         return absl::InvalidArgumentError(
             "Model has invalid quantized 16-bit feature weights.");
+      }
+      for (uint32_t i = 0; i < weights->codebook()->size(); ++i) {
+        if (!std::isfinite(weights->codebook()->Get(i))) {
+          return absl::InvalidArgumentError(
+              "Model has a non-finite weight codebook entry.");
+        }
       }
       for (uint32_t i = 0; i < weights->weight_indices()->size(); ++i) {
         if (weights->weight_indices()->Get(i) >= weights->codebook()->size()) {
