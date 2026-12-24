@@ -207,7 +207,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .model-cache
-          key: mecari-models-20261217-${{ hashFiles('scripts/ci/fetch_models.py') }}
+          key: mecari-models-20261223-${{ hashFiles('scripts/ci/fetch_models.py') }}
 
       - name: Fetch and verify models (SHA256)
         run: python scripts/ci/fetch_models.py --cache-dir .model-cache
@@ -327,7 +327,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .model-cache
-          key: mecari-models-20261217-${{ hashFiles('scripts/ci/fetch_models.py') }}
+          key: mecari-models-20261223-${{ hashFiles('scripts/ci/fetch_models.py') }}
 
       - name: Fetch and verify models (SHA256)
         if: steps.baseline.outputs.run-id != ''
