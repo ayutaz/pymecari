@@ -175,7 +175,7 @@ def test_empty_input_writes_schema(
     assert single.read_bytes() == parallel.read_bytes()
 
 
-def test_ipc_stream_is_refused_before_workers(
+def test_ipc_stream_is_staged_for_workers(
     tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
 ) -> None:
     fake()
@@ -184,8 +184,120 @@ def test_ipc_stream_is_refused_before_workers(
     src = tmp_path / "in.arrows"
     with pa.OSFile(str(src), "wb") as f, pa.ipc.new_stream(f, table.schema) as writer:
         writer.write_table(table)
-    assert _run(src, tmp_path / "out.parquet", "--workers", "2") == 2
-    assert "not an IPC stream" in capsys.readouterr().err
+    single = tmp_path / "single.parquet"
+    parallel = tmp_path / "parallel.parquet"
+    assert _run(src, single) == 0
+    assert _run(src, parallel, "--workers", "2") == 0
+    capsys.readouterr()
+    assert parallel.read_bytes() == single.read_bytes()
+    assert not list(tmp_path.glob("pymecari-workers-*"))
+
+
+def test_ipc_stream_staging_resume_matches_uninterrupted(
+    tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    pa = _arrow_io.pyarrow()
+    src = tmp_path / "in.arrows"
+    table = pa.table({"text": [f"文{i}" for i in range(20)]})
+    with pa.OSFile(str(src), "wb") as f, pa.ipc.new_stream(f, table.schema) as writer:
+        writer.write_table(table, max_chunksize=3)
+    fake()
+    clean = tmp_path / "clean.parquet"
+    assert _run(src, clean) == 0
+    out = tmp_path / "resumed.parquet"
+    fake("文11")
+    assert _run(src, out, "--workers", "2") == 130
+    fake()
+    capsys.readouterr()
+    assert _run(src, out, "--workers", "2", "--resume") == 0
+    assert out.read_bytes() == clean.read_bytes()
+    assert not list(tmp_path.glob("pymecari-workers-*"))
+
+
+@pytest.mark.parametrize("fmt", ["parquet", "arrow"])
+def test_multiple_columnar_inputs_preserve_order_and_values(
+    tmp_path: Path, fake: Callable[..., list[str]], fmt: str
+) -> None:
+    pa = _arrow_io.pyarrow()
+    import pyarrow.parquet as pq
+
+    first_table = pa.table(
+        {
+            "text": ["文0", "文1"],
+            "kind": pa.array(["a", "b"]).dictionary_encode(),
+            "nested": [{"x": 1}, None],
+        }
+    )
+    second_table = pa.table(
+        {
+            "text": ["文2", "文3"],
+            "kind": pa.array(["b", "a"]).dictionary_encode(),
+            "nested": [{"x": 2}, {"x": 3}],
+        }
+    )
+    paths = [tmp_path / f"part-{i}.{fmt}" for i in range(2)]
+    for path, table in zip(paths, [first_table, second_table], strict=True):
+        if fmt == "parquet":
+            pq.write_table(table, path, row_group_size=1)
+        else:
+            with pa.OSFile(str(path), "wb") as f, pa.ipc.new_file(f, table.schema) as writer:
+                for batch in table.to_batches(max_chunksize=1):
+                    writer.write_batch(batch)
+    fake()
+    clean = tmp_path / f"clean-{fmt}.parquet"
+    combined = tmp_path / f"combined-{fmt}.parquet"
+    # The reference is assembled by the same logical row order, but uses a
+    # single source file so the comparison includes values and nested/null data.
+    reference = pa.concat_tables([first_table, second_table], promote_options="default")
+    pq.write_table(reference, clean, row_group_size=2)
+    assert (
+        cli.main(
+            [
+                "preprocess",
+                str(paths[0]),
+                "--input-file",
+                str(paths[1]),
+                "-o",
+                str(combined),
+                "--workers",
+                "2",
+            ]
+        )
+        == 0
+    )
+    got = pq.read_table(combined)
+    assert got.column("text").to_pylist() == ["文0", "文1", "文2", "文3"]
+    assert got.column("nested").to_pylist() == [{"x": 1}, None, {"x": 2}, {"x": 3}]
+
+
+def test_multiple_columnar_inputs_reject_schema_metadata_mismatch(
+    tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    pa = _arrow_io.pyarrow()
+    import pyarrow.parquet as pq
+
+    first = tmp_path / "first.parquet"
+    second = tmp_path / "second.parquet"
+    pq.write_table(pa.table({"text": ["文0"]}), first)
+    schema = pa.schema([pa.field("text", pa.string())], metadata={b"source": b"other"})
+    pq.write_table(pa.Table.from_arrays([pa.array(["文1"])], schema=schema), second)
+    fake()
+    assert (
+        cli.main(
+            [
+                "preprocess",
+                str(first),
+                "--input-file",
+                str(second),
+                "-o",
+                str(tmp_path / "out.parquet"),
+                "--workers",
+                "2",
+            ]
+        )
+        == 2
+    )
+    assert "different schemas or metadata" in capsys.readouterr().err
 
 
 def test_spawn_worker_crash_then_resume(

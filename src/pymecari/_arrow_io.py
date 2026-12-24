@@ -27,7 +27,7 @@ import shutil
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .errors import PymecariError
 
@@ -45,6 +45,8 @@ __all__ = [
     "pyarrow",
     "pyarrow_version",
     "remove_parts",
+    "schema_from_bytes",
+    "schema_to_bytes",
     "text_schema",
 ]
 
@@ -126,6 +128,19 @@ def generated_types() -> dict[str, Any]:
         ]
     )
     phrase = pa.struct([("pron", s), ("accent_type", i32), ("mora_count", i32)])
+    edit = pa.struct(
+        [
+            ("source_byte_start", i32),
+            ("source_byte_end", i32),
+            ("destination_byte_start", i32),
+            ("destination_byte_end", i32),
+            ("source_codepoint_start", i32),
+            ("source_codepoint_end", i32),
+            ("destination_codepoint_start", i32),
+            ("destination_codepoint_end", i32),
+            ("changed", b),
+        ]
+    )
     return {
         "pron": s,
         "moras": strings,
@@ -134,6 +149,10 @@ def generated_types() -> dict[str, Any]:
         "prosody": strings,
         "normalized_text": s,
         "tokens": pa.list_(token),
+        "tenji_kana": s,
+        "tenji": s,
+        "tenji_kana_edits": pa.list_(edit),
+        "tenji_edits": pa.list_(edit),
         "error": s,
     }
 
@@ -142,6 +161,29 @@ def text_schema(names: Sequence[str]) -> Any:
     """Schema of text input columns (TXT: ``text``; CSV / TSV: the header), all strings."""
     pa = pyarrow()
     return pa.schema([(name, pa.string()) for name in names])
+
+
+def schema_to_bytes(schema: Any) -> bytes:
+    """Serialize an Arrow schema without any record batches.
+
+    The worker launcher uses this small IPC schema message to freeze the input
+    schema before splitting text input.  Keeping the payload as bytes makes it
+    safe to pass through ``multiprocessing`` on every supported platform.
+    """
+    pa = pyarrow()
+    sink = pa.BufferOutputStream()
+    writer = pa.ipc.new_stream(sink, schema)
+    writer.close()
+    return cast(bytes, sink.getvalue().to_pybytes())
+
+
+def schema_from_bytes(data: bytes) -> Any:
+    """Read a schema produced by :func:`schema_to_bytes`."""
+    pa = pyarrow()
+    try:
+        return pa.ipc.open_stream(pa.py_buffer(data)).schema
+    except (pa.ArrowException, TypeError, ValueError) as exc:
+        raise ArrowInputError(f"invalid serialized Arrow schema: {exc}") from exc
 
 
 def _map_type(t: Any, fn: Callable[[Any], Any]) -> Any:
