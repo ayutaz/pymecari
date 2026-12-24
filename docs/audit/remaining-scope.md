@@ -1,0 +1,202 @@
+# 0.5.0 integration work record
+
+Status: **not release-ready**. This is an active development record, not a
+release announcement. No 0.5 tag or publication is authorized by this work.
+
+## 残課題と実施順（2026-12-25 JST）
+
+[PR #85](https://github.com/ayutaz/pymecari/pull/85) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
+[台帳](v0.5.0-ledger.json) の35項目中、13項目は定義した範囲で検証済み。残る22項目は P0 が19件、P1 が3件。
+各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
+
+### マージ前の確認
+
+1. PR が同じリポジトリの `feat/v050-integration` から `develop` 向けで、レビューと競合が解決済みか確認する。
+2. macOS 用の TCMalloc 修正 `f0a237a` の [CI](https://github.com/ayutaz/pymecari/actions/runs/51626243818)、
+   [公式比較](https://github.com/ayutaz/pymecari/actions/runs/51626243800)、
+   [全環境の配布物](https://github.com/ayutaz/pymecari/actions/runs/51626243798) と[文書](https://github.com/ayutaz/pymecari/actions/runs/51626243772)を含む必須チェックを確認する。
+   6環境のビルドとインストールの個別結果も確認する。更新後は最新 SHA の run に読み替える。
+3. 全必須試験の成功後に同じ SHA を指定してマージし、`develop` のマージコミットと CI を確認する。
+
+### 公開前の残作業
+
+最初に配布・安全性とデータ欠損につながる問題を確認する。修正後の版を固定し、精度と性能の再測定を経て最終監査を行う。
+
+| 優先度 | 作業 | 台帳 ID | 完了条件と次の確認 |
+|---|---|---|---|
+| P0 | 配布と移植性 | PATCH-01, DIST-01, DIST-02 | Linux・Windows x64 でローカル動作確認済み。6環境の wheel を新規環境へインストールし、Python 3.11〜3.15 と 3.13t〜3.15t の起動・推論・GIL 状態を確認。sdist から再ビルドし、同梱ライセンス・シンボル・ICU・差分の理由を記録する。 |
+| P0 | 安全性と依存関係 | DEP-01, MODEL-03, THREAD-01, SAFE-01, SAFE-02 | 破損モデル、同時取得、mmap、close と処理中の競合を独立プロセスで検査。ASan の通常試験に加え、不正モデル試験と TSan の結果を残す。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
+| P0 | 前処理と復旧 | DATA-01, DATA-02, DATA-04, SCALE-01 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、複数圧縮入力、IPC stream、失敗行の再実行を各OSで確認し、メモリ予算と実測を照合。最終バイナリで100万件の全件照合と1,000万件のメモリ推移を記録する。 |
+| P0 | 出力互換性と精度 | API-01, QUAL-01 | 旧新の上流コードとモデルを組み替え、読み込める組み合わせを独立した公式ビルドと照合する。LTSV 入力は上流ファイル用パーサーと単文 ABI の差を解消してから有効にする。 |
+| P0 | 性能と省メモリ | API-05, PERF-01, PERF-02 | 0.4.0 と同一モデル・入力・出力・並列度で複数回計測し、速度・起動・RSS/PSS と選択フィールドの生成コストを比較する。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
+| P0 | 最終監査 | INV-01, FINAL-01 | 修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。CIの対象SHAと検証した配布物のハッシュを紐付けて公開可否を再判定する。 |
+| P1 | 同一サイクルの補足 | TOOLS-01, COMP-01, DOC-01 | 公式の検査・評価・学習ツールの範囲と利用条件を確認する。比較対象は同じ機能に限定し、日英ガイド、CLI例、Notebook、Spacesを実行して移行手順を確かめる。外部へのデプロイは別途承認が必要。 |
+
+### 確認済みの範囲
+
+- モデル配布と旧形式（MODEL-01、MODEL-02）、5モデルと点字・位置対応（TENJI-01、TENJI-02、TENJI-03）。
+- 補助モデル（API-02）、診断（API-03）、辞書の保存・更新（API-04）、原文・正規化文との位置対応（MAP-01）。
+- 障害時の復旧（DATA-03）、[点字のメモリと再開](../benchmarks/v0.5.0/tenji-memory.json)（DATA-05）、ラベル付き評価と差分分析（QUAL-02）、上流監視（MON-01）。評価完了は精度向上を意味しない。
+- [Windows インストール試験](p0-verification.json) には再梱包した wheel と DLL の SHA-256、実行コマンド、検証件数を記録。
+- [RC1 検証記録](rc1-verification.json) にローカルの配布物とテストの対象を記載した。Linux と Windows x64 の結果だけでは全環境の合格を判定できない。
+- [100万件](../benchmarks/v0.5.0/real-preprocess-1m.json) は異なる文で逐次・並列・中断後の再開がバイト一致。
+  [1,000万件](../benchmarks/v0.5.0/preprocess-stability-10m.json) は424文の反復による連続処理。再開と独立した逐次比較は100万件の試験に限る。
+- 点字と通常解析の列を一度に指定する処理、標準入力からの途中再開、圧縮ファイルへの直接出力は現状 CLI が拒否する。対応する入力経路は[入出力表](dataset-matrix.md)を参照。
+- 新規のGPU推論・学習基盤・別言語SDK・外部TTS統合・新規OSの正式サポートは今回の実装範囲外。公開には別途明示承認が必要。
+
+### 追加の検証記録
+
+- [0.4.0 からの変更](inventory-0.4-to-0.5.md)、[実モデルと CLI の比較](cli-parity.md)、[点字数詞と補助モデル](auxiliary-reference.md)
+- [ソース配布物からの再ビルド](sdist-verification.md)、[同時実行](concurrency.md)、[CPU 命令](simd.md)
+- [点字1万件の復旧](../benchmarks/v0.5.0/tenji-preprocess-resume-10k-rc1.json)、[精度](../benchmarks/v0.5.0/quality-ita-jsut-20261225.md)、[Windows 実測](../benchmarks/v0.5.0/perf_windows_v040_rc1.md)
+
+## Historical checkpoints
+
+The following dated notes describe earlier snapshots. Use the checklist above and the linked evidence for the current decision.
+
+## Fixed starting points (2026-12-24)
+
+- Published baseline: pymecari `v0.4.0`, source
+  `96d81b5d3769f8b4b081f01579017b19441270f9`.
+- Working branch: `feat/v050-integration`, created from that baseline.
+- Baseline Mecari: `00416d6d72baf77b68d848cb88bb68dd93cab6fe`, models
+  `models-20261217`, C ABI 1 minor 4.
+- Investigated Mecari candidate: `e6e47b6bf48fe26dff37d8eb224374674626a676`.
+  The range contains 15 commits and 108 changed files. This is a candidate,
+  not evidence that the wrapper builds or is compatible with it.
+- Investigated Tenji: `18dbfae69ce89557cf8c4c9a14490e8ce2849590`;
+  its Mecari override is `ff0b7ea4807b7977d67d478d5ace3a0b55405b19`.
+- No open pymecari PRs were returned at the initial check. PR #83 and the
+  0.4 release are no longer pending.
+
+## Evidence boundaries
+
+[Model asset records](model-assets.json) contain locally measured sizes and
+SHA-256 values checked against each project's official `SHA256SUMS.txt`.
+All seven Mecari assets in `models-20261223` equal the decoded corresponding
+assets in `models-20261222`. This establishes packaging equivalence only;
+it does not establish inference compatibility with `models-20261217`.
+The Tenji whitespace asset is recorded separately under google/tenji.
+
+The installed 0.4 baseline, its models and existing benchmark evidence are
+preserved. New model downloads are isolated from the baseline model cache.
+Windows and WSL build/model directories must remain separate.
+
+## Resume procedure
+
+1. Inspect `git status --short --branch`, worktrees and this ledger before
+   changing any files. Preserve in-flight work and model/build directories.
+2. Verify the recorded starting SHA and candidate revisions. Do not silently
+   advance the target while compatibility tests are running.
+3. Inspect active task results and the specific unresolved test/build logs.
+4. Run changed unit tests, then native tests with explicitly selected models.
+   A skip due to a missing native library/model is not acceptance evidence.
+5. Continue integration and the full release gates. Do not tag, publish a
+   release, upload to PyPI or deploy a public demo without new authorization.
+
+## Recovery checkpoint (2026-12-24)
+
+The session restarted with working-tree edits preserved. The last full Windows
+unit run recorded 702 passes, 2 failures and 4 skips in the local
+`.cache/v050/unit-windows.log`. Both failures concerned the model marker
+contract change. The targeted model/security rerun passed 60 tests with one
+POSIX-only skip; a new complete run is still required after integration.
+
+The working submodule and native/UPSTREAM_COMMIT now select
+`e6e47b6bf48fe26dff37d8eb224374674626a676`. This candidate update is uncommitted
+and does not establish build or inference compatibility. Portability patches
+are being rebased before the isolated WSL build. Tenji result naming and
+bounded Python model reads received additional review. Real-model acceptance
+remains open, as do the machine-readable parent release gates.
+
+Recovery/build scripts and logs are under `.cache/v050/`; preserve the
+independent 0.4 wheel environment, old model cache and WSL checkout.
+
+
+### Earlier verification checkpoint
+
+The fixed-source Windows CPython 3.12.13 unit run passed 754 tests with six
+platform-conditional skips. The source fingerprints before and after the run
+matched (`7c592a33e61857aef9f69482264693ecff8135a49bac4158cb6e600994e73d60`).
+Local evidence: `.cache/v050/unit-fixed-windows.{json,xml,log}`. This is not
+a native-inference or installed-wheel result.
+
+The first Linux native build reached the final compilation actions and exposed
+a Tenji `nullptr_t` namespace portability error. Patch 0008 uses
+`std::nullptr_t` with the existing `<cstddef>` include. The subsequent build
+found two foreign-converter compilation errors (a C++ hex escape and an
+ambiguous JSON helper); both were corrected. Native build and real-model
+acceptance remain pending until the next run completes.
+
+The Linux shared library and CLI subsequently built successfully. The real-model
+Tenji/foreign conversion integration subset passed 28 tests (offline, CPython
+3.12.16, Clang 18). Evidence: `.cache/v050/native-new-api.log` and the WSL
+`.cache/v050/native-new-api.xml`. The full integration run and C++ tests remain
+open: the latter exposed test-source compilation errors being repaired without
+removing the malformed-model checks.
+
+The fixed-source Windows CPython 3.14.7 free-threaded unit rerun passed 753 tests
+with seven environment-conditional skips and GIL disabled. This proves the
+Python-only unit scope, not native free-threaded inference. See
+`platform-compatibility.md` for the evidence and remaining checks.
+
+The first full Linux integration run completed with **697 passed and 16 failed**
+(167.19 seconds; no skips). Failures are being classified against the official
+CLI: four corpus-format assertions, legacy compressed-model/mmap assumptions,
+old-model golden metadata/output, and two reading expectations. None has been
+waived or counted as passing. Local evidence: `.cache/v050/integration-linux.log`.
+
+After the fixes and reviewed golden update, the full Linux integration rerun
+passed **722 tests, zero failures and zero skips** (177.05 seconds). Both C++
+test targets passed: **60 cases passed, three skipped**. Two skips concern
+Tenji capabilities it does not provide; the malformed float-weight fixture
+was unavailable in the current quantized models. A missing explicit cache
+hash-multiplier field is recorded in XML rather than counted as a tested
+zero-multiplier mutation. These remaining fixture coverage limits are explicit.
+Evidence: `.cache/v050/integration-linux-updated.log`, `native-retest.log`,
+`capi_test.xml`, and `tenji_test.xml`.
+
+## Earlier handoff checkpoint
+
+- Branch: `feat/v050-integration`; the latest integration checkpoint is
+  `2d8f223` (independent Tenji reference comparison). Core integration,
+  preprocessing, CI and test tooling are committed through the preceding
+  checkpoints; documentation and reference evidence are still being
+  consolidated. This is not a frozen RC.
+- Linux full integration: 722 passed; four additional staged-input routes also
+  passed their actual-model smoke. The dedicated regression test has been added.
+- Native targets: 60 passed and three documented skips; zero failing targets.
+  The additional allocation-error handling changes also passed both native
+  targets and 28 actual-model API tests in `.cache/v050/native-checked-v2`,
+  preserving binaries in active runs.
+- An independent Tenji reference matched all 29 conversion cases and all
+  411 structured analysis cases under the same braille normalization mode.
+- Corrected development wheel includes the Tenji license and passes isolated
+  offline installed smoke; see `artifact-verification.md`. It is not an RC.
+- The pinned-binary 1M correctness/recovery run completed with full-record
+  equality across sequential, parallel and resumed outputs. The separate
+  [10M stability run](../benchmarks/v0.5.0/preprocess-stability-10m.json)
+  used repeated ITA sentences and completed with zero errors.
+- Both Linux native targets passed under ASan with leak detection enabled.
+  See [the allocator measurement notes](security-audit.md).
+- Windows x64 passed focused reruns of `CapiTest.NormalizeAndMoras` and
+  `FilesystemTest.GetBinaryProtoTest` on the development build. The former
+  now sequences C API output writes before reading the pointers, and the
+  latter writes serialized bytes in binary mode.
+
+## PR #85 validation at `863d985`
+
+The [local verification record](rc1-verification.json) distinguishes the
+development binaries used by the test suites from the RC-versioned Linux
+build used for the CLI comparison. Windows x64 rebuilt in a fresh workspace
+with the Bazel disk cache enabled. Native tests reported 60 passed and three
+skipped, including a cached Tenji target. The Python smoke check passed.
+On Linux x86_64, the combined unit and integration run reported 1,482 passed,
+three skipped and three warnings. The Linux CLI comparison matched all 411
+eligible units per model in mcorpus and LTSV. The 14 excluded units and
+diagnostic tokenization differences remain separate from those byte checks.
+
+The hosted [CI](https://github.com/ayutaz/pymecari/actions/runs/51618336703),
+[compatibility](https://github.com/ayutaz/pymecari/actions/runs/51618336576)
+and [wheel](https://github.com/ayutaz/pymecari/actions/runs/51618349044)
+runs must be checked independently before release.

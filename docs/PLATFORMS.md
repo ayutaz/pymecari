@@ -6,14 +6,19 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-## Current candidate evidence (2026-12-24 checkpoint)
+## v0.4.0 release evidence (2026-12-24 checkpoint)
 
-The release is still in preparation; [Releasing](RELEASING.md) owns publication
-status. Successful candidate runs are tied to their source commits:
+v0.4.0 is published. The release source is
+`96d81b5d3769f8b4b081f01579017b19441270f9`; [Releasing](RELEASING.md) records
+the publication and checksum evidence. Successful release checks are tied to
+that source commit:
 
-- [Six-wheel build/install run 51355117988](https://github.com/ayutaz/pymecari/actions/runs/51355117988),
-  `7c1ac94`: all six platform jobs passed, with CPython 3.11–3.15 and
-  3.13t–3.15t install tests, golden outputs and GIL-state checks.
+- [Release workflow run 51548630087](https://github.com/ayutaz/pymecari/actions/runs/51548630087)
+  completed successfully. Its six wheel jobs and installation checks passed,
+  including CPython 3.11–3.15 and 3.13t–3.15t checks, golden outputs and
+  free-threaded GIL-state checks.
+- The six wheels and sdist in the public release match the GitHub assets, PyPI
+  SHA256 digests and `SHA256SUMS.txt`.
 - [CI run 51204365734](https://github.com/ayutaz/pymecari/actions/runs/51204365734),
   `3763257`: Linux 3.11–3.14 and Windows/macOS 3.12 unit tests passed;
   the unit jobs require optional Arrow support.
@@ -25,10 +30,37 @@ status. Successful candidate runs are tied to their source commits:
   [measured environments](benchmarks/2026-12-22/README.md).
 
 Wheel install tests install the base package and test requirements, not PyArrow;
-optional Arrow tests can be deselected. Thus a six-wheel pass does **not** establish
-native columnar or memory-planner coverage on all six platforms. The final
-integrated release source and published distributions need their own checks.
-<!-- TODO(verify): final release SHA/artifacts; native Arrow on remaining platforms. -->
+optional Arrow tests can be deselected. Thus the six-wheel release pass does
+**not** establish native columnar or memory-planner coverage on all six platforms.
+Native Arrow coverage remains explicitly limited to the environments recorded in
+the [v0.4.0 benchmark report](benchmarks/2026-12-22/README.md). Hosted demos,
+musllinux and other unlisted environments are outside this release's verified
+scope.
+
+## v0.5.0 candidate coverage (2026-12-25 checkpoint)
+
+The six wheel targets include CPython 3.11–3.15 and free-threaded
+3.13t–3.15t installation tests. The [Linux reference comparison](https://github.com/ayutaz/pymecari/actions/runs/51626243800)
+passed on x86_64 and aarch64 at `f0a237a`. Check the [platform audit](audit/platform-compatibility.md)
+for wheel coverage and the [Windows worker incident](audit/security-audit.md)
+before relying on a candidate build.
+
+Local evidence is narrower and is recorded separately in
+[the v0.5 audit](audit/platform-compatibility.md) and
+[the remaining-scope record](audit/remaining-scope.md):
+
+- Windows CPython 3.12 unit tests passed, and a Windows free-threaded unit run
+  confirmed that the GIL remained disabled. These are Python-only checks.
+- Linux native tests and the five-model/Tenji integration checks passed in an
+  isolated build, but this does not substitute for an installed wheel matrix.
+- An isolated development wheel passed the online/offline Tenji smoke path;
+  the artifact is not a release candidate and has not been published.
+
+Before v0.5 can claim platform support, rerun the hosted six-wheel matrix at a
+single final commit, record each interpreter result separately, and distinguish
+wheel build, online model fetch, offline inference, GIL-state, and optional
+Arrow coverage. Windows ARM64 remains experimental until its non-optional
+build and install result is recorded.
 
 ## Historical platform evidence
 

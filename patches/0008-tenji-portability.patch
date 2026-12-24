@@ -1,0 +1,39 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -21,6 +21,8 @@
+ bazel_dep(name = "tenji", version = "0.0.0")
+ git_override(
+     module_name = "tenji",
++    patches = ["//ci:tenji_portable.patch"],
++    patch_strip = 1,
+     commit = "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
+     remote = "https://github.com/google/tenji.git",
+ )
+diff --git a/ci/BUILD b/ci/BUILD
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -18,6 +18,7 @@
+ )
+ 
+ exports_files([
++    "tenji_portable.patch",
+     "gloop_android.patch",
+     "gloop_emscripten.patch",
+     "gloop_linux_old_headers.patch",
+diff --git a/ci/tenji_portable.patch b/ci/tenji_portable.patch
+new file mode 100644
+--- /dev/null
++++ b/ci/tenji_portable.patch
+@@ -0,0 +1,11 @@
++--- a/tenji/whitespace/tenji_node_or_subnode_iterators.h
+++++ b/tenji/whitespace/tenji_node_or_subnode_iterators.h
++@@ -81,7 +81,7 @@
++   // temporary object, which is then immediately destroyed.
++   // Returning by value is allowed since C++20;
++   using reference = value_type;
++-  using pointer = nullptr_t;
+++  using pointer = std::nullptr_t;
++ 
++   using difference_type = std::ptrdiff_t;
++ 

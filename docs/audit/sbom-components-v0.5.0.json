@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "source_sha": "863d9858c3ccffdc6c0693d677fea6669ae0e049",
+  "native_graph_resolved": true,
+  "resolution": {
+    "scope": "Linux x86_64 native candidate build",
+    "bazel_version": "9.4.0",
+    "upstream_mecari": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+    "tenji": "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
+    "module_sha256": "5284d83c8c01a50a0ba40e9eac9c99a93ed711079c7b0c3a15989753a3e311db",
+    "build_lock_sha256": "4cc52e653b51df66455aab6e469b799ebe69a2435a48913b41616d29be26ebb1",
+    "graph_sha256": "4772c88f0d40e3bd11621503235c844696b6e6feef76c0f9cf410cbde2d66522",
+    "graph_artifact": ".cache/v050/mod-graph-resolved.txt",
+    "graph_command": "bazelisk mod graph --lockfile_mode=update --output=text",
+    "graph_note": "The candidate native build passed its two gtest targets. The isolated graph replay reported one unrelated googleapis/envoy_api extension error; the graph file and build lock are retained for review."
+  },
+  "artifact_closure": {
+    "status": "validated-linux-x86_64",
+    "library": ".cache/v050/native-checked-v2/libmecari_capi.so",
+    "library_sha256": "a297656d9ac1a306fe8c331de33262294e2433a09f2d56ae7d8f8f590ddee923",
+    "cquery": {
+      "command": "bazelisk cquery deps(TARGET) --output=label --noimplicit_deps",
+      "targets": {
+        "//pymecari_native:mecari_capi": {
+          "labels": 3740,
+          "sha256": "84b6a9c16f1465ff2df09d3745bc878fa973ba5e7a1c750dee723c04fcc3958c",
+          "artifact": ".cache/v050/cquery-__pymecari_native_mecari_capi.txt"
+        },
+        "//mecari:mecari_analyze_main": {
+          "labels": 3923,
+          "sha256": "15c352c595c8d2bb8ba8cb1873b313d5193f6e2bafb175efb0cd77116dffd909",
+          "artifact": ".cache/v050/cquery-__mecari_mecari_analyze_main.txt"
+        },
+        "//pymecari_native/tests:capi_test": {
+          "labels": 3811,
+          "sha256": "7f04764ebc370a4b6123ed7cf42f359531315a8999d584f5e3339a962e3743fd",
+          "artifact": ".cache/v050/cquery-__pymecari_native_tests_capi_test.txt"
+        },
+        "//pymecari_native/tests:tenji_test": {
+          "labels": 3800,
+          "sha256": "86595d8bc2e1b900f0a1d31cf309c9471a9e714e5484a153df69f47dd271b7dd",
+          "artifact": ".cache/v050/cquery-__pymecari_native_tests_tenji_test.txt"
+        }
+      }
+    },
+    "readelf_needed": [
+      "libm.so.6",
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "ldd_resolved": [
+      "libm.so.6",
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "exported_api_examples": [
+      "mecari_engine_analyze_ex",
+      "mecari_tenji_create",
+      "mecari_tenji_japanese_to_tenji",
+      "mecari_free"
+    ],
+    "notes": [
+      "This closure covers the built C ABI, official CLI and native test targets separately.",
+      "cquery records configured dependencies, including build-time inputs; it does not prove that every archive member is retained in the final ELF.",
+      "This is not a claim about macOS, Windows or Linux aarch64 link closure."
+    ]
+  },
+  "components": [
+    {
+      "name": "Google Mecari",
+      "version": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/mecari"
+    },
+    {
+      "name": "Google Tenji",
+      "version": "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/tenji"
+    },
+    {
+      "name": "Abseil C++",
+      "version": "c74b5eef58a62c50fff819c69773e93ef9afd356",
+      "license": "Apache-2.0",
+      "source": "https://github.com/abseil/abseil-cpp"
+    },
+    {
+      "name": "Gloop",
+      "version": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b",
+      "license": "Apache-2.0",
+      "source": "https://github.com/abseil/gloop"
+    },
+    {
+      "name": "Subako NLP",
+      "version": "56c1f956ba336cbff24255c93a65836b8e9fe93d",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/subako-nlp"
+    },
+    {
+      "name": "Protocol Buffers",
+      "version": "37.1",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/protocolbuffers/protobuf"
+    },
+    {
+      "name": "FlatBuffers",
+      "version": "25.12.19.bcr.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/flatbuffers"
+    },
+    {
+      "name": "ICU4C",
+      "version": "78.2.bcr.3",
+      "license": "Unicode-3.0",
+      "source": "https://github.com/unicode-org/icu"
+    },
+    {
+      "name": "RE2",
+      "version": "2025-11-05.bcr.1",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/google/re2"
+    },
+    {
+      "name": "xxHash",
+      "version": "0.8.3.bcr.1",
+      "license": "BSD-2-Clause",
+      "source": "https://github.com/Cyan4973/xxHash"
+    },
+    {
+      "name": "marisa-trie",
+      "version": "0.3.1.bcr.2",
+      "license": "BSD-2-Clause OR LGPL-2.1-or-later",
+      "source": "https://github.com/s-yata/marisa-trie"
+    },
+    {
+      "name": "XZ Utils liblzma",
+      "version": "5.4.5.bcr.9",
+      "license": "LicenseRef-liblzma-public-domain",
+      "source": "https://github.com/tukaani-project/xz"
+    },
+    {
+      "name": "libunibreak",
+      "version": "8.0",
+      "license": "Zlib",
+      "source": "https://github.com/adah1972/libunibreak"
+    },
+    {
+      "name": "TCMalloc",
+      "version": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/tcmalloc"
+    },
+    {
+      "name": "platforms",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/platforms"
+    },
+    {
+      "name": "bazel_skylib",
+      "version": "1.9.2",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/bazel-skylib"
+    },
+    {
+      "name": "rules_cc",
+      "version": "0.2.31",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/rules_cc"
+    },
+    {
+      "name": "rules_license",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/rules_license"
+    },
+    {
+      "name": "rules_shell",
+      "version": "0.10.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/rules_shell"
+    },
+    {
+      "name": "rules_proto",
+      "version": "7.1.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/rules_proto"
+    },
+    {
+      "name": "emsdk",
+      "version": "7.0.5",
+      "license": "MIT OR NCSA",
+      "source": "https://github.com/emscripten-core/emsdk"
+    },
+    {
+      "name": "rules_python",
+      "version": "2.5.2",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/rules_python"
+    },
+    {
+      "name": "GoogleTest",
+      "version": "1.18.0.bcr.1",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/google/googletest"
+    },
+    {
+      "name": "Google Benchmark",
+      "version": "1.10.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/benchmark"
+    },
+    {
+      "name": "protobuf-matchers",
+      "version": "0.1.2",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/protobuf-matchers"
+    },
+    {
+      "name": "docker_toolchain",
+      "version": "0.1",
+      "license": "NOASSERTION",
+      "source": "https://github.com/bazel-contrib/rules_docker"
+    },
+    {
+      "name": "Bazel rules and toolchain",
+      "version": "resolved in MODULE.bazel.lock",
+      "license": "NOASSERTION",
+      "source": "https://bazel.build/"
+    },
+    {
+      "name": "libstdc++/libgcc",
+      "version": "toolchain-dependent",
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "source": "https://gcc.gnu.org/"
+    }
+  ],
+  "unresolved": [
+    "Isolated bazel mod graph reported a googleapis/envoy_api extension error; verify the complete graph with the exact release workspace.",
+    "The RC1 Linux x86_64 wheel and sdist are recorded; the remaining platform wheel checksums were not supplied to this manifest.",
+    "Exact setuptools and wheel versions used by the isolated build were not captured.",
+    "macOS, Windows and Linux aarch64 native link closures were not independently scanned.",
+    "The manifest does not prove that every listed graph component is statically linked into libmecari_capi.so; symbol closure requires the final artifact audit."
+  ],
+  "source_sha_role": "RC1 source identity from the detached package-build checkout; native closure evidence remains Linux x86_64 only"
+}

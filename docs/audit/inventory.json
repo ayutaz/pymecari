@@ -1,0 +1,4592 @@
+{
+  "label": "current",
+  "local_inventory": {
+    "c_abi": {
+      "exports": {
+        "definition_symbols": [
+          "mecari_batch_destroy",
+          "mecari_batch_view",
+          "mecari_build_info",
+          "mecari_capi_abi_minor_version",
+          "mecari_capi_abi_version",
+          "mecari_count_moras",
+          "mecari_engine_analyze",
+          "mecari_engine_analyze_batch",
+          "mecari_engine_analyze_corpus",
+          "mecari_engine_analyze_json",
+          "mecari_engine_analyze_markup",
+          "mecari_engine_analyze_markup_corpus",
+          "mecari_engine_create",
+          "mecari_engine_create_ex",
+          "mecari_engine_destroy",
+          "mecari_engine_foreign_to_kana",
+          "mecari_engine_info_json",
+          "mecari_free",
+          "mecari_is_special_pron",
+          "mecari_normalize",
+          "mecari_pron_aligner_align",
+          "mecari_pron_aligner_create",
+          "mecari_pron_aligner_destroy",
+          "mecari_pron_aligner_to_pron",
+          "mecari_split_moras_json"
+        ],
+        "header_functions": [
+          "mecari_batch_destroy",
+          "mecari_batch_view",
+          "mecari_build_info",
+          "mecari_capi_abi_minor_version",
+          "mecari_capi_abi_version",
+          "mecari_count_moras",
+          "mecari_engine_analyze",
+          "mecari_engine_analyze_batch",
+          "mecari_engine_analyze_corpus",
+          "mecari_engine_analyze_json",
+          "mecari_engine_analyze_markup",
+          "mecari_engine_analyze_markup_corpus",
+          "mecari_engine_create",
+          "mecari_engine_create_ex",
+          "mecari_engine_destroy",
+          "mecari_engine_foreign_to_kana",
+          "mecari_engine_info_json",
+          "mecari_free",
+          "mecari_is_special_pron",
+          "mecari_normalize",
+          "mecari_pron_aligner_align",
+          "mecari_pron_aligner_create",
+          "mecari_pron_aligner_destroy",
+          "mecari_pron_aligner_to_pron",
+          "mecari_split_moras_json"
+        ],
+        "linux_patterns": [
+          "mecari_*"
+        ],
+        "macos_symbols": [
+          "_mecari_*"
+        ]
+      },
+      "header": "native/include/pymecari/mecari_capi.h"
+    },
+    "cli_flags": {
+      "src/pymecari/cli.py": [
+        "flag:--batch-size",
+        "flag:--cache",
+        "flag:--checkpoint-every",
+        "flag:--compression",
+        "flag:--fields",
+        "flag:--format",
+        "flag:--keep-checkpoint",
+        "flag:--limit",
+        "flag:--max-text-chars",
+        "flag:--memory-limit",
+        "flag:--model-path",
+        "flag:--no-meta",
+        "flag:--offline",
+        "flag:--on-error",
+        "flag:--on-input-error",
+        "flag:--output-format",
+        "flag:--overwrite",
+        "flag:--progress",
+        "flag:--prosody-style",
+        "flag:--replace-fields",
+        "flag:--resume",
+        "flag:--row-group-size",
+        "flag:--shards",
+        "flag:--text-field",
+        "flag:--user-dict",
+        "flag:--workers",
+        "flag:-m",
+        "flag:-o",
+        "flag:-q",
+        "flag:-t",
+        "flag:input",
+        "flag:models",
+        "flag:text",
+        "command:analyze",
+        "command:download",
+        "command:info",
+        "command:preprocess"
+      ]
+    },
+    "file_count": 256,
+    "file_digests": {
+      ".claude/skills/pymecari-dev-workflow/SKILL.md": {
+        "git_blob": "035bbd2a2e97b5859eccb413e6c30460b4586330"
+      },
+      ".claude/skills/pymecari-release/SKILL.md": {
+        "git_blob": "2ecb57dfb55dc8d13ae343c1081cc7d32a36a492"
+      },
+      ".claude/skills/pymecari-upstream-update/SKILL.md": {
+        "git_blob": "ab17086c3ab6c0f9b557bcab807a77ceaecc5685"
+      },
+      ".gitattributes": {
+        "git_blob": "2d6533629224ce7e245b69a1246cc7dc867cd27f"
+      },
+      ".github/actions/build-native/action.yml": {
+        "git_blob": "130788fd7c76fe23be554cdd89c2577980955357"
+      },
+      ".github/actions/install-test/action.yml": {
+        "git_blob": "4447d1fcff95240bc83af817741143a5dca16143"
+      },
+      ".github/dependabot.yml": {
+        "git_blob": "a06d1891930464e6eb333059dbf09e45ead56955"
+      },
+      ".github/workflows/benchmark.yml": {
+        "git_blob": "eb08e892ec197e30e1524a5ffcf87ccb942baf33"
+      },
+      ".github/workflows/build-wheels.yml": {
+        "git_blob": "e8da0f550656dac9fe8f50ac436ce023eb67afb8"
+      },
+      ".github/workflows/ci.yml": {
+        "git_blob": "507b6b869c2970a8776a4656a35bd14a22e58987"
+      },
+      ".github/workflows/compatibility.yml": {
+        "git_blob": "2af3ac8a19a5014f315790671853c8bed61170aa"
+      },
+      ".github/workflows/docs.yml": {
+        "git_blob": "159e989a23912d9cd7f2daf011f2a8b49097eacf"
+      },
+      ".github/workflows/release.yml": {
+        "git_blob": "0bdd55a8c725f68bd8b757da130b27223d72e62a"
+      },
+      ".gitignore": {
+        "git_blob": "e1d617b0bb44de5efedad94a62feda061ae7e7b9"
+      },
+      ".gitmodules": {
+        "git_blob": "90c16df018f37e1ce54c6082138809ee8875a3d7"
+      },
+      "AGENTS.md": {
+        "git_blob": "e0cd8b61f76cf9a4f9f86cb0dcc713ea5d234e8b"
+      },
+      "CHANGELOG.md": {
+        "git_blob": "25188377263152796b39736257fd2cfee1521db9"
+      },
+      "CONTRIBUTING.md": {
+        "git_blob": "853bfe1b2b284bbcd98d7f3629fcf262041e5c5f"
+      },
+      "LICENSE": {
+        "git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+      },
+      "MANIFEST.in": {
+        "git_blob": "8f81bd37e9e230dcbb9531c5c8816a6e5636a7a4"
+      },
+      "README.md": {
+        "git_blob": "9d261b59149c46cbeb4c3b80b282bdf951e22770"
+      },
+      "README_ja.md": {
+        "git_blob": "3f60d6f1338567f90cd6bbce707b30d77bf8ea28"
+      },
+      "THIRD_PARTY_NOTICES.md": {
+        "git_blob": "6feaafbcf03c4dd62c6ef745b0cc3ab71ead0565"
+      },
+      "benchmarks/_common.py": {
+        "git_blob": "feb464c6261ddca007e3fe779bc70819485ed3c2"
+      },
+      "benchmarks/_worker.py": {
+        "git_blob": "f9ecb110308141e3697d37221e3606e27e6e30eb"
+      },
+      "benchmarks/ab_regress.py": {
+        "git_blob": "6cd3f7193bfb6f1a4325e51743d32514fb6f0894"
+      },
+      "benchmarks/bench_columnar.py": {
+        "git_blob": "ae5e297a1465641a487ab6994277e714485e5a8e"
+      },
+      "benchmarks/bench_columnar_recovery.py": {
+        "git_blob": "1ac40b0da4441711af9fb986cf5da4ddd48c3bc6"
+      },
+      "benchmarks/bench_disk_full.py": {
+        "git_blob": "a99d4a98e995155fb6822852f9731a3fb193f66d"
+      },
+      "benchmarks/bench_freethreaded.py": {
+        "git_blob": "8f1345c939a125236fcbf77b534ad55cd3d5694b"
+      },
+      "benchmarks/bench_init_memory.py": {
+        "git_blob": "5e4065e93465ccb5e11b43a14e7d084ad6aca3da"
+      },
+      "benchmarks/bench_memory_cgroup.py": {
+        "git_blob": "644c0caaf790b4e3f4fd76383213e9fdee77082c"
+      },
+      "benchmarks/bench_multiprocess.py": {
+        "git_blob": "0ec8a0b75d1ab148b074fc510107ffc9c09db843"
+      },
+      "benchmarks/bench_preprocess_workers.py": {
+        "git_blob": "7141041716e2c4f3f3a061702d392e797179e729"
+      },
+      "benchmarks/bench_pymecari.py": {
+        "git_blob": "801b2a71e2b9a28bc2bf751c5d9c7a9e9fc8fb83"
+      },
+      "benchmarks/bench_scale.py": {
+        "git_blob": "6484e18b67b753650b81f17f519c037be18db7a0"
+      },
+      "benchmarks/compare_models.py": {
+        "git_blob": "d6c0a39cd2e7e01b25da15ff7254fb393b3513fc"
+      },
+      "benchmarks/compare_openjtalk.py": {
+        "git_blob": "f326527dbcad133dee42f91d8e90cc993434a001"
+      },
+      "benchmarks/compare_versions.py": {
+        "git_blob": "43b3f93b0d3118333bde05adf4a196422ba2003d"
+      },
+      "benchmarks/data/hard_readings.tsv": {
+        "git_blob": "dc8fda9b15e8d68e7176f748c2b365febd6deffc"
+      },
+      "benchmarks/datasets.py": {
+        "git_blob": "90b7ea36392c08aaea8284df0c0eec10af784dab"
+      },
+      "benchmarks/eval_accuracy.py": {
+        "git_blob": "152ae7828c9964c16922ea89bd28cbf5c7ab1779"
+      },
+      "benchmarks/gen_corpus.py": {
+        "git_blob": "10a689f2a78e9dfecab607a2ec81cc2f446f88d2"
+      },
+      "benchmarks/ita_corpus.py": {
+        "git_blob": "a560a843b0cb438f2f818a3c17f42ede4268435d"
+      },
+      "benchmarks/jsut_label.py": {
+        "git_blob": "ce3771f96957a177611124c75b675bd9eea53e60"
+      },
+      "benchmarks/prepare_wikipedia.py": {
+        "git_blob": "a1dc1374e24dcf54f245870cc9cc1f486e0437ab"
+      },
+      "benchmarks/profile_python.py": {
+        "git_blob": "7c337e2401d2712b5b892121685982a06a87db1c"
+      },
+      "benchmarks/requirements.txt": {
+        "git_blob": "2eae84b605e01d7160200bb0f5bd1bb4ab78126b"
+      },
+      "benchmarks/run_all.py": {
+        "git_blob": "eac9b06f897a8513f19c7afe769ba3dd42853af8"
+      },
+      "benchmarks/soak.py": {
+        "git_blob": "30458885423387729f9bb2736f292689744b8bd7"
+      },
+      "docs/API.md": {
+        "git_blob": "dc5a5da4b670178c871e240f557d28a388029df6"
+      },
+      "docs/ARCHITECTURE.md": {
+        "git_blob": "477a2f499c6f3b25bcdc39f4a2c4705e3f3c1bb3"
+      },
+      "docs/BENCHMARKS.md": {
+        "git_blob": "f5cc6e5bcae1f8d26500d0a121f66c980f1ca161"
+      },
+      "docs/BUILDING.md": {
+        "git_blob": "a1d8274ad0c94f6d7c9202db1cd9bdcdec53271e"
+      },
+      "docs/DATASET_PREPROCESSING.md": {
+        "git_blob": "aebfcc9074588e737f19fee3620393b72bcf4204"
+      },
+      "docs/MODELS.md": {
+        "git_blob": "c30b0a6b359e3b475d825c6de55457e9547033fe"
+      },
+      "docs/PIPER_PLUS.md": {
+        "git_blob": "ca69d4777127877777c7d6a4678e87af3854ee7d"
+      },
+      "docs/PLATFORMS.md": {
+        "git_blob": "9002aebfbdeeafa28d8dd00eae9a0c7f87d66945"
+      },
+      "docs/RELEASING.md": {
+        "git_blob": "7d8b1d53cf0356bc0218892dac764f00899fc1d9"
+      },
+      "docs/TROUBLESHOOTING.md": {
+        "git_blob": "6be276e2d41d4f9f0c5eb35458d46cc83e77263c"
+      },
+      "docs/USE_CASES.md": {
+        "git_blob": "b7580a727844f594b96e14e9ab9e9edb662ae867"
+      },
+      "docs/benchmarks/2026-12-22/README.md": {
+        "git_blob": "e7393ef43915aa9d7406af11191ddf34c56a780d"
+      },
+      "docs/benchmarks/2026-12-22/cgroup-1m.json": {
+        "git_blob": "d468313d21524a1f3a7c7f55823c916bb214edeb"
+      },
+      "docs/benchmarks/2026-12-22/cgroup-fresh-1m.json": {
+        "git_blob": "aa263482015ba9a50554158768ae1791a32c2c70"
+      },
+      "docs/benchmarks/2026-12-22/columnar-100k.csv": {
+        "git_blob": "cfccbcdaf66b58e234ba46fef0832b895cd41ee0"
+      },
+      "docs/benchmarks/2026-12-22/columnar-100k.json": {
+        "git_blob": "fc742c4159de58f73f47f5901648ab0b57306586"
+      },
+      "docs/benchmarks/2026-12-22/columnar-100k.md": {
+        "git_blob": "4b15f351158aeac239eefa8051bc3a84545794b5"
+      },
+      "docs/benchmarks/2026-12-22/columnar-10k.csv": {
+        "git_blob": "c3203875fc83829cc6c95074c422a0570bc2b1b9"
+      },
+      "docs/benchmarks/2026-12-22/columnar-10k.json": {
+        "git_blob": "b18ef6a49091774717482dc1e5427e830bc55313"
+      },
+      "docs/benchmarks/2026-12-22/columnar-10k.md": {
+        "git_blob": "9ab67897580cad47ea6aba36c7591d89bb9f58ed"
+      },
+      "docs/benchmarks/2026-12-22/columnar-10m.csv": {
+        "git_blob": "9a84fb4eb05a11704161d0144e0c2128472ab966"
+      },
+      "docs/benchmarks/2026-12-22/columnar-10m.json": {
+        "git_blob": "dc9c4bfc88d77c882143d844d75d76f8a1a7312f"
+      },
+      "docs/benchmarks/2026-12-22/columnar-10m.md": {
+        "git_blob": "bd8f7fb631f3e955f678301b4d21616c7701f3e4"
+      },
+      "docs/benchmarks/2026-12-22/columnar-1m-cache.csv": {
+        "git_blob": "ed1a3583750bbf25c402caaa4f0b940f0ae2be4a"
+      },
+      "docs/benchmarks/2026-12-22/columnar-1m-cache.json": {
+        "git_blob": "751747bfb0436f56d1c698e4293b260d3e595f43"
+      },
+      "docs/benchmarks/2026-12-22/columnar-1m-cache.md": {
+        "git_blob": "1a81e2ae1dc7f0c6b756bbe28f2f8721af123d9a"
+      },
+      "docs/benchmarks/2026-12-22/columnar-1m.csv": {
+        "git_blob": "279ddbc2cd59d8b10d28fba87bd108df8d66c2dd"
+      },
+      "docs/benchmarks/2026-12-22/columnar-1m.json": {
+        "git_blob": "c9887cf0db102f6aa52ce9443bf43088a9388ecf"
+      },
+      "docs/benchmarks/2026-12-22/columnar-1m.md": {
+        "git_blob": "9042bf7ea592525f1c148168c6fcb137d9d000c0"
+      },
+      "docs/benchmarks/2026-12-22/disk-full-100k.json": {
+        "git_blob": "ec5f5b99f7fed23fc5521f24866f70f295ab2451"
+      },
+      "docs/benchmarks/2026-12-22/examples-validation.json": {
+        "git_blob": "c2567d90d30136a47c0995aff59a3eb5f285d2ef"
+      },
+      "docs/benchmarks/2026-12-22/final-100k.csv": {
+        "git_blob": "b58dce763bdd029ad5080241459f78605ad3fbb0"
+      },
+      "docs/benchmarks/2026-12-22/final-100k.json": {
+        "git_blob": "f4e6421d83d1cc2daa5ab8bd15995154ab01fb5d"
+      },
+      "docs/benchmarks/2026-12-22/final-100k.md": {
+        "git_blob": "c1b7a4630704b60c8ffcd2a3d1120f6a7b3d284d"
+      },
+      "docs/benchmarks/2026-12-22/ft-3.13.json": {
+        "git_blob": "7ae43d8ee76a0d5420df4787cc77301fe67abbf2"
+      },
+      "docs/benchmarks/2026-12-22/ft-3.14.json": {
+        "git_blob": "dfa8217b6178a12e55d62ebc3122eda358a79b07"
+      },
+      "docs/benchmarks/2026-12-22/ft-sweep.csv": {
+        "git_blob": "f87f67a8120a50ecb2d3586f4bd6425f65380a43"
+      },
+      "docs/benchmarks/2026-12-22/memory-1m-cache.csv": {
+        "git_blob": "c1478718e293fc8b04d86f5efc7125ae1fff5be9"
+      },
+      "docs/benchmarks/2026-12-22/memory-1m-cache.json": {
+        "git_blob": "5bdb4590ce7edb2cf4d8179c13ee16495c730bdf"
+      },
+      "docs/benchmarks/2026-12-22/memory-1m-cache.md": {
+        "git_blob": "5c2428dfa035ad32a1f4e5a9d07d587e6a6cc3b7"
+      },
+      "docs/benchmarks/2026-12-22/profile-compact.json": {
+        "git_blob": "d66f6ee7009f43f8545a0b88266582b7573bd9be"
+      },
+      "docs/benchmarks/2026-12-22/profile-verbose.json": {
+        "git_blob": "f647902a0e5006918e2aba5c4879b50abe0d2e44"
+      },
+      "docs/benchmarks/2026-12-22/python-dependency-audit.json": {
+        "git_blob": "882e9f0febf0c6fb3063200bbc8e321a5ca5ff82"
+      },
+      "docs/benchmarks/2026-12-22/python-runtime.jsonl": {
+        "git_blob": "6660d1ee2468df18366a6b8e4e08af67a7c63554"
+      },
+      "docs/benchmarks/2026-12-22/recovery-1m.json": {
+        "git_blob": "f4f9be37ab771f342e609211f1ad04d13093b68d"
+      },
+      "docs/benchmarks/2026-12-22/snapshot-from-0790cba.patch": {
+        "git_blob": "25e8a0af6fe4e2022ccb6a40e8280c780a36c79f"
+      },
+      "docs/benchmarks/2026-12-22/validation-summary.json": {
+        "git_blob": "08d551ec72ba50fb6a45fc521855275ca9b016c4"
+      },
+      "docs/benchmarks/2026-12-22/wiki-1m-matched.csv": {
+        "git_blob": "d70df6b9c596713671bb84d825a893af11efd26f"
+      },
+      "docs/benchmarks/2026-12-22/wiki-1m-matched.json": {
+        "git_blob": "dd885b00949f9181581c9dae2c63ddce6a1ec768"
+      },
+      "docs/benchmarks/2026-12-22/wiki-1m.csv": {
+        "git_blob": "dcfaea08f295a7f658850f7adf3360dcfdc8a2b8"
+      },
+      "docs/benchmarks/2026-12-22/wiki-1m.json": {
+        "git_blob": "50568a179ece6978f6d0c339413e929b8839826b"
+      },
+      "docs/benchmarks/2026-12-22/worker-kill-100k.json": {
+        "git_blob": "8fe4ebdcae962901213ceb782d49017123cd628d"
+      },
+      "docs/design/python_api_contract.md": {
+        "git_blob": "b5c1e6d2246f6b610acd38b6e7d3c0b5ed60981c"
+      },
+      "docs/design/v0.4.0-pr-plan.md": {
+        "git_blob": "cbee9cbb81884b89ce6e1211c3d221077c3a1a59"
+      },
+      "docs/design/v0.4.0-status.md": {
+        "git_blob": "f9e63ec4893bebb86b6b38fb9339bd4247ce30eb"
+      },
+      "docs/index.md": {
+        "git_blob": "c5e084517639f8c1efcde98095849707f17f291f"
+      },
+      "docs/reference/analyzer.md": {
+        "git_blob": "66634dff2fe6e8cb7aff0fab8fcbaf2b916a543a"
+      },
+      "docs/reference/errors.md": {
+        "git_blob": "e975265d79924436ae1e10099c054ea8aca4b89e"
+      },
+      "docs/reference/models.md": {
+        "git_blob": "00e1e74f7195a1bf2328d485c8f965e84a43e1e1"
+      },
+      "docs/reference/phonemes.md": {
+        "git_blob": "0ff356f3c7cd763dfd92aa9bdd2693d212223a33"
+      },
+      "docs/reference/pymecari.md": {
+        "git_blob": "d354bb2a719f7e1333309c3231e9b7094603f754"
+      },
+      "docs/reference/types.md": {
+        "git_blob": "059313a976aba5a1e5d9c7733899543f3757c5ef"
+      },
+      "docs/release-notes/v0.4.0-draft.md": {
+        "git_blob": "60062847054c90134ee2bf306d6684c206e31cdb"
+      },
+      "examples/basic_usage.py": {
+        "git_blob": "0699433a2802770cd097f8204841486427380193"
+      },
+      "examples/batch.py": {
+        "git_blob": "d28b0e31d41614ead16cd2b4fc636d6770d5d87e"
+      },
+      "examples/colab/README.md": {
+        "git_blob": "52d2d4e5fbe378af6887ba763a7aaebccc79ccae"
+      },
+      "examples/colab/pymecari_quickstart.ipynb": {
+        "git_blob": "b1940e01dd6556f4c3ac47f1870cab4a5c28720f"
+      },
+      "examples/gradio_demo.py": {
+        "git_blob": "eb5f1798704072f84c3f9571e7bf7f88245008b7"
+      },
+      "examples/hf_datasets.py": {
+        "git_blob": "c5e83dbf92b47e36eede224c3efe9213c9800b97"
+      },
+      "examples/piper_plus_g2p.py": {
+        "git_blob": "db5e7ea9a6221833c9ada40e812798f6db39e16e"
+      },
+      "examples/spaces/README.md": {
+        "git_blob": "c90e3e71dca82e28e60eda247477416280dd0880"
+      },
+      "examples/spaces/app.py": {
+        "git_blob": "c09f50a8d75217e692f027b19053d424b5f9ddda"
+      },
+      "examples/spaces/requirements.txt": {
+        "git_blob": "938c3f526e41b3b33ae0bd13fb78894e3e497da4"
+      },
+      "licenses/abseil-cpp-LICENSE": {
+        "git_blob": "ccd61dcfe3dbcdf77a72794d7794b1e112a39e0b"
+      },
+      "licenses/flatbuffers-LICENSE": {
+        "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+      },
+      "licenses/gloop-LICENSE": {
+        "git_blob": "7a4a3ea2424c09fbe48d455aed1eaa94d9124835"
+      },
+      "licenses/icu-LICENSE": {
+        "git_blob": "5a2eda629500c36c75377c1d693d8b584fcf40e6"
+      },
+      "licenses/libunibreak-LICENCE": {
+        "git_blob": "6b4137ca2158ffb57a112d54726dd11b6a2a06db"
+      },
+      "licenses/marisa-trie-COPYING.md": {
+        "git_blob": "64c9ce64bf1aeb9b11ba7652ed1fc664d88ff8c5"
+      },
+      "licenses/mecari-LICENSE": {
+        "git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+      },
+      "licenses/protobuf-LICENSE": {
+        "git_blob": "19b305b00060a774a9180fb916c14b49edb2008f"
+      },
+      "licenses/re2-LICENSE": {
+        "git_blob": "09e5ec1c74c187adc8fde6c74308c3492ef31f77"
+      },
+      "licenses/subako_nlp-LICENSE": {
+        "git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+      },
+      "licenses/xxhash-LICENSE": {
+        "git_blob": "e4c5da7234eca7baad9a46f0b144e49ccad2e500"
+      },
+      "licenses/xz-COPYING": {
+        "git_blob": "e54eeacfbf3f574705c926ff403214c7973c9de0"
+      },
+      "mkdocs.yml": {
+        "git_blob": "ba9aea66935264a64a4a795e241bd6e7dcee6667"
+      },
+      "native/BUILD": {
+        "git_blob": "b586fc29d9fac07a4851ce82f942a09f3bde5e46"
+      },
+      "native/UPSTREAM_COMMIT": {
+        "git_blob": "5bb8f5170195d6fe4bcceaa621fc6b18dc68f63a"
+      },
+      "native/exported_symbols_macos.txt": {
+        "git_blob": "b990a7a7cbe4c4466d3f75625fa20c3e9b93bc81"
+      },
+      "native/include/pymecari/mecari_capi.h": {
+        "git_blob": "581accd5f7d77b49278ae5017f4ff96e18807667"
+      },
+      "native/mecari_capi.def": {
+        "git_blob": "8d6d1e886c084901c9567e68431f47063ad54419"
+      },
+      "native/mecari_capi.lds": {
+        "git_blob": "05a07ea43d2d575a46615c4644f8b13064cb5ccb"
+      },
+      "native/pymecari.bazelrc": {
+        "git_blob": "f43b46dfb621d35d79568c889a96e620a6a1683e"
+      },
+      "native/src/batch.cc": {
+        "git_blob": "ca5c6b21e740f779211da7ce24f06f74a466a9c5"
+      },
+      "native/src/batch.h": {
+        "git_blob": "5b1027f6c56be751936434b3850ef484b1b33952"
+      },
+      "native/src/build_info.h": {
+        "git_blob": "3940b099faa93ba887a0308e7a2ef7b39b45dce9"
+      },
+      "native/src/engine.cc": {
+        "git_blob": "0c69f898afbafdef73b5d669352a29bb78fb8bf5"
+      },
+      "native/src/engine.h": {
+        "git_blob": "7f612220a30375110f5548a2236ae8d68ec37637"
+      },
+      "native/src/mecari_capi.cc": {
+        "git_blob": "8e238e713a2046c78d95c54f89dfdd8102e34b0c"
+      },
+      "native/tests/BUILD": {
+        "git_blob": "6408803c71874cdfde641b5dbc3d452bebf4735f"
+      },
+      "native/tests/capi_test.cc": {
+        "git_blob": "46218b7b4d13ecab4e5556dca0e36d6a6b20c718"
+      },
+      "native/tools/BUILD": {
+        "git_blob": "b54a469da943cb7b87de7cc786a3ec2918a10daf"
+      },
+      "native/tools/mecari_profile.cc": {
+        "git_blob": "617817df0d7f4dfbbfbd846b6cef03be63f0f8f3"
+      },
+      "patches/0001-portable-module-overrides.patch": {
+        "git_blob": "4eea660d719b64c252bf4636162221251e9cb1c3"
+      },
+      "patches/0002-platform-specific-bazelrc.patch": {
+        "git_blob": "bc12806d91208e84cedb88b570167d4b8c8f3d75"
+      },
+      "patches/0003-build-tool-without-init-google.patch": {
+        "git_blob": "05f1d062fcc546739e0dcab58c2533826319295b"
+      },
+      "patches/0004-gloop-android-bionic.patch": {
+        "git_blob": "c3699f663a4c50fd47875cfd14d88837d3d15c07"
+      },
+      "patches/0005-subako-nlp-entry-decoder-eval-order.patch": {
+        "git_blob": "2dbdd9550703eb09d7e09dedfc0e99baa094f3fb"
+      },
+      "patches/0006-feature-lookup-cache.patch": {
+        "git_blob": "5f69ad4edd19912ce72827def4e1c707fcf60d7a"
+      },
+      "patches/README.md": {
+        "git_blob": "bc4bdec88d3993228bab2c070b2729c616b3537a"
+      },
+      "pyproject.toml": {
+        "git_blob": "54e9728e4f0c852e6cfb1e44d8164e16a977dff6"
+      },
+      "scripts/build_native.py": {
+        "git_blob": "92e876799dfd8bd8dd7a50afa0788a522e1fe760"
+      },
+      "scripts/ci/assert_no_skips.py": {
+        "git_blob": "eb1a79dd07ebdc6b8a6af36e1703b6d0956e5299"
+      },
+      "scripts/ci/check_dist.py": {
+        "git_blob": "982d9af4d729fbc008fcd28a3f00dd6c93ec6d2e"
+      },
+      "scripts/ci/check_native_deps.py": {
+        "git_blob": "8172e624f0f6848e54b13858c7872b7332f1c42f"
+      },
+      "scripts/ci/check_wheel.py": {
+        "git_blob": "ad1377dc37bb5d5702f1585db56608d6c4360c5f"
+      },
+      "scripts/ci/fetch_models.py": {
+        "git_blob": "580902d45ea109fe47ba16e43ee524cc935dd0ef"
+      },
+      "scripts/ci/install_bazelisk.py": {
+        "git_blob": "d1dd1347b7108ae7fcf20512ee63d749335b2307"
+      },
+      "scripts/ci/install_test.py": {
+        "git_blob": "da9cbdb5e5d6d0a97ae0ec27d3343dcad432e96a"
+      },
+      "scripts/ci/requirements-build.txt": {
+        "git_blob": "d42aea9a51d6f2424682a3a5310128795ae54d4e"
+      },
+      "scripts/ci/requirements-docs.txt": {
+        "git_blob": "f570b188b8fda7ec418008ed058a1471cecdb075"
+      },
+      "scripts/ci/requirements-lint.txt": {
+        "git_blob": "c77ef597b8283620b3e0123f600fe4d568fba414"
+      },
+      "scripts/ci/requirements-release.txt": {
+        "git_blob": "fe652c94c9b48f97a40b00bbfb70031b1d7438cc"
+      },
+      "scripts/ci/requirements-test.txt": {
+        "git_blob": "6405ef22986b468bf4c9dd901f07db8780b76ae2"
+      },
+      "scripts/ci/requirements-unit.txt": {
+        "git_blob": "64a86f40529b97b4bf40efc9eb590f2ec9a690f2"
+      },
+      "scripts/ci/setup_toolchain.sh": {
+        "git_blob": "61cd0d1f9ba5d1e0ca7a84de16db951812e92711"
+      },
+      "scripts/ci/smoke_installed.py": {
+        "git_blob": "0dcef5d3f89ba4d8874d723e31c1f9b324369d59"
+      },
+      "scripts/compare_markup_with_cli.py": {
+        "git_blob": "24a98e3bd9267915545deabd04ed1def2d1a01fc"
+      },
+      "scripts/compare_with_cli.py": {
+        "git_blob": "481be3e97b511d7f99df67dffe95bd4e2bfc4ad7"
+      },
+      "scripts/mkdocs_hooks.py": {
+        "git_blob": "1c5e0122f69b3d641dab30cbdaca84fe58e7e6d3"
+      },
+      "scripts/platform_check/in_container.sh": {
+        "git_blob": "e9e385f919037fb46c2651a76b284d6144678334"
+      },
+      "scripts/platform_check/run_matrix.sh": {
+        "git_blob": "045f8e9c67b01f19b6df1c26ae1d208a5a8baaff"
+      },
+      "scripts/platform_check/smoke.py": {
+        "git_blob": "a7b42b20926cdbdebd7003074ead9e68ab9d9d73"
+      },
+      "scripts/update_golden.py": {
+        "git_blob": "92b4a5e3ef90c07e02aaf341f7b1c6ddf8dc3a9b"
+      },
+      "scripts/verify_examples.py": {
+        "git_blob": "35f76df22fa7e69061ef26e5bbe346d3acb59f6d"
+      },
+      "setup.py": {
+        "git_blob": "2f2b73b2689f7467b499249c73e5bcb1442a81b6"
+      },
+      "src/pymecari/__init__.py": {
+        "git_blob": "59173e18a117df8d8d77dcb15217b3fcee2837b5"
+      },
+      "src/pymecari/__main__.py": {
+        "git_blob": "9713060a93d44d84b894325088a4582ee1ca6a1b"
+      },
+      "src/pymecari/_arrow_io.py": {
+        "git_blob": "48a4a2a9eaff504f5bcba35739049927ea2aa794"
+      },
+      "src/pymecari/_convert.py": {
+        "git_blob": "49180afe31ccd1bcbe6f049e9ea85b957046a6a4"
+      },
+      "src/pymecari/_cpu.py": {
+        "git_blob": "059ed206d1b872d9e0225cff5257b794ac642586"
+      },
+      "src/pymecari/_lib/.gitkeep": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+      },
+      "src/pymecari/_markup.py": {
+        "git_blob": "f4bebe0519290f86f9501097cd2e831f691af505"
+      },
+      "src/pymecari/_memory.py": {
+        "git_blob": "fa31f52ecf22ab8161ecda9b4a542c877aea744a"
+      },
+      "src/pymecari/_native.py": {
+        "git_blob": "8d8f1ddb664c30284dbb7a3d3ce59e28f87d6b11"
+      },
+      "src/pymecari/_parallel.py": {
+        "git_blob": "e83488316f848bcc47364169b36eaf77a959162a"
+      },
+      "src/pymecari/_result_cache.py": {
+        "git_blob": "8abb19d7dd826e3e941457ab702d1d9dc7728153"
+      },
+      "src/pymecari/aligner.py": {
+        "git_blob": "da03c1c82a4891205ca66b108a2ea56d8d1fc932"
+      },
+      "src/pymecari/analyzer.py": {
+        "git_blob": "2af0e15d2cb1d6565560fa369d30e89d91df9832"
+      },
+      "src/pymecari/cli.py": {
+        "git_blob": "259a1c5265663667f6264d570840e03c08fba83f"
+      },
+      "src/pymecari/errors.py": {
+        "git_blob": "9dfdf20c2faa4e226d2424ddc5cffe3c0ab6467e"
+      },
+      "src/pymecari/models.py": {
+        "git_blob": "a113708be69d779472a87457d453c612a7c8806f"
+      },
+      "src/pymecari/phonemes.py": {
+        "git_blob": "104c9880c1ac54bf6bbe407e95af18924df9b84d"
+      },
+      "src/pymecari/py.typed": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+      },
+      "src/pymecari/types.py": {
+        "git_blob": "67bb8d0768228c86f3d07ef1e89783c840ba8bfa"
+      },
+      "tests/compatibility/test_cli_compat.py": {
+        "git_blob": "049bbf2f50e0444617cd17c2818e36290636c8e4"
+      },
+      "tests/conftest.py": {
+        "git_blob": "3808b3dc32adb2f368e9dfc96225a85e500b3656"
+      },
+      "tests/data/README.md": {
+        "git_blob": "c8a74466e4bfe602642aa66170a6b9a91441322e"
+      },
+      "tests/data/golden/meta.json": {
+        "git_blob": "6c79627f41669196b0f2bde4b67c212b9265187e"
+      },
+      "tests/data/golden/prons.jsonl": {
+        "git_blob": "2968579ff8e4668db06b76c7ddffc4beb528000f"
+      },
+      "tests/data/golden/prons_pitch.jsonl": {
+        "git_blob": "59dba3751ab245e22f7d48b19b42df5273598f11"
+      },
+      "tests/data/golden/readings.jsonl": {
+        "git_blob": "000ca09766b8d0f3fb1b60253646bde3a0f25bb9"
+      },
+      "tests/data/golden/readings_pitch.jsonl": {
+        "git_blob": "58b30cfcd262f6f6c140859595c9f2083e2b3f34"
+      },
+      "tests/data/test_sentences.tsv": {
+        "git_blob": "f8ec69f7c0ad04ed50bb75cffe686dc6fe839c63"
+      },
+      "tests/integration/conftest.py": {
+        "git_blob": "e8c34ed773c28b1bd63cbadd01e0bff56c74adad"
+      },
+      "tests/integration/golden_outputs.py": {
+        "git_blob": "27b9eae16bbf3e2778547d6cfcd7bee1e300fa95"
+      },
+      "tests/integration/test_analyze_with.py": {
+        "git_blob": "52bd66adb0f7f7e3e2d7cfabe751fbe880648d19"
+      },
+      "tests/integration/test_aux_models.py": {
+        "git_blob": "12d8dbed74107068a5cce1dd0984a0d6649d0c02"
+      },
+      "tests/integration/test_errors.py": {
+        "git_blob": "c0513cc6a84644674b60a4b39f70ff3cfd684b54"
+      },
+      "tests/integration/test_fast_paths.py": {
+        "git_blob": "f5492545811786dfc5525a05a23bf88f7275854d"
+      },
+      "tests/integration/test_golden_outputs.py": {
+        "git_blob": "e95feed69ee499fccbb3135503e8cb7bcab2a555"
+      },
+      "tests/integration/test_inputs.py": {
+        "git_blob": "b80c301228a7e971c0d2bb3a1e4b8e22f28a715b"
+      },
+      "tests/integration/test_memory.py": {
+        "git_blob": "aa783adf59b788b538180caadb51c65900ccfa8d"
+      },
+      "tests/integration/test_model_mmap.py": {
+        "git_blob": "cc8fd1a73be07fd50d26376bbb0d554a528e0fc9"
+      },
+      "tests/integration/test_model_variants.py": {
+        "git_blob": "e8112f3e7d9377a75eac32fb842ef77bcff5b7e1"
+      },
+      "tests/integration/test_phonemes_models.py": {
+        "git_blob": "e4aaa00637914ae50da04f8ffc3b04228219ce45"
+      },
+      "tests/integration/test_preprocess_columnar.py": {
+        "git_blob": "151ac9220a7c7e339b5bceb95a4184ee3a0e9a8d"
+      },
+      "tests/integration/test_preprocess_workers.py": {
+        "git_blob": "448c154e15c6f9c3f640d8689aad445e6cee6cb7"
+      },
+      "tests/integration/test_public_api.py": {
+        "git_blob": "e6b1aec88aef542bd78f26d09f1d74786f3b40ff"
+      },
+      "tests/integration/test_random_inputs.py": {
+        "git_blob": "9109a94f4f1048236455f192b3d490376f3921ed"
+      },
+      "tests/integration/test_thread_safety.py": {
+        "git_blob": "1f053364ac7243959cba3b94551d176968db713d"
+      },
+      "tests/integration/test_threading.py": {
+        "git_blob": "933b9b2ce1dfa27b83a302fff2862f8d323b9236"
+      },
+      "tests/unit/_parallel_fake.py": {
+        "git_blob": "4043e8a54a90bb4387a1af4b95e186d3dd10e923"
+      },
+      "tests/unit/conftest.py": {
+        "git_blob": "25278d9129733219ac5d2dd259cde808ab287016"
+      },
+      "tests/unit/data/native_outputs.json": {
+        "git_blob": "6ef6524c86202f19e65e06aa9471a666539479a6"
+      },
+      "tests/unit/data/split_moras.json": {
+        "git_blob": "2e3bc46f0dba2b4d638395b36b45d49434718338"
+      },
+      "tests/unit/test_analyzer.py": {
+        "git_blob": "a0b90349fecc97e1199ba5809306a6c3e6fc0d24"
+      },
+      "tests/unit/test_benchmark_gate.py": {
+        "git_blob": "d24b23694388d06eb9f745752888959e954a6244"
+      },
+      "tests/unit/test_build_native_version.py": {
+        "git_blob": "cf7f2828ab75ebc427865814e21b25121484db16"
+      },
+      "tests/unit/test_cli.py": {
+        "git_blob": "b6e8f7d7e7c3ac76e8989e5eb8829bc0d094fa5c"
+      },
+      "tests/unit/test_cli_arrow.py": {
+        "git_blob": "8b8134eea58067130b451db42fa63af114e191b7"
+      },
+      "tests/unit/test_cli_compressed.py": {
+        "git_blob": "d20294459d953e191ee9414b220e7bd0a66022a1"
+      },
+      "tests/unit/test_cli_resume_seek.py": {
+        "git_blob": "8915e276443c0afe41f1bd71c8614bc655049343"
+      },
+      "tests/unit/test_convert.py": {
+        "git_blob": "0e96d6278b823017f632dccb22b57a1fc8619812"
+      },
+      "tests/unit/test_cpu.py": {
+        "git_blob": "5dce266a459f7de3fa4a41d7709acacb49b2823b"
+      },
+      "tests/unit/test_example_hf_datasets.py": {
+        "git_blob": "3645f36e4097c1737c1c7bde0767f356c1f6e263"
+      },
+      "tests/unit/test_markup_builder.py": {
+        "git_blob": "bd40e7b4e7f8ccfb4681a38e8937e14c2ab854d5"
+      },
+      "tests/unit/test_memory_budget.py": {
+        "git_blob": "994993fe8ea6b35fdab16b9ab14873830b582955"
+      },
+      "tests/unit/test_models.py": {
+        "git_blob": "f7c2e578bfecb703f18967d571c597c6ab62903b"
+      },
+      "tests/unit/test_native.py": {
+        "git_blob": "3bdb523faf4cce5f572c0d408809a87a556724a0"
+      },
+      "tests/unit/test_parallel.py": {
+        "git_blob": "f669efecdcb67243593721c756d6f46893c93a88"
+      },
+      "tests/unit/test_parallel_arrow.py": {
+        "git_blob": "80487b26448bba2d515854003e47c37685ad8e19"
+      },
+      "tests/unit/test_phonemes.py": {
+        "git_blob": "952e277923c86c0deb848c786f369026abbd8454"
+      },
+      "tests/unit/test_result_cache.py": {
+        "git_blob": "7239b6744faabaa15b4bfff5811c4d3b5e4c156d"
+      },
+      "tests/unit/test_shared_retry.py": {
+        "git_blob": "0e49e86b56aa15f751fbf9a5b545f0997272e790"
+      },
+      "tests/unit/test_spaces_demo.py": {
+        "git_blob": "0bfdef5be8d1ed5e933eb5a6b6084c513eee6e8e"
+      }
+    },
+    "model_manifest": [
+      {
+        "models": [
+          {
+            "filename": "mecari_pron_aligner.bin",
+            "kind": "pron_aligner",
+            "name": "pron_aligner",
+            "sha256": "f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+            "size": 556696
+          },
+          {
+            "bin_sha256": "c2593581e9689c17b47ec26eee2016a3fd440689b843eb66187c1b68c5623b71",
+            "bin_size": 17444288,
+            "filename": "mecari_prons.bin.xz",
+            "has_pitch_accent": false,
+            "name": "prons",
+            "pron_type": "prons",
+            "sha256": "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9",
+            "size": 15178696
+          },
+          {
+            "bin_sha256": "addba190b3e97e6076aa93fbe03a1b392c6181ea09be5232b57dd441b0ec966a",
+            "bin_size": 28460512,
+            "filename": "mecari_prons_pitch.bin.xz",
+            "has_pitch_accent": true,
+            "name": "prons_pitch",
+            "pron_type": "prons",
+            "sha256": "661a8400f6e15a846ba435a8cb00023c32d87fa724ef3b0850cb06c93bcef3d8",
+            "size": 25312888
+          },
+          {
+            "bin_sha256": "047efa62dc1c20090ff11d8ae31cb766e2e43451a1db73ac67c240887491fd27",
+            "bin_size": 17234280,
+            "filename": "mecari_readings.bin.xz",
+            "has_pitch_accent": false,
+            "name": "readings",
+            "pron_type": "readings",
+            "sha256": "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec",
+            "size": 14992520
+          },
+          {
+            "bin_sha256": "d2e70b363b6c63934a0f5332bca1491266d1a496ea9a9de616cae61381318c47",
+            "bin_size": 29793944,
+            "filename": "mecari_readings_pitch.bin.xz",
+            "has_pitch_accent": true,
+            "name": "readings_pitch",
+            "pron_type": "readings",
+            "sha256": "6432854b18cd850b2f3108121c892c431891884235fb7aadbbc3155e015d7234",
+            "size": 26280884
+          },
+          {
+            "filename": "mecari_tenji.bin.xz",
+            "has_pitch_accent": false,
+            "name": "tenji",
+            "pron_type": "tenji",
+            "sha256": "a592d7afd1431ddfdcb57583411e7be2819b9b7dd8c9b285f820608d74cbb1f5",
+            "size": 12717308
+          }
+        ],
+        "release": "models-20261217"
+      }
+    ],
+    "patch_digests": {
+      "patches/0001-portable-module-overrides.patch": {
+        "git_blob": "4eea660d719b64c252bf4636162221251e9cb1c3"
+      },
+      "patches/0002-platform-specific-bazelrc.patch": {
+        "git_blob": "bc12806d91208e84cedb88b570167d4b8c8f3d75"
+      },
+      "patches/0003-build-tool-without-init-google.patch": {
+        "git_blob": "05f1d062fcc546739e0dcab58c2533826319295b"
+      },
+      "patches/0004-gloop-android-bionic.patch": {
+        "git_blob": "c3699f663a4c50fd47875cfd14d88837d3d15c07"
+      },
+      "patches/0005-subako-nlp-entry-decoder-eval-order.patch": {
+        "git_blob": "2dbdd9550703eb09d7e09dedfc0e99baa094f3fb"
+      },
+      "patches/0006-feature-lookup-cache.patch": {
+        "git_blob": "5f69ad4edd19912ce72827def4e1c707fcf60d7a"
+      }
+    },
+    "public_python_api": {
+      "src/pymecari/__init__.py": [
+        "AccentPhrase",
+        "AnalysisError",
+        "AnalysisResult",
+        "Analyzer",
+        "MODELS",
+        "MODEL_RELEASE",
+        "ModelDownloadError",
+        "ModelError",
+        "ModelInfo",
+        "ModelIntegrityError",
+        "ModelLoadError",
+        "ModelNotFoundError",
+        "NativeLibraryError",
+        "PronAligner",
+        "PronAlignment",
+        "PronPart",
+        "PymecariError",
+        "ReadingOverride",
+        "Token",
+        "UserDictionary",
+        "__version__",
+        "accent",
+        "analyze",
+        "cache_dir",
+        "close_shared_analyzers",
+        "count_moras",
+        "download_model",
+        "errors",
+        "g2p",
+        "get_shared_analyzer",
+        "model_path",
+        "models",
+        "normalize",
+        "pronunciation",
+        "reading",
+        "split_moras",
+        "types"
+      ],
+      "src/pymecari/__main__.py": [],
+      "src/pymecari/_arrow_io.py": [
+        "ARROW_FORMATS",
+        "ArrowError",
+        "ArrowInput",
+        "ArrowInputError",
+        "ArrowSink",
+        "Row",
+        "generated_types",
+        "jsonl_checker",
+        "jsonl_schema",
+        "parts_dir",
+        "pyarrow",
+        "pyarrow_version",
+        "remove_parts",
+        "text_schema"
+      ],
+      "src/pymecari/_convert.py": [
+        "ByteToCharMapper",
+        "build_accent_phrases",
+        "build_result",
+        "build_result_compact"
+      ],
+      "src/pymecari/_cpu.py": [
+        "affinity_cpu_count",
+        "cgroup_cpu_limit",
+        "cgroup_cpu_quota",
+        "cpu_report",
+        "env_num_threads",
+        "plan_workers"
+      ],
+      "src/pymecari/_markup.py": [
+        "UserDictionary",
+        "build_markup",
+        "escape",
+        "remap_compact"
+      ],
+      "src/pymecari/_memory.py": [
+        "Plan",
+        "cgroup_memory",
+        "host_available",
+        "memory_report",
+        "parse_bytes",
+        "plan"
+      ],
+      "src/pymecari/_native.py": [
+        "EXPECTED_ABI_VERSION",
+        "NativeEngine",
+        "NativePronAligner",
+        "OUTPUT_COMPACT_JSON",
+        "OUTPUT_JSON",
+        "OUTPUT_PRON",
+        "abi_version",
+        "build_info",
+        "count_moras",
+        "is_special_pron",
+        "library_filename",
+        "load_library",
+        "normalize",
+        "split_moras"
+      ],
+      "src/pymecari/_parallel.py": [
+        "PARTS_VERSION",
+        "Shard",
+        "csv_boundaries",
+        "line_boundaries",
+        "parts_dir",
+        "run"
+      ],
+      "src/pymecari/_result_cache.py": [
+        "ResultCache",
+        "namespace_of"
+      ],
+      "src/pymecari/aligner.py": [
+        "PronAligner"
+      ],
+      "src/pymecari/analyzer.py": [
+        "Analyzer"
+      ],
+      "src/pymecari/cli.py": [
+        "main"
+      ],
+      "src/pymecari/errors.py": [
+        "AnalysisError",
+        "ModelDownloadError",
+        "ModelError",
+        "ModelIntegrityError",
+        "ModelLoadError",
+        "ModelNotFoundError",
+        "NativeLibraryError",
+        "PymecariError"
+      ],
+      "src/pymecari/models.py": [
+        "AUX_MODELS",
+        "MODELS",
+        "MODEL_RELEASE",
+        "ModelSpec",
+        "PronType",
+        "bin_path",
+        "cache_dir",
+        "download_model",
+        "ensure_model",
+        "ensure_model_bin",
+        "is_cached",
+        "model_path",
+        "resolve_model",
+        "verify_model"
+      ],
+      "src/pymecari/phonemes.py": [
+        "MoraProsody",
+        "PROSODY_SYMBOLS",
+        "apply_n_variants",
+        "devoice_vowels",
+        "kana_to_phonemes",
+        "mora_prosody",
+        "question_marker",
+        "split_moras",
+        "to_phonemes",
+        "to_prosody_symbols"
+      ],
+      "src/pymecari/types.py": [
+        "AccentPhrase",
+        "AnalysisResult",
+        "ModelInfo",
+        "PronAlignment",
+        "PronPart",
+        "ReadingOverride",
+        "Token"
+      ]
+    },
+    "revision": "0c0592e86e0f60f841790991fd89cb92f7d3a538",
+    "selected_file_digests": {
+      "native/exported_symbols_macos.txt": {
+        "git_blob": "b990a7a7cbe4c4466d3f75625fa20c3e9b93bc81"
+      },
+      "native/include/pymecari/mecari_capi.h": {
+        "git_blob": "581accd5f7d77b49278ae5017f4ff96e18807667"
+      },
+      "native/mecari_capi.def": {
+        "git_blob": "8d6d1e886c084901c9567e68431f47063ad54419"
+      },
+      "native/mecari_capi.lds": {
+        "git_blob": "05a07ea43d2d575a46615c4644f8b13064cb5ccb"
+      },
+      "patches/0001-portable-module-overrides.patch": {
+        "git_blob": "4eea660d719b64c252bf4636162221251e9cb1c3"
+      },
+      "patches/0002-platform-specific-bazelrc.patch": {
+        "git_blob": "bc12806d91208e84cedb88b570167d4b8c8f3d75"
+      },
+      "patches/0003-build-tool-without-init-google.patch": {
+        "git_blob": "05f1d062fcc546739e0dcab58c2533826319295b"
+      },
+      "patches/0004-gloop-android-bionic.patch": {
+        "git_blob": "c3699f663a4c50fd47875cfd14d88837d3d15c07"
+      },
+      "patches/0005-subako-nlp-entry-decoder-eval-order.patch": {
+        "git_blob": "2dbdd9550703eb09d7e09dedfc0e99baa094f3fb"
+      },
+      "patches/0006-feature-lookup-cache.patch": {
+        "git_blob": "5f69ad4edd19912ce72827def4e1c707fcf60d7a"
+      }
+    }
+  },
+  "repo_revision": "0c0592e86e0f60f841790991fd89cb92f7d3a538",
+  "schema_version": 1,
+  "scope": {
+    "network": "disabled",
+    "semantic_parity": "not_claimed",
+    "source": "fixed local Git trees"
+  },
+  "upstream": {
+    "gitlink": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+    "path": "third_party/mecari",
+    "revision": "00416d6d72baf77b68d848cb88bb68dd93cab6fe"
+  },
+  "upstream_inventory": {
+    "build_targets": {
+      "ci/BUILD": [
+        "exports_file:gloop_emscripten.patch",
+        "exports_file:icu_asan_odr.patch",
+        "exports_file:xz_emscripten.patch"
+      ],
+      "ci/docker_toolchain/BUILD": [
+        "filegroup:empty"
+      ],
+      "mecari/BUILD": [
+        "cc_binary:japanese_build_base_model_main",
+        "cc_binary:mecari_analyze_main",
+        "cc_binary:mecari_evaluate_main",
+        "cc_binary:mecari_train_main",
+        "cc_library:analyzer_diagnostics",
+        "cc_library:base_analyzer",
+        "cc_library:base_japanese_analyzer",
+        "cc_library:base_japanese_lattice",
+        "cc_library:base_japanese_lattice_mecari",
+        "cc_library:base_japanese_node",
+        "cc_library:code_point_distances",
+        "cc_library:corpus_format_flag",
+        "cc_library:corpus_to_ltsv",
+        "cc_library:detokenizer",
+        "cc_library:evaluator",
+        "cc_library:feature_adder",
+        "cc_library:filesystem",
+        "cc_library:input_normalization",
+        "cc_library:io",
+        "cc_library:japanese_analyzer_file_loader",
+        "cc_library:japanese_analyzer_linear",
+        "cc_library:japanese_analyzer_linear_file_loader",
+        "cc_library:japanese_analyzer_linear_for_train",
+        "cc_library:japanese_analyzer_linear_pron_only",
+        "cc_library:japanese_analyzer_linear_pron_only_resources",
+        "cc_library:japanese_analyzer_linear_resources",
+        "cc_library:japanese_analyzer_populator_only",
+        "cc_library:japanese_analyzer_with_linear_node_scorer",
+        "cc_library:japanese_analyzer_with_linear_node_scorer_for_train",
+        "cc_library:japanese_annotation_populator",
+        "cc_library:japanese_feature_extractor",
+        "cc_library:japanese_feature_extractor_data_manip",
+        "cc_library:japanese_lattice_mecari",
+        "cc_library:japanese_lattice_mecari_pron_only",
+        "cc_library:japanese_lattice_populator",
+        "cc_library:japanese_lattice_populator_data_builder",
+        "cc_library:japanese_lattice_populator_only",
+        "cc_library:japanese_lattice_populator_resources",
+        "cc_library:japanese_lattice_populator_resources_file_loader",
+        "cc_library:japanese_lattice_populator_resources_loader",
+        "cc_library:japanese_linear_model_manip",
+        "cc_library:japanese_mcorpus_format",
+        "cc_library:japanese_moras",
+        "cc_library:japanese_node_debug",
+        "cc_library:japanese_node_mecari",
+        "cc_library:japanese_node_mecari_pron_only",
+        "cc_library:japanese_node_populator_only",
+        "cc_library:japanese_nodes_to_sentence",
+        "cc_library:japanese_populator_resources_flags",
+        "cc_library:japanese_pron_and_lex_accent",
+        "cc_library:japanese_text_analysis",
+        "cc_library:japanese_util",
+        "cc_library:lattice_viz",
+        "cc_library:ltsv",
+        "cc_library:path_constraint",
+        "cc_library:pron_type",
+        "cc_library:proto_util",
+        "cc_library:span",
+        "cc_library:special_prons",
+        "cc_library:subnodes_iterator",
+        "cc_library:substring_distances",
+        "cc_library:text",
+        "cc_library:timer",
+        "cc_library:trainer",
+        "cc_library:trainer_common",
+        "cc_library:trainer_lattice_builder",
+        "cc_library:util",
+        "cc_library:xz_decompress",
+        "cc_lite_flatbuffers_library:japanese_feature_extractor_cc_fbs",
+        "cc_lite_flatbuffers_library:japanese_feature_extractor_config_cc_fbs",
+        "cc_lite_flatbuffers_library:japanese_lattice_populator_cc_fbs",
+        "cc_lite_flatbuffers_library:japanese_model_base_cc_fbs",
+        "cc_lite_flatbuffers_library:japanese_model_linear_cc_fbs",
+        "cc_lite_flatbuffers_library:japanese_model_linear_pron_only_cc_fbs",
+        "cc_proto_library:corpus_cc_proto",
+        "cc_proto_library:japanese_feature_extractor_config_cc_proto",
+        "cc_proto_library:japanese_model_cc_proto",
+        "cc_proto_library:model_cc_proto",
+        "cc_proto_library:test_cc_proto",
+        "cc_test:base_japanese_analyzer_test",
+        "cc_test:base_japanese_lattice_test",
+        "cc_test:base_japanese_node_test",
+        "cc_test:code_point_distances_test",
+        "cc_test:corpus_to_ltsv_test",
+        "cc_test:detokenizer_test",
+        "cc_test:evaluator_test",
+        "cc_test:filesystem_test",
+        "cc_test:input_normalization_test",
+        "cc_test:io_test",
+        "cc_test:japanese_analyzer_with_linear_node_scorer_for_train_test",
+        "cc_test:japanese_analyzer_with_linear_node_scorer_test",
+        "cc_test:japanese_annotation_populator_test",
+        "cc_test:japanese_feature_extractor_test",
+        "cc_test:japanese_lattice_populator_test",
+        "cc_test:japanese_mcorpus_format_test",
+        "cc_test:japanese_moras_test",
+        "cc_test:japanese_nodes_to_sentence_test",
+        "cc_test:japanese_util_test",
+        "cc_test:lattice_viz_test",
+        "cc_test:ltsv_test",
+        "cc_test:path_constraint_benchmark",
+        "cc_test:path_constraint_test",
+        "cc_test:proto_util_test",
+        "cc_test:subnodes_iterator_test",
+        "cc_test:substring_distances_test",
+        "cc_test:trainer_test",
+        "cc_test:util_test",
+        "cc_test:xz_decompress_test",
+        "exports_file:LICENSE",
+        "exports_file:japanese_feature_extractor_config.textproto",
+        "flatbuffers_library:japanese_feature_extractor_config_fbs",
+        "flatbuffers_library:japanese_feature_extractor_fbs",
+        "flatbuffers_library:japanese_lattice_populator_fbs",
+        "flatbuffers_library:japanese_model_base_fbs",
+        "flatbuffers_library:japanese_model_linear_fbs",
+        "flatbuffers_library:japanese_model_linear_pron_only_fbs",
+        "license:license",
+        "proto_library:corpus_proto",
+        "proto_library:japanese_feature_extractor_config_proto",
+        "proto_library:japanese_model_proto",
+        "proto_library:model_proto",
+        "proto_library:test_proto"
+      ],
+      "mecari/bazel/BUILD": [
+        "cc_binary:icu_wasm_data_build_main",
+        "cc_binary:marisa_build_main",
+        "cc_library:icu_wasm_data_builder",
+        "cc_test:icu_wasm_data_builder_test"
+      ],
+      "mecari/char_category/BUILD": [
+        "cc_library:char_category",
+        "cc_library:char_category_enum",
+        "cc_library:char_category_internal",
+        "cc_library:japanese_char_categories",
+        "cc_test:char_category_test",
+        "cc_test:japanese_char_categories_test",
+        "genrule:char_category_bmp_table_gen"
+      ],
+      "mecari/char_category/tools/BUILD": [
+        "cc_binary:make_char_category_table"
+      ],
+      "mecari/corpus/BUILD": [
+        "cc_library:concatenate_corpora",
+        "cc_library:fix_ja_sentence_accents",
+        "cc_library:merge_consecutive_literal_tokens",
+        "cc_library:resegment_sentence",
+        "cc_library:sentence_has_accents",
+        "cc_test:fix_ja_sentence_accents_test",
+        "cc_test:merge_consecutive_literal_tokens_test",
+        "cc_test:resegment_sentence_test"
+      ],
+      "mecari/corpus/testdata/BUILD": [
+        "genrule_japanese_linear_model:test"
+      ],
+      "mecari/counter_suffix/BUILD": [
+        "cc_binary:build_suffix_word_verbalizer_data_main",
+        "cc_library:japanese_apply_number_suffix",
+        "cc_library:suffix_word_map_builder",
+        "cc_library:suffix_word_verbalizer",
+        "cc_library:suffix_word_verbalizer_rules",
+        "cc_library:suffix_word_verbalizer_rules_proto_to_fb",
+        "cc_lite_flatbuffers_library:suffix_word_map_cc_fbs",
+        "cc_lite_flatbuffers_library:suffix_word_verbalizer_cc_fbs",
+        "cc_lite_flatbuffers_library:suffix_word_verbalizer_rules_cc_fbs",
+        "cc_lite_flatbuffers_library:suffix_word_verbalizer_rules_matchers_cc_fbs",
+        "cc_proto_library:suffix_word_verbalizer_rules_cc_proto",
+        "cc_proto_library:suffix_word_verbalizer_rules_matchers_cc_proto",
+        "cc_test:japanese_apply_number_suffix_test",
+        "cc_test:suffix_word_verbalizer_rules_test",
+        "exports_file:suffix_word_verbalizer_rules.textproto",
+        "flatbuffers_library:suffix_word_map_fbs",
+        "flatbuffers_library:suffix_word_verbalizer_fbs",
+        "flatbuffers_library:suffix_word_verbalizer_rules_fbs",
+        "flatbuffers_library:suffix_word_verbalizer_rules_matchers_fbs",
+        "proto_library:suffix_word_verbalizer_rules_matchers_proto",
+        "proto_library:suffix_word_verbalizer_rules_proto"
+      ],
+      "mecari/foreign_script/BUILD": [
+        "cc_library:icu_transliterator_to_latin",
+        "cc_library:japanese_transliterator",
+        "cc_library:romaji_to_hiragana_pron",
+        "cc_test:icu_transliterator_to_latin_test",
+        "cc_test:japanese_transliterator_test",
+        "cc_test:romaji_to_hiragana_pron_test"
+      ],
+      "mecari/foreign_script/foreign_to_kana/BUILD": [
+        "cc_binary:build_short_string_prefix_map_data",
+        "cc_embed_data:hiragana_to_romaji_data_embed",
+        "cc_embed_data:prefix_map_test_data_embed",
+        "cc_embed_data:romaji_to_hiragana_data_embed",
+        "cc_library:foreign_to_kana",
+        "cc_library:foreign_to_kana_viz",
+        "cc_library:g2p_feature_extractor",
+        "cc_library:g2p_lattice",
+        "cc_library:g2p_train_lattice",
+        "cc_library:hiragana_to_romaji",
+        "cc_library:hiragana_to_romaji_data",
+        "cc_library:invalid_romaji_bigrams",
+        "cc_library:lattice_populator",
+        "cc_library:romaji_matchers",
+        "cc_library:romaji_to_hiragana_data",
+        "cc_library:romaji_to_kana",
+        "cc_library:short_string_prefix_map",
+        "cc_lite_flatbuffers_library:foreign_to_kana_model_data_cc_fbs_lite",
+        "cc_lite_flatbuffers_library:short_string_prefix_map_cc_fbs_lite",
+        "cc_test:foreign_to_kana_test",
+        "cc_test:foreign_to_kana_viz_test",
+        "cc_test:g2p_feature_extractor_test",
+        "cc_test:g2p_lattice_test",
+        "cc_test:hiragana_to_romaji_test",
+        "cc_test:lattice_populator_test",
+        "cc_test:romaji_to_kana_benchmark",
+        "cc_test:romaji_to_kana_test",
+        "cc_test:short_string_prefix_map_test",
+        "exports_file:hiragana_to_romaji.tsv",
+        "flatbuffers_library:foreign_to_kana_model_data_fbs",
+        "flatbuffers_library:short_string_prefix_map_fbs",
+        "genrule:generate_invalid_bigrams_h",
+        "genrule:hiragana_to_romaji_data_bin",
+        "genrule:prefix_map_test_data_bin",
+        "genrule:romaji_to_hiragana_data_bin"
+      ],
+      "mecari/foreign_script/foreign_to_kana/tools/BUILD": [
+        "cc_binary:align_training_data_main",
+        "cc_binary:analyze_features_main",
+        "cc_binary:debug_lattice_main",
+        "cc_binary:extract_invalid_pairs",
+        "cc_binary:train_and_eval_main",
+        "cc_library:em_aligner",
+        "cc_library:g2p_vocabulary_builder",
+        "cc_library:train_and_eval",
+        "cc_test:align_training_data_test",
+        "cc_test:em_aligner_test",
+        "cc_test:train_and_eval_test"
+      ],
+      "mecari/foreign_script/foreign_to_kana/vocabulary/BUILD": [
+        "cc_library:g2p_vocabulary",
+        "cc_lite_flatbuffers_library:g2p_vocabulary_cc_fbs_lite",
+        "cc_test:g2p_vocabulary_test",
+        "flatbuffers_library:g2p_vocabulary_fbs"
+      ],
+      "mecari/fuzzy_pron/BUILD": [
+        "cc_library:fuzzy_token_to_node_aligner",
+        "cc_library:japanese_fuzzy_pron_match",
+        "cc_test:fuzzy_token_to_node_aligner_test",
+        "cc_test:japanese_fuzzy_pron_match_test"
+      ],
+      "mecari/importers/BUILD": [
+        "cc_binary:convert_mozc_dic_main",
+        "cc_binary:import_mozc_dic_main",
+        "cc_binary:import_unidic_main",
+        "cc_binary:make_mecab_unidic_model_main",
+        "cc_binary:make_mozc_compound_counterexamples_main",
+        "cc_binary:resegment_corpus_main",
+        "cc_library:bootstrap_training_data",
+        "cc_library:import",
+        "cc_library:make_mecab_unidic_model",
+        "cc_library:resegment_corpus",
+        "cc_test:bootstrap_training_data_test",
+        "cc_test:import_test",
+        "cc_test:resegment_corpus_test"
+      ],
+      "mecari/importers/testdata/BUILD": [
+        "genrule_japanese_linear_model:test"
+      ],
+      "mecari/lexicon/BUILD": [
+        "cc_library:dictionary_prune",
+        "cc_library:japanese_dictionary_tag",
+        "cc_library:japanese_lexicon",
+        "cc_library:japanese_lexicon_data",
+        "cc_library:japanese_lexicon_data_cc_fbs_transitive_deps",
+        "cc_library:japanese_pronunciation_codebook",
+        "cc_library:japanese_pronunciation_list_data",
+        "cc_library:japanese_pronunciation_list_data_cc_fbs_transitive_deps",
+        "cc_lite_flatbuffers_library:japanese_lexicon_data_cc_fbs",
+        "cc_lite_flatbuffers_library:japanese_pronunciation_list_data_cc_fbs",
+        "cc_test:dictionary_prune_test",
+        "cc_test:japanese_dictionary_tag_test",
+        "cc_test:japanese_lexicon_test",
+        "cc_test:japanese_pronunciation_codebook_test",
+        "flatbuffers_library:japanese_lexicon_data_fbs",
+        "flatbuffers_library:japanese_pronunciation_list_data_fbs"
+      ],
+      "mecari/lexicon/builder/BUILD": [
+        "cc_library:japanese_dictionary_builder",
+        "cc_library:japanese_dictionary_extract_lseq",
+        "cc_library:japanese_dictionary_prune",
+        "cc_library:japanese_lexicon_builder",
+        "cc_library:japanese_lexicon_normalizer",
+        "cc_library:japanese_pronunciation_list_data_builder",
+        "cc_proto_library:compile_japanese_lexicon_stats_cc_proto",
+        "cc_test:japanese_dictionary_builder_test",
+        "cc_test:japanese_dictionary_extract_lseq_test",
+        "cc_test:japanese_dictionary_prune_test",
+        "cc_test:japanese_lexicon_normalizer_test",
+        "cc_test:japanese_pronunciation_list_data_builder_test",
+        "proto_library:compile_japanese_lexicon_stats_proto"
+      ],
+      "mecari/lexicon/builder/field_encoders/BUILD": [
+        "cc_library:japanese_mecab_context_info_encoder"
+      ],
+      "mecari/lexicon/field_decoders/BUILD": [
+        "cc_library:japanese_mecab_context_info_decoder"
+      ],
+      "mecari/lexicon/testdata/BUILD": [
+        "exports_file:basic_dictionary.textproto"
+      ],
+      "mecari/mcorpus/BUILD": [
+        "cc_library:cst",
+        "cc_library:cst_parse",
+        "cc_library:cst_print",
+        "cc_library:defs",
+        "cc_test:cst_parse_test",
+        "cc_test:cst_print_test"
+      ],
+      "mecari/mecab_mozc/BUILD": [
+        "cc_library:japanese_analyzer_mecab",
+        "cc_library:japanese_analyzer_mecab_resources",
+        "cc_library:japanese_lattice_mecab",
+        "cc_library:japanese_node_mecab",
+        "cc_library:mecab_context_info",
+        "cc_library:mozc_input_format",
+        "cc_library:transition_matrix",
+        "cc_library:transition_matrix_build_from_mecab",
+        "cc_lite_flatbuffers_library:japanese_model_mecab_cc_fbs",
+        "cc_lite_flatbuffers_library:transition_matrix_cc_fbs",
+        "cc_test:mozc_input_format_test",
+        "cc_test:transition_matrix_test",
+        "flatbuffers_library:japanese_model_mecab_fbs",
+        "flatbuffers_library:transition_matrix_fbs"
+      ],
+      "mecari/output_annotation/BUILD": [
+        "cc_library:non_trivial_spans"
+      ],
+      "mecari/pitch_accent/BUILD": [
+        "cc_library:accent_label",
+        "cc_library:accent_trellis_viz",
+        "cc_library:japanese_accent_feature_extractor",
+        "cc_library:japanese_accent_feature_extractor_data_manip",
+        "cc_library:japanese_accent_label",
+        "cc_library:japanese_accent_state",
+        "cc_library:japanese_allowed_accent_labels",
+        "cc_library:japanese_analyzer_with_linear_accent_scorer",
+        "cc_library:japanese_corpus_pitch_accent",
+        "cc_library:japanese_linear_accent_diagnostics",
+        "cc_library:japanese_pitch_accent_annotation_parser",
+        "cc_lite_flatbuffers_library:japanese_accent_feature_extractor_cc_fbs",
+        "cc_lite_flatbuffers_library:japanese_accent_feature_extractor_config_cc_fbs",
+        "cc_proto_library:japanese_accent_feature_extractor_config_cc_proto",
+        "cc_test:accent_label_test",
+        "cc_test:accent_trellis_viz_test",
+        "cc_test:japanese_accent_feature_extractor_test",
+        "cc_test:japanese_accent_state_test",
+        "cc_test:japanese_analyzer_with_linear_accent_scorer_test",
+        "cc_test:japanese_corpus_pitch_accent_test",
+        "cc_test:japanese_linear_accent_diagnostics_test",
+        "cc_test:japanese_pitch_accent_annotation_parser_test",
+        "flatbuffers_library:japanese_accent_feature_extractor_config_fbs",
+        "flatbuffers_library:japanese_accent_feature_extractor_fbs",
+        "proto_library:japanese_accent_feature_extractor_config_proto"
+      ],
+      "mecari/pitch_accent/train/BUILD": [
+        "cc_library:japanese_analyzer_with_linear_accent_scorer_for_train",
+        "cc_library:japanese_pitch_accent_trainer",
+        "cc_test:japanese_pitch_accent_trainer_test"
+      ],
+      "mecari/pron_converter/BUILD": [
+        "cc_library:convert_to_tenji_reading",
+        "cc_library:mecari_pron_converter",
+        "cc_library:pron_aligner",
+        "cc_library:pron_aligner_data",
+        "cc_library:pron_aligner_data_file_loader",
+        "cc_library:pron_converter",
+        "cc_library:pron_exceptions",
+        "cc_lite_flatbuffers_library:pron_aligner_data_cc_fbs",
+        "cc_test:convert_to_tenji_reading_test",
+        "cc_test:pron_aligner_data_file_loader_test",
+        "flatbuffers_library:pron_aligner_data_fbs"
+      ],
+      "mecari/semiotic/BUILD": [
+        "build_marisa_dictionary:confident_tlds_trie_bin",
+        "cc_embed_data:confident_tlds_trie_bin_embedded",
+        "cc_library:japanese_ascii_verbalization",
+        "cc_library:japanese_base_populator",
+        "cc_library:japanese_base_prefixed_digits_verbalization",
+        "cc_library:japanese_date_verbalization",
+        "cc_library:japanese_fraction_verbalization",
+        "cc_library:japanese_monetary_verbalization",
+        "cc_library:japanese_number_factorization",
+        "cc_library:japanese_number_verbalization",
+        "cc_library:japanese_numeric_spans",
+        "cc_library:japanese_populate_base_prefixed_digits",
+        "cc_library:japanese_populate_dates",
+        "cc_library:japanese_populate_fractions",
+        "cc_library:japanese_populate_money",
+        "cc_library:japanese_populate_numbers",
+        "cc_library:japanese_populate_ratios",
+        "cc_library:japanese_populate_times",
+        "cc_library:japanese_ratio_verbalization",
+        "cc_library:japanese_semiotic_populator",
+        "cc_library:japanese_semiotic_type",
+        "cc_library:japanese_time_verbalization",
+        "cc_library:url_matcher",
+        "cc_library:vulgar_fraction_data",
+        "cc_test:japanese_base_prefixed_digits_verbalization_test",
+        "cc_test:japanese_date_verbalization_test",
+        "cc_test:japanese_fraction_verbalization_test",
+        "cc_test:japanese_monetary_verbalization_test",
+        "cc_test:japanese_number_verbalization_test",
+        "cc_test:japanese_numeric_spans_test",
+        "cc_test:japanese_populate_base_prefixed_digits_test",
+        "cc_test:japanese_populate_dates_test",
+        "cc_test:japanese_populate_fractions_test",
+        "cc_test:japanese_populate_money_test",
+        "cc_test:japanese_populate_numbers_test",
+        "cc_test:japanese_populate_ratios_test",
+        "cc_test:japanese_populate_times_test",
+        "cc_test:japanese_ratio_verbalization_test",
+        "cc_test:japanese_time_verbalization_test",
+        "cc_test:url_matcher_test",
+        "cc_test:vulgar_fraction_data_test",
+        "genrule:confident_tlds_txt"
+      ],
+      "mecari/semiotic/japanese_monetary_data/BUILD": [
+        "cc_binary:build_japanese_monetary_data_main",
+        "cc_library:japanese_monetary_data",
+        "cc_lite_flatbuffers_library:japanese_monetary_data_cc_fbs",
+        "cc_test:japanese_monetary_data_test",
+        "flatbuffers_library:japanese_monetary_data_fbs",
+        "genrule:currencies_with_dollar_affix_tsv",
+        "genrule:japanese_monetary_data_bin"
+      ],
+      "mecari/semiotic/testing/BUILD": [
+        "cc_library:readings_matcher"
+      ],
+      "mecari/semiotic/time_zone_data/BUILD": [
+        "cc_binary:build_time_zone_data_main",
+        "cc_library:time_zone_data",
+        "cc_lite_flatbuffers_library:time_zone_data_cc_fbs",
+        "cc_test:time_zone_data_test",
+        "flatbuffers_library:time_zone_data_fbs",
+        "genrule:time_zone_data_ja_jp_bin"
+      ],
+      "mecari/testing/BUILD": [
+        "cc_library:corpus",
+        "cc_library:get_runfiles_dir",
+        "cc_library:lattice",
+        "cc_library:mecari_test_main",
+        "cc_library:mock_feature_extractor",
+        "cc_library:mock_japanese_transliterator",
+        "cc_library:parse_text_proto",
+        "cc_library:path_constraint_testing",
+        "cc_library:tokens",
+        "cc_test:get_runfiles_dir_test",
+        "cc_test:parse_text_proto_test",
+        "genrule:test_suffix_word_verbalizer_data_bin"
+      ],
+      "mecari/tools/BUILD": [
+        "alias:make_char_category_table",
+        "cc_binary:find_annotation_inserted_main",
+        "cc_binary:fixup_corpus_prons_main",
+        "cc_binary:make_diff_corpus_main",
+        "cc_binary:prune_model_weights_main",
+        "cc_binary:quantize_model_main",
+        "cc_binary:split_ltsv_corpus_train_test_main"
+      ],
+      "mecari/web_demo/BUILD": [
+        "build_icu_wasm_data:mecari_icu_wasm_data",
+        "cc_binary:mecari_wasm_wrapper",
+        "cc_library:mecari_web_demo_core",
+        "cc_library:wasm_icu_init",
+        "cc_test:icu_wasm_data_slice_test",
+        "cc_test:mecari_web_demo_core_test",
+        "exports_file:apple-touch-icon.png",
+        "exports_file:icon-192.png",
+        "exports_file:icon-512.png",
+        "exports_file:icon-maskable-512.png",
+        "exports_file:icon.svg",
+        "exports_file:index.css",
+        "exports_file:index.html",
+        "exports_file:manifest.webmanifest",
+        "js_binary:index_js",
+        "js_binary:sw_js",
+        "js_test_suite:ruby_renderer_test",
+        "ts_library:index_ts",
+        "ts_library:mecari_ruby",
+        "ts_library:ruby_renderer",
+        "ts_library:ruby_renderer_test_lib",
+        "ts_library:sw_ts",
+        "wasm_cc_binary:mecari_wasm"
+      ]
+    },
+    "cli_flags": {},
+    "dependency_modules": {
+      "declarations": {
+        "MODULE.bazel": [
+          "bazel_dep(name = \"abseil-cpp\", version = \"20260817.0\")",
+          "bazel_dep(name = \"bazel_skylib\", version = \"1.9.2\")",
+          "bazel_dep(name = \"docker_toolchain\", version = \"0.1\", dev_dependency = True)",
+          "bazel_dep(name = \"emsdk\", version = \"7.0.5\")",
+          "bazel_dep(name = \"flatbuffers\", version = \"25.12.19.bcr.1\")",
+          "bazel_dep(name = \"gloop\", version = \"20261006.0\")",
+          "bazel_dep(name = \"google_benchmark\", version = \"1.10.0\", dev_dependency = True)",
+          "bazel_dep(name = \"googletest\", version = \"1.18.0.bcr.1\", dev_dependency = True)",
+          "bazel_dep(name = \"icu\", version = \"78.2.bcr.3\")",
+          "bazel_dep(name = \"libunibreak\", version = \"8.0\")",
+          "bazel_dep(name = \"marisa-trie\", version = \"0.3.1.bcr.2\")",
+          "bazel_dep(name = \"platforms\", version = \"1.1.0\")",
+          "bazel_dep(name = \"protobuf\", version = \"37.0\")",
+          "bazel_dep(name = \"protobuf-matchers\", version = \"0.1.2\", dev_dependency = True)",
+          "bazel_dep(name = \"re2\", version = \"2025-11-05.bcr.1\")",
+          "bazel_dep(name = \"rules_cc\", version = \"0.2.30\")",
+          "bazel_dep(name = \"rules_license\", version = \"1.0.0\")",
+          "bazel_dep(name = \"rules_proto\", version = \"7.1.0\")",
+          "bazel_dep(name = \"rules_python\", version = \"2.5.2\")",
+          "bazel_dep(name = \"rules_shell\", version = \"0.10.0\")",
+          "bazel_dep(name = \"subako_nlp\", version = \"0.0.0\")",
+          "bazel_dep(name = \"xxhash\", version = \"0.8.3.bcr.1\")",
+          "bazel_dep(name = \"xz\", version = \"5.4.5.bcr.9\")",
+          "git_override(module_name = \"abseil-cpp\", commit = \"eff33cfb3b55efb344cd6f82cbebde6335c0175c\", remote = \"https://github.com/abseil/abseil-cpp\",)",
+          "git_override(module_name = \"gloop\", commit = \"a6633c520b1324de046a5b55cd3662aaa20e379f\", patch_cmds = [ \"sed -i 's/^#if !defined(_WIN32)",
+          "git_override(module_name = \"subako_nlp\", commit = \"c02a6f39035a1172ad12bc27c2e1301d6f01fe2b\", remote = \"https://github.com/google/subako-nlp.git\",)",
+          "git_override(module_name = \"tcmalloc\", commit = \"0c30c0f90303784ddcee8f7e9311bf5574f888f7\", patch_cmds = [ \"sed -i 's/^#ifndef __linux__$/#if !defined(__linux__)",
+          "local_path_override(module_name = \"docker_toolchain\", path = \"ci/docker_toolchain\",)"
+        ],
+        "ci/docker_toolchain/MODULE.bazel": []
+      },
+      "file_digests": {
+        "MODULE.bazel": {
+          "git_blob": "dcb5a41e7d8b5e9de499e0504eb51b395fa4a410"
+        },
+        "ci/docker_toolchain/MODULE.bazel": {
+          "git_blob": "accb3ee09d8a203c573a950d59183c8351d04f1d"
+        }
+      },
+      "paths": [
+        "MODULE.bazel",
+        "ci/docker_toolchain/MODULE.bazel"
+      ]
+    },
+    "file_count": 578,
+    "file_digests": {
+      ".bazelrc": {
+        "git_blob": "394c65341cb66283e7a2f1fd0fc39a040e5b6d8a"
+      },
+      ".github/workflows/pages.yml": {
+        "git_blob": "d22a136a366424536fdf1f5329bdc876260eb88d"
+      },
+      ".github/workflows/tests.yml": {
+        "git_blob": "da7748f42c4a3601bd1a4f8e512955457de976f9"
+      },
+      "CONTRIBUTING.md": {
+        "git_blob": "04d075edefde7258c55d91b799ca6cd91a1b216e"
+      },
+      "LICENSE": {
+        "git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+      },
+      "MODULE.bazel": {
+        "git_blob": "dcb5a41e7d8b5e9de499e0504eb51b395fa4a410"
+      },
+      "README.md": {
+        "git_blob": "c0255458f663dde73f371926ab4eb4b9e8cacc5b"
+      },
+      "ci/BUILD": {
+        "git_blob": "16083336207ddcc3bb56d5fec083b148c985b3ac"
+      },
+      "ci/docker_toolchain/BUILD": {
+        "git_blob": "5cc8de6196049ad5038a99e59ed50bff2fa89bbd"
+      },
+      "ci/docker_toolchain/MODULE.bazel": {
+        "git_blob": "accb3ee09d8a203c573a950d59183c8351d04f1d"
+      },
+      "ci/gloop_emscripten.patch": {
+        "git_blob": "bc96beff50b0a6a694364a22afd812cb96d400d5"
+      },
+      "ci/icu_asan_odr.patch": {
+        "git_blob": "2f88e0557305e94f0364f014816dee2aa479cda8"
+      },
+      "ci/xz_emscripten.patch": {
+        "git_blob": "3ccb2fa8d3df08959fa6b65ae8138178cec4f4af"
+      },
+      "mecari/BUILD": {
+        "git_blob": "e5a1cf47ae385c02f17c3077f434d614ae025cfa"
+      },
+      "mecari/analyzer_diagnostics.h": {
+        "git_blob": "219802d5d193a82ae8f52269c3fcc25d7cca4a78"
+      },
+      "mecari/base_analyzer.h": {
+        "git_blob": "a318e773e974366e98fcf6c06adfcb7bc7c71016"
+      },
+      "mecari/base_japanese_analyzer.h": {
+        "git_blob": "cbe8aa8547a4c944ca61939e4f235022c8a05336"
+      },
+      "mecari/base_japanese_analyzer_test.cc": {
+        "git_blob": "f9642e60f4991f371a777dd6070755b320fa0314"
+      },
+      "mecari/base_japanese_lattice.h": {
+        "git_blob": "6081261bb80cfe75c2a64abf219ad3ce85b4a307"
+      },
+      "mecari/base_japanese_lattice_mecari.h": {
+        "git_blob": "d1cfab11905b02676b037fbc28f688841e6a7fd8"
+      },
+      "mecari/base_japanese_lattice_test.cc": {
+        "git_blob": "c925208465e65c409710244b131dadf6c4ca10fe"
+      },
+      "mecari/base_japanese_node.h": {
+        "git_blob": "516dca1c2f97ed536abee8569fd4e1c75a913e2a"
+      },
+      "mecari/base_japanese_node_test.cc": {
+        "git_blob": "be57227bfd127505224818aedf7c8f7c20eb4713"
+      },
+      "mecari/bazel/BUILD": {
+        "git_blob": "c64fbfab98221eb8472c40897e1d905c72e44268"
+      },
+      "mecari/bazel/icu_wasm_data.bzl": {
+        "git_blob": "c6e0217cc0bed9426e5fe4caa7699aaca5d0c58f"
+      },
+      "mecari/bazel/icu_wasm_data_build_main.cc": {
+        "git_blob": "308cc3f40695449193374e4f337bce6fffdbf72f"
+      },
+      "mecari/bazel/icu_wasm_data_builder.cc": {
+        "git_blob": "e93341102a4d7d565b047f9a260e011ad2fba2f5"
+      },
+      "mecari/bazel/icu_wasm_data_builder.h": {
+        "git_blob": "de393c140a091afc5dc67ea65a5f48cec3bcdc49"
+      },
+      "mecari/bazel/icu_wasm_data_builder_test.cc": {
+        "git_blob": "735080efebedfa6866f4e6c70295130e02689b20"
+      },
+      "mecari/bazel/marisa.bzl": {
+        "git_blob": "418cb11540fa0ac730271104c80e541b0c797f6c"
+      },
+      "mecari/bazel/marisa_build_main.cc": {
+        "git_blob": "706b583ea179942e2e1f89ba8013e248074ab84c"
+      },
+      "mecari/char_category/BUILD": {
+        "git_blob": "54fe74fc42d4d12c550d7e6caadc833e37b8548d"
+      },
+      "mecari/char_category/char_category.h": {
+        "git_blob": "6d3d7ed3551ca57e6d4dd5b69a797fc08a040a5a"
+      },
+      "mecari/char_category/char_category_bmp_table.h": {
+        "git_blob": "cd4bca9a3b32d6b30ff40ef8184fc318ef81a9c5"
+      },
+      "mecari/char_category/char_category_enum.h": {
+        "git_blob": "7c1f2c77640ed6995b363dd4a4e07a1e8cdca006"
+      },
+      "mecari/char_category/char_category_internal.cc": {
+        "git_blob": "4f3b58cc3bceeaa12215f206ae1a07d136d0c6d3"
+      },
+      "mecari/char_category/char_category_internal.h": {
+        "git_blob": "1597c40c8bda445dd27a38cbb69743dd3d0a9ca7"
+      },
+      "mecari/char_category/char_category_test.cc": {
+        "git_blob": "b776eb87b01277038e00274f055a331a3ae72c81"
+      },
+      "mecari/char_category/japanese_char_categories.cc": {
+        "git_blob": "ffad2e7d4279456ff292cbc91e8316e7f5ab3fc1"
+      },
+      "mecari/char_category/japanese_char_categories.h": {
+        "git_blob": "90406952f49538a6a248f55866397c78f93ab9a7"
+      },
+      "mecari/char_category/japanese_char_categories_test.cc": {
+        "git_blob": "3fcfa7718b1e4de02c5d3dd20788791f5bc836be"
+      },
+      "mecari/char_category/tools/BUILD": {
+        "git_blob": "af8524375313a116f7e4a29cc9d6a3af2687a505"
+      },
+      "mecari/char_category/tools/make_char_category_table.cc": {
+        "git_blob": "0bedbb4e9c2792e6365bacbda25c7cfd1440604f"
+      },
+      "mecari/code_point_distances.h": {
+        "git_blob": "f92cbbc05a37c04719f09db614cf68ee1d42c0b1"
+      },
+      "mecari/code_point_distances_test.cc": {
+        "git_blob": "02870e664084a874fa13c5b0b241cde002152315"
+      },
+      "mecari/corpus.proto": {
+        "git_blob": "4444931c1704e47bd4d0a671b700c047a91f2abd"
+      },
+      "mecari/corpus/BUILD": {
+        "git_blob": "71f8b067d657d7c7e1d4011c4ffe1bbf3e80afce"
+      },
+      "mecari/corpus/concatenate_corpora.cc": {
+        "git_blob": "5211b4d23b51d8afb3c35ee691d81882537affb8"
+      },
+      "mecari/corpus/concatenate_corpora.h": {
+        "git_blob": "1236372e37b2fc90fdeddfea9340db00a05e23e3"
+      },
+      "mecari/corpus/fix_ja_sentence_accents.cc": {
+        "git_blob": "0796478c29e3caf6a529c6a28b78d109ec8a2f6a"
+      },
+      "mecari/corpus/fix_ja_sentence_accents.h": {
+        "git_blob": "097960e7e1221087ddd214815b69f243fb3e1797"
+      },
+      "mecari/corpus/fix_ja_sentence_accents_test.cc": {
+        "git_blob": "8d79459a7e3e6eae9d711503d6905f1644e040b2"
+      },
+      "mecari/corpus/merge_consecutive_literal_tokens.cc": {
+        "git_blob": "796a1547de171bafc0e3dc5478ce4bb4ace56f84"
+      },
+      "mecari/corpus/merge_consecutive_literal_tokens.h": {
+        "git_blob": "d17cc11c8b0a3a59066ef8c5b48528c283e9c015"
+      },
+      "mecari/corpus/merge_consecutive_literal_tokens_test.cc": {
+        "git_blob": "7f81a578ee22f0ab2f5c16f5037c8c02567fa86d"
+      },
+      "mecari/corpus/resegment_sentence.cc": {
+        "git_blob": "c08c5d9f719c4b7460c198c87bdb82299d74d163"
+      },
+      "mecari/corpus/resegment_sentence.h": {
+        "git_blob": "4df4fa43fbfac7e07d6fe52b5c5b0492aa32feac"
+      },
+      "mecari/corpus/resegment_sentence_test.cc": {
+        "git_blob": "447f19a28dc5b7417e5e1907dcd13c7496b9ab96"
+      },
+      "mecari/corpus/sentence_has_accents.cc": {
+        "git_blob": "6ae6c19a0818b9acd5d3cb6635f1fb272c3202a1"
+      },
+      "mecari/corpus/sentence_has_accents.h": {
+        "git_blob": "71b0b919eddbadb2e240651db4814cd566f62d92"
+      },
+      "mecari/corpus/testdata/BUILD": {
+        "git_blob": "5a5212c0a507b706f4588ea0693e9aba3ddd480b"
+      },
+      "mecari/corpus/testdata/corpus.mcorpus": {
+        "git_blob": "6ccd3a5f0f32cf79349ce4598a932346fc45ccc4"
+      },
+      "mecari/corpus/testdata/dictionary.ltsv": {
+        "git_blob": "a53c3600b6a0e015d8b84463cf1531199856b5e1"
+      },
+      "mecari/corpus_format_flag.cc": {
+        "git_blob": "e69e5c9ea1bff36465358b77ed61bd09ae89447a"
+      },
+      "mecari/corpus_format_flag.h": {
+        "git_blob": "927e3ac78a47277556dd0a4c2af644ff168f5105"
+      },
+      "mecari/corpus_to_ltsv.cc": {
+        "git_blob": "a8a42b6a046df7e3d20949f3c47bc84716b5d4e1"
+      },
+      "mecari/corpus_to_ltsv.h": {
+        "git_blob": "c19ccbd413d4da7ce8eb5eca45b96e22acc3451c"
+      },
+      "mecari/corpus_to_ltsv_test.cc": {
+        "git_blob": "a5c5c34dc0fbef1cbf7adc1a946949b1bdfbc39e"
+      },
+      "mecari/counter_suffix/BUILD": {
+        "git_blob": "aec39de0dea453e4a5f0eb0eb13211e0888036ec"
+      },
+      "mecari/counter_suffix/README.md": {
+        "git_blob": "6dd2219e3193cf98d5c025de92b79cf7009ebe82"
+      },
+      "mecari/counter_suffix/build_suffix_word_verbalizer_data_main.cc": {
+        "git_blob": "a61eb3b0856ca02a7507b8b5af41bba1d6272042"
+      },
+      "mecari/counter_suffix/ja_counter_suffixes.ltsv": {
+        "git_blob": "dfef485c2e2f5f8107cdc55fdc32c3209f28f6dc"
+      },
+      "mecari/counter_suffix/japanese_apply_number_suffix.h": {
+        "git_blob": "2e72073f51ed3edb711eef0deed0c7d3ebb5b5f9"
+      },
+      "mecari/counter_suffix/japanese_apply_number_suffix_test.cc": {
+        "git_blob": "1be48cef7a8820eeecdaf18843f9ca7f72ddd0a5"
+      },
+      "mecari/counter_suffix/suffix_word_map.fbs": {
+        "git_blob": "cd7bfd649dc9d90ad9cc9849fd3c350c290d394b"
+      },
+      "mecari/counter_suffix/suffix_word_map_builder.cc": {
+        "git_blob": "3cb197fd94d876b5d0cb5a3a2645d916b049efd8"
+      },
+      "mecari/counter_suffix/suffix_word_map_builder.h": {
+        "git_blob": "7a3e4510aba8927b77f698f350e648a7f4f10cb4"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer.cc": {
+        "git_blob": "937a9d87cc2d5a47a693a37d7565220d97a2b389"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer.fbs": {
+        "git_blob": "7275080721fa5412ec33d0b4e160cbf23e54e66e"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer.h": {
+        "git_blob": "c1e6867d8173debdc96631a1ad9af847006e66d4"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.cc": {
+        "git_blob": "879e8590b3265cb4cdd190a681d3628670eec6ed"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.fbs": {
+        "git_blob": "bdac1b2b9466774747295a4a1e8b17099f269b2d"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.h": {
+        "git_blob": "22eca9a3221c963e9675c1913d273d9f1f829fb7"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.proto": {
+        "git_blob": "7285e89297e2ccc3a8b177ceef1c1d1c196216e6"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.textproto": {
+        "git_blob": "6b79624368832268e0e198b37faa358ed91d1c5d"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.fbs": {
+        "git_blob": "d414930d9812cecf012b6511e8c6358c9ed93a6d"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.proto": {
+        "git_blob": "88321b4e8db37a5f22d7dadc6d90ba9ce7331854"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_proto_to_fb.cc": {
+        "git_blob": "f29a1e0879b0a48778eaec418ac4aa5f446d851b"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_proto_to_fb.h": {
+        "git_blob": "4b3bcc524dfcbd6f49306e665675b070ca379dea"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_test.cc": {
+        "git_blob": "6daebadd463452d4cb8bf89106d0133fa3b59b56"
+      },
+      "mecari/detokenizer.cc": {
+        "git_blob": "e681e4f5e02b3db41c9cd6d0dadacaec9628d872"
+      },
+      "mecari/detokenizer.h": {
+        "git_blob": "a4f360243214d44bcf3263583c4d883b2d2814e4"
+      },
+      "mecari/detokenizer_test.cc": {
+        "git_blob": "c836127dc82641361598ccb5a757c160ba9e9d47"
+      },
+      "mecari/evaluator.cc": {
+        "git_blob": "8e040d8400ef67d07bf5705833803c5b0bcb0d2e"
+      },
+      "mecari/evaluator.h": {
+        "git_blob": "a984566b306817491d016fbad1f6f505ec028a4d"
+      },
+      "mecari/evaluator_test.cc": {
+        "git_blob": "a49b2b7250777c2edf4af3da6931c0a48aa29c0c"
+      },
+      "mecari/feature_adder.h": {
+        "git_blob": "c313c38288e33db17c5d5357219cf066bad568d6"
+      },
+      "mecari/filesystem.cc": {
+        "git_blob": "70ad095cfa70e5811bf943e8a938a66eb7137525"
+      },
+      "mecari/filesystem.h": {
+        "git_blob": "746d883635c6b68f7f1a9a65e11156baf03972c3"
+      },
+      "mecari/filesystem_test.cc": {
+        "git_blob": "e9c8af530649895c3d515d9f47e8b0d741334bba"
+      },
+      "mecari/foreign_script/BUILD": {
+        "git_blob": "26895f9b015b06d2834bf0cb481dde6e3dfd0786"
+      },
+      "mecari/foreign_script/foreign_to_kana/BUILD": {
+        "git_blob": "5677793466ad7a835def091142f09f52c4b35911"
+      },
+      "mecari/foreign_script/foreign_to_kana/README.md": {
+        "git_blob": "99bd8713ca6d9bff6a3b6c1508924569913434eb"
+      },
+      "mecari/foreign_script/foreign_to_kana/build_short_string_prefix_map_data.cc": {
+        "git_blob": "b0988fd971f3f932489c464f73dd0cc78ef53df8"
+      },
+      "mecari/foreign_script/foreign_to_kana/data/exclude.tsv": {
+        "git_blob": "de798ab3387cec6d33e98d1c55991fde9a57af50"
+      },
+      "mecari/foreign_script/foreign_to_kana/data/supervised_alignments.tsv": {
+        "git_blob": "0b227708a9ff65aaa5c5ce5361732369bdbe22d1"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana.cc": {
+        "git_blob": "7f78d4d2a758e22e39f3e7ec9da2a5288da24744"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana.h": {
+        "git_blob": "a5ebc9412bec724a0d78ed413e854fb6c90b2c98"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_model_data.fbs": {
+        "git_blob": "f5193245c52ebb2ebed60954f615f48022922384"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_test.cc": {
+        "git_blob": "6fbcca30faac1a7393cccb8444f17ea57ccdd5bd"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_viz.cc": {
+        "git_blob": "b06784ccfaf0a8f0817154f6abd90abb8bb13485"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_viz.h": {
+        "git_blob": "93585db2b5bee36613aba302553cb4735e1f07af"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_viz_test.cc": {
+        "git_blob": "cd0507a7f2e76ccbb59483f4f8ce4fb589d71b89"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_feature_extractor.cc": {
+        "git_blob": "d7ddb2f653e6c9285c709416fe6ed1b860600ee4"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_feature_extractor.h": {
+        "git_blob": "0ad11de3c45556fa537c00dff979efa28fbc1c2c"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_feature_extractor_test.cc": {
+        "git_blob": "14f0cdc25597fedd45d93f4df74b007162c4dd97"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_lattice.cc": {
+        "git_blob": "c2e260031641932f1344c861d9655d1e51a89834"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_lattice.h": {
+        "git_blob": "ffb64ed5da74fa5e2eb3c5612f0dd8ae55b5f0b9"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_lattice_test.cc": {
+        "git_blob": "96828ca1b74ea452843f2f66ea96776984ac5868"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_train_lattice.h": {
+        "git_blob": "eb9e2ff5f9922710d82eec308f16ae2064ccc56d"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji.cc": {
+        "git_blob": "c44453c78e024463e59b98a3961ede0067243b75"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji.h": {
+        "git_blob": "edea5a105895d11d7d737b080a7b041c1288392f"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji.tsv": {
+        "git_blob": "5e2098080e24a496771f7e7953eae348db0dbd9a"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji_data.cc": {
+        "git_blob": "141c421cbe820cf21487413f15a7c01a4029cd3d"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji_data.h": {
+        "git_blob": "4e76c48dab25180a1990c7f217ea34c8c7ae5ae0"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji_test.cc": {
+        "git_blob": "68c2b81500c8ad437d73da47f40f69f4b7d91773"
+      },
+      "mecari/foreign_script/foreign_to_kana/lattice_populator.h": {
+        "git_blob": "3b043676a582eaf382bb6b2b46dcb338d5aaead6"
+      },
+      "mecari/foreign_script/foreign_to_kana/lattice_populator_test.cc": {
+        "git_blob": "382980fb917126622b158735d136db3d20ee2db4"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_matchers.h": {
+        "git_blob": "eb39e7ac2c4c9ccbc93f0633de25785d632b337b"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_hiragana_data.cc": {
+        "git_blob": "381fd464ab29ee3f4fbed12e2ca6b170f0fe35a9"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_hiragana_data.h": {
+        "git_blob": "5c58a9e07992353278ca10fa1d1805a5823f18ce"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_kana.cc": {
+        "git_blob": "4210bf19309252af0acdc467888d89435fc176f9"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_kana.h": {
+        "git_blob": "30178cf0a4bd3976d8a5e8f6910e2c24c5d39ec6"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_kana_benchmark.cc": {
+        "git_blob": "81bcda2d71613174f3aa0e7eab4eb426ae3ad2f0"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_kana_test.cc": {
+        "git_blob": "65b8546088ab3c18cd50355fa95d116cca02904c"
+      },
+      "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.cc": {
+        "git_blob": "2ed4155e3cf8b9271b005d4e345d72d535a01f7b"
+      },
+      "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.fbs": {
+        "git_blob": "24410a537b9e2c4d3d45694722f0c91e6ef9e9ae"
+      },
+      "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.h": {
+        "git_blob": "499b4f965aedb3edf8b9d49c726f9c8822d8ad90"
+      },
+      "mecari/foreign_script/foreign_to_kana/short_string_prefix_map_test.cc": {
+        "git_blob": "6b95f9547c6cbb41d68aa7e4f297a3c93988c1e4"
+      },
+      "mecari/foreign_script/foreign_to_kana/testdata/prefix_map_test.tsv": {
+        "git_blob": "0da380862c66c63aaed5ca97c5f9ffa09c23e6fe"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/BUILD": {
+        "git_blob": "9196833c340b056a44dbb4559fa8b3c6dcff6d41"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/align_training_data_main.cc": {
+        "git_blob": "2d865a3bc59b3ff9c02bc9a037d45d827b9ccd3b"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/align_training_data_test.cc": {
+        "git_blob": "a56a093844647a41640c2fa20ca01cce5e806189"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/analyze_features_main.cc": {
+        "git_blob": "cdbe3bb3e64ac15c1bc0d1337d8bf959c9e15a34"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/debug_lattice_main.cc": {
+        "git_blob": "065286c161ae5ed76f62f6260019d4893cf94012"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/em_aligner.cc": {
+        "git_blob": "3f0dc0be2ebf2e5527c69ec244a260339f41a481"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/em_aligner.h": {
+        "git_blob": "f9f0395e2e0fb9a66f4f95f6e2f837f782fc180e"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/em_aligner_test.cc": {
+        "git_blob": "abbc1ff7afad7609821dcbebf0fe81e17dce9c4a"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/extract_invalid_pairs_main.cc": {
+        "git_blob": "ab0398d70f9e419f1f7af14b47ec9061dc054359"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/g2p_vocabulary_builder.cc": {
+        "git_blob": "e2f7a89764b8e6a25f94a8cd93eb538aedc65068"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/g2p_vocabulary_builder.h": {
+        "git_blob": "dc5144549ccdf3fb1fe43a58c8e5ab2be1563a3d"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/testdata/align_training_data.test": {
+        "git_blob": "112d87a853846577ab5884150dcbef30dadb3775"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/train_and_eval.cc": {
+        "git_blob": "911e566a6522ecf08890ddaff1f29f214121135a"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/train_and_eval.h": {
+        "git_blob": "7e0266961199e09ca66f0dfa91c0d037adb538d2"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/train_and_eval_main.cc": {
+        "git_blob": "86f8f1ffcd4f3a78e7ae8b546e3f853fdb6894a6"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/train_and_eval_test.cc": {
+        "git_blob": "b00c0335dffaf2550c6356bd5247198b7848768a"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/BUILD": {
+        "git_blob": "6ae4e671fd0833c2138b089739cb7164bef3071f"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.cc": {
+        "git_blob": "11584dd7447209803026942255bbd971d0d41ad6"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.fbs": {
+        "git_blob": "c3d9f239ce5365a8a7fed9617c56a56008f020bf"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.h": {
+        "git_blob": "0cd7c77169cd1bcb185f09d65486a3f42151f44c"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary_test.cc": {
+        "git_blob": "c7881591cc15f220e75bcc7a3093417f81cb1b65"
+      },
+      "mecari/foreign_script/icu_transliterator_to_latin.cc": {
+        "git_blob": "6a5011bafd084d62931c06a3a85f43c72db25f6d"
+      },
+      "mecari/foreign_script/icu_transliterator_to_latin.h": {
+        "git_blob": "2d5640a2bd82e27fb1775270af57f70b69a1b13c"
+      },
+      "mecari/foreign_script/icu_transliterator_to_latin_test.cc": {
+        "git_blob": "236b118d1d43ab5a2927a3e31cf1396d7b0c072f"
+      },
+      "mecari/foreign_script/japanese_transliterator.cc": {
+        "git_blob": "3285f7b416beddc8e1c691087391b14c763eaa31"
+      },
+      "mecari/foreign_script/japanese_transliterator.h": {
+        "git_blob": "1286c37a3dabf8c8be7f74d1297633f5b2d253a0"
+      },
+      "mecari/foreign_script/japanese_transliterator_test.cc": {
+        "git_blob": "adc1d4a99e907f3afa9fbe9382644e34734a0bdf"
+      },
+      "mecari/foreign_script/romaji_to_hiragana_pron.cc": {
+        "git_blob": "53c4cf81581176be959b8584955902468650bb58"
+      },
+      "mecari/foreign_script/romaji_to_hiragana_pron.h": {
+        "git_blob": "7b46e57678ed1e1e2c666deef9e5d24dd7956766"
+      },
+      "mecari/foreign_script/romaji_to_hiragana_pron_test.cc": {
+        "git_blob": "496d48c51a63b18099d9f41648d90ccf39c73aef"
+      },
+      "mecari/fuzzy_pron/BUILD": {
+        "git_blob": "30621eeaf40652ba8281b2935e5e7f9b4771e7a7"
+      },
+      "mecari/fuzzy_pron/README.md": {
+        "git_blob": "fc9530ea1321465029fabce2b2025e7b6d7fec1d"
+      },
+      "mecari/fuzzy_pron/fuzzy_token_to_node_aligner.cc": {
+        "git_blob": "65282d68c1af759e22b6210d854fc1b73d6bb0b1"
+      },
+      "mecari/fuzzy_pron/fuzzy_token_to_node_aligner.h": {
+        "git_blob": "5fef1d7ff561f06ba9813395d991d885f209d87b"
+      },
+      "mecari/fuzzy_pron/fuzzy_token_to_node_aligner_test.cc": {
+        "git_blob": "cc508c0991eb255f452d89855a8b7da3f912dea1"
+      },
+      "mecari/fuzzy_pron/japanese_fuzzy_pron_match.cc": {
+        "git_blob": "09f8532df8c94e46dd77b1f5b74d145bfdd44c3c"
+      },
+      "mecari/fuzzy_pron/japanese_fuzzy_pron_match.h": {
+        "git_blob": "82e482d39b62b9d71587bfc9b1525722f3b8fb04"
+      },
+      "mecari/fuzzy_pron/japanese_fuzzy_pron_match_test.cc": {
+        "git_blob": "49cc4c678bbeee3c275ed390592fa242b18fa949"
+      },
+      "mecari/importers/BUILD": {
+        "git_blob": "7f568f7f0034d5ab360399935cf81e45c63e1292"
+      },
+      "mecari/importers/bootstrap_training_data.cc": {
+        "git_blob": "a5b00a2b36b09e87e82f595e34e178cf088e4a6b"
+      },
+      "mecari/importers/bootstrap_training_data.h": {
+        "git_blob": "080f5203de81deba8e8e579dcd2d2377a1c4e473"
+      },
+      "mecari/importers/bootstrap_training_data_test.cc": {
+        "git_blob": "afa910c37bd17a7814fc60059cfc484168296e85"
+      },
+      "mecari/importers/convert_mozc_dic_main.cc": {
+        "git_blob": "bbfd64fac9cb7771367cd9280e1f1710c1818ff3"
+      },
+      "mecari/importers/import.cc": {
+        "git_blob": "d09799a5b847ea037eb60f1112cb93cc0f1dcac7"
+      },
+      "mecari/importers/import.h": {
+        "git_blob": "d20d61f53cfedd00c496eca00754f8d82aa454d6"
+      },
+      "mecari/importers/import_mozc_dic_main.cc": {
+        "git_blob": "9bb286512e35393104972e63920ce128fa0efce9"
+      },
+      "mecari/importers/import_test.cc": {
+        "git_blob": "d84488510b451fda01bae073dbf013559e1229be"
+      },
+      "mecari/importers/import_unidic_main.cc": {
+        "git_blob": "8ebe44ab0f4ae6bba6ac05c47e96d7706b60753e"
+      },
+      "mecari/importers/make_mecab_unidic_model.cc": {
+        "git_blob": "9468d8412f8751f72e28b542882361efb00da2e8"
+      },
+      "mecari/importers/make_mecab_unidic_model.h": {
+        "git_blob": "beda2c97a2a982f8480deb0593b9ffb79b4762ca"
+      },
+      "mecari/importers/make_mecab_unidic_model_main.cc": {
+        "git_blob": "22f4cb567d13d42f0c984327dc8e9505ff59158e"
+      },
+      "mecari/importers/make_mozc_compound_counterexamples_main.cc": {
+        "git_blob": "ee982d5148aff8a92ef2ae4b19bafbd8cf9409d6"
+      },
+      "mecari/importers/resegment_corpus.h": {
+        "git_blob": "2c148bfd0845f51fdc8c0b144fbb4bb6a66286c2"
+      },
+      "mecari/importers/resegment_corpus_main.cc": {
+        "git_blob": "b400ba7bb1368917671e3d7dc2234e674d7a837c"
+      },
+      "mecari/importers/resegment_corpus_test.cc": {
+        "git_blob": "58b09fb95f3e4d84154cb1724cd2ef21dd04c141"
+      },
+      "mecari/importers/testdata/BUILD": {
+        "git_blob": "cdc5a940f800623e1dc4d6665092c098a85e45d4"
+      },
+      "mecari/importers/testdata/README.md": {
+        "git_blob": "bac1b4afee6c8231f98dcb2c229ca26180709d26"
+      },
+      "mecari/importers/testdata/test_model_corpus.ltsv": {
+        "git_blob": "c51c9146fe478e6457d35d73a50287fd5cac15f9"
+      },
+      "mecari/importers/testdata/test_model_dic.ltsv": {
+        "git_blob": "7243505553dea11c8aef6552712ffa627920dd5c"
+      },
+      "mecari/input_normalization.cc": {
+        "git_blob": "735cead67550e83e2bf9d146163592b8cc812174"
+      },
+      "mecari/input_normalization.h": {
+        "git_blob": "cc3e604a664d401e4bd1cd68cd4abec1863b07ca"
+      },
+      "mecari/input_normalization_test.cc": {
+        "git_blob": "28c2c76dee505ab817b7d19cca95649e0feedda2"
+      },
+      "mecari/io.cc": {
+        "git_blob": "ba2a6408b1689f39ec3dee4b1e684fcdd4cff40f"
+      },
+      "mecari/io.h": {
+        "git_blob": "9264494696cb1008a2597fba7bb8f882faacd878"
+      },
+      "mecari/io_test.cc": {
+        "git_blob": "2c7d1588a025d47440fdbd29aa84f8a599463b03"
+      },
+      "mecari/japanese_analyzer_file_loader.h": {
+        "git_blob": "ef4e7e80c996edcda03e397f81190c0b31d4cd92"
+      },
+      "mecari/japanese_analyzer_linear.h": {
+        "git_blob": "df0fd6aa1686524187f3748f3dcbec57e0065f1b"
+      },
+      "mecari/japanese_analyzer_linear_file_loader.h": {
+        "git_blob": "5beaf32799a140a316e2a1191b57dac0cd85cb51"
+      },
+      "mecari/japanese_analyzer_linear_for_train.h": {
+        "git_blob": "d40d02f802668f7f3faaa05605c30b3c523554c1"
+      },
+      "mecari/japanese_analyzer_linear_pron_only.h": {
+        "git_blob": "ffb26fd7d7d55d3c899613e325dbfcc5326e9fef"
+      },
+      "mecari/japanese_analyzer_linear_pron_only_resources.h": {
+        "git_blob": "99e166f820f03cc9b6c89bffb24352d7edcfc890"
+      },
+      "mecari/japanese_analyzer_linear_resources.h": {
+        "git_blob": "a97dba10c4bd08b8c4c256a3d71a98fc4faf3b5a"
+      },
+      "mecari/japanese_analyzer_populator_only.h": {
+        "git_blob": "764f19107c8e21676c714a48efd2516f7e1e374a"
+      },
+      "mecari/japanese_analyzer_with_linear_node_scorer.h": {
+        "git_blob": "4d2d69a53d7f511109d4b282d66da9d0effd173b"
+      },
+      "mecari/japanese_analyzer_with_linear_node_scorer_for_train.h": {
+        "git_blob": "1d2db4d5870d364fca87f5c2ffcc7c35a11c50a7"
+      },
+      "mecari/japanese_analyzer_with_linear_node_scorer_for_train_test.cc": {
+        "git_blob": "db16a08dd3b1f46809c9831aa2b082d6f04eaa61"
+      },
+      "mecari/japanese_analyzer_with_linear_node_scorer_test.cc": {
+        "git_blob": "281b38592e7c888e72629a1b5ab86c01137645eb"
+      },
+      "mecari/japanese_annotation_populator.h": {
+        "git_blob": "d963a0bb476f8de7aa249235fa9ec1b7c9b65201"
+      },
+      "mecari/japanese_annotation_populator_test.cc": {
+        "git_blob": "d70beb1ae24216d0a0661803d21b5b3ef2b5cb55"
+      },
+      "mecari/japanese_build_base_model_main.cc": {
+        "git_blob": "7553c4d862c069a29e39e4cb4d6a0e17c55461fe"
+      },
+      "mecari/japanese_feature_extractor.fbs": {
+        "git_blob": "1bf774df129e9945154e2a80a07558e82e4a15fd"
+      },
+      "mecari/japanese_feature_extractor.h": {
+        "git_blob": "426ad6efb96efc7934fcb628d19e53d32f1da693"
+      },
+      "mecari/japanese_feature_extractor_config.fbs": {
+        "git_blob": "e50e0bcf7172ce6fbed02d44e3ee4816debeb44c"
+      },
+      "mecari/japanese_feature_extractor_config.proto": {
+        "git_blob": "1f9ac04a55b0274b564d2d349e505fed56ce75dd"
+      },
+      "mecari/japanese_feature_extractor_config.textproto": {
+        "git_blob": "c62d8f4bac03faa46b5f8b5e2484d2349e148cf7"
+      },
+      "mecari/japanese_feature_extractor_data_manip.cc": {
+        "git_blob": "bf73dc6647a3ed21ccd5eb5d1cef0414153d8cc2"
+      },
+      "mecari/japanese_feature_extractor_data_manip.h": {
+        "git_blob": "54225f4bf0c9ac5d8858fea43fe7d6873f25be19"
+      },
+      "mecari/japanese_feature_extractor_test.cc": {
+        "git_blob": "07863d83f5acc0e185ab5560e8e5856090c0f903"
+      },
+      "mecari/japanese_lattice_mecari.h": {
+        "git_blob": "00ab0961c0733226bbe4308d6a5614f06ad88373"
+      },
+      "mecari/japanese_lattice_mecari_pron_only.h": {
+        "git_blob": "dfbce11cd9d5d6ec2d1237578527586ef02f6ddb"
+      },
+      "mecari/japanese_lattice_populator.cc": {
+        "git_blob": "04b18460f6a001054e462bacdc4c2138470cc85d"
+      },
+      "mecari/japanese_lattice_populator.fbs": {
+        "git_blob": "e0aa4d09b1b850d951366b21850d541d0cb74777"
+      },
+      "mecari/japanese_lattice_populator.h": {
+        "git_blob": "db2dcb8cfa4de7580600593ca71942bb83118559"
+      },
+      "mecari/japanese_lattice_populator_data_builder.cc": {
+        "git_blob": "c5741e0c617ddf695f8211f2fcfb00c4a401f6f6"
+      },
+      "mecari/japanese_lattice_populator_data_builder.h": {
+        "git_blob": "60f812ba26f39f6cd8cceaa173cebc31293a955b"
+      },
+      "mecari/japanese_lattice_populator_only.h": {
+        "git_blob": "4aac3bdaf16fe76fb0259d85b1cb70dceb0e6e6b"
+      },
+      "mecari/japanese_lattice_populator_resources.h": {
+        "git_blob": "1161f6c92853a56fd7089d80e221ca068425d295"
+      },
+      "mecari/japanese_lattice_populator_resources_file_loader.cc": {
+        "git_blob": "944f8f6d968bd17f38fe8e17ffe9a637aa27b213"
+      },
+      "mecari/japanese_lattice_populator_resources_file_loader.h": {
+        "git_blob": "6c1546ca9fba7ed6f69d1465ac05500e041e8083"
+      },
+      "mecari/japanese_lattice_populator_resources_loader.cc": {
+        "git_blob": "9ac136b9a6092ccff8f1b8d3f6ed7c6e9fe24c22"
+      },
+      "mecari/japanese_lattice_populator_resources_loader.h": {
+        "git_blob": "8e51bd284a2999bd509b5ab58962ba877782d2af"
+      },
+      "mecari/japanese_lattice_populator_test.cc": {
+        "git_blob": "86d69f12eee771e95a83677bc1ae19f8b4b96a08"
+      },
+      "mecari/japanese_linear_model_manip.cc": {
+        "git_blob": "241bf3853a28f73cfbbc809f8641fad9e27e677b"
+      },
+      "mecari/japanese_linear_model_manip.h": {
+        "git_blob": "f7e9c8a72af60596d302b652e51e450cabb1cdc2"
+      },
+      "mecari/japanese_mcorpus_format.cc": {
+        "git_blob": "5fd217fd4582fd562caa8bfd707f16c10b1fa55d"
+      },
+      "mecari/japanese_mcorpus_format.h": {
+        "git_blob": "b6b439111d8b97b218ce21915ed895fc537e701f"
+      },
+      "mecari/japanese_mcorpus_format_test.cc": {
+        "git_blob": "7e2d5d175d3e348cf5ecc445262aae2838150dc7"
+      },
+      "mecari/japanese_model.proto": {
+        "git_blob": "850cf24db5e604a65583c9f5b8a186fc9914df92"
+      },
+      "mecari/japanese_model_base.fbs": {
+        "git_blob": "cb979c86e2502b59990220d818855e2af5517a36"
+      },
+      "mecari/japanese_model_linear.fbs": {
+        "git_blob": "7c98f196a7db5c6d999746a4a8f08d69bffa0f74"
+      },
+      "mecari/japanese_model_linear_pron_only.fbs": {
+        "git_blob": "dc118cda88a11c04266329a7d205350ab310e784"
+      },
+      "mecari/japanese_moras.cc": {
+        "git_blob": "61feafc764641a45579b42f499cd4f82d85a5329"
+      },
+      "mecari/japanese_moras.h": {
+        "git_blob": "a8bb789cf871ac93f34f7c30639b311a79b09850"
+      },
+      "mecari/japanese_moras_test.cc": {
+        "git_blob": "f6fc6c2fb7e11a292962a54fd53109445a0ef4af"
+      },
+      "mecari/japanese_node_debug.cc": {
+        "git_blob": "543c6be403600de2a15defa1f2bd615bda60c713"
+      },
+      "mecari/japanese_node_debug.h": {
+        "git_blob": "dbdea9bfe597f0cf29f8a46f54cc9438bf68dd1b"
+      },
+      "mecari/japanese_node_mecari.h": {
+        "git_blob": "94041422dd1b731a0ac991b94c80810c7d54ce1c"
+      },
+      "mecari/japanese_node_mecari_pron_only.h": {
+        "git_blob": "687fd125045b45afeae3a47e6900a99336d3c962"
+      },
+      "mecari/japanese_node_populator_only.h": {
+        "git_blob": "8cb8fdb26d4c94f0ad621124ab4c49b1a8bb6bfe"
+      },
+      "mecari/japanese_nodes_to_sentence.h": {
+        "git_blob": "2fc02de7be403a5de33ab409af7a5d7c39e3933e"
+      },
+      "mecari/japanese_nodes_to_sentence_test.cc": {
+        "git_blob": "fb609e26ec8729442272048d48edf28cf05f4b05"
+      },
+      "mecari/japanese_populator_resources_flags.cc": {
+        "git_blob": "9b1cefbd757042135917fdb8d26fb9891009dc29"
+      },
+      "mecari/japanese_populator_resources_flags.h": {
+        "git_blob": "374660bbba196105418b9ada18e81fc8036bcede"
+      },
+      "mecari/japanese_pron_and_lex_accent.cc": {
+        "git_blob": "80b278bf8adc473f630134ddc89be743e71bd382"
+      },
+      "mecari/japanese_pron_and_lex_accent.h": {
+        "git_blob": "04d4b333ee2a948eb24851a14e557bb14d4895f5"
+      },
+      "mecari/japanese_text_analysis.cc": {
+        "git_blob": "d3cbcfbd22723f6a5dd7d6e1a32d6c6a09d42ffe"
+      },
+      "mecari/japanese_text_analysis.h": {
+        "git_blob": "00ed5f5ef398a1c969fc0b5f3d9d30464a6d9c1a"
+      },
+      "mecari/japanese_util.cc": {
+        "git_blob": "df845e9eeaaae0f2577fdc6b3a73e715678bf6d3"
+      },
+      "mecari/japanese_util.h": {
+        "git_blob": "c525a639ccc92a54c77fb609d8aabddbafdce15e"
+      },
+      "mecari/japanese_util_test.cc": {
+        "git_blob": "62fad2c562ba8225af527198f4922dbf3d198566"
+      },
+      "mecari/lattice_viz.h": {
+        "git_blob": "9132ee3f273644e27f3678689361fe0539bd36a4"
+      },
+      "mecari/lattice_viz_test.cc": {
+        "git_blob": "ce8a8fdc4e3514a4377b820818a6d9bb72244596"
+      },
+      "mecari/lexicon/BUILD": {
+        "git_blob": "9ee03c5730589b05b48bfa63d4f127def16d1f5a"
+      },
+      "mecari/lexicon/README.md": {
+        "git_blob": "2ccd9b50f5edbd0b456a5cba6613955267b6783e"
+      },
+      "mecari/lexicon/builder/BUILD": {
+        "git_blob": "ae24d37451e60dca0c76cca12b37821f6c63574f"
+      },
+      "mecari/lexicon/builder/README.md": {
+        "git_blob": "850307e329a56b40104144e587a62d0466dfaba8"
+      },
+      "mecari/lexicon/builder/compile_japanese_lexicon_stats.proto": {
+        "git_blob": "e76a432460621b9767d3e7331c34a4bfbe2f4981"
+      },
+      "mecari/lexicon/builder/field_encoders/BUILD": {
+        "git_blob": "b75dcbc18a1f5e669b2e9b35a213b22996547b47"
+      },
+      "mecari/lexicon/builder/field_encoders/japanese_mecab_context_info_encoder.h": {
+        "git_blob": "4ed7e626dd56c7f8f5a61aef4ceae849329af2be"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_builder.cc": {
+        "git_blob": "6ddac6584c0b33783a8cc85d6e2ff36eba95be74"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_builder.h": {
+        "git_blob": "fd77ccefc340cc68892a990d9249451eefb5e159"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_builder_test.cc": {
+        "git_blob": "f3fa9c747414d360143c2b7c2c805c1cd599c576"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_extract_lseq.cc": {
+        "git_blob": "e5f64e9065c05a0359a63097dfc7c69eaf866bd3"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_extract_lseq.h": {
+        "git_blob": "70e6c60fde74046abf4f12bccfcbdf11d7c62ca9"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_extract_lseq_test.cc": {
+        "git_blob": "118e3fad5c6dd329dd1ccde5621ca543c3192e0b"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_prune.cc": {
+        "git_blob": "a33a29efce425db05af79a83f23466425e838216"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_prune.h": {
+        "git_blob": "fa680ea557045199dae4f76364f119cef5d9d6ef"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_prune_test.cc": {
+        "git_blob": "ee060dd9c5a43454373532a5e04dc6e06fdfc816"
+      },
+      "mecari/lexicon/builder/japanese_lexicon_builder.cc": {
+        "git_blob": "5d298163bafe5ee756c4227682ecddcafa859f0f"
+      },
+      "mecari/lexicon/builder/japanese_lexicon_builder.h": {
+        "git_blob": "9479a65eea01334d1bea4bdc3d1cde6e9f3185db"
+      },
+      "mecari/lexicon/builder/japanese_lexicon_normalizer.cc": {
+        "git_blob": "7a8f338109a69a45b362a060ecf2c15eb97a3567"
+      },
+      "mecari/lexicon/builder/japanese_lexicon_normalizer.h": {
+        "git_blob": "bc9be6cae2b89f18e2021299a6186fef518294d8"
+      },
+      "mecari/lexicon/builder/japanese_lexicon_normalizer_test.cc": {
+        "git_blob": "750ea6492e874793702adf619e0891edcf1adcd1"
+      },
+      "mecari/lexicon/builder/japanese_pronunciation_list_data_builder.cc": {
+        "git_blob": "57e557c2a02ee6badb127a77dd0b38bed98ac015"
+      },
+      "mecari/lexicon/builder/japanese_pronunciation_list_data_builder.h": {
+        "git_blob": "2a8284e46f6b2798a2bd07389eeca5f7440c829a"
+      },
+      "mecari/lexicon/builder/japanese_pronunciation_list_data_builder_test.cc": {
+        "git_blob": "223e90611b21cce93bde18f874e29ca4f1e60f76"
+      },
+      "mecari/lexicon/dictionary_prune.cc": {
+        "git_blob": "2d260314cc1377db6dac1a2b1bc5b5f9709838df"
+      },
+      "mecari/lexicon/dictionary_prune.h": {
+        "git_blob": "e441592f850525b2d53a1980f003b1ac34e3a3dd"
+      },
+      "mecari/lexicon/dictionary_prune_test.cc": {
+        "git_blob": "4e8f2b9184fa17b93235fd78a2ebdf1d2cd5a7c6"
+      },
+      "mecari/lexicon/field_decoders/BUILD": {
+        "git_blob": "42c6bdfa2d809049c09f734d1eac0c9d2ca76d94"
+      },
+      "mecari/lexicon/field_decoders/japanese_mecab_context_info_decoder.h": {
+        "git_blob": "06130b885bdde6a02253669b4a36619297458254"
+      },
+      "mecari/lexicon/japanese_dictionary_tag.cc": {
+        "git_blob": "ea7106bbec45ccf62236e49f4b456860c143f61f"
+      },
+      "mecari/lexicon/japanese_dictionary_tag.h": {
+        "git_blob": "9ef9625b9ee6b5bfb900bbdea4a5221cb3f42ac4"
+      },
+      "mecari/lexicon/japanese_dictionary_tag_test.cc": {
+        "git_blob": "f548ad40687ca320a54cfb9c48e53bf5b9637591"
+      },
+      "mecari/lexicon/japanese_lexicon.cc": {
+        "git_blob": "555001de3537560794eca55f300e58f5a8db3a54"
+      },
+      "mecari/lexicon/japanese_lexicon.h": {
+        "git_blob": "127856e4c992096a8c46aad49d271e528b134ada"
+      },
+      "mecari/lexicon/japanese_lexicon_data.cc": {
+        "git_blob": "92081792d73f44a6c252e79a73279060ba3ff22a"
+      },
+      "mecari/lexicon/japanese_lexicon_data.fbs": {
+        "git_blob": "a565ded584a2878776c7ba1f2229fa92baa30d4b"
+      },
+      "mecari/lexicon/japanese_lexicon_data.h": {
+        "git_blob": "bc9708f11f2aceeae503d6f069b29098fb83ba54"
+      },
+      "mecari/lexicon/japanese_lexicon_test.cc": {
+        "git_blob": "c041ea5f1ad5f640f92dc0396e8c92883298a4c3"
+      },
+      "mecari/lexicon/japanese_pronunciation_codebook.cc": {
+        "git_blob": "39e123107ded0679f3278b86cbf06721591f273d"
+      },
+      "mecari/lexicon/japanese_pronunciation_codebook.h": {
+        "git_blob": "91ea7075e2c18e3cde4bb1199a486a39854c9625"
+      },
+      "mecari/lexicon/japanese_pronunciation_codebook_test.cc": {
+        "git_blob": "d99817f4cbd0f8e23c6d28c22a202d35b673c82b"
+      },
+      "mecari/lexicon/japanese_pronunciation_list_data.cc": {
+        "git_blob": "2f047af83afb4ca4c92996d5c72dfafb780c3db0"
+      },
+      "mecari/lexicon/japanese_pronunciation_list_data.fbs": {
+        "git_blob": "bf9e74b94b67283d0177dddd73f2d518a0ae7160"
+      },
+      "mecari/lexicon/japanese_pronunciation_list_data.h": {
+        "git_blob": "fa3e99f27b6000f6d799ad4bb2e3c1c25931ade7"
+      },
+      "mecari/lexicon/testdata/BUILD": {
+        "git_blob": "cc681b4e71e033bb380593cf7a4d39f86083e11b"
+      },
+      "mecari/lexicon/testdata/basic_dictionary.textproto": {
+        "git_blob": "bfabd33858ee8ce71ba81fcb95379476ba98ddbe"
+      },
+      "mecari/ltsv.cc": {
+        "git_blob": "aab0b5db3b9c29847835137b5681a64cc7cc3d3f"
+      },
+      "mecari/ltsv.h": {
+        "git_blob": "63edfef5d2be7c2fafe025f5e42ce5028b07891d"
+      },
+      "mecari/ltsv_test.cc": {
+        "git_blob": "da154669dc624beb0188a46884c6aa735d77675f"
+      },
+      "mecari/mcorpus/BUILD": {
+        "git_blob": "33faeb3f15db1a92ae66c2276a8c4491d540bce6"
+      },
+      "mecari/mcorpus/README.md": {
+        "git_blob": "b5599b7fba07e147a73a725bfa7046a80d197143"
+      },
+      "mecari/mcorpus/cst.h": {
+        "git_blob": "2a7cf5199feadedc39fb28365de64504c705c9eb"
+      },
+      "mecari/mcorpus/cst_parse.cc": {
+        "git_blob": "d6f82f70eb854a77a11f4ee7c9d5fa25fece707a"
+      },
+      "mecari/mcorpus/cst_parse.h": {
+        "git_blob": "93731c12b4bf6cb2addd27737f5b65175f5424b7"
+      },
+      "mecari/mcorpus/cst_parse_test.cc": {
+        "git_blob": "d021f0dee97e3ed5066fbe9955ecf602882a15bd"
+      },
+      "mecari/mcorpus/cst_print.cc": {
+        "git_blob": "072f73eb5a7d474b33ea3661e8f5ceff28082c57"
+      },
+      "mecari/mcorpus/cst_print.h": {
+        "git_blob": "ee808e8d4d1d8843e09c8133246e6e3963edab84"
+      },
+      "mecari/mcorpus/cst_print_test.cc": {
+        "git_blob": "cc490a65aba4f399e29c599a396ce081daa241e8"
+      },
+      "mecari/mcorpus/defs.h": {
+        "git_blob": "1dd010c4f502ecfa3909eb396d9c1e8345436927"
+      },
+      "mecari/mecab_mozc/BUILD": {
+        "git_blob": "3118ce2b73aa43120ae77df6cd2a65a5a9a37c79"
+      },
+      "mecari/mecab_mozc/japanese_analyzer_mecab.h": {
+        "git_blob": "b105577c63cff6e9f779efdea410659bd6758cff"
+      },
+      "mecari/mecab_mozc/japanese_analyzer_mecab_resources.h": {
+        "git_blob": "bf5c6a85cd722db3d3343c392eac62853fc36f29"
+      },
+      "mecari/mecab_mozc/japanese_lattice_mecab.h": {
+        "git_blob": "8c13892b9235e529f2b12833ca48e21df9992faa"
+      },
+      "mecari/mecab_mozc/japanese_model_mecab.fbs": {
+        "git_blob": "436f8efe833e1fdb8acf609141a95f3233e9e08b"
+      },
+      "mecari/mecab_mozc/japanese_node_mecab.h": {
+        "git_blob": "d5bc5a42b37f6fc6d09f074204e8910a92d155ee"
+      },
+      "mecari/mecab_mozc/mecab_context_info.cc": {
+        "git_blob": "74a94ec6ea007571b44cfc0a3bc765691648e842"
+      },
+      "mecari/mecab_mozc/mecab_context_info.h": {
+        "git_blob": "7a2f96c503391486ae3feb613396cf5bb18c632e"
+      },
+      "mecari/mecab_mozc/mozc_input_format.cc": {
+        "git_blob": "1f33ec0c3bcba192fd2514309b2af5fe544990e0"
+      },
+      "mecari/mecab_mozc/mozc_input_format.h": {
+        "git_blob": "062ca60e231cbdadb2f311633e59a4c8dbb42877"
+      },
+      "mecari/mecab_mozc/mozc_input_format_test.cc": {
+        "git_blob": "0a0eb8218a0d3c0619b59bb63ad01ab37c15e855"
+      },
+      "mecari/mecab_mozc/transition_matrix.cc": {
+        "git_blob": "d9a47522df2ee803c2b3cbefe38df7990c7b7785"
+      },
+      "mecari/mecab_mozc/transition_matrix.fbs": {
+        "git_blob": "8c13c53118d64601f85c212a30bcad19557964f2"
+      },
+      "mecari/mecab_mozc/transition_matrix.h": {
+        "git_blob": "f5f8621f8dc43ca3c6dc7a82273df535b341fa64"
+      },
+      "mecari/mecab_mozc/transition_matrix_build_from_mecab.cc": {
+        "git_blob": "652f2275743f31b2b9c13e1ed6db17f03e8bd8cc"
+      },
+      "mecari/mecab_mozc/transition_matrix_build_from_mecab.h": {
+        "git_blob": "1a8ecaa5ed6e1ea5bfebaa78a61f1966f9a52441"
+      },
+      "mecari/mecab_mozc/transition_matrix_test.cc": {
+        "git_blob": "e76d4ea8b584c98f9ebf2d51513edad42b5b8a00"
+      },
+      "mecari/mecari_analyze_main.cc": {
+        "git_blob": "7c01d0cfa47c82326d436fee247ce700266459a6"
+      },
+      "mecari/mecari_evaluate_main.cc": {
+        "git_blob": "dd5c40e6f943c02df8428fd5fc045731444b0260"
+      },
+      "mecari/mecari_train_main.cc": {
+        "git_blob": "f2e6a27a9fb75cad5af86994be8ed8aa08ac7112"
+      },
+      "mecari/model.proto": {
+        "git_blob": "4a0f700c0e9b5d1491aacd2099d28b54c90d0b38"
+      },
+      "mecari/output_annotation/BUILD": {
+        "git_blob": "526897cdd16792ae6cb4e189d240076bdf31cad8"
+      },
+      "mecari/output_annotation/non_trivial_spans.cc": {
+        "git_blob": "1c355874eaa358811e662081b670d4e0f4240f0b"
+      },
+      "mecari/output_annotation/non_trivial_spans.h": {
+        "git_blob": "ec642e37a1cd834f1d3741782ae543ca1faedc39"
+      },
+      "mecari/path_constraint.cc": {
+        "git_blob": "de6fedf597079e88db3e55f39bc60b2de4d6b1ab"
+      },
+      "mecari/path_constraint.h": {
+        "git_blob": "d459c7cc9b2b2b067803c9923c2580bb901df4ee"
+      },
+      "mecari/path_constraint_benchmark.cc": {
+        "git_blob": "bd51a5d9f91d2998ec4f8f5694c4527da1d9a691"
+      },
+      "mecari/path_constraint_test.cc": {
+        "git_blob": "2c20b11de5c462d7835ab39baeb1e28fe6d597e9"
+      },
+      "mecari/pitch_accent/BUILD": {
+        "git_blob": "d09b5141f86f092f41306e5d5eec0c9800f7bb12"
+      },
+      "mecari/pitch_accent/accent_label.cc": {
+        "git_blob": "8380d6aaba23d1760176b6fd11f79542008905e1"
+      },
+      "mecari/pitch_accent/accent_label.h": {
+        "git_blob": "1dd180d29c77d35335b0ffd890f1e769940487b8"
+      },
+      "mecari/pitch_accent/accent_label_test.cc": {
+        "git_blob": "aa08ceb429237c5e55c650a5cad7b8bdee1d12cc"
+      },
+      "mecari/pitch_accent/accent_trellis_viz.cc": {
+        "git_blob": "eda552bcb1b78ff47e2f5143b7a597cbccf1d0e9"
+      },
+      "mecari/pitch_accent/accent_trellis_viz.h": {
+        "git_blob": "cbc44d82f4f6eb4aad12ed537bf1351222861c9c"
+      },
+      "mecari/pitch_accent/accent_trellis_viz_test.cc": {
+        "git_blob": "11fb0f39cf9a6b2044393ae06bb8e69547214d4e"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor.cc": {
+        "git_blob": "b66f320f8abc1b7414e11b67c3430969187deb01"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor.fbs": {
+        "git_blob": "5eb26f55f259b6650562646be7574f94f8a63b6e"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor.h": {
+        "git_blob": "338717df5c355fe3401ea457a4b069443a8653ea"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_config.fbs": {
+        "git_blob": "2ea4ba75c21465f663fdd405f5391749f604d4a2"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_config.proto": {
+        "git_blob": "45a89e7517dadd6a2eb31965817a705da17ba18a"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_data_manip.cc": {
+        "git_blob": "ab5a2e7a1f1914e3ffe617e56b51ca93ae16869f"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_data_manip.h": {
+        "git_blob": "0e2aafd0294e4b3b07ee3bd4447dcb1f4a343e06"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_test.cc": {
+        "git_blob": "6973f9df4db98c7c721fa9d38d58c7843900539f"
+      },
+      "mecari/pitch_accent/japanese_accent_label.h": {
+        "git_blob": "3c0e4d765ca984a4ec3806e3590bcd75a031bf00"
+      },
+      "mecari/pitch_accent/japanese_accent_state.cc": {
+        "git_blob": "f65d0265c109202226630c1cf3ada1db021d5e14"
+      },
+      "mecari/pitch_accent/japanese_accent_state.h": {
+        "git_blob": "5391701a50f4226f8f4c232445a2921a939fb40c"
+      },
+      "mecari/pitch_accent/japanese_accent_state_test.cc": {
+        "git_blob": "29ecb2abacdea9c6824649f1a54654661fdbc96f"
+      },
+      "mecari/pitch_accent/japanese_allowed_accent_labels.cc": {
+        "git_blob": "e6a23ceb4d1f2db678bc0a69094115f271875c77"
+      },
+      "mecari/pitch_accent/japanese_allowed_accent_labels.h": {
+        "git_blob": "77b98beb2be563c80c423d4da5b05745f1ef4737"
+      },
+      "mecari/pitch_accent/japanese_analyzer_with_linear_accent_scorer.h": {
+        "git_blob": "8cfe2b726d2a1f503bd1ef6c6c89111dffd4157f"
+      },
+      "mecari/pitch_accent/japanese_analyzer_with_linear_accent_scorer_test.cc": {
+        "git_blob": "9092da92d93df1789748b8df6478855e48f808d4"
+      },
+      "mecari/pitch_accent/japanese_corpus_pitch_accent.cc": {
+        "git_blob": "e76d9ecbb14e402e490431e13769d596d5d53fab"
+      },
+      "mecari/pitch_accent/japanese_corpus_pitch_accent.h": {
+        "git_blob": "0a3f1f5fd07a833c34157953e384a8d13c173f7c"
+      },
+      "mecari/pitch_accent/japanese_corpus_pitch_accent_test.cc": {
+        "git_blob": "1ae4240c30556c09fe0650e43c896911ffecbfa4"
+      },
+      "mecari/pitch_accent/japanese_linear_accent_diagnostics.cc": {
+        "git_blob": "df0db3706b7da72b107d6449b2ba03a4fa997a87"
+      },
+      "mecari/pitch_accent/japanese_linear_accent_diagnostics.h": {
+        "git_blob": "098be87a6f58ac8fd0206d20c913d96dcf63f94a"
+      },
+      "mecari/pitch_accent/japanese_linear_accent_diagnostics_test.cc": {
+        "git_blob": "9c1c5e6687c1d25f147aabdc1ef050aa4ce8d92e"
+      },
+      "mecari/pitch_accent/japanese_pitch_accent_annotation_parser.cc": {
+        "git_blob": "b15259cdb91cd69e96ef675aef1be26394650a71"
+      },
+      "mecari/pitch_accent/japanese_pitch_accent_annotation_parser.h": {
+        "git_blob": "c5b92c94eeb5e85943b7f7cc55cfd94306827415"
+      },
+      "mecari/pitch_accent/japanese_pitch_accent_annotation_parser_test.cc": {
+        "git_blob": "db02a2bbdfd2bd74aa36b196438d4ffc86146113"
+      },
+      "mecari/pitch_accent/train/BUILD": {
+        "git_blob": "4ccfd53ed1de843dd7617730c95e66d721b8ede7"
+      },
+      "mecari/pitch_accent/train/japanese_analyzer_with_linear_accent_scorer_for_train.h": {
+        "git_blob": "66b4952517b7e6d6cb20cc3c25a7013353fefd18"
+      },
+      "mecari/pitch_accent/train/japanese_pitch_accent_trainer.cc": {
+        "git_blob": "a34c0391da0f2c1f0c89c8efb7ce28d36b67ffc2"
+      },
+      "mecari/pitch_accent/train/japanese_pitch_accent_trainer.h": {
+        "git_blob": "74c6c26372c8e09a607d4ba94274f78f60977cfc"
+      },
+      "mecari/pitch_accent/train/japanese_pitch_accent_trainer_test.cc": {
+        "git_blob": "09445e5eb7c8f9a2ee895755ed7596f53bc620ab"
+      },
+      "mecari/pron_converter/BUILD": {
+        "git_blob": "57ffa0b3ff4f27f6fce53b26cf20f300bdf53b36"
+      },
+      "mecari/pron_converter/README.md": {
+        "git_blob": "76019c39f1827a94430c029aaaf79d63725933b0"
+      },
+      "mecari/pron_converter/convert_to_tenji_reading.cc": {
+        "git_blob": "122b58a22ac91bbac0c741a682a57417e464d073"
+      },
+      "mecari/pron_converter/convert_to_tenji_reading.h": {
+        "git_blob": "c6b9c75476c08c1dbd9da4069983d62de1f587c2"
+      },
+      "mecari/pron_converter/convert_to_tenji_reading_test.cc": {
+        "git_blob": "9ac06e9e3bb789018bbe9147181a7ce84b51e587"
+      },
+      "mecari/pron_converter/mecari_pron_converter.h": {
+        "git_blob": "c551169f2c767591bfe0532bfc8be5091bffeb60"
+      },
+      "mecari/pron_converter/pron_aligner.cc": {
+        "git_blob": "d6ea030a7cfe50f8f5e19fb1c7b7fd42470591b9"
+      },
+      "mecari/pron_converter/pron_aligner.h": {
+        "git_blob": "dc1484bf85727a066044002364297c8f05029793"
+      },
+      "mecari/pron_converter/pron_aligner_data.fbs": {
+        "git_blob": "f1cfeec7cb082cebd118bbc98fc4dcc1a2fb010c"
+      },
+      "mecari/pron_converter/pron_aligner_data.h": {
+        "git_blob": "c7b363a9b6b4eacab484c76982fd73a16126ff23"
+      },
+      "mecari/pron_converter/pron_aligner_data_file_loader.cc": {
+        "git_blob": "5d2f3931349df1e48a1a1cec324e11f71bf5822b"
+      },
+      "mecari/pron_converter/pron_aligner_data_file_loader.h": {
+        "git_blob": "d41a3e99cf9fa4b00a4be7519be8f6200aca93c9"
+      },
+      "mecari/pron_converter/pron_aligner_data_file_loader_test.cc": {
+        "git_blob": "7726246c3ae79cbbfa5cdf0617b1e5bd5b7a49a1"
+      },
+      "mecari/pron_converter/pron_converter.cc": {
+        "git_blob": "f445c16962bccc1fb886433fc2ac1ccfa25f624a"
+      },
+      "mecari/pron_converter/pron_converter.h": {
+        "git_blob": "04ea75f8372b4024439b150c47ed459f24513383"
+      },
+      "mecari/pron_converter/pron_exceptions.cc": {
+        "git_blob": "1c658e96f0e787208af4951086e5b4ebcc660037"
+      },
+      "mecari/pron_converter/pron_exceptions.h": {
+        "git_blob": "981ee5927046ea89d4699544a8a50e11e79be829"
+      },
+      "mecari/pron_type.h": {
+        "git_blob": "7e72e0f7087b54d845e0dd57018121eda532e9fe"
+      },
+      "mecari/proto_util.h": {
+        "git_blob": "d5432aa5fae656348375f178b7a6e63a56e96d77"
+      },
+      "mecari/proto_util_test.cc": {
+        "git_blob": "357dde6b714104c45f16850f8b39f130078d52f1"
+      },
+      "mecari/semiotic/BUILD": {
+        "git_blob": "312dcc2c3ca1990a3fc28420564a6d0aeeabfd45"
+      },
+      "mecari/semiotic/README.md": {
+        "git_blob": "20860510c7225211f5b3a53351aa47bda394f964"
+      },
+      "mecari/semiotic/data/confident_cc_tlds.txt": {
+        "git_blob": "0ad102b67eead277d17691c714b2979ef4fb2a6e"
+      },
+      "mecari/semiotic/data/confident_non_cc_tlds.txt": {
+        "git_blob": "7da8acb67a0e5b68847acf67f09eac7bf443e6f7"
+      },
+      "mecari/semiotic/japanese_ascii_verbalization.cc": {
+        "git_blob": "818822c65c794b3cf93e07ab1fb560d6ecf0daee"
+      },
+      "mecari/semiotic/japanese_ascii_verbalization.h": {
+        "git_blob": "01a9a0a22781086a52a3d26c88a61e09a5265693"
+      },
+      "mecari/semiotic/japanese_base_populator.h": {
+        "git_blob": "280a6c85faa60b4dab2570c3f83a41832a20eb64"
+      },
+      "mecari/semiotic/japanese_base_prefixed_digits_verbalization.cc": {
+        "git_blob": "2ddffefa57e312ac8a1fee97dc7ab4c740e58b4a"
+      },
+      "mecari/semiotic/japanese_base_prefixed_digits_verbalization.h": {
+        "git_blob": "3c8a5173e1da088e3fb8a72216de56725d26ef23"
+      },
+      "mecari/semiotic/japanese_base_prefixed_digits_verbalization_test.cc": {
+        "git_blob": "7020b5ef4da745e709515a0d9c6e10fcd4261b90"
+      },
+      "mecari/semiotic/japanese_date_verbalization.cc": {
+        "git_blob": "64be9611b8fc7da19840b9c2afcac5ff300c8954"
+      },
+      "mecari/semiotic/japanese_date_verbalization.h": {
+        "git_blob": "481f2a3b6e899107ee8668c93d3bb153ce3c93d1"
+      },
+      "mecari/semiotic/japanese_date_verbalization_test.cc": {
+        "git_blob": "6e7f63499a2b1c3d6f10356a2143dd61c7fed638"
+      },
+      "mecari/semiotic/japanese_fraction_verbalization.cc": {
+        "git_blob": "1c7391556d74e0091f3ba1f74c46671b9ba3fa0b"
+      },
+      "mecari/semiotic/japanese_fraction_verbalization.h": {
+        "git_blob": "70d44b14202d9fa65657e2f0077489735dd7e637"
+      },
+      "mecari/semiotic/japanese_fraction_verbalization_test.cc": {
+        "git_blob": "b4a41b27e3dac40bdac92d509e81daf38bc20ecb"
+      },
+      "mecari/semiotic/japanese_monetary_data/BUILD": {
+        "git_blob": "79a62a89c33f3514aaa9165b99fd02c4dcbd5d16"
+      },
+      "mecari/semiotic/japanese_monetary_data/README.md": {
+        "git_blob": "2b9659dca41813ac85ff648130b8199df0ccb4d0"
+      },
+      "mecari/semiotic/japanese_monetary_data/build_japanese_monetary_data_main.cc": {
+        "git_blob": "2a085326649264132abe0e291e046d6f72928e9f"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/currencies_with_dollar_affix.txt": {
+        "git_blob": "09152fbb55ee8ff55d8d61dc8b424b3fe96f0279"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/currency_symbols_to_iso.tsv": {
+        "git_blob": "5e1fc5958fc11aea00e849b6168154d652501a72"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/currency_symbols_with_abbreviated_country_to_iso.tsv": {
+        "git_blob": "7219a6151c7f5f8ec6520c62ab7e1b72c76083ec"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/iso4217_code_mappings.tsv": {
+        "git_blob": "badb16bee8cd7befa8bad695e1d890c2c2948147"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/iso4217_currencies_0_subunits.txt": {
+        "git_blob": "82f9d13dc57e6c6950c4a2c5b8bee820b61baa44"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/iso4217_currencies_1000_subunits.txt": {
+        "git_blob": "e90641bb76794b4a9b2b05adf12abbf4a2c287e2"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/iso4217_currencies_100_subunits.txt": {
+        "git_blob": "afae6dbb51cd9499c5b99a623b0fd0754cbff0c1"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/iso4217_currencies_100_subunits_eurozone_legacy.txt": {
+        "git_blob": "079f2021eb03eab5957444e7e891573b9f14af4e"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/iso4217_currencies_5_subunits.txt": {
+        "git_blob": "2c25fcb1ae4fef2a93d67a50d337291495667297"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/pron_subunit_with_country.tsv": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/pron_subunit_without_country.tsv": {
+        "git_blob": "22fadf98813a82e7cb2fb72d521d316c4f0c7f60"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/pron_unit_with_country.tsv": {
+        "git_blob": "6bb800eebda51295d970475abd9eab0bbb381c5e"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/pron_unit_without_country.tsv": {
+        "git_blob": "be1c4002dec5151c50d9dcba909842710ae0d34f"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/symbol_to_iso4217.tsv": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/symbol_to_iso4217_with_country.tsv": {
+        "git_blob": "9201841989346dbf7f3d87d98c5e3ad735002183"
+      },
+      "mecari/semiotic/japanese_monetary_data/data/symbol_to_iso4217_without_country.tsv": {
+        "git_blob": "c14ff1d167303609ca3287c9b544dec14487b6c7"
+      },
+      "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.cc": {
+        "git_blob": "91f82fbba46524a3316c8b632dbf56da61c76b61"
+      },
+      "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.fbs": {
+        "git_blob": "3f021375f18c896a9ae33d84d89172a048def6cc"
+      },
+      "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.h": {
+        "git_blob": "a730acbccb029d66a41cbc9adda396e594ad467d"
+      },
+      "mecari/semiotic/japanese_monetary_data/japanese_monetary_data_test.cc": {
+        "git_blob": "a4b501fa57685dc4b28ddc1dd854dc2f2bcdb96c"
+      },
+      "mecari/semiotic/japanese_monetary_verbalization.cc": {
+        "git_blob": "a1f184c450b6cd1abba9705c9bad4d2aa50f1e10"
+      },
+      "mecari/semiotic/japanese_monetary_verbalization.h": {
+        "git_blob": "66643c38a5bb4fec8daddf642de0b544a97e90aa"
+      },
+      "mecari/semiotic/japanese_monetary_verbalization_test.cc": {
+        "git_blob": "08567763d4986312e5d3bcb63f4bd1e81e6a3480"
+      },
+      "mecari/semiotic/japanese_number_factorization.cc": {
+        "git_blob": "df44eb2be15c447ae4969127a484a5144e903389"
+      },
+      "mecari/semiotic/japanese_number_factorization.h": {
+        "git_blob": "570701fb47c25d96af958db42471825d198f4bc5"
+      },
+      "mecari/semiotic/japanese_number_verbalization.cc": {
+        "git_blob": "f1168a70b7d6615b54fe054a68cf16cb251d70f9"
+      },
+      "mecari/semiotic/japanese_number_verbalization.h": {
+        "git_blob": "f5e34b1b07b2dd5a695a2dade2889b2de05636b2"
+      },
+      "mecari/semiotic/japanese_number_verbalization_test.cc": {
+        "git_blob": "c690694cc42367dcf63f0026d9b124ee93bf6445"
+      },
+      "mecari/semiotic/japanese_numeric_spans.cc": {
+        "git_blob": "8fe1398ddd3ad954fdc643df77608bb7d89dd7a3"
+      },
+      "mecari/semiotic/japanese_numeric_spans.h": {
+        "git_blob": "5bf2b2ebc1061706ea915b67471296dee57c7483"
+      },
+      "mecari/semiotic/japanese_numeric_spans_test.cc": {
+        "git_blob": "e87d6a6906557e4078fcaae00f91b623a749e7ae"
+      },
+      "mecari/semiotic/japanese_populate_base_prefixed_digits.cc": {
+        "git_blob": "641c42b78ca4dca32dcb5efc964836524b019b8e"
+      },
+      "mecari/semiotic/japanese_populate_base_prefixed_digits.h": {
+        "git_blob": "cdb874a0b365a7befea2c6b5a7ad5170b952e6f5"
+      },
+      "mecari/semiotic/japanese_populate_base_prefixed_digits_test.cc": {
+        "git_blob": "01e143b74a9191486b0caad10de605c79a18733c"
+      },
+      "mecari/semiotic/japanese_populate_dates.cc": {
+        "git_blob": "732009adf4474f646d84fbdd2677e0954a3e5ae9"
+      },
+      "mecari/semiotic/japanese_populate_dates.h": {
+        "git_blob": "7fc53eea3257348c08648ae2e9afce55ef53a11e"
+      },
+      "mecari/semiotic/japanese_populate_dates_test.cc": {
+        "git_blob": "8ed83f3411436c8fb2e52f1169c356890db60ebb"
+      },
+      "mecari/semiotic/japanese_populate_fractions.cc": {
+        "git_blob": "eeeb3407769d31cf344c77da43f0219b870bd6a1"
+      },
+      "mecari/semiotic/japanese_populate_fractions.h": {
+        "git_blob": "30e33ab455e3363ecec1f9b97ac99d358424ef3e"
+      },
+      "mecari/semiotic/japanese_populate_fractions_test.cc": {
+        "git_blob": "05ea89ac20e87f0fb1c92b38862f74470cabd90f"
+      },
+      "mecari/semiotic/japanese_populate_money.cc": {
+        "git_blob": "9121019826cfb5d15dd27b7a90627d0afe7821a5"
+      },
+      "mecari/semiotic/japanese_populate_money.h": {
+        "git_blob": "7e02b39756ab332f60f343ad1ea330a6dad3da74"
+      },
+      "mecari/semiotic/japanese_populate_money_test.cc": {
+        "git_blob": "1eeb290c8e779dc36c2dc970d95f5d2424e816a9"
+      },
+      "mecari/semiotic/japanese_populate_numbers.h": {
+        "git_blob": "2e1912eb272f9e7de3be04d04fcafbbc3c3c612b"
+      },
+      "mecari/semiotic/japanese_populate_numbers_test.cc": {
+        "git_blob": "857f6443815b2f406c9187ab097283a6aa1181a0"
+      },
+      "mecari/semiotic/japanese_populate_ratios.cc": {
+        "git_blob": "fb2de6be78a7a83e5cba568dd6de9598e28a0ed2"
+      },
+      "mecari/semiotic/japanese_populate_ratios.h": {
+        "git_blob": "1fe4f96c9865553e92b501345ea1ec1733de4d9b"
+      },
+      "mecari/semiotic/japanese_populate_ratios_test.cc": {
+        "git_blob": "668f32ef22e44c7ec38d00b8ed64e02f14acd12d"
+      },
+      "mecari/semiotic/japanese_populate_times.cc": {
+        "git_blob": "22723ce53a61522a7cfb10d671927ece12269491"
+      },
+      "mecari/semiotic/japanese_populate_times.h": {
+        "git_blob": "3e2561ebe2577d9f4e11ce234fe4a1f599f3f634"
+      },
+      "mecari/semiotic/japanese_populate_times_test.cc": {
+        "git_blob": "c3ca033de506facac6402c8bca2cc8fcc981ffc3"
+      },
+      "mecari/semiotic/japanese_ratio_verbalization.cc": {
+        "git_blob": "b91f529ee84ae1c34985834861b7a4f2a5bdc88e"
+      },
+      "mecari/semiotic/japanese_ratio_verbalization.h": {
+        "git_blob": "0fad0df4d657e7c065cfd8e7202758e01583a392"
+      },
+      "mecari/semiotic/japanese_ratio_verbalization_test.cc": {
+        "git_blob": "a73e7b0522cc9814e063c4fc85970af37852c025"
+      },
+      "mecari/semiotic/japanese_semiotic_populator.h": {
+        "git_blob": "b64d46a94021354f58f67f66ccc51ed3f0c62d84"
+      },
+      "mecari/semiotic/japanese_semiotic_type.h": {
+        "git_blob": "d2769f32feb4d74549119584ecc61e63186f13b1"
+      },
+      "mecari/semiotic/japanese_time_verbalization.cc": {
+        "git_blob": "c6dbe2ea0cb90cec63b13d6d900961e5507fc3bc"
+      },
+      "mecari/semiotic/japanese_time_verbalization.h": {
+        "git_blob": "17fbc26b698253bdf6ebe637ef63b2f528e92f6f"
+      },
+      "mecari/semiotic/japanese_time_verbalization_test.cc": {
+        "git_blob": "4bb4c4b983eb04d7fd7d996506f7c1e2757da4ab"
+      },
+      "mecari/semiotic/testing/BUILD": {
+        "git_blob": "9123570ce920b5438c307842c8fee6086ca9bf78"
+      },
+      "mecari/semiotic/testing/readings_matcher.h": {
+        "git_blob": "850002681cdf5c1e22d8234800a4a20039235229"
+      },
+      "mecari/semiotic/time_zone_data/BUILD": {
+        "git_blob": "83e92232804bc1898c07f9b14c123de59af6714a"
+      },
+      "mecari/semiotic/time_zone_data/build_time_zone_data_main.cc": {
+        "git_blob": "33926b033c1de489205a743117db521421ae0625"
+      },
+      "mecari/semiotic/time_zone_data/time_zone_data.cc": {
+        "git_blob": "feb78250849e98c0134d95fd6f5cbccf59fa2aae"
+      },
+      "mecari/semiotic/time_zone_data/time_zone_data.fbs": {
+        "git_blob": "e88e99b59e737a282242f6dcaaab043d505975fd"
+      },
+      "mecari/semiotic/time_zone_data/time_zone_data.h": {
+        "git_blob": "ee8b7460613253a6649ec5ce89293bc6ac5d1cfb"
+      },
+      "mecari/semiotic/time_zone_data/time_zone_data_test.cc": {
+        "git_blob": "443e3ad47da34c0282228793d2d0b1560e56fc53"
+      },
+      "mecari/semiotic/time_zone_data/time_zone_prons_ja_jp.tsv": {
+        "git_blob": "5123d1d1d033aca726a9092e63d180ee2a0af816"
+      },
+      "mecari/semiotic/time_zone_data/time_zones.txt": {
+        "git_blob": "efbba05cde0798bd69f830a8a2f7e8d7a9cf3579"
+      },
+      "mecari/semiotic/url_matcher.cc": {
+        "git_blob": "f197618d3feb4e4d2aa5038cf8fc314598b225d3"
+      },
+      "mecari/semiotic/url_matcher.h": {
+        "git_blob": "dffae7a3b85439bc239e4a2f55195bf7cdbd984a"
+      },
+      "mecari/semiotic/url_matcher_test.cc": {
+        "git_blob": "cac7d84cc688ab84249f842a34ab7e6bcf85fd0b"
+      },
+      "mecari/semiotic/vulgar_fraction_data.cc": {
+        "git_blob": "fca0acec16d475bbb120852f2f15b8844bf16b3f"
+      },
+      "mecari/semiotic/vulgar_fraction_data.h": {
+        "git_blob": "314d2eebeaa11826195885afd836efeb1688acdc"
+      },
+      "mecari/semiotic/vulgar_fraction_data_test.cc": {
+        "git_blob": "d034b18dc81153041fa3a265a446b3cbaaf50850"
+      },
+      "mecari/span.h": {
+        "git_blob": "af9fd3db1fba245951e5439f263dcd78dc4d2ca3"
+      },
+      "mecari/special_prons.h": {
+        "git_blob": "a67d512a5648836e79361292d0b45ac15500e82f"
+      },
+      "mecari/subnodes_iterator.h": {
+        "git_blob": "62dba51be7373d9aa2f023a2f760f6bf68b2134f"
+      },
+      "mecari/subnodes_iterator_test.cc": {
+        "git_blob": "bc61de01685b4d07a4bf5209ff651d758779e677"
+      },
+      "mecari/substring_distances.cc": {
+        "git_blob": "3f9cfd5e1ce985560efe52ac9b939c769979e547"
+      },
+      "mecari/substring_distances.h": {
+        "git_blob": "7b59d88871beffb7edfc51874f3b6b438c9c9329"
+      },
+      "mecari/substring_distances_test.cc": {
+        "git_blob": "4faff2d310cbee28981c3f63c3ad4a82576bc43b"
+      },
+      "mecari/test.proto": {
+        "git_blob": "b131190fae4b75b32d74391a106a21bb0447fe85"
+      },
+      "mecari/testing/BUILD": {
+        "git_blob": "e73e51db12e8d1be0a3abf47a09690438dc61633"
+      },
+      "mecari/testing/build_defs.bzl": {
+        "git_blob": "ab3769d91fb46aa35f809adbd43b47854ac30f2f"
+      },
+      "mecari/testing/corpus.cc": {
+        "git_blob": "e5e983cd1fae4fc1c0b6bf51ca83c8b1f04e2f1c"
+      },
+      "mecari/testing/corpus.h": {
+        "git_blob": "34400c93d87f761273db6570324861f570620287"
+      },
+      "mecari/testing/get_runfiles_dir.cc": {
+        "git_blob": "ed33e244077a03f1010d5886a5aaa721ca5de443"
+      },
+      "mecari/testing/get_runfiles_dir.h": {
+        "git_blob": "3da80aaf1fd6e56c8972d54b9456f92c23262bae"
+      },
+      "mecari/testing/get_runfiles_dir_test.cc": {
+        "git_blob": "1a4e1bdcdc4346889d6a8346868f6455f4fa454e"
+      },
+      "mecari/testing/lattice.h": {
+        "git_blob": "f7b428080726549a46a1d4c4c44d96fea055230c"
+      },
+      "mecari/testing/mecari_test_main.cc": {
+        "git_blob": "ba48c4bef336f5a2d409784b3c07922ff41c6c80"
+      },
+      "mecari/testing/mock_feature_extractor.h": {
+        "git_blob": "f69f1772ad0b32b3eee91eb2621fbcf45bd70be2"
+      },
+      "mecari/testing/mock_japanese_transliterator.h": {
+        "git_blob": "bf3a853a2eeb19255f18d806adc4a3c3d2268f73"
+      },
+      "mecari/testing/parse_text_proto.h": {
+        "git_blob": "49e13fa88b7f3f98d5777fad2600abc363b4f8a5"
+      },
+      "mecari/testing/parse_text_proto_test.cc": {
+        "git_blob": "ac7128716ce4fdd954a185d86ed878021da02f39"
+      },
+      "mecari/testing/path_constraint_testing.h": {
+        "git_blob": "403a00c458659606b4f4de76216ae9905735b466"
+      },
+      "mecari/testing/test_counter_suffixes.ltsv": {
+        "git_blob": "ab323680ab4f7bf86e0d6f19acdf848672a69267"
+      },
+      "mecari/testing/tokens.h": {
+        "git_blob": "7d5da7eeb92e3058e60041a31656aadf46797fef"
+      },
+      "mecari/text.h": {
+        "git_blob": "8f535d62062a90eca0089eb3209642603e1f24f5"
+      },
+      "mecari/timer.h": {
+        "git_blob": "a2d82afb08aab163e6653fa1e3b440f7d5309d84"
+      },
+      "mecari/tools/BUILD": {
+        "git_blob": "fef5af51aaf137c356efb9896818a087a3c1d595"
+      },
+      "mecari/tools/find_annotation_inserted_main.cc": {
+        "git_blob": "adcd64c3451091248508aeef0e93a9f5a10c37c1"
+      },
+      "mecari/tools/fixup_corpus_prons_main.cc": {
+        "git_blob": "2d45b9c88f43dd7ed103566e8e0d1c10656379c8"
+      },
+      "mecari/tools/make_diff_corpus_main.cc": {
+        "git_blob": "803238b1cfb10a2d1a17661ba410c1beee28c6b6"
+      },
+      "mecari/tools/prune_model_weights_main.cc": {
+        "git_blob": "890ff0ddd8f2f31ee7917c4b34c39486b8332225"
+      },
+      "mecari/tools/quantize_model_main.cc": {
+        "git_blob": "682fc1ad61e87c460b6bf390dfcb68a4cf61ebb3"
+      },
+      "mecari/tools/split_ltsv_corpus_train_test_main.cc": {
+        "git_blob": "f20a844c994c76705b82d340fbe6cf15e3cf8fe0"
+      },
+      "mecari/trainer.cc": {
+        "git_blob": "52f9143bb3278e46469fcf58cc23108915428d96"
+      },
+      "mecari/trainer.h": {
+        "git_blob": "d03a451c583cc97ad8966e1aa3c72294f21f590e"
+      },
+      "mecari/trainer_common.h": {
+        "git_blob": "8db58aff20a92d3f649e470c1cf4918fd8113ce0"
+      },
+      "mecari/trainer_lattice_builder.h": {
+        "git_blob": "7b74363eb64c440a625c94b613af4eb9e170cc11"
+      },
+      "mecari/trainer_test.cc": {
+        "git_blob": "f57d637d488b45dd62b10a59f00d1863b3dd58c8"
+      },
+      "mecari/util.cc": {
+        "git_blob": "a6c419e423dda44e17175b034e0e6cdd661412ec"
+      },
+      "mecari/util.h": {
+        "git_blob": "494af9d835ee515f7ef4a7c5ea7d79b8a384e232"
+      },
+      "mecari/util_test.cc": {
+        "git_blob": "5c298387b939a18d2b4471ad2e44eff08ee3e594"
+      },
+      "mecari/web_demo/BUILD": {
+        "git_blob": "352c72e4337313bbffdf629b0fb30ab29f12b010"
+      },
+      "mecari/web_demo/README.md": {
+        "git_blob": "d454353d5814cee76696cfc2c67e3c260317ffd3"
+      },
+      "mecari/web_demo/apple-touch-icon.png": {
+        "git_blob": "f2bb35864e19088122fd8e34fa734926672126e9"
+      },
+      "mecari/web_demo/build_and_copy_to.sh": {
+        "git_blob": "43c184b48387b7bbcebd3f2d81aea4e99d398a4f"
+      },
+      "mecari/web_demo/icon-192.png": {
+        "git_blob": "a1968983d147ef17717af582360637e9b6c28d35"
+      },
+      "mecari/web_demo/icon-512.png": {
+        "git_blob": "ae59954b84f006e34653ec17b8c46936e7e59228"
+      },
+      "mecari/web_demo/icon-maskable-512.png": {
+        "git_blob": "32a80134064a59498d0ac7f1b3dc6245804fe304"
+      },
+      "mecari/web_demo/icon.svg": {
+        "git_blob": "2a939b52dc06f58a85d96cf8886513409c9be596"
+      },
+      "mecari/web_demo/icu_wasm_data_slice_test.cc": {
+        "git_blob": "f8f7fa6e6ebfc82c78c34d55a9464cf0cb90140f"
+      },
+      "mecari/web_demo/index.css": {
+        "git_blob": "aad1a48df256274fe7d6dfcfc9c5f27add5fd6e3"
+      },
+      "mecari/web_demo/index.html": {
+        "git_blob": "1b86a396ac68e1f1bb77cd551bf3d9d1861b1023"
+      },
+      "mecari/web_demo/index.ts": {
+        "git_blob": "9b99bdcfe5ca762d6a818fbf392d43caa6779195"
+      },
+      "mecari/web_demo/manifest.webmanifest": {
+        "git_blob": "512bf0882964b7ea258b120ad667ad9dc5db997d"
+      },
+      "mecari/web_demo/mecari-ruby.ts": {
+        "git_blob": "2bf102bafce013cc604e4250e9e50d47195d6fba"
+      },
+      "mecari/web_demo/mecari_wasm_wrapper.cc": {
+        "git_blob": "6f9a53fd5954cb3b88fa686708bf014dd0bdba1f"
+      },
+      "mecari/web_demo/mecari_web_demo_core.cc": {
+        "git_blob": "b07776e751b772ce85f57938baf373bf2b2d6be4"
+      },
+      "mecari/web_demo/mecari_web_demo_core.h": {
+        "git_blob": "60bdaf27c66e93a749cbbdf49106d6922ed53c46"
+      },
+      "mecari/web_demo/mecari_web_demo_core_test.cc": {
+        "git_blob": "01bceaaca0a8107cbf71dc375ba64585607839cf"
+      },
+      "mecari/web_demo/ruby_renderer.ts": {
+        "git_blob": "97d5ec1feab6410dbdbeb2cec59e29442fc00d8e"
+      },
+      "mecari/web_demo/ruby_renderer_test.ts": {
+        "git_blob": "76190b801c32c2a08ea2447df42a69294ec5da2f"
+      },
+      "mecari/web_demo/run.sh": {
+        "git_blob": "9c92cbd80dbe5003a983d897463b3cf11756bbac"
+      },
+      "mecari/web_demo/sw.ts": {
+        "git_blob": "0d96d7508cf74846e305cf0a76f2ff46320bdb25"
+      },
+      "mecari/web_demo/wasm_icu_init.cc": {
+        "git_blob": "a459920adec4ea9c72c6b8e485e893821dd650f5"
+      },
+      "mecari/web_demo/wasm_icu_init.h": {
+        "git_blob": "6d9724e585a4013d86bf96e98a28398a29085e51"
+      },
+      "mecari/xz_decompress.cc": {
+        "git_blob": "6d203e40797b21874bf784b947e12f8b2a994344"
+      },
+      "mecari/xz_decompress.h": {
+        "git_blob": "13030a7b03af5ca884e516b966af62441edd1d2d"
+      },
+      "mecari/xz_decompress_test.cc": {
+        "git_blob": "44d28deecf67bec1b87f4cce4195c9ad5b222bd6"
+      }
+    },
+    "model_schema": {
+      "file_digests": {
+        "mecari/corpus.proto": {
+          "git_blob": "4444931c1704e47bd4d0a671b700c047a91f2abd"
+        },
+        "mecari/counter_suffix/suffix_word_map.fbs": {
+          "git_blob": "cd7bfd649dc9d90ad9cc9849fd3c350c290d394b"
+        },
+        "mecari/counter_suffix/suffix_word_verbalizer.fbs": {
+          "git_blob": "7275080721fa5412ec33d0b4e160cbf23e54e66e"
+        },
+        "mecari/counter_suffix/suffix_word_verbalizer_rules.fbs": {
+          "git_blob": "bdac1b2b9466774747295a4a1e8b17099f269b2d"
+        },
+        "mecari/counter_suffix/suffix_word_verbalizer_rules.proto": {
+          "git_blob": "7285e89297e2ccc3a8b177ceef1c1d1c196216e6"
+        },
+        "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.fbs": {
+          "git_blob": "d414930d9812cecf012b6511e8c6358c9ed93a6d"
+        },
+        "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.proto": {
+          "git_blob": "88321b4e8db37a5f22d7dadc6d90ba9ce7331854"
+        },
+        "mecari/foreign_script/foreign_to_kana/foreign_to_kana_model_data.fbs": {
+          "git_blob": "f5193245c52ebb2ebed60954f615f48022922384"
+        },
+        "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.fbs": {
+          "git_blob": "24410a537b9e2c4d3d45694722f0c91e6ef9e9ae"
+        },
+        "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.fbs": {
+          "git_blob": "c3d9f239ce5365a8a7fed9617c56a56008f020bf"
+        },
+        "mecari/japanese_feature_extractor.fbs": {
+          "git_blob": "1bf774df129e9945154e2a80a07558e82e4a15fd"
+        },
+        "mecari/japanese_feature_extractor_config.fbs": {
+          "git_blob": "e50e0bcf7172ce6fbed02d44e3ee4816debeb44c"
+        },
+        "mecari/japanese_feature_extractor_config.proto": {
+          "git_blob": "1f9ac04a55b0274b564d2d349e505fed56ce75dd"
+        },
+        "mecari/japanese_lattice_populator.fbs": {
+          "git_blob": "e0aa4d09b1b850d951366b21850d541d0cb74777"
+        },
+        "mecari/japanese_model.proto": {
+          "git_blob": "850cf24db5e604a65583c9f5b8a186fc9914df92"
+        },
+        "mecari/japanese_model_base.fbs": {
+          "git_blob": "cb979c86e2502b59990220d818855e2af5517a36"
+        },
+        "mecari/japanese_model_linear.fbs": {
+          "git_blob": "7c98f196a7db5c6d999746a4a8f08d69bffa0f74"
+        },
+        "mecari/japanese_model_linear_pron_only.fbs": {
+          "git_blob": "dc118cda88a11c04266329a7d205350ab310e784"
+        },
+        "mecari/lexicon/builder/compile_japanese_lexicon_stats.proto": {
+          "git_blob": "e76a432460621b9767d3e7331c34a4bfbe2f4981"
+        },
+        "mecari/lexicon/japanese_lexicon_data.fbs": {
+          "git_blob": "a565ded584a2878776c7ba1f2229fa92baa30d4b"
+        },
+        "mecari/lexicon/japanese_pronunciation_list_data.fbs": {
+          "git_blob": "bf9e74b94b67283d0177dddd73f2d518a0ae7160"
+        },
+        "mecari/mecab_mozc/japanese_model_mecab.fbs": {
+          "git_blob": "436f8efe833e1fdb8acf609141a95f3233e9e08b"
+        },
+        "mecari/mecab_mozc/transition_matrix.fbs": {
+          "git_blob": "8c13c53118d64601f85c212a30bcad19557964f2"
+        },
+        "mecari/model.proto": {
+          "git_blob": "4a0f700c0e9b5d1491aacd2099d28b54c90d0b38"
+        },
+        "mecari/pitch_accent/japanese_accent_feature_extractor.fbs": {
+          "git_blob": "5eb26f55f259b6650562646be7574f94f8a63b6e"
+        },
+        "mecari/pitch_accent/japanese_accent_feature_extractor_config.fbs": {
+          "git_blob": "2ea4ba75c21465f663fdd405f5391749f604d4a2"
+        },
+        "mecari/pitch_accent/japanese_accent_feature_extractor_config.proto": {
+          "git_blob": "45a89e7517dadd6a2eb31965817a705da17ba18a"
+        },
+        "mecari/pron_converter/pron_aligner_data.fbs": {
+          "git_blob": "f1cfeec7cb082cebd118bbc98fc4dcc1a2fb010c"
+        },
+        "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.fbs": {
+          "git_blob": "3f021375f18c896a9ae33d84d89172a048def6cc"
+        },
+        "mecari/semiotic/time_zone_data/time_zone_data.fbs": {
+          "git_blob": "e88e99b59e737a282242f6dcaaab043d505975fd"
+        },
+        "mecari/test.proto": {
+          "git_blob": "b131190fae4b75b32d74391a106a21bb0447fe85"
+        }
+      },
+      "paths": [
+        "mecari/corpus.proto",
+        "mecari/counter_suffix/suffix_word_map.fbs",
+        "mecari/counter_suffix/suffix_word_verbalizer.fbs",
+        "mecari/counter_suffix/suffix_word_verbalizer_rules.fbs",
+        "mecari/counter_suffix/suffix_word_verbalizer_rules.proto",
+        "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.fbs",
+        "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.proto",
+        "mecari/foreign_script/foreign_to_kana/foreign_to_kana_model_data.fbs",
+        "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.fbs",
+        "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.fbs",
+        "mecari/japanese_feature_extractor.fbs",
+        "mecari/japanese_feature_extractor_config.fbs",
+        "mecari/japanese_feature_extractor_config.proto",
+        "mecari/japanese_lattice_populator.fbs",
+        "mecari/japanese_model.proto",
+        "mecari/japanese_model_base.fbs",
+        "mecari/japanese_model_linear.fbs",
+        "mecari/japanese_model_linear_pron_only.fbs",
+        "mecari/lexicon/builder/compile_japanese_lexicon_stats.proto",
+        "mecari/lexicon/japanese_lexicon_data.fbs",
+        "mecari/lexicon/japanese_pronunciation_list_data.fbs",
+        "mecari/mecab_mozc/japanese_model_mecab.fbs",
+        "mecari/mecab_mozc/transition_matrix.fbs",
+        "mecari/model.proto",
+        "mecari/pitch_accent/japanese_accent_feature_extractor.fbs",
+        "mecari/pitch_accent/japanese_accent_feature_extractor_config.fbs",
+        "mecari/pitch_accent/japanese_accent_feature_extractor_config.proto",
+        "mecari/pron_converter/pron_aligner_data.fbs",
+        "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.fbs",
+        "mecari/semiotic/time_zone_data/time_zone_data.fbs",
+        "mecari/test.proto"
+      ]
+    },
+    "public_headers": [
+      "mecari/analyzer_diagnostics.h",
+      "mecari/base_analyzer.h",
+      "mecari/base_japanese_analyzer.h",
+      "mecari/base_japanese_lattice.h",
+      "mecari/base_japanese_lattice_mecari.h",
+      "mecari/base_japanese_node.h",
+      "mecari/bazel/icu_wasm_data_builder.h",
+      "mecari/char_category/char_category.h",
+      "mecari/char_category/char_category_bmp_table.h",
+      "mecari/char_category/char_category_enum.h",
+      "mecari/char_category/char_category_internal.h",
+      "mecari/char_category/japanese_char_categories.h",
+      "mecari/code_point_distances.h",
+      "mecari/corpus/concatenate_corpora.h",
+      "mecari/corpus/fix_ja_sentence_accents.h",
+      "mecari/corpus/merge_consecutive_literal_tokens.h",
+      "mecari/corpus/resegment_sentence.h",
+      "mecari/corpus/sentence_has_accents.h",
+      "mecari/corpus_format_flag.h",
+      "mecari/corpus_to_ltsv.h",
+      "mecari/counter_suffix/japanese_apply_number_suffix.h",
+      "mecari/counter_suffix/suffix_word_map_builder.h",
+      "mecari/counter_suffix/suffix_word_verbalizer.h",
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.h",
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_proto_to_fb.h",
+      "mecari/detokenizer.h",
+      "mecari/evaluator.h",
+      "mecari/feature_adder.h",
+      "mecari/filesystem.h",
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana.h",
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_viz.h",
+      "mecari/foreign_script/foreign_to_kana/g2p_feature_extractor.h",
+      "mecari/foreign_script/foreign_to_kana/g2p_lattice.h",
+      "mecari/foreign_script/foreign_to_kana/g2p_train_lattice.h",
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji.h",
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji_data.h",
+      "mecari/foreign_script/foreign_to_kana/lattice_populator.h",
+      "mecari/foreign_script/foreign_to_kana/romaji_matchers.h",
+      "mecari/foreign_script/foreign_to_kana/romaji_to_hiragana_data.h",
+      "mecari/foreign_script/foreign_to_kana/romaji_to_kana.h",
+      "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.h",
+      "mecari/foreign_script/foreign_to_kana/tools/em_aligner.h",
+      "mecari/foreign_script/foreign_to_kana/tools/g2p_vocabulary_builder.h",
+      "mecari/foreign_script/foreign_to_kana/tools/train_and_eval.h",
+      "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.h",
+      "mecari/foreign_script/icu_transliterator_to_latin.h",
+      "mecari/foreign_script/japanese_transliterator.h",
+      "mecari/foreign_script/romaji_to_hiragana_pron.h",
+      "mecari/fuzzy_pron/fuzzy_token_to_node_aligner.h",
+      "mecari/fuzzy_pron/japanese_fuzzy_pron_match.h",
+      "mecari/importers/bootstrap_training_data.h",
+      "mecari/importers/import.h",
+      "mecari/importers/make_mecab_unidic_model.h",
+      "mecari/importers/resegment_corpus.h",
+      "mecari/input_normalization.h",
+      "mecari/io.h",
+      "mecari/japanese_analyzer_file_loader.h",
+      "mecari/japanese_analyzer_linear.h",
+      "mecari/japanese_analyzer_linear_file_loader.h",
+      "mecari/japanese_analyzer_linear_for_train.h",
+      "mecari/japanese_analyzer_linear_pron_only.h",
+      "mecari/japanese_analyzer_linear_pron_only_resources.h",
+      "mecari/japanese_analyzer_linear_resources.h",
+      "mecari/japanese_analyzer_populator_only.h",
+      "mecari/japanese_analyzer_with_linear_node_scorer.h",
+      "mecari/japanese_analyzer_with_linear_node_scorer_for_train.h",
+      "mecari/japanese_annotation_populator.h",
+      "mecari/japanese_feature_extractor.h",
+      "mecari/japanese_feature_extractor_data_manip.h",
+      "mecari/japanese_lattice_mecari.h",
+      "mecari/japanese_lattice_mecari_pron_only.h",
+      "mecari/japanese_lattice_populator.h",
+      "mecari/japanese_lattice_populator_data_builder.h",
+      "mecari/japanese_lattice_populator_only.h",
+      "mecari/japanese_lattice_populator_resources.h",
+      "mecari/japanese_lattice_populator_resources_file_loader.h",
+      "mecari/japanese_lattice_populator_resources_loader.h",
+      "mecari/japanese_linear_model_manip.h",
+      "mecari/japanese_mcorpus_format.h",
+      "mecari/japanese_moras.h",
+      "mecari/japanese_node_debug.h",
+      "mecari/japanese_node_mecari.h",
+      "mecari/japanese_node_mecari_pron_only.h",
+      "mecari/japanese_node_populator_only.h",
+      "mecari/japanese_nodes_to_sentence.h",
+      "mecari/japanese_populator_resources_flags.h",
+      "mecari/japanese_pron_and_lex_accent.h",
+      "mecari/japanese_text_analysis.h",
+      "mecari/japanese_util.h",
+      "mecari/lattice_viz.h",
+      "mecari/lexicon/builder/field_encoders/japanese_mecab_context_info_encoder.h",
+      "mecari/lexicon/builder/japanese_dictionary_builder.h",
+      "mecari/lexicon/builder/japanese_dictionary_extract_lseq.h",
+      "mecari/lexicon/builder/japanese_dictionary_prune.h",
+      "mecari/lexicon/builder/japanese_lexicon_builder.h",
+      "mecari/lexicon/builder/japanese_lexicon_normalizer.h",
+      "mecari/lexicon/builder/japanese_pronunciation_list_data_builder.h",
+      "mecari/lexicon/dictionary_prune.h",
+      "mecari/lexicon/field_decoders/japanese_mecab_context_info_decoder.h",
+      "mecari/lexicon/japanese_dictionary_tag.h",
+      "mecari/lexicon/japanese_lexicon.h",
+      "mecari/lexicon/japanese_lexicon_data.h",
+      "mecari/lexicon/japanese_pronunciation_codebook.h",
+      "mecari/lexicon/japanese_pronunciation_list_data.h",
+      "mecari/ltsv.h",
+      "mecari/mcorpus/cst.h",
+      "mecari/mcorpus/cst_parse.h",
+      "mecari/mcorpus/cst_print.h",
+      "mecari/mcorpus/defs.h",
+      "mecari/mecab_mozc/japanese_analyzer_mecab.h",
+      "mecari/mecab_mozc/japanese_analyzer_mecab_resources.h",
+      "mecari/mecab_mozc/japanese_lattice_mecab.h",
+      "mecari/mecab_mozc/japanese_node_mecab.h",
+      "mecari/mecab_mozc/mecab_context_info.h",
+      "mecari/mecab_mozc/mozc_input_format.h",
+      "mecari/mecab_mozc/transition_matrix.h",
+      "mecari/mecab_mozc/transition_matrix_build_from_mecab.h",
+      "mecari/output_annotation/non_trivial_spans.h",
+      "mecari/path_constraint.h",
+      "mecari/pitch_accent/accent_label.h",
+      "mecari/pitch_accent/accent_trellis_viz.h",
+      "mecari/pitch_accent/japanese_accent_feature_extractor.h",
+      "mecari/pitch_accent/japanese_accent_feature_extractor_data_manip.h",
+      "mecari/pitch_accent/japanese_accent_label.h",
+      "mecari/pitch_accent/japanese_accent_state.h",
+      "mecari/pitch_accent/japanese_allowed_accent_labels.h",
+      "mecari/pitch_accent/japanese_analyzer_with_linear_accent_scorer.h",
+      "mecari/pitch_accent/japanese_corpus_pitch_accent.h",
+      "mecari/pitch_accent/japanese_linear_accent_diagnostics.h",
+      "mecari/pitch_accent/japanese_pitch_accent_annotation_parser.h",
+      "mecari/pitch_accent/train/japanese_analyzer_with_linear_accent_scorer_for_train.h",
+      "mecari/pitch_accent/train/japanese_pitch_accent_trainer.h",
+      "mecari/pron_converter/convert_to_tenji_reading.h",
+      "mecari/pron_converter/mecari_pron_converter.h",
+      "mecari/pron_converter/pron_aligner.h",
+      "mecari/pron_converter/pron_aligner_data.h",
+      "mecari/pron_converter/pron_aligner_data_file_loader.h",
+      "mecari/pron_converter/pron_converter.h",
+      "mecari/pron_converter/pron_exceptions.h",
+      "mecari/pron_type.h",
+      "mecari/proto_util.h",
+      "mecari/semiotic/japanese_ascii_verbalization.h",
+      "mecari/semiotic/japanese_base_populator.h",
+      "mecari/semiotic/japanese_base_prefixed_digits_verbalization.h",
+      "mecari/semiotic/japanese_date_verbalization.h",
+      "mecari/semiotic/japanese_fraction_verbalization.h",
+      "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.h",
+      "mecari/semiotic/japanese_monetary_verbalization.h",
+      "mecari/semiotic/japanese_number_factorization.h",
+      "mecari/semiotic/japanese_number_verbalization.h",
+      "mecari/semiotic/japanese_numeric_spans.h",
+      "mecari/semiotic/japanese_populate_base_prefixed_digits.h",
+      "mecari/semiotic/japanese_populate_dates.h",
+      "mecari/semiotic/japanese_populate_fractions.h",
+      "mecari/semiotic/japanese_populate_money.h",
+      "mecari/semiotic/japanese_populate_numbers.h",
+      "mecari/semiotic/japanese_populate_ratios.h",
+      "mecari/semiotic/japanese_populate_times.h",
+      "mecari/semiotic/japanese_ratio_verbalization.h",
+      "mecari/semiotic/japanese_semiotic_populator.h",
+      "mecari/semiotic/japanese_semiotic_type.h",
+      "mecari/semiotic/japanese_time_verbalization.h",
+      "mecari/semiotic/testing/readings_matcher.h",
+      "mecari/semiotic/time_zone_data/time_zone_data.h",
+      "mecari/semiotic/url_matcher.h",
+      "mecari/semiotic/vulgar_fraction_data.h",
+      "mecari/span.h",
+      "mecari/special_prons.h",
+      "mecari/subnodes_iterator.h",
+      "mecari/substring_distances.h",
+      "mecari/testing/corpus.h",
+      "mecari/testing/get_runfiles_dir.h",
+      "mecari/testing/lattice.h",
+      "mecari/testing/mock_feature_extractor.h",
+      "mecari/testing/mock_japanese_transliterator.h",
+      "mecari/testing/parse_text_proto.h",
+      "mecari/testing/path_constraint_testing.h",
+      "mecari/testing/tokens.h",
+      "mecari/text.h",
+      "mecari/timer.h",
+      "mecari/trainer.h",
+      "mecari/trainer_common.h",
+      "mecari/trainer_lattice_builder.h",
+      "mecari/util.h",
+      "mecari/web_demo/mecari_web_demo_core.h",
+      "mecari/web_demo/wasm_icu_init.h",
+      "mecari/xz_decompress.h"
+    ],
+    "revision": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+    "selected_file_digests": {
+      "MODULE.bazel": {
+        "git_blob": "dcb5a41e7d8b5e9de499e0504eb51b395fa4a410"
+      },
+      "ci/BUILD": {
+        "git_blob": "16083336207ddcc3bb56d5fec083b148c985b3ac"
+      },
+      "ci/docker_toolchain/BUILD": {
+        "git_blob": "5cc8de6196049ad5038a99e59ed50bff2fa89bbd"
+      },
+      "ci/docker_toolchain/MODULE.bazel": {
+        "git_blob": "accb3ee09d8a203c573a950d59183c8351d04f1d"
+      },
+      "ci/gloop_emscripten.patch": {
+        "git_blob": "bc96beff50b0a6a694364a22afd812cb96d400d5"
+      },
+      "ci/xz_emscripten.patch": {
+        "git_blob": "3ccb2fa8d3df08959fa6b65ae8138178cec4f4af"
+      },
+      "mecari/BUILD": {
+        "git_blob": "e5a1cf47ae385c02f17c3077f434d614ae025cfa"
+      },
+      "mecari/analyzer_diagnostics.h": {
+        "git_blob": "219802d5d193a82ae8f52269c3fcc25d7cca4a78"
+      },
+      "mecari/base_analyzer.h": {
+        "git_blob": "a318e773e974366e98fcf6c06adfcb7bc7c71016"
+      },
+      "mecari/base_japanese_analyzer.h": {
+        "git_blob": "cbe8aa8547a4c944ca61939e4f235022c8a05336"
+      },
+      "mecari/base_japanese_lattice.h": {
+        "git_blob": "6081261bb80cfe75c2a64abf219ad3ce85b4a307"
+      },
+      "mecari/base_japanese_lattice_mecari.h": {
+        "git_blob": "d1cfab11905b02676b037fbc28f688841e6a7fd8"
+      },
+      "mecari/base_japanese_node.h": {
+        "git_blob": "516dca1c2f97ed536abee8569fd4e1c75a913e2a"
+      },
+      "mecari/bazel/BUILD": {
+        "git_blob": "c64fbfab98221eb8472c40897e1d905c72e44268"
+      },
+      "mecari/bazel/icu_wasm_data.bzl": {
+        "git_blob": "c6e0217cc0bed9426e5fe4caa7699aaca5d0c58f"
+      },
+      "mecari/bazel/icu_wasm_data_build_main.cc": {
+        "git_blob": "308cc3f40695449193374e4f337bce6fffdbf72f"
+      },
+      "mecari/bazel/icu_wasm_data_builder.cc": {
+        "git_blob": "e93341102a4d7d565b047f9a260e011ad2fba2f5"
+      },
+      "mecari/bazel/icu_wasm_data_builder.h": {
+        "git_blob": "de393c140a091afc5dc67ea65a5f48cec3bcdc49"
+      },
+      "mecari/bazel/icu_wasm_data_builder_test.cc": {
+        "git_blob": "735080efebedfa6866f4e6c70295130e02689b20"
+      },
+      "mecari/char_category/BUILD": {
+        "git_blob": "54fe74fc42d4d12c550d7e6caadc833e37b8548d"
+      },
+      "mecari/char_category/char_category.h": {
+        "git_blob": "6d3d7ed3551ca57e6d4dd5b69a797fc08a040a5a"
+      },
+      "mecari/char_category/char_category_bmp_table.h": {
+        "git_blob": "cd4bca9a3b32d6b30ff40ef8184fc318ef81a9c5"
+      },
+      "mecari/char_category/char_category_enum.h": {
+        "git_blob": "7c1f2c77640ed6995b363dd4a4e07a1e8cdca006"
+      },
+      "mecari/char_category/char_category_internal.h": {
+        "git_blob": "1597c40c8bda445dd27a38cbb69743dd3d0a9ca7"
+      },
+      "mecari/char_category/japanese_char_categories.h": {
+        "git_blob": "90406952f49538a6a248f55866397c78f93ab9a7"
+      },
+      "mecari/char_category/tools/BUILD": {
+        "git_blob": "af8524375313a116f7e4a29cc9d6a3af2687a505"
+      },
+      "mecari/code_point_distances.h": {
+        "git_blob": "f92cbbc05a37c04719f09db614cf68ee1d42c0b1"
+      },
+      "mecari/corpus.proto": {
+        "git_blob": "4444931c1704e47bd4d0a671b700c047a91f2abd"
+      },
+      "mecari/corpus/BUILD": {
+        "git_blob": "71f8b067d657d7c7e1d4011c4ffe1bbf3e80afce"
+      },
+      "mecari/corpus/concatenate_corpora.h": {
+        "git_blob": "1236372e37b2fc90fdeddfea9340db00a05e23e3"
+      },
+      "mecari/corpus/fix_ja_sentence_accents.h": {
+        "git_blob": "097960e7e1221087ddd214815b69f243fb3e1797"
+      },
+      "mecari/corpus/merge_consecutive_literal_tokens.h": {
+        "git_blob": "d17cc11c8b0a3a59066ef8c5b48528c283e9c015"
+      },
+      "mecari/corpus/resegment_sentence.h": {
+        "git_blob": "4df4fa43fbfac7e07d6fe52b5c5b0492aa32feac"
+      },
+      "mecari/corpus/sentence_has_accents.h": {
+        "git_blob": "71b0b919eddbadb2e240651db4814cd566f62d92"
+      },
+      "mecari/corpus/testdata/BUILD": {
+        "git_blob": "5a5212c0a507b706f4588ea0693e9aba3ddd480b"
+      },
+      "mecari/corpus_format_flag.h": {
+        "git_blob": "927e3ac78a47277556dd0a4c2af644ff168f5105"
+      },
+      "mecari/corpus_to_ltsv.h": {
+        "git_blob": "c19ccbd413d4da7ce8eb5eca45b96e22acc3451c"
+      },
+      "mecari/counter_suffix/BUILD": {
+        "git_blob": "aec39de0dea453e4a5f0eb0eb13211e0888036ec"
+      },
+      "mecari/counter_suffix/japanese_apply_number_suffix.h": {
+        "git_blob": "2e72073f51ed3edb711eef0deed0c7d3ebb5b5f9"
+      },
+      "mecari/counter_suffix/suffix_word_map.fbs": {
+        "git_blob": "cd7bfd649dc9d90ad9cc9849fd3c350c290d394b"
+      },
+      "mecari/counter_suffix/suffix_word_map_builder.h": {
+        "git_blob": "7a3e4510aba8927b77f698f350e648a7f4f10cb4"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer.fbs": {
+        "git_blob": "7275080721fa5412ec33d0b4e160cbf23e54e66e"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer.h": {
+        "git_blob": "c1e6867d8173debdc96631a1ad9af847006e66d4"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.fbs": {
+        "git_blob": "bdac1b2b9466774747295a4a1e8b17099f269b2d"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.h": {
+        "git_blob": "22eca9a3221c963e9675c1913d273d9f1f829fb7"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules.proto": {
+        "git_blob": "7285e89297e2ccc3a8b177ceef1c1d1c196216e6"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.fbs": {
+        "git_blob": "d414930d9812cecf012b6511e8c6358c9ed93a6d"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.proto": {
+        "git_blob": "88321b4e8db37a5f22d7dadc6d90ba9ce7331854"
+      },
+      "mecari/counter_suffix/suffix_word_verbalizer_rules_proto_to_fb.h": {
+        "git_blob": "4b3bcc524dfcbd6f49306e665675b070ca379dea"
+      },
+      "mecari/detokenizer.h": {
+        "git_blob": "a4f360243214d44bcf3263583c4d883b2d2814e4"
+      },
+      "mecari/evaluator.h": {
+        "git_blob": "a984566b306817491d016fbad1f6f505ec028a4d"
+      },
+      "mecari/feature_adder.h": {
+        "git_blob": "c313c38288e33db17c5d5357219cf066bad568d6"
+      },
+      "mecari/filesystem.h": {
+        "git_blob": "746d883635c6b68f7f1a9a65e11156baf03972c3"
+      },
+      "mecari/foreign_script/BUILD": {
+        "git_blob": "26895f9b015b06d2834bf0cb481dde6e3dfd0786"
+      },
+      "mecari/foreign_script/foreign_to_kana/BUILD": {
+        "git_blob": "5677793466ad7a835def091142f09f52c4b35911"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana.h": {
+        "git_blob": "a5ebc9412bec724a0d78ed413e854fb6c90b2c98"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_model_data.fbs": {
+        "git_blob": "f5193245c52ebb2ebed60954f615f48022922384"
+      },
+      "mecari/foreign_script/foreign_to_kana/foreign_to_kana_viz.h": {
+        "git_blob": "93585db2b5bee36613aba302553cb4735e1f07af"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_feature_extractor.h": {
+        "git_blob": "0ad11de3c45556fa537c00dff979efa28fbc1c2c"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_lattice.h": {
+        "git_blob": "ffb64ed5da74fa5e2eb3c5612f0dd8ae55b5f0b9"
+      },
+      "mecari/foreign_script/foreign_to_kana/g2p_train_lattice.h": {
+        "git_blob": "eb9e2ff5f9922710d82eec308f16ae2064ccc56d"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji.h": {
+        "git_blob": "edea5a105895d11d7d737b080a7b041c1288392f"
+      },
+      "mecari/foreign_script/foreign_to_kana/hiragana_to_romaji_data.h": {
+        "git_blob": "4e76c48dab25180a1990c7f217ea34c8c7ae5ae0"
+      },
+      "mecari/foreign_script/foreign_to_kana/lattice_populator.h": {
+        "git_blob": "3b043676a582eaf382bb6b2b46dcb338d5aaead6"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_matchers.h": {
+        "git_blob": "eb39e7ac2c4c9ccbc93f0633de25785d632b337b"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_hiragana_data.h": {
+        "git_blob": "5c58a9e07992353278ca10fa1d1805a5823f18ce"
+      },
+      "mecari/foreign_script/foreign_to_kana/romaji_to_kana.h": {
+        "git_blob": "30178cf0a4bd3976d8a5e8f6910e2c24c5d39ec6"
+      },
+      "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.fbs": {
+        "git_blob": "24410a537b9e2c4d3d45694722f0c91e6ef9e9ae"
+      },
+      "mecari/foreign_script/foreign_to_kana/short_string_prefix_map.h": {
+        "git_blob": "499b4f965aedb3edf8b9d49c726f9c8822d8ad90"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/BUILD": {
+        "git_blob": "9196833c340b056a44dbb4559fa8b3c6dcff6d41"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/em_aligner.h": {
+        "git_blob": "f9f0395e2e0fb9a66f4f95f6e2f837f782fc180e"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/g2p_vocabulary_builder.h": {
+        "git_blob": "dc5144549ccdf3fb1fe43a58c8e5ab2be1563a3d"
+      },
+      "mecari/foreign_script/foreign_to_kana/tools/train_and_eval.h": {
+        "git_blob": "7e0266961199e09ca66f0dfa91c0d037adb538d2"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/BUILD": {
+        "git_blob": "6ae4e671fd0833c2138b089739cb7164bef3071f"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.fbs": {
+        "git_blob": "c3d9f239ce5365a8a7fed9617c56a56008f020bf"
+      },
+      "mecari/foreign_script/foreign_to_kana/vocabulary/g2p_vocabulary.h": {
+        "git_blob": "0cd7c77169cd1bcb185f09d65486a3f42151f44c"
+      },
+      "mecari/foreign_script/icu_transliterator_to_latin.h": {
+        "git_blob": "2d5640a2bd82e27fb1775270af57f70b69a1b13c"
+      },
+      "mecari/foreign_script/japanese_transliterator.h": {
+        "git_blob": "1286c37a3dabf8c8be7f74d1297633f5b2d253a0"
+      },
+      "mecari/foreign_script/romaji_to_hiragana_pron.h": {
+        "git_blob": "7b46e57678ed1e1e2c666deef9e5d24dd7956766"
+      },
+      "mecari/fuzzy_pron/BUILD": {
+        "git_blob": "30621eeaf40652ba8281b2935e5e7f9b4771e7a7"
+      },
+      "mecari/fuzzy_pron/fuzzy_token_to_node_aligner.h": {
+        "git_blob": "5fef1d7ff561f06ba9813395d991d885f209d87b"
+      },
+      "mecari/fuzzy_pron/japanese_fuzzy_pron_match.h": {
+        "git_blob": "82e482d39b62b9d71587bfc9b1525722f3b8fb04"
+      },
+      "mecari/importers/BUILD": {
+        "git_blob": "7f568f7f0034d5ab360399935cf81e45c63e1292"
+      },
+      "mecari/importers/bootstrap_training_data.h": {
+        "git_blob": "080f5203de81deba8e8e579dcd2d2377a1c4e473"
+      },
+      "mecari/importers/import.h": {
+        "git_blob": "d20d61f53cfedd00c496eca00754f8d82aa454d6"
+      },
+      "mecari/importers/make_mecab_unidic_model.h": {
+        "git_blob": "beda2c97a2a982f8480deb0593b9ffb79b4762ca"
+      },
+      "mecari/importers/resegment_corpus.h": {
+        "git_blob": "2c148bfd0845f51fdc8c0b144fbb4bb6a66286c2"
+      },
+      "mecari/importers/testdata/BUILD": {
+        "git_blob": "cdc5a940f800623e1dc4d6665092c098a85e45d4"
+      },
+      "mecari/input_normalization.h": {
+        "git_blob": "cc3e604a664d401e4bd1cd68cd4abec1863b07ca"
+      },
+      "mecari/io.h": {
+        "git_blob": "9264494696cb1008a2597fba7bb8f882faacd878"
+      },
+      "mecari/japanese_analyzer_file_loader.h": {
+        "git_blob": "ef4e7e80c996edcda03e397f81190c0b31d4cd92"
+      },
+      "mecari/japanese_analyzer_linear.h": {
+        "git_blob": "df0fd6aa1686524187f3748f3dcbec57e0065f1b"
+      },
+      "mecari/japanese_analyzer_linear_file_loader.h": {
+        "git_blob": "5beaf32799a140a316e2a1191b57dac0cd85cb51"
+      },
+      "mecari/japanese_analyzer_linear_for_train.h": {
+        "git_blob": "d40d02f802668f7f3faaa05605c30b3c523554c1"
+      },
+      "mecari/japanese_analyzer_linear_pron_only.h": {
+        "git_blob": "ffb26fd7d7d55d3c899613e325dbfcc5326e9fef"
+      },
+      "mecari/japanese_analyzer_linear_pron_only_resources.h": {
+        "git_blob": "99e166f820f03cc9b6c89bffb24352d7edcfc890"
+      },
+      "mecari/japanese_analyzer_linear_resources.h": {
+        "git_blob": "a97dba10c4bd08b8c4c256a3d71a98fc4faf3b5a"
+      },
+      "mecari/japanese_analyzer_populator_only.h": {
+        "git_blob": "764f19107c8e21676c714a48efd2516f7e1e374a"
+      },
+      "mecari/japanese_analyzer_with_linear_node_scorer.h": {
+        "git_blob": "4d2d69a53d7f511109d4b282d66da9d0effd173b"
+      },
+      "mecari/japanese_analyzer_with_linear_node_scorer_for_train.h": {
+        "git_blob": "1d2db4d5870d364fca87f5c2ffcc7c35a11c50a7"
+      },
+      "mecari/japanese_annotation_populator.h": {
+        "git_blob": "d963a0bb476f8de7aa249235fa9ec1b7c9b65201"
+      },
+      "mecari/japanese_feature_extractor.fbs": {
+        "git_blob": "1bf774df129e9945154e2a80a07558e82e4a15fd"
+      },
+      "mecari/japanese_feature_extractor.h": {
+        "git_blob": "426ad6efb96efc7934fcb628d19e53d32f1da693"
+      },
+      "mecari/japanese_feature_extractor_config.fbs": {
+        "git_blob": "e50e0bcf7172ce6fbed02d44e3ee4816debeb44c"
+      },
+      "mecari/japanese_feature_extractor_config.proto": {
+        "git_blob": "1f9ac04a55b0274b564d2d349e505fed56ce75dd"
+      },
+      "mecari/japanese_feature_extractor_data_manip.h": {
+        "git_blob": "54225f4bf0c9ac5d8858fea43fe7d6873f25be19"
+      },
+      "mecari/japanese_lattice_mecari.h": {
+        "git_blob": "00ab0961c0733226bbe4308d6a5614f06ad88373"
+      },
+      "mecari/japanese_lattice_mecari_pron_only.h": {
+        "git_blob": "dfbce11cd9d5d6ec2d1237578527586ef02f6ddb"
+      },
+      "mecari/japanese_lattice_populator.fbs": {
+        "git_blob": "e0aa4d09b1b850d951366b21850d541d0cb74777"
+      },
+      "mecari/japanese_lattice_populator.h": {
+        "git_blob": "db2dcb8cfa4de7580600593ca71942bb83118559"
+      },
+      "mecari/japanese_lattice_populator_data_builder.h": {
+        "git_blob": "60f812ba26f39f6cd8cceaa173cebc31293a955b"
+      },
+      "mecari/japanese_lattice_populator_only.h": {
+        "git_blob": "4aac3bdaf16fe76fb0259d85b1cb70dceb0e6e6b"
+      },
+      "mecari/japanese_lattice_populator_resources.h": {
+        "git_blob": "1161f6c92853a56fd7089d80e221ca068425d295"
+      },
+      "mecari/japanese_lattice_populator_resources_file_loader.h": {
+        "git_blob": "6c1546ca9fba7ed6f69d1465ac05500e041e8083"
+      },
+      "mecari/japanese_lattice_populator_resources_loader.h": {
+        "git_blob": "8e51bd284a2999bd509b5ab58962ba877782d2af"
+      },
+      "mecari/japanese_linear_model_manip.h": {
+        "git_blob": "f7e9c8a72af60596d302b652e51e450cabb1cdc2"
+      },
+      "mecari/japanese_mcorpus_format.h": {
+        "git_blob": "b6b439111d8b97b218ce21915ed895fc537e701f"
+      },
+      "mecari/japanese_model.proto": {
+        "git_blob": "850cf24db5e604a65583c9f5b8a186fc9914df92"
+      },
+      "mecari/japanese_model_base.fbs": {
+        "git_blob": "cb979c86e2502b59990220d818855e2af5517a36"
+      },
+      "mecari/japanese_model_linear.fbs": {
+        "git_blob": "7c98f196a7db5c6d999746a4a8f08d69bffa0f74"
+      },
+      "mecari/japanese_model_linear_pron_only.fbs": {
+        "git_blob": "dc118cda88a11c04266329a7d205350ab310e784"
+      },
+      "mecari/japanese_moras.h": {
+        "git_blob": "a8bb789cf871ac93f34f7c30639b311a79b09850"
+      },
+      "mecari/japanese_node_debug.h": {
+        "git_blob": "dbdea9bfe597f0cf29f8a46f54cc9438bf68dd1b"
+      },
+      "mecari/japanese_node_mecari.h": {
+        "git_blob": "94041422dd1b731a0ac991b94c80810c7d54ce1c"
+      },
+      "mecari/japanese_node_mecari_pron_only.h": {
+        "git_blob": "687fd125045b45afeae3a47e6900a99336d3c962"
+      },
+      "mecari/japanese_node_populator_only.h": {
+        "git_blob": "8cb8fdb26d4c94f0ad621124ab4c49b1a8bb6bfe"
+      },
+      "mecari/japanese_nodes_to_sentence.h": {
+        "git_blob": "2fc02de7be403a5de33ab409af7a5d7c39e3933e"
+      },
+      "mecari/japanese_populator_resources_flags.h": {
+        "git_blob": "374660bbba196105418b9ada18e81fc8036bcede"
+      },
+      "mecari/japanese_pron_and_lex_accent.h": {
+        "git_blob": "04d4b333ee2a948eb24851a14e557bb14d4895f5"
+      },
+      "mecari/japanese_text_analysis.h": {
+        "git_blob": "00ed5f5ef398a1c969fc0b5f3d9d30464a6d9c1a"
+      },
+      "mecari/japanese_util.h": {
+        "git_blob": "c525a639ccc92a54c77fb609d8aabddbafdce15e"
+      },
+      "mecari/lattice_viz.h": {
+        "git_blob": "9132ee3f273644e27f3678689361fe0539bd36a4"
+      },
+      "mecari/lexicon/BUILD": {
+        "git_blob": "9ee03c5730589b05b48bfa63d4f127def16d1f5a"
+      },
+      "mecari/lexicon/builder/BUILD": {
+        "git_blob": "ae24d37451e60dca0c76cca12b37821f6c63574f"
+      },
+      "mecari/lexicon/builder/compile_japanese_lexicon_stats.proto": {
+        "git_blob": "e76a432460621b9767d3e7331c34a4bfbe2f4981"
+      },
+      "mecari/lexicon/builder/field_encoders/BUILD": {
+        "git_blob": "b75dcbc18a1f5e669b2e9b35a213b22996547b47"
+      },
+      "mecari/lexicon/builder/field_encoders/japanese_mecab_context_info_encoder.h": {
+        "git_blob": "4ed7e626dd56c7f8f5a61aef4ceae849329af2be"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_builder.h": {
+        "git_blob": "fd77ccefc340cc68892a990d9249451eefb5e159"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_extract_lseq.h": {
+        "git_blob": "70e6c60fde74046abf4f12bccfcbdf11d7c62ca9"
+      },
+      "mecari/lexicon/builder/japanese_dictionary_prune.h": {
+        "git_blob": "fa680ea557045199dae4f76364f119cef5d9d6ef"
+      },
+      "mecari/lexicon/builder/japanese_lexicon_builder.h": {
+        "git_blob": "9479a65eea01334d1bea4bdc3d1cde6e9f3185db"
+      },
+      "mecari/lexicon/builder/japanese_lexicon_normalizer.h": {
+        "git_blob": "bc9be6cae2b89f18e2021299a6186fef518294d8"
+      },
+      "mecari/lexicon/builder/japanese_pronunciation_list_data_builder.h": {
+        "git_blob": "2a8284e46f6b2798a2bd07389eeca5f7440c829a"
+      },
+      "mecari/lexicon/dictionary_prune.h": {
+        "git_blob": "e441592f850525b2d53a1980f003b1ac34e3a3dd"
+      },
+      "mecari/lexicon/field_decoders/BUILD": {
+        "git_blob": "42c6bdfa2d809049c09f734d1eac0c9d2ca76d94"
+      },
+      "mecari/lexicon/field_decoders/japanese_mecab_context_info_decoder.h": {
+        "git_blob": "06130b885bdde6a02253669b4a36619297458254"
+      },
+      "mecari/lexicon/japanese_dictionary_tag.h": {
+        "git_blob": "9ef9625b9ee6b5bfb900bbdea4a5221cb3f42ac4"
+      },
+      "mecari/lexicon/japanese_lexicon.h": {
+        "git_blob": "127856e4c992096a8c46aad49d271e528b134ada"
+      },
+      "mecari/lexicon/japanese_lexicon_data.fbs": {
+        "git_blob": "a565ded584a2878776c7ba1f2229fa92baa30d4b"
+      },
+      "mecari/lexicon/japanese_lexicon_data.h": {
+        "git_blob": "bc9708f11f2aceeae503d6f069b29098fb83ba54"
+      },
+      "mecari/lexicon/japanese_pronunciation_codebook.h": {
+        "git_blob": "91ea7075e2c18e3cde4bb1199a486a39854c9625"
+      },
+      "mecari/lexicon/japanese_pronunciation_list_data.fbs": {
+        "git_blob": "bf9e74b94b67283d0177dddd73f2d518a0ae7160"
+      },
+      "mecari/lexicon/japanese_pronunciation_list_data.h": {
+        "git_blob": "fa3e99f27b6000f6d799ad4bb2e3c1c25931ade7"
+      },
+      "mecari/lexicon/testdata/BUILD": {
+        "git_blob": "cc681b4e71e033bb380593cf7a4d39f86083e11b"
+      },
+      "mecari/ltsv.h": {
+        "git_blob": "63edfef5d2be7c2fafe025f5e42ce5028b07891d"
+      },
+      "mecari/mcorpus/BUILD": {
+        "git_blob": "33faeb3f15db1a92ae66c2276a8c4491d540bce6"
+      },
+      "mecari/mcorpus/cst.h": {
+        "git_blob": "2a7cf5199feadedc39fb28365de64504c705c9eb"
+      },
+      "mecari/mcorpus/cst_parse.h": {
+        "git_blob": "93731c12b4bf6cb2addd27737f5b65175f5424b7"
+      },
+      "mecari/mcorpus/cst_print.h": {
+        "git_blob": "ee808e8d4d1d8843e09c8133246e6e3963edab84"
+      },
+      "mecari/mcorpus/defs.h": {
+        "git_blob": "1dd010c4f502ecfa3909eb396d9c1e8345436927"
+      },
+      "mecari/mecab_mozc/BUILD": {
+        "git_blob": "3118ce2b73aa43120ae77df6cd2a65a5a9a37c79"
+      },
+      "mecari/mecab_mozc/japanese_analyzer_mecab.h": {
+        "git_blob": "b105577c63cff6e9f779efdea410659bd6758cff"
+      },
+      "mecari/mecab_mozc/japanese_analyzer_mecab_resources.h": {
+        "git_blob": "bf5c6a85cd722db3d3343c392eac62853fc36f29"
+      },
+      "mecari/mecab_mozc/japanese_lattice_mecab.h": {
+        "git_blob": "8c13892b9235e529f2b12833ca48e21df9992faa"
+      },
+      "mecari/mecab_mozc/japanese_model_mecab.fbs": {
+        "git_blob": "436f8efe833e1fdb8acf609141a95f3233e9e08b"
+      },
+      "mecari/mecab_mozc/japanese_node_mecab.h": {
+        "git_blob": "d5bc5a42b37f6fc6d09f074204e8910a92d155ee"
+      },
+      "mecari/mecab_mozc/mecab_context_info.h": {
+        "git_blob": "7a2f96c503391486ae3feb613396cf5bb18c632e"
+      },
+      "mecari/mecab_mozc/mozc_input_format.h": {
+        "git_blob": "062ca60e231cbdadb2f311633e59a4c8dbb42877"
+      },
+      "mecari/mecab_mozc/transition_matrix.fbs": {
+        "git_blob": "8c13c53118d64601f85c212a30bcad19557964f2"
+      },
+      "mecari/mecab_mozc/transition_matrix.h": {
+        "git_blob": "f5f8621f8dc43ca3c6dc7a82273df535b341fa64"
+      },
+      "mecari/mecab_mozc/transition_matrix_build_from_mecab.h": {
+        "git_blob": "1a8ecaa5ed6e1ea5bfebaa78a61f1966f9a52441"
+      },
+      "mecari/model.proto": {
+        "git_blob": "4a0f700c0e9b5d1491aacd2099d28b54c90d0b38"
+      },
+      "mecari/output_annotation/BUILD": {
+        "git_blob": "526897cdd16792ae6cb4e189d240076bdf31cad8"
+      },
+      "mecari/output_annotation/non_trivial_spans.h": {
+        "git_blob": "ec642e37a1cd834f1d3741782ae543ca1faedc39"
+      },
+      "mecari/path_constraint.h": {
+        "git_blob": "d459c7cc9b2b2b067803c9923c2580bb901df4ee"
+      },
+      "mecari/pitch_accent/BUILD": {
+        "git_blob": "d09b5141f86f092f41306e5d5eec0c9800f7bb12"
+      },
+      "mecari/pitch_accent/accent_label.h": {
+        "git_blob": "1dd180d29c77d35335b0ffd890f1e769940487b8"
+      },
+      "mecari/pitch_accent/accent_trellis_viz.h": {
+        "git_blob": "cbc44d82f4f6eb4aad12ed537bf1351222861c9c"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor.fbs": {
+        "git_blob": "5eb26f55f259b6650562646be7574f94f8a63b6e"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor.h": {
+        "git_blob": "338717df5c355fe3401ea457a4b069443a8653ea"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_config.fbs": {
+        "git_blob": "2ea4ba75c21465f663fdd405f5391749f604d4a2"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_config.proto": {
+        "git_blob": "45a89e7517dadd6a2eb31965817a705da17ba18a"
+      },
+      "mecari/pitch_accent/japanese_accent_feature_extractor_data_manip.h": {
+        "git_blob": "0e2aafd0294e4b3b07ee3bd4447dcb1f4a343e06"
+      },
+      "mecari/pitch_accent/japanese_accent_label.h": {
+        "git_blob": "3c0e4d765ca984a4ec3806e3590bcd75a031bf00"
+      },
+      "mecari/pitch_accent/japanese_accent_state.h": {
+        "git_blob": "5391701a50f4226f8f4c232445a2921a939fb40c"
+      },
+      "mecari/pitch_accent/japanese_allowed_accent_labels.h": {
+        "git_blob": "77b98beb2be563c80c423d4da5b05745f1ef4737"
+      },
+      "mecari/pitch_accent/japanese_analyzer_with_linear_accent_scorer.h": {
+        "git_blob": "8cfe2b726d2a1f503bd1ef6c6c89111dffd4157f"
+      },
+      "mecari/pitch_accent/japanese_corpus_pitch_accent.h": {
+        "git_blob": "0a3f1f5fd07a833c34157953e384a8d13c173f7c"
+      },
+      "mecari/pitch_accent/japanese_linear_accent_diagnostics.h": {
+        "git_blob": "098be87a6f58ac8fd0206d20c913d96dcf63f94a"
+      },
+      "mecari/pitch_accent/japanese_pitch_accent_annotation_parser.h": {
+        "git_blob": "c5b92c94eeb5e85943b7f7cc55cfd94306827415"
+      },
+      "mecari/pitch_accent/train/BUILD": {
+        "git_blob": "4ccfd53ed1de843dd7617730c95e66d721b8ede7"
+      },
+      "mecari/pitch_accent/train/japanese_analyzer_with_linear_accent_scorer_for_train.h": {
+        "git_blob": "66b4952517b7e6d6cb20cc3c25a7013353fefd18"
+      },
+      "mecari/pitch_accent/train/japanese_pitch_accent_trainer.h": {
+        "git_blob": "74c6c26372c8e09a607d4ba94274f78f60977cfc"
+      },
+      "mecari/pron_converter/BUILD": {
+        "git_blob": "57ffa0b3ff4f27f6fce53b26cf20f300bdf53b36"
+      },
+      "mecari/pron_converter/convert_to_tenji_reading.h": {
+        "git_blob": "c6b9c75476c08c1dbd9da4069983d62de1f587c2"
+      },
+      "mecari/pron_converter/mecari_pron_converter.h": {
+        "git_blob": "c551169f2c767591bfe0532bfc8be5091bffeb60"
+      },
+      "mecari/pron_converter/pron_aligner.h": {
+        "git_blob": "dc1484bf85727a066044002364297c8f05029793"
+      },
+      "mecari/pron_converter/pron_aligner_data.fbs": {
+        "git_blob": "f1cfeec7cb082cebd118bbc98fc4dcc1a2fb010c"
+      },
+      "mecari/pron_converter/pron_aligner_data.h": {
+        "git_blob": "c7b363a9b6b4eacab484c76982fd73a16126ff23"
+      },
+      "mecari/pron_converter/pron_aligner_data_file_loader.h": {
+        "git_blob": "d41a3e99cf9fa4b00a4be7519be8f6200aca93c9"
+      },
+      "mecari/pron_converter/pron_converter.h": {
+        "git_blob": "04ea75f8372b4024439b150c47ed459f24513383"
+      },
+      "mecari/pron_converter/pron_exceptions.h": {
+        "git_blob": "981ee5927046ea89d4699544a8a50e11e79be829"
+      },
+      "mecari/pron_type.h": {
+        "git_blob": "7e72e0f7087b54d845e0dd57018121eda532e9fe"
+      },
+      "mecari/proto_util.h": {
+        "git_blob": "d5432aa5fae656348375f178b7a6e63a56e96d77"
+      },
+      "mecari/semiotic/BUILD": {
+        "git_blob": "312dcc2c3ca1990a3fc28420564a6d0aeeabfd45"
+      },
+      "mecari/semiotic/japanese_ascii_verbalization.h": {
+        "git_blob": "01a9a0a22781086a52a3d26c88a61e09a5265693"
+      },
+      "mecari/semiotic/japanese_base_populator.h": {
+        "git_blob": "280a6c85faa60b4dab2570c3f83a41832a20eb64"
+      },
+      "mecari/semiotic/japanese_base_prefixed_digits_verbalization.h": {
+        "git_blob": "3c8a5173e1da088e3fb8a72216de56725d26ef23"
+      },
+      "mecari/semiotic/japanese_date_verbalization.h": {
+        "git_blob": "481f2a3b6e899107ee8668c93d3bb153ce3c93d1"
+      },
+      "mecari/semiotic/japanese_fraction_verbalization.h": {
+        "git_blob": "70d44b14202d9fa65657e2f0077489735dd7e637"
+      },
+      "mecari/semiotic/japanese_monetary_data/BUILD": {
+        "git_blob": "79a62a89c33f3514aaa9165b99fd02c4dcbd5d16"
+      },
+      "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.fbs": {
+        "git_blob": "3f021375f18c896a9ae33d84d89172a048def6cc"
+      },
+      "mecari/semiotic/japanese_monetary_data/japanese_monetary_data.h": {
+        "git_blob": "a730acbccb029d66a41cbc9adda396e594ad467d"
+      },
+      "mecari/semiotic/japanese_monetary_verbalization.h": {
+        "git_blob": "66643c38a5bb4fec8daddf642de0b544a97e90aa"
+      },
+      "mecari/semiotic/japanese_number_factorization.h": {
+        "git_blob": "570701fb47c25d96af958db42471825d198f4bc5"
+      },
+      "mecari/semiotic/japanese_number_verbalization.h": {
+        "git_blob": "f5e34b1b07b2dd5a695a2dade2889b2de05636b2"
+      },
+      "mecari/semiotic/japanese_numeric_spans.h": {
+        "git_blob": "5bf2b2ebc1061706ea915b67471296dee57c7483"
+      },
+      "mecari/semiotic/japanese_populate_base_prefixed_digits.h": {
+        "git_blob": "cdb874a0b365a7befea2c6b5a7ad5170b952e6f5"
+      },
+      "mecari/semiotic/japanese_populate_dates.h": {
+        "git_blob": "7fc53eea3257348c08648ae2e9afce55ef53a11e"
+      },
+      "mecari/semiotic/japanese_populate_fractions.h": {
+        "git_blob": "30e33ab455e3363ecec1f9b97ac99d358424ef3e"
+      },
+      "mecari/semiotic/japanese_populate_money.h": {
+        "git_blob": "7e02b39756ab332f60f343ad1ea330a6dad3da74"
+      },
+      "mecari/semiotic/japanese_populate_numbers.h": {
+        "git_blob": "2e1912eb272f9e7de3be04d04fcafbbc3c3c612b"
+      },
+      "mecari/semiotic/japanese_populate_ratios.h": {
+        "git_blob": "1fe4f96c9865553e92b501345ea1ec1733de4d9b"
+      },
+      "mecari/semiotic/japanese_populate_times.h": {
+        "git_blob": "3e2561ebe2577d9f4e11ce234fe4a1f599f3f634"
+      },
+      "mecari/semiotic/japanese_ratio_verbalization.h": {
+        "git_blob": "0fad0df4d657e7c065cfd8e7202758e01583a392"
+      },
+      "mecari/semiotic/japanese_semiotic_populator.h": {
+        "git_blob": "b64d46a94021354f58f67f66ccc51ed3f0c62d84"
+      },
+      "mecari/semiotic/japanese_semiotic_type.h": {
+        "git_blob": "d2769f32feb4d74549119584ecc61e63186f13b1"
+      },
+      "mecari/semiotic/japanese_time_verbalization.h": {
+        "git_blob": "17fbc26b698253bdf6ebe637ef63b2f528e92f6f"
+      },
+      "mecari/semiotic/testing/BUILD": {
+        "git_blob": "9123570ce920b5438c307842c8fee6086ca9bf78"
+      },
+      "mecari/semiotic/testing/readings_matcher.h": {
+        "git_blob": "850002681cdf5c1e22d8234800a4a20039235229"
+      },
+      "mecari/semiotic/time_zone_data/BUILD": {
+        "git_blob": "83e92232804bc1898c07f9b14c123de59af6714a"
+      },
+      "mecari/semiotic/time_zone_data/time_zone_data.fbs": {
+        "git_blob": "e88e99b59e737a282242f6dcaaab043d505975fd"
+      },
+      "mecari/semiotic/time_zone_data/time_zone_data.h": {
+        "git_blob": "ee8b7460613253a6649ec5ce89293bc6ac5d1cfb"
+      },
+      "mecari/semiotic/url_matcher.h": {
+        "git_blob": "dffae7a3b85439bc239e4a2f55195bf7cdbd984a"
+      },
+      "mecari/semiotic/vulgar_fraction_data.h": {
+        "git_blob": "314d2eebeaa11826195885afd836efeb1688acdc"
+      },
+      "mecari/span.h": {
+        "git_blob": "af9fd3db1fba245951e5439f263dcd78dc4d2ca3"
+      },
+      "mecari/special_prons.h": {
+        "git_blob": "a67d512a5648836e79361292d0b45ac15500e82f"
+      },
+      "mecari/subnodes_iterator.h": {
+        "git_blob": "62dba51be7373d9aa2f023a2f760f6bf68b2134f"
+      },
+      "mecari/substring_distances.h": {
+        "git_blob": "7b59d88871beffb7edfc51874f3b6b438c9c9329"
+      },
+      "mecari/test.proto": {
+        "git_blob": "b131190fae4b75b32d74391a106a21bb0447fe85"
+      },
+      "mecari/testing/BUILD": {
+        "git_blob": "e73e51db12e8d1be0a3abf47a09690438dc61633"
+      },
+      "mecari/testing/corpus.h": {
+        "git_blob": "34400c93d87f761273db6570324861f570620287"
+      },
+      "mecari/testing/get_runfiles_dir.h": {
+        "git_blob": "3da80aaf1fd6e56c8972d54b9456f92c23262bae"
+      },
+      "mecari/testing/lattice.h": {
+        "git_blob": "f7b428080726549a46a1d4c4c44d96fea055230c"
+      },
+      "mecari/testing/mock_feature_extractor.h": {
+        "git_blob": "f69f1772ad0b32b3eee91eb2621fbcf45bd70be2"
+      },
+      "mecari/testing/mock_japanese_transliterator.h": {
+        "git_blob": "bf3a853a2eeb19255f18d806adc4a3c3d2268f73"
+      },
+      "mecari/testing/parse_text_proto.h": {
+        "git_blob": "49e13fa88b7f3f98d5777fad2600abc363b4f8a5"
+      },
+      "mecari/testing/path_constraint_testing.h": {
+        "git_blob": "403a00c458659606b4f4de76216ae9905735b466"
+      },
+      "mecari/testing/tokens.h": {
+        "git_blob": "7d5da7eeb92e3058e60041a31656aadf46797fef"
+      },
+      "mecari/text.h": {
+        "git_blob": "8f535d62062a90eca0089eb3209642603e1f24f5"
+      },
+      "mecari/timer.h": {
+        "git_blob": "a2d82afb08aab163e6653fa1e3b440f7d5309d84"
+      },
+      "mecari/tools/BUILD": {
+        "git_blob": "fef5af51aaf137c356efb9896818a087a3c1d595"
+      },
+      "mecari/trainer.h": {
+        "git_blob": "d03a451c583cc97ad8966e1aa3c72294f21f590e"
+      },
+      "mecari/trainer_common.h": {
+        "git_blob": "8db58aff20a92d3f649e470c1cf4918fd8113ce0"
+      },
+      "mecari/trainer_lattice_builder.h": {
+        "git_blob": "7b74363eb64c440a625c94b613af4eb9e170cc11"
+      },
+      "mecari/util.h": {
+        "git_blob": "494af9d835ee515f7ef4a7c5ea7d79b8a384e232"
+      },
+      "mecari/web_demo/BUILD": {
+        "git_blob": "352c72e4337313bbffdf629b0fb30ab29f12b010"
+      },
+      "mecari/web_demo/icu_wasm_data_slice_test.cc": {
+        "git_blob": "f8f7fa6e6ebfc82c78c34d55a9464cf0cb90140f"
+      },
+      "mecari/web_demo/mecari_wasm_wrapper.cc": {
+        "git_blob": "6f9a53fd5954cb3b88fa686708bf014dd0bdba1f"
+      },
+      "mecari/web_demo/mecari_web_demo_core.h": {
+        "git_blob": "60bdaf27c66e93a749cbbdf49106d6922ed53c46"
+      },
+      "mecari/web_demo/wasm_icu_init.cc": {
+        "git_blob": "a459920adec4ea9c72c6b8e485e893821dd650f5"
+      },
+      "mecari/web_demo/wasm_icu_init.h": {
+        "git_blob": "6d9724e585a4013d86bf96e98a28398a29085e51"
+      },
+      "mecari/xz_decompress.h": {
+        "git_blob": "13030a7b03af5ca884e516b966af62441edd1d2d"
+      }
+    },
+    "wasm_paths": [
+      "ci/gloop_emscripten.patch",
+      "ci/xz_emscripten.patch",
+      "mecari/bazel/icu_wasm_data.bzl",
+      "mecari/bazel/icu_wasm_data_build_main.cc",
+      "mecari/bazel/icu_wasm_data_builder.cc",
+      "mecari/bazel/icu_wasm_data_builder.h",
+      "mecari/bazel/icu_wasm_data_builder_test.cc",
+      "mecari/web_demo/icu_wasm_data_slice_test.cc",
+      "mecari/web_demo/mecari_wasm_wrapper.cc",
+      "mecari/web_demo/wasm_icu_init.cc",
+      "mecari/web_demo/wasm_icu_init.h"
+    ]
+  }
+}

@@ -26,6 +26,10 @@ description: pymecari の新しい版（X.Y.Z）を PyPI と GitHub Release に�
    対象 SHA と必須 workflow の run ID を照合し、全ジョブ成功後にマージする。部分的な PR checks 表示だけで判断しない。
    マージ後の main SHA でも全 wheel・CI・docs・公式 CLI 比較の成功を確認してからタグを作る。
    main への push で docs サイトと Benchmark も動く。
+   v0.5.0 では、6 wheel、CPython 3.11–3.15 と free-threaded 3.13t–3.15t の
+   install-test、オンライン/オフライン smoke、5モデルの CLI 比較、Tenji の
+   参照ベクター、GIL 状態を同じ最終 SHA で確認する。ローカル wheel や
+   キャンセル済み run はこのゲートの代用にしない。
 4. **タグを打つ**（main を pull してから。タグは main のマージコミットに打つ）:
    ```bash
    git switch main && git pull --ff-only

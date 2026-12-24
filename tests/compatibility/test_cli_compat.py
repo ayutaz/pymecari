@@ -1,11 +1,12 @@
 """Compatibility with the official ``mecari_analyze_main`` CLI.
 
-Runs ``scripts/compare_with_cli.py`` for the four official models when both
+Runs ``scripts/compare_with_cli.py`` for the five official models when both
 environment variables are set, and is skipped otherwise:
 
 * ``MECARI_CLI``: path to ``mecari_analyze_main`` (``python scripts/build_native.py --with-cli``
   puts it at ``build/bin/mecari_analyze_main``).
-* ``MECARI_TEST_MODEL_DIR``: directory containing ``mecari_<name>.bin.xz``.
+* ``MECARI_TEST_MODEL_DIR``: directory containing ``mecari_<name>.bin`` or
+  the legacy ``mecari_<name>.bin.xz``.
 
 Optional: ``PYMECARI_NATIVE_LIB`` (native library override),
 ``MECARI_COMPAT_REPORT_DIR`` (write Markdown/JSON reports there).
@@ -29,7 +30,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "compare_with_cli.py"
 DATA = REPO_ROOT / "tests" / "data" / "test_sentences.tsv"
-MODELS = ("readings", "readings_pitch", "prons", "prons_pitch")
+MODELS = ("readings", "readings_pitch", "prons", "prons_pitch", "tenji")
 REQUIRED_CATEGORIES = {
     "normal", "context_reading", "place_name", "person_name", "proper_noun", "number", "date",
     "time", "money", "counter", "english", "alnum_mixed", "emoji", "fullwidth_halfwidth",
@@ -103,6 +104,16 @@ def test_parse_cli_part(compare: ModuleType) -> None:
     assert (p.pron, p.has_accent, p.accent_type) == ("かき", False, None)
 
 
+def test_compare_structure_can_skip_pitch_metrics(compare: ModuleType) -> None:
+    """Tenji comparison checks pronunciation output without inventing pitch fields."""
+    part = compare.parse_cli_part("かな", list)
+    tok = compare.Tok("かな", [part], False)
+    metrics = compare.compare_structure([tok], [tok], "かな", compare_accents=False)
+    assert metrics["pron"] is True
+    assert metrics["accent_nucleus"] is None
+    assert metrics["phrase_boundary"] is None
+
+
 def _env_or_skip() -> tuple[str, Path]:
     cli = os.environ.get("MECARI_CLI")
     model_dir = os.environ.get("MECARI_TEST_MODEL_DIR")
@@ -113,11 +124,20 @@ def _env_or_skip() -> tuple[str, Path]:
     return cli, Path(model_dir)
 
 
+def _model_path(model_dir: Path, model: str) -> Path:
+    """Prefer the current raw release asset, then accept the legacy XZ name."""
+    for name in (f"mecari_{model}.bin", f"mecari_{model}.bin.xz"):
+        path = model_dir / name
+        if path.is_file():
+            return path
+    return model_dir / f"mecari_{model}.bin"
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("model", MODELS)
 def test_matches_official_cli(compare: ModuleType, model: str) -> None:
     cli, model_dir = _env_or_skip()
-    model_path = model_dir / f"mecari_{model}.bin.xz"
+    model_path = _model_path(model_dir, model)
     if not model_path.is_file():
         pytest.skip(f"{model_path} not found")
     res = compare.run_compare(
@@ -125,6 +145,8 @@ def test_matches_official_cli(compare: ModuleType, model: str) -> None:
         str(model_path),
         DATA,
         native_lib=os.environ.get("PYMECARI_NATIVE_LIB"),
+        predict_accents=model != "tenji",
+        compare_accents=model != "tenji",
         log=lambda _s: None,
     )
     report_dir = os.environ.get("MECARI_COMPAT_REPORT_DIR")
@@ -161,7 +183,7 @@ def test_self_consistency_without_cli(compare: ModuleType, model: str) -> None:
     model_dir = os.environ.get("MECARI_TEST_MODEL_DIR")
     if not model_dir:
         pytest.skip("MECARI_TEST_MODEL_DIR is not set")
-    model_path = Path(model_dir) / f"mecari_{model}.bin.xz"
+    model_path = _model_path(Path(model_dir), model)
     if not model_path.is_file():
         pytest.skip(f"{model_path} not found")
     try:
@@ -170,6 +192,8 @@ def test_self_consistency_without_cli(compare: ModuleType, model: str) -> None:
             str(model_path),
             DATA,
             native_lib=os.environ.get("PYMECARI_NATIVE_LIB"),
+            predict_accents=model != "tenji",
+            compare_accents=model != "tenji",
             log=lambda _s: None,
         )
     except RuntimeError as e:  # no native library

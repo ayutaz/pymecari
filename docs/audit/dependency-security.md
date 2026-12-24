@@ -1,0 +1,59 @@
+# Dependency security review
+
+Reviewed 2026-12-24 against the repository declarations, the exact CI
+requirements files, and a **temporary local `uv.lock` resolution generated
+during this session**. The temporary lock was not adopted or retained. Its
+recorded versions below are local resolution evidence, not the CI source of truth. This is a
+declaration and applicability review; it is not a scan of
+the final wheels or of the Bazel-resolved native graph. The subsequent Linux configured-dependency and ELF checks are recorded in
+[the dependency audit](dependency-audit.md); final multi-platform artifact
+verification remains open.
+
+## Current declared and locked versions
+
+The base package has no mandatory Python dependencies. `pyarrow` and
+`zstandard` are optional, and `pytest`, `ruff`, and `mypy` are development
+dependencies. The local resolution records `pyarrow 27.0.0`, `pytest 9.2.0`,
+`ruff 0.17.8`, `mypy 2.5.0`, and `zstandard 0.26.0`; this does not replace the
+CI pins. CI currently installs `ruff==0.17.7`, `mypy==2.4.1`, and
+`pytest==9.2.0` from `scripts/ci/requirements-lint.txt` and
+`scripts/ci/requirements-test.txt`. Build-system requirements are declared in
+`pyproject.toml`, but setuptools and wheel are not represented in either the
+local application lock or CI requirements; isolated build environments must
+therefore be scanned separately.
+
+| Component | Declaration | Locked/version evidence | Finding and decision |
+| --- | --- | --- | --- |
+| PyArrow | `pyarrow>=15` (`arrow`, `parquet`, `dev`) | 27.0.0 | OSV CVE-2026-25087 affects Arrow C++ 15.0.0–23.0.0 when the IPC **file** pre-buffering API is enabled. The advisory states that this API is not exposed by the Python binding. pymecari uses PyArrow through Python APIs and does not enable `RecordBatchFileReader::PreBufferMetadata`; applicability is therefore not demonstrated. Keep the optional floor for compatibility, but rescan and test the selected PyArrow build before accepting untrusted files. The lock is above the fixed 23.0.1 version. |
+| PyArrow (R advisory) | same | 27.0.0 | CVE-2024-52338 is an Apache Arrow R-package issue in the queried record, not evidence of a Python binding vulnerability. Do not report it as a pymecari vulnerability. |
+| pytest | `pytest>=9.0.3` | 9.2.0 | OSV GHSA-6w46-j5rx-g56g / CVE-2025-71176 affects pytest through 9.0.2 on UNIX because of predictable `/tmp/pytest-of-{user}` handling. The declared floor and lock are fixed. |
+| wheel | `wheel>=0.46.2` (build) | not in `uv.lock` | OSV GHSA-8rrh-rw8j-w5fx / CVE-2026-24049 affects wheel through 0.46.1. The declared floor is fixed. Verify the isolated build environment selects at least 0.46.2 (prefer the current patched release) and record it in the release SBOM. |
+| setuptools | `setuptools>=84.1.0` (build) | not in `uv.lock` | Older path traversal findings are above the declared floor. A new OSV/CVE-2026-145817 record says versions through 84.2.1 can bypass exclusion patterns for NFD filenames; the public records inspected on 2026-12-24 did not provide a fixed PyPI version. Do not raise the floor to an unverified version. Release builds must use a reviewed, explicitly recorded setuptools version and must verify the produced sdist/wheel file list, especially if NFD names are introduced. |
+| Ruff / mypy | `ruff>=0.6`, `mypy>=1.11` | CI 0.17.7 / 2.4.1; local resolution 0.17.8 / 2.5.0 | No applicable OSV record was found in this review. These are test/lint tools and are not runtime wheel dependencies. |
+| zstandard | `zstandard>=0.22` when needed | 0.26.0 | No applicable OSV record was found in this review. It remains optional and is imported only for compressed preprocessing. |
+
+## Evidence and limits
+
+Primary records inspected were the OSV entries for
+[CVE-2026-25087](https://osv.dev/vulnerability/CVE-2026-25087),
+[GHSA-6w46-j5rx-g56g / CVE-2025-71176](https://osv.dev/vulnerability/GHSA-6w46-j5rx-g56g),
+[CVE-2026-24049](https://osv.dev/vulnerability/CVE-2026-24049), and
+[CVE-2026-145817](https://osv.dev/vulnerability/CVE-2026-145817). The Arrow
+advisory's binding-specific statement is material: a version range alone is not
+proof that the Python API reaches the vulnerable C++ call.
+
+The following checks remain open and are release gates:
+
+- resolve and record the actual Bazel dependency graph, including statically
+  linked native libraries;
+- install the isolated build requirements in a clean environment and record
+  exact setuptools/wheel versions;
+- generate SPDX or CycloneDX SBOMs for sdist and every wheel, including native
+  components and licenses;
+- rescan the exact lock, build environment and final artifacts, then retain the
+  scanner version, database timestamp and raw report;
+- test malformed/untrusted Arrow inputs with the selected PyArrow version and
+  retain the result separately from the source-level advisory applicability.
+
+Until these checks are complete this review must not be described as a complete
+dependency or supply-chain audit.

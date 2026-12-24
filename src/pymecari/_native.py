@@ -26,20 +26,38 @@ from .errors import (
 )
 
 __all__ = [
+    "ANALYZE_APPLY_MARKUP_CONSTRAINTS",
+    "ANALYZE_IGNORE_MARKUP_PITCH_ACCENT",
+    "ANALYZE_NORMALIZE_INPUT",
+    "ANALYZE_PREDICT_ACCENTS",
     "EXPECTED_ABI_VERSION",
+    "INPUT_CORPUS",
+    "INPUT_DETECT",
+    "INPUT_PLAIN",
     "OUTPUT_COMPACT_JSON",
     "OUTPUT_JSON",
+    "OUTPUT_LTSV",
+    "OUTPUT_MCORPUS",
     "OUTPUT_PRON",
     "NativeEngine",
+    "NativeForeignToKanaAdapter",
     "NativePronAligner",
+    "NativeTenjiAdapter",
     "abi_version",
     "build_info",
     "count_moras",
+    "has_analyze_ex_api",
+    "has_cancel_flag_api",
+    "has_diagnostics_api",
+    "has_standalone_foreign_api",
+    "has_tenji_api",
     "is_special_pron",
+    "kana_to_tenji",
     "library_filename",
     "load_library",
     "normalize",
     "split_moras",
+    "tenji_to_hiragana",
 ]
 
 #: ABI version this module was written against (``MECARI_CAPI_ABI_VERSION``).
@@ -57,11 +75,29 @@ _MARKUP_IGNORE_ACCENT: Final = 1
 _MINOR_AUX: Final = 4
 _ALIGN_ROBUST: Final = 1
 _TO_PRON_TENJI: Final = 1
+# Minor ABI version that added the Google Tenji adapter and rule converters.
+_MINOR_TENJI: Final = 5
+# Minor ABI version that added mecari_engine_analyze_ex.
+_MINOR_ANALYZE_EX: Final = 6
+_MINOR_FOREIGN_STANDALONE: Final = 6
+# Minor ABI version that added bounded AnalyzerDiagnostics JSON.
+_MINOR_DIAGNOSTICS: Final = 7
+# Minor ABI version that added the atomic batch cancellation setter.
+_MINOR_CANCEL_FLAG: Final = 8
 
 # Output formats (MECARI_OUTPUT_* in mecari_capi.h).
 OUTPUT_JSON: Final = 0
 OUTPUT_COMPACT_JSON: Final = 1
 OUTPUT_PRON: Final = 2
+OUTPUT_MCORPUS: Final = 3
+OUTPUT_LTSV: Final = 4
+INPUT_PLAIN: Final = 0
+INPUT_CORPUS: Final = 1
+INPUT_DETECT: Final = 2
+ANALYZE_NORMALIZE_INPUT: Final = 1 << 0
+ANALYZE_PREDICT_ACCENTS: Final = 1 << 1
+ANALYZE_APPLY_MARKUP_CONSTRAINTS: Final = 1 << 2
+ANALYZE_IGNORE_MARKUP_PITCH_ACCENT: Final = 1 << 3
 
 # Status codes (absl::StatusCode numbering), see mecari_capi.h.
 MECARI_OK: Final = 0
@@ -99,7 +135,7 @@ def _candidate_paths() -> list[Path]:
     return [Path(__file__).resolve().parent / "_lib" / library_filename()]
 
 
-def _configure(lib: ctypes.CDLL) -> None:
+def _configure(lib: ctypes.CDLL) -> None:  # noqa: PLR0915
     """Set argtypes/restype of every exported function."""
     vp = ctypes.c_void_p
     lib.mecari_capi_abi_version.argtypes = []
@@ -250,6 +286,40 @@ def _configure(lib: ctypes.CDLL) -> None:
     lib.mecari_engine_analyze_markup_corpus.restype = ctypes.c_int
     if int(minor_fn()) >= _MINOR_AUX:
         _configure_aux(lib)
+    if int(minor_fn()) >= _MINOR_TENJI:
+        _configure_tenji(lib)
+    if int(minor_fn()) >= _MINOR_FOREIGN_STANDALONE:
+        _configure_foreign_standalone(lib)
+    if int(minor_fn()) >= _MINOR_ANALYZE_EX:
+        lib.mecari_engine_analyze_ex.argtypes = [
+            vp,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint32,
+            _c_char_pp,
+            _c_size_p,
+            _c_char_pp,
+        ]
+        lib.mecari_engine_analyze_ex.restype = ctypes.c_int
+    if int(minor_fn()) >= _MINOR_DIAGNOSTICS:
+        lib.mecari_engine_analyze_diagnostics.argtypes = [
+            vp,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_uint64,
+            _c_char_pp,
+            _c_size_p,
+            _c_char_pp,
+        ]
+        lib.mecari_engine_analyze_diagnostics.restype = ctypes.c_int
+    if int(minor_fn()) >= _MINOR_CANCEL_FLAG:
+        lib.mecari_cancel_flag_store.argtypes = [
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.c_int32,
+        ]
+        lib.mecari_cancel_flag_store.restype = None
 
 
 def _configure_aux(lib: ctypes.CDLL) -> None:
@@ -289,8 +359,66 @@ def _configure_aux(lib: ctypes.CDLL) -> None:
         fn.restype = ctypes.c_int
 
 
+def _configure_tenji(lib: ctypes.CDLL) -> None:
+    """Configure the ABI v1 minor 5 Google Tenji functions."""
+    vp = ctypes.c_void_p
+    lib.mecari_tenji_create.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_uint64,
+        ctypes.POINTER(vp),
+        _c_char_pp,
+    ]
+    lib.mecari_tenji_create.restype = ctypes.c_int
+    lib.mecari_tenji_destroy.argtypes = [vp]
+    lib.mecari_tenji_destroy.restype = None
+    for name in (
+        "mecari_tenji_kana_to_tenji",
+        "mecari_tenji_to_hiragana",
+    ):
+        fn = getattr(lib, name)
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t, _c_char_pp, _c_size_p, _c_char_pp]
+        fn.restype = ctypes.c_int
+
+
+def _configure_foreign_standalone(lib: ctypes.CDLL) -> None:
+    """Configure the standalone auxiliary foreign-to-kana adapter."""
+    vp = ctypes.c_void_p
+    lib.mecari_foreign_to_kana_create.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_uint64,
+        ctypes.POINTER(vp),
+        _c_char_pp,
+    ]
+    lib.mecari_foreign_to_kana_create.restype = ctypes.c_int
+    lib.mecari_foreign_to_kana_destroy.argtypes = [vp]
+    lib.mecari_foreign_to_kana_destroy.restype = None
+    lib.mecari_foreign_to_kana_convert.argtypes = [
+        vp,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        _c_char_pp,
+        _c_size_p,
+        _c_char_pp,
+    ]
+    lib.mecari_foreign_to_kana_convert.restype = ctypes.c_int
+    for name in (
+        "mecari_tenji_japanese_to_kana",
+        "mecari_tenji_japanese_to_tenji",
+    ):
+        fn = getattr(lib, name)
+        fn.argtypes = [vp, ctypes.c_char_p, ctypes.c_size_t, _c_char_pp, _c_size_p, _c_char_pp]
+        fn.restype = ctypes.c_int
+
+
 _lib: ctypes.CDLL | None = None
 _lib_lock = threading.Lock()
+_lib_owner_pid = os.getpid()
 
 
 def load_library() -> ctypes.CDLL:
@@ -300,7 +428,14 @@ def load_library() -> ctypes.CDLL:
     Raises :class:`NativeLibraryError` when the library is missing, cannot be
     loaded, lacks a symbol, or has an incompatible ABI version.
     """
-    global _lib  # noqa: PLW0603
+    global _lib, _lib_lock, _lib_owner_pid  # noqa: PLW0603
+    current_pid = os.getpid()
+    if _lib_owner_pid != current_pid:
+        # A fork can copy a locked threading.Lock while its owner thread no
+        # longer exists.  The CDLL itself is safe to reuse; the Python gate is
+        # process-local and must be replaced before touching it.
+        _lib_lock = threading.Lock()
+        _lib_owner_pid = current_pid
     lib = _lib
     if lib is not None:
         return lib
@@ -436,9 +571,34 @@ def has_aux_api() -> bool:
     return abi_minor_version() >= _MINOR_AUX
 
 
+def has_tenji_api() -> bool:
+    """Whether the library provides the ABI v1 minor 5 Tenji adapter."""
+    return abi_minor_version() >= _MINOR_TENJI
+
+
+def has_standalone_foreign_api() -> bool:
+    """Whether the library provides the standalone foreign model adapter."""
+    return abi_minor_version() >= _MINOR_FOREIGN_STANDALONE
+
+
 def has_markup_api() -> bool:
     """True when the library can analyze mcorpus markup (mecari_engine_analyze_markup)."""
     return abi_minor_version() >= _MINOR_MARKUP
+
+
+def has_analyze_ex_api() -> bool:
+    """True when explicit upstream-style analysis options are available."""
+    return abi_minor_version() >= _MINOR_ANALYZE_EX
+
+
+def has_diagnostics_api() -> bool:
+    """Whether the native library exposes the bounded diagnostics pass."""
+    return abi_minor_version() >= _MINOR_DIAGNOSTICS
+
+
+def has_cancel_flag_api() -> bool:
+    """Whether the native library can atomically update a batch cancel flag."""
+    return abi_minor_version() >= _MINOR_CANCEL_FLAG
 
 
 def build_info() -> dict[str, Any]:
@@ -487,6 +647,70 @@ def is_special_pron(pron: str) -> bool:
     return bool(lib.mecari_is_special_pron(data, len(data)))
 
 
+def _decode_tenji_result(raw: bytes, context: str) -> dict[str, Any]:
+    try:
+        result = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise AnalysisError(f"{context} returned invalid JSON") from exc
+    if not isinstance(result, dict) or not isinstance(result.get("output"), str):
+        raise AnalysisError(f"{context} returned an invalid Tenji result")
+    edits = result.get("edits")
+    if not isinstance(edits, list):
+        raise AnalysisError(f"{context} returned invalid edit information")
+    # Keep this validation intentionally structural: edit semantics belong to
+    # upstream Tenji, while this layer guarantees a stable JSON/Python shape.
+    for edit in edits:
+        if not isinstance(edit, dict) or not all(
+            key in edit
+            for key in (
+                "has_change",
+                "source_index",
+                "old_length",
+                "destination_index",
+                "new_length",
+            )
+        ):
+            raise AnalysisError(f"{context} returned invalid edit information")
+        if not isinstance(edit["has_change"], bool) or any(
+            not isinstance(edit[key], int) or isinstance(edit[key], bool) or edit[key] < 0
+            for key in (
+                "source_index",
+                "old_length",
+                "destination_index",
+                "new_length",
+            )
+        ):
+            raise AnalysisError(f"{context} returned invalid edit information")
+    prefix = result.get("supported_prefix_bytes")
+    if not isinstance(prefix, int) or isinstance(prefix, bool) or prefix < 0:
+        raise AnalysisError(f"{context} returned invalid prefix information")
+    diagnostics = result.get("diagnostics")
+    if diagnostics is not None and not isinstance(diagnostics, str):
+        raise AnalysisError(f"{context} returned invalid diagnostics")
+    return result
+
+
+def _rule_tenji_call(fn_name: str, text: str, context: str) -> dict[str, Any]:
+    if not has_tenji_api():
+        raise NativeLibraryError(
+            "the native library is too old for Tenji conversion (needs C ABI v1 minor >= 5)"
+        )
+    lib = load_library()
+    data = _encode(text, context)
+    raw = _call_out(lib, getattr(lib, fn_name), (data, len(data)), AnalysisError, context)
+    return _decode_tenji_result(raw, context)
+
+
+def kana_to_tenji(kana: str) -> dict[str, Any]:
+    """Convert kana to Unicode Japanese Braille using official Tenji rules."""
+    return _rule_tenji_call("mecari_tenji_kana_to_tenji", kana, "kana to Tenji")
+
+
+def tenji_to_hiragana(tenji: str) -> dict[str, Any]:
+    """Convert Unicode Japanese Braille to hiragana using official Tenji rules."""
+    return _rule_tenji_call("mecari_tenji_to_hiragana", tenji, "Tenji to hiragana")
+
+
 # --------------------------------------------------------------------------- engine
 
 
@@ -517,6 +741,7 @@ class NativeEngine:
         self._handle: int | None = None
         self._closed = True
         self._inflight = 0
+        self._owner_pid = os.getpid()
         self._lock = threading.Lock()
         self._keepalive: tuple[Any, ...] = ()
         if not isinstance(data, bytes | bytearray | memoryview | mmap.mmap):
@@ -568,6 +793,8 @@ class NativeEngine:
 
     def _destroy(self, handle: int) -> None:
         """Destroy the native engine, then release the model buffer it may borrow."""
+        if self._owner_pid != os.getpid():
+            return
         self._lib.mecari_engine_destroy(ctypes.c_void_p(handle))
         keep, self._keepalive = self._keepalive, ()
         view = keep[0] if keep else None
@@ -583,9 +810,28 @@ class NativeEngine:
 
     @property
     def closed(self) -> bool:
+        self._check_process()
         return self._closed
 
+    def _check_process(self) -> bool:
+        if self._owner_pid == os.getpid():
+            return True
+        # The child must never destroy a native handle or close a borrowed
+        # mmap that belongs to the parent.  Reset the copied gate as well so a
+        # lock held by a vanished parent thread cannot deadlock cleanup.
+        self._closed = True
+        self._handle = None
+        self._inflight = 0
+        self._keepalive = ()
+        self._lock = threading.Lock()
+        return False
+
     def _enter(self) -> ctypes.c_void_p:
+        if not self._check_process():
+            raise PymecariError(
+                "the engine was inherited across a process boundary; "
+                "create a new engine in the child"
+            )
         with self._lock:
             if self._closed or self._handle is None:
                 raise PymecariError("the engine is closed")
@@ -593,6 +839,8 @@ class NativeEngine:
             return ctypes.c_void_p(self._handle)
 
     def _exit(self) -> None:
+        if not self._check_process():
+            return
         handle: int | None = None
         with self._lock:
             self._inflight -= 1
@@ -603,6 +851,8 @@ class NativeEngine:
 
     def close(self) -> None:
         """Release the native engine (idempotent). Later calls raise PymecariError."""
+        if not self._check_process():
+            return
         handle: int | None = None
         with self._lock:
             if self._closed:
@@ -619,7 +869,7 @@ class NativeEngine:
             return
         try:  # noqa: SIM105 - contextlib may be gone at interpreter shutdown
             self.close()
-        except Exception:  # pragma: no cover - interpreter shutdown
+        except Exception:
             pass
 
     def __enter__(self) -> NativeEngine:
@@ -682,6 +932,63 @@ class NativeEngine:
             )
         finally:
             self._exit()
+
+    def analyze_ex(
+        self,
+        text: str,
+        input_format: int,
+        output_format: int,
+        flags: int,
+    ) -> bytes:
+        """Analyze with explicit upstream ``mecari_analyze_main`` options."""
+        if not has_analyze_ex_api():
+            raise NativeLibraryError(
+                "the native library is too old for analyze_ex (needs C ABI v1 minor >= 6)"
+            )
+        data = _encode(text)
+        handle = self._enter()
+        try:
+            return _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze_ex,
+                (handle, data, len(data), input_format, output_format, flags),
+                AnalysisError,
+                "analysis with options",
+            )
+        finally:
+            self._exit()
+
+    def diagnostics(self, text: str, *, max_output_bytes: int = 0) -> dict[str, Any]:
+        """Return bounded upstream analyzer diagnostics for an explicit request.
+
+        The native result contains normalization metadata and diagnostic
+        sections/messages. It deliberately omits unstable lattice scores and
+        candidate probabilities.
+        """
+        if not has_diagnostics_api():
+            raise NativeLibraryError(
+                "the native library is too old for diagnostics (needs C ABI v1 minor >= 7)"
+            )
+        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
+            raise TypeError("max_output_bytes must be an integer")
+        if max_output_bytes < 0:
+            raise ValueError("max_output_bytes must be >= 0")
+        data = _encode(text)
+        handle = self._enter()
+        try:
+            out = _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze_diagnostics,
+                (handle, data, len(data), max_output_bytes),
+                AnalysisError,
+                "analysis diagnostics",
+            )
+        finally:
+            self._exit()
+        result = json.loads(out.decode("utf-8"))
+        if not isinstance(result, dict):
+            raise AnalysisError("native diagnostics output was not an object")
+        return result
 
     def analyze_many(
         self,
@@ -754,6 +1061,15 @@ class NativeEngine:
             self._lib.mecari_batch_destroy(out)
         items = [blob[offsets[i] : offsets[i + 1]] for i in range(n)]
         return statuses, items
+
+    def set_cancel_flag(self, cancel: ctypes.c_int32, value: int = 1) -> None:
+        """Atomically update a batch cancellation flag when supported."""
+        if has_cancel_flag_api():
+            self._lib.mecari_cancel_flag_store(ctypes.byref(cancel), int(value))
+        else:
+            # Compatibility with a pre-v0.5 native library.  Such libraries
+            # have no atomic setter and retain the historical ctypes behavior.
+            cancel.value = int(value)
 
     def foreign_to_kana(self, text: str) -> list[dict[str, Any]]:
         """``mecari_engine_foreign_to_kana``: ``[{"surface", "pron" | None}, ...]``."""
@@ -856,6 +1172,7 @@ class NativePronAligner:
         self._handle: int | None = None
         self._closed = True
         self._inflight = 0
+        self._owner_pid = os.getpid()
         self._lock = threading.Lock()
         if not isinstance(data, bytes | bytearray | memoryview):
             raise TypeError(f"data must be bytes, not {type(data).__name__}")
@@ -883,9 +1200,24 @@ class NativePronAligner:
 
     @property
     def closed(self) -> bool:
+        self._check_process()
         return self._closed
 
+    def _check_process(self) -> bool:
+        if self._owner_pid == os.getpid():
+            return True
+        self._closed = True
+        self._handle = None
+        self._inflight = 0
+        self._lock = threading.Lock()
+        return False
+
     def _enter(self) -> ctypes.c_void_p:
+        if not self._check_process():
+            raise PymecariError(
+                "the pronunciation aligner was inherited across a process "
+                "boundary; create a new aligner in the child"
+            )
         with self._lock:
             if self._closed or self._handle is None:
                 raise PymecariError("the pronunciation aligner is closed")
@@ -893,6 +1225,8 @@ class NativePronAligner:
             return ctypes.c_void_p(self._handle)
 
     def _exit(self) -> None:
+        if not self._check_process():
+            return
         handle: int | None = None
         with self._lock:
             self._inflight -= 1
@@ -903,6 +1237,8 @@ class NativePronAligner:
 
     def close(self) -> None:
         """Release the native aligner (idempotent)."""
+        if not self._check_process():
+            return
         handle: int | None = None
         with self._lock:
             if self._closed:
@@ -918,7 +1254,7 @@ class NativePronAligner:
             return
         try:  # noqa: SIM105 - contextlib may be gone at interpreter shutdown
             self.close()
-        except Exception:  # pragma: no cover - interpreter shutdown
+        except Exception:
             pass
 
     def _call(self, fn_name: str, a: str, b: str, flags: int, context: str) -> bytes:
@@ -958,3 +1294,288 @@ class NativePronAligner:
             "reading to pronunciation",
         )
         return out.decode("utf-8")
+
+
+class NativeTenjiAdapter:
+    """Own one model-backed Google Tenji converter.
+
+    The native adapter copies and verifies all model buffers during creation.
+    Calls are protected by a small lifetime gate: ``close`` waits for calls
+    already in flight and never destroys a handle inherited across ``fork``.
+    The latter is important for callers that use ``spawn``/``fork`` around
+    dataset workers; a child must construct its own adapter.
+    """
+
+    def __init__(
+        self,
+        mecari_model: bytes | bytearray | memoryview,
+        whitespace_model: bytes | bytearray | memoryview,
+        pron_aligner_model: bytes | bytearray | memoryview | None = None,
+        *,
+        max_decompressed_bytes: int = 0,
+    ) -> None:
+        self._handle: int | None = None
+        self._closed = True
+        self._inflight = 0
+        self._owner_pid = os.getpid()
+        self._lock = threading.Lock()
+        if not has_tenji_api():
+            raise NativeLibraryError(
+                "the native library is too old for Tenji conversion (needs C ABI v1 minor >= 5)"
+            )
+        if max_decompressed_bytes < 0:
+            raise ValueError("max_decompressed_bytes must be >= 0")
+        for name, value in (
+            ("mecari_model", mecari_model),
+            ("whitespace_model", whitespace_model),
+        ):
+            if not isinstance(value, bytes | bytearray | memoryview):
+                raise TypeError(f"{name} must be bytes, not {type(value).__name__}")
+            if len(value) == 0:
+                raise ModelLoadError(f"{name} is empty")
+        if pron_aligner_model is not None and not isinstance(
+            pron_aligner_model, bytes | bytearray | memoryview
+        ):
+            raise TypeError("pron_aligner_model must be bytes, bytearray, memoryview, or None")
+        mecari = bytes(mecari_model)
+        whitespace = bytes(whitespace_model)
+        aligner = None if pron_aligner_model is None else bytes(pron_aligner_model)
+        lib = load_library()
+        handle = ctypes.c_void_p()
+        err = ctypes.c_void_p()
+        status = int(
+            lib.mecari_tenji_create(
+                mecari,
+                len(mecari),
+                whitespace,
+                len(whitespace),
+                aligner,
+                0 if aligner is None else len(aligner),
+                max_decompressed_bytes,
+                ctypes.byref(handle),
+                ctypes.byref(err),
+            )
+        )
+        message = _take_string(lib, err)
+        if status != MECARI_OK or not handle.value:
+            if handle.value:
+                lib.mecari_tenji_destroy(handle)
+            _raise_status(status or 2, message, ModelLoadError, "loading Tenji models")
+        self._lib = lib
+        self._handle = handle.value
+        self._closed = False
+
+    def _check_process(self) -> bool:
+        if self._owner_pid == os.getpid():
+            return True
+        # Never call a destructor in a child for a pointer owned by the parent.
+        self._closed = True
+        self._handle = None
+        self._inflight = 0
+        return False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _enter(self) -> ctypes.c_void_p:
+        if not self._check_process():
+            raise PymecariError(
+                "the Tenji adapter was inherited across a process boundary; "
+                "create a new adapter in the child"
+            )
+        with self._lock:
+            if self._closed or self._handle is None:
+                raise PymecariError("the Tenji adapter is closed")
+            self._inflight += 1
+            return ctypes.c_void_p(self._handle)
+
+    def _exit(self) -> None:
+        if not self._check_process():
+            return
+        handle: int | None = None
+        with self._lock:
+            self._inflight -= 1
+            if self._closed and self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_tenji_destroy(ctypes.c_void_p(handle))
+
+    def close(self) -> None:
+        """Release the adapter, waiting for in-flight calls; idempotent."""
+        if not self._check_process():
+            return
+        handle: int | None = None
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            if self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_tenji_destroy(ctypes.c_void_p(handle))
+
+    def __del__(self) -> None:
+        if getattr(self, "_handle", None) is None:
+            return
+        try:  # noqa: SIM105 - interpreter shutdown
+            self.close()
+        except Exception:
+            pass
+
+    def _convert(self, fn_name: str, text: str, context: str) -> dict[str, Any]:
+        data = _encode(text, "text")
+        handle = self._enter()
+        try:
+            raw = _call_out(
+                self._lib,
+                getattr(self._lib, fn_name),
+                (handle, data, len(data)),
+                AnalysisError,
+                context,
+            )
+        finally:
+            self._exit()
+        return _decode_tenji_result(raw, context)
+
+    def japanese_to_kana(self, text: str) -> dict[str, Any]:
+        """Convert Japanese text to Tenji-compatible spaced kana."""
+        return self._convert("mecari_tenji_japanese_to_kana", text, "Japanese to Tenji kana")
+
+    def japanese_to_tenji(self, text: str) -> dict[str, Any]:
+        """Convert Japanese text to Unicode Japanese Braille."""
+        return self._convert("mecari_tenji_japanese_to_tenji", text, "Japanese to Tenji")
+
+    def kana_to_tenji(self, kana: str) -> dict[str, Any]:
+        """Apply model-free official Tenji rules to kana."""
+        return kana_to_tenji(kana)
+
+    def tenji_to_hiragana(self, tenji: str) -> dict[str, Any]:
+        """Convert Unicode Japanese Braille to hiragana."""
+        return tenji_to_hiragana(tenji)
+
+
+class NativeForeignToKanaAdapter:
+    """Own a standalone, verified Mecari foreign-to-kana model."""
+
+    def __init__(self, model: bytes, *, max_decompressed_bytes: int = 0) -> None:
+        if not isinstance(model, bytes):
+            raise TypeError(f"model must be bytes, not {type(model).__name__}")
+        if not model:
+            raise ModelLoadError("foreign_to_kana model is empty")
+        if isinstance(max_decompressed_bytes, bool) or max_decompressed_bytes < 0:
+            raise ValueError("max_decompressed_bytes must be >= 0")
+        if not has_standalone_foreign_api():
+            raise NativeLibraryError(
+                "the native library is too old for standalone foreign_to_kana "
+                "(needs C ABI v1 minor >= 6)"
+            )
+        self._owner_pid = os.getpid()
+        self._lock = threading.Lock()
+        self._inflight = 0
+        self._closed = True
+        lib = load_library()
+        handle = ctypes.c_void_p()
+        err = ctypes.c_void_p()
+        status = int(
+            lib.mecari_foreign_to_kana_create(
+                model,
+                len(model),
+                max_decompressed_bytes,
+                ctypes.byref(handle),
+                ctypes.byref(err),
+            )
+        )
+        message = _take_string(lib, err)
+        if status != MECARI_OK or not handle.value:
+            _raise_status(status or 2, message, ModelLoadError, "loading foreign_to_kana model")
+        self._lib = lib
+        self._handle = handle.value
+        self._closed = False
+
+    def _check_process(self) -> bool:
+        if self._owner_pid == os.getpid():
+            return True
+        self._closed = True
+        self._handle = None
+        self._inflight = 0
+        return False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _enter(self) -> ctypes.c_void_p:
+        if not self._check_process():
+            raise PymecariError(
+                "the foreign adapter was inherited across a process boundary; "
+                "create a new adapter in the child"
+            )
+        with self._lock:
+            if self._closed or self._handle is None:
+                raise PymecariError("the foreign adapter is closed")
+            self._inflight += 1
+            return ctypes.c_void_p(self._handle)
+
+    def _exit(self) -> None:
+        if not self._check_process():
+            return
+        handle: int | None = None
+        with self._lock:
+            self._inflight -= 1
+            if self._closed and self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_foreign_to_kana_destroy(ctypes.c_void_p(handle))
+
+    def close(self) -> None:
+        if not self._check_process():
+            return
+        handle: int | None = None
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            if self._inflight == 0:
+                handle, self._handle = self._handle, None
+        if handle is not None:
+            self._lib.mecari_foreign_to_kana_destroy(ctypes.c_void_p(handle))
+
+    def __enter__(self) -> NativeForeignToKanaAdapter:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        if getattr(self, "_handle", None) is None:
+            return
+        try:  # noqa: SIM105 - contextlib may be gone at interpreter shutdown
+            self.close()
+        except Exception:
+            pass
+
+    def convert(self, text: str) -> list[dict[str, Any]]:
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        data = _encode(text, "text")
+        handle = self._enter()
+        try:
+            raw = _call_out(
+                self._lib,
+                self._lib.mecari_foreign_to_kana_convert,
+                (handle, data, len(data)),
+                AnalysisError,
+                "standalone foreign_to_kana",
+            )
+        finally:
+            self._exit()
+        value = json.loads(raw.decode("utf-8"))
+        if not isinstance(value, list) or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("surface"), str)
+            or (item.get("pron") is not None and not isinstance(item.get("pron"), str))
+            for item in value
+        ):
+            raise AnalysisError("native foreign_to_kana returned an invalid result")
+        return value

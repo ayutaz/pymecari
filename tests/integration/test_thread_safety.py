@@ -200,7 +200,6 @@ def test_analyze_iter_keyboard_interrupt(get_analyzer: Callable[[str], Analyzer]
     seen = 0
     timer = threading.Timer(BUSY, _thread.interrupt_main)
     t0 = time.monotonic()
-    timer.start()
     interrupted = False
 
     # In a function of its own: in CPython 3.13+ an interrupt raised at the backward jump of a
@@ -209,6 +208,10 @@ def test_analyze_iter_keyboard_interrupt(get_analyzer: Callable[[str], Analyzer]
         nonlocal seen
         for _ in analyzer.analyze_iter(_endless(TEXTS), num_threads=4, batch_size=256):
             seen += 1
+            if seen == 1:
+                # This case targets cancellation during consumption. A cold
+                # first batch can take longer than BUSY on a loaded runner.
+                timer.start()
             if time.monotonic() - t0 > DEADLINE:
                 return  # the interrupt never came: fail below, not hang
 
@@ -218,7 +221,8 @@ def test_analyze_iter_keyboard_interrupt(get_analyzer: Callable[[str], Analyzer]
         interrupted = True
     finally:
         timer.cancel()
-        timer.join()
+        if timer.ident is not None:
+            timer.join()
     assert interrupted
     assert seen > 0
     assert time.monotonic() - t0 < DEADLINE

@@ -27,7 +27,7 @@ is built *inside* the pinned upstream source tree with Bazel, with the portabili
         |
         |  C++20, no exceptions
         v
- Mecari C++ core     third_party/mecari (git submodule, pinned 00416d6d72baf77b68d848cb88bb68dd93cab6fe)
+ Mecari C++ core     third_party/mecari (git submodule, pinned e6e47b6bf48fe26dff37d8eb224374674626a676)
                      + statically linked deps: abseil, gloop, subako_nlp, flatbuffers,
                        ICU (+ embedded data slice), xz/liblzma, re2, xxhash, marisa-trie,
                        libunibreak, libstdc++/libgcc (Linux), ...
@@ -81,7 +81,7 @@ src/pymecari/
   types.py         frozen dataclasses (AnalysisResult, Token, PronPart, AccentPhrase, ModelInfo, ...)
   phonemes.py      kana -> phonemes, piper-plus prosody symbols (see PIPER_PLUS.md)
   errors.py        exception hierarchy
-  cli.py           `pymecari` command (preprocess / analyze / download / info)
+  cli.py           `pymecari` command (preprocess / analyze / diagnostics / tenji / download / info)
   __main__.py      `python -m pymecari`
   _result_cache.py SQLite cache for `pymecari preprocess --cache`
   _arrow_io.py     Parquet / Arrow IPC input and output of `preprocess` (optional pyarrow, imported lazily)
@@ -94,12 +94,14 @@ src/pymecari/
 
 `_markup.py`, `aligner.py`, `cli.py`, `__main__.py` and `_result_cache.py` are in
 pymecari 0.2.0 or later; `_arrow_io.py`, `_parallel.py` and `_cpu.py` in 0.3.0 or later.
-Development adds `_memory.py`, Row Group / IPC file shards and direct assembly of
+The 0.5 candidate adds `_memory.py`, Row Group / IPC file shards and direct assembly of
 committed worker streams through the single-process writer. The parent bounds
 active jobs; row buffers stay bounded, but footer/checkpoint metadata still grows
 with group/part count. Memory limits are advisory startup estimates, not OS caps.
-The C ABI and Analyzer signatures remain unchanged. Current verification and
-remaining release gates: [v0.4.0 ledger](design/v0.4.0-status.md).
+The existing Analyzer signatures remain backward compatible; new C ABI entry points
+are minor-versioned. Current verification and remaining release gates are recorded in
+the [v0.5 remaining-scope audit](audit/remaining-scope.md); this is development work,
+not a statement that 0.5.0 has been published.
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).
@@ -199,7 +201,7 @@ Functions of ABI v1. This is the complete list (the same names as
 `native/mecari_capi.def`). Minor versions only add functions; a binding checks
 `mecari_capi_abi_minor_version()` before it uses them. A library older than
 minor 1 does not have that symbol (minor 0). pymecari 0.1.0 shipped minor 0;
-pymecari 0.2.0 ships minor 4.
+pymecari 0.2.0 ships minor 4; the 0.5 candidate adds minors 5--8.
 
 | Minor | Function | Purpose |
 |---|---|---|
@@ -222,6 +224,10 @@ pymecari 0.2.0 ships minor 4.
 | 4 | `mecari_engine_foreign_to_kana()` | Upstream's Latin-to-kana model embedded in the analysis model, per word (`MECARI_NOT_FOUND` for tenji). |
 | 4 | `mecari_pron_aligner_create()` / `mecari_pron_aligner_destroy()` | Pronunciation aligner from `mecari_pron_aligner.bin` (flags `0` or `MECARI_CREATE_NO_COPY`). |
 | 4 | `mecari_pron_aligner_align()` / `mecari_pron_aligner_to_pron()` | Character alignment of a surface and its reading (`MECARI_ALIGN_ROBUST`); reading to pronunciation guided by the spelling (`MECARI_TO_PRON_TENJI`). |
+| 5 | `mecari_tenji_*()` | Model-free kana/braille conversion and model-backed Japanese-to-kana / Japanese-to-braille conversion. Only the Japanese input paths need the Tenji and whitespace models. |
+| 6 | `mecari_engine_analyze_ex()` | One in-memory upstream analysis with explicit input/output formats and normalization/markup flags. |
+| 7 | `mecari_engine_analyze_diagnostics()` | Explicit, bounded diagnostic JSON; it does not expose unverified probabilities or N-best scores. |
+| 8 | `mecari_cancel_flag_store()` | Atomic update of a caller-owned batch cancellation flag. |
 
 The header is the specification (argument order, formats, error cases). A
 `MecariPronAligner*` follows the same rules as a `MecariEngine*`: immutable
@@ -249,7 +255,7 @@ The per-model tables retain their measured version, OS and loading mode.
 incompatible change of the header **or** of the JSON schema, and the Python
 side's `EXPECTED_ABI_VERSION` is bumped in the same change. Compatible additions
 (a new optional JSON field, a new function) do not bump the ABI version; new
-functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `4`). Bindings must
+functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `8`). Bindings must
 ignore unknown JSON fields.
 The same compatibility rule is recorded in [CONTRIBUTING.md](../CONTRIBUTING.md#changing-the-contracts).
 
@@ -316,11 +322,11 @@ different versions of abseil / gloop / subako_nlp than upstream tests against.
    git) the tree is copied instead.
 2. **Apply `patches/*.patch` in lexical (name) order** with `git apply -p1`, or
    with a small built-in unified-diff applier when git is not available. There
-   are six patches: portability (macOS, Windows/clang-cl, old Linux headers,
-   Android Bionic; 0001–0004), one Windows-only correctness fix (0005), and a
-   lookup cache that speeds up inference without changing the output (0006; it
-   patches gloop and subako_nlp through files in the workspace `ci/` directory
-   and `MODULE.bazel`). What each one does and why is in
+   are seven tracked overlay patches: portability for macOS, Windows/clang-cl
+   and old Linux headers (`0001`, `0002`, `0007`--`0010`), plus the retained
+   Android/Bionic overlay (`0004`). The historical `0003`, `0005` and `0006`
+   fixes are already present in the selected upstream dependency revisions and
+   are not applied. What each one does and why is in
    [patches/README.md](../patches/README.md).
 3. **Overlay `native/`** onto `build/ws/pymecari_native/`, so it becomes one
    more package of the upstream workspace, and generate `src/build_info.h`
@@ -383,7 +389,7 @@ Model files come from the internet, so the loader treats them as untrusted:
 
 1. **Integrity first.** For named models, the Python layer checks size and
    SHA256 against the values of the official release
-   (`https://github.com/google/mecari/releases/download/models-20261217/SHA256SUMS.txt`)
+   (`https://github.com/google/mecari/releases/download/models-20261223/SHA256SUMS.txt`)
    before the bytes reach the native library. See [MODELS.md](MODELS.md).
    `Analyzer(model_path=...)` skips this check.
 2. **Bounded XZ decompression.** `.bin.xz` input is detected by magic bytes.
@@ -392,7 +398,7 @@ Model files come from the internet, so the loader treats them as untrusted:
    and the XZ decoder memory limit is fixed at 256 MiB, to bound these loader
    allocations; this does not cap the total process memory. XZ integrity-check
    (CRC) failures are rejected.
-3. **Aligned copy.** The FlatBuffer is copied into an 8-byte aligned buffer,
+3. **Aligned copy.** The FlatBuffer is copied into a 16-byte aligned buffer,
    unless the caller passes `MECARI_CREATE_NO_COPY` with an aligned raw `.bin`
    (see [below](#memory-mapped-model-cache)).
 4. **Verification.** `flatbuffers::Verifier` checks the buffer for the model's
@@ -411,25 +417,29 @@ Loading is done from **bytes in memory**. pymecari does **not** use upstream's
 recommended for production use, and reading from bytes lets the checks above
 run before anything else touches the data.
 
-The `tenji` model is not an officially supported target of pymecari
-(experimental at most).
+The `tenji` model and Google Tenji converter are community binding features. The Python and C ABI
+paths are implemented and the local Linux native build has matched the independent upstream
+reference cases (29 conversion cases and 411 structured-analysis cases). The final installed-wheel
+matrix remains 🚧, so this does not claim that 0.5.0 is published. Model-free kana/Unicode-braille
+conversion does not require a model.
 
 ### Memory-mapped model cache
 
-pymecari 0.2.0 or later loads named models through an uncompressed cache and a
+pymecari 0.2.0 or later loads named models through a verified raw cache and a
 memory mapping. This needs a library with ABI minor 2 or later and is on by
 default.
 
-1. **Create the `.bin` once.** The first load decompresses the verified
-   `.bin.xz` with Python's `lzma` into `mecari_<name>.bin` next to it in the
-   cache (`pymecari.models.ensure_model_bin()`). Its size and SHA256 must match
-   the values pinned in the code (`ModelSpec.bin_size` / `bin_sha256`). The
-   file is written to a temporary name and then renamed, so a broken file is
-   never left behind.
+1. **Prepare the `.bin`.** Current `models-20261223` releases provide raw
+   `.bin` artifacts and use them directly after verification. For legacy
+   `.bin.xz` artifacts, the first load decompresses the verified file with
+   Python's `lzma` into `mecari_<name>.bin` (`ensure_model_bin()`). Its size and
+   SHA256 must match the values pinned in the code. The file is written to a
+   temporary name and then renamed, so a broken file is never left behind.
 2. **Map and check on every load.** The `.bin` is opened with `mmap`
    (`ACCESS_COPY`, `MAP_PRIVATE` on Linux), and its SHA256 is checked against
    the pinned value **on every load**. A `.bin` that does not match is deleted;
-   that load reads the `.bin.xz` instead, and the next load rebuilds the `.bin`.
+   that load falls back to the source artifact; legacy `.bin.xz` files are
+   rebuilt when possible.
 3. **Use the bytes in place.** `mecari_engine_create_ex(...,
    MECARI_CREATE_NO_COPY)` lets the native side use the mapped bytes without a
    copy. The FlatBuffers Verifier still runs.
@@ -443,7 +453,7 @@ the mapping there is no XZ decompression and no copy, and all processes share
 one copy of the model in the page cache. Most of the remaining start-up time is
 the SHA256 check of the `.bin`. The output does not change:
 `tests/integration/test_model_mmap.py` and the gtest `CreateNoCopyMatchesXz`
-compare the output of all four models with the output after loading from XZ.
+compare the output of the four reading/pronunciation models with the output after loading from XZ.
 Measured start-up time and memory are in [BENCHMARKS.md](BENCHMARKS.md).
 
 **Safety.**
@@ -451,8 +461,8 @@ Measured start-up time and memory are in [BENCHMARKS.md](BENCHMARKS.md).
 - **No check is skipped.** The `.bin.xz` is checked with SHA256 as at download
   time, the `.bin` is checked with SHA256 on every load, and the native
   FlatBuffers Verifier runs as before.
-- **Alignment.** The model's FlatBuffer needs 8-byte alignment
-  (`force_align: 8`). A mapping starts at a page boundary, so it is aligned. If
+- **Alignment.** The native owner buffer is 16-byte aligned. A mapping starts at
+  a page boundary, so it is aligned. If
   a caller passes an unaligned address, the native side copies the bytes instead
   (no error).
 - **No writes.** Upstream's inference code reads the model buffer as views and
@@ -462,19 +472,18 @@ Measured start-up time and memory are in [BENCHMARKS.md](BENCHMARKS.md).
   a process maps it can crash that process (`SIGBUS` on Linux). The cache
   replaces files by rename, so it is not affected. A raw `.bin` passed with
   `model_path=` is mapped too; to replace it, write a new file and rename it.
-- **Fallback.** pymecari reads the `.bin.xz` the old way when the `lzma` module
-  is missing, the cache is not writable, the model has no pinned `.bin` hash
-  (`tenji`) or the library is older than ABI minor 2. `PYMECARI_MMAP=0` forces
-  the old way.
+- **Fallback.** pymecari reads legacy `.bin.xz` the old way when the `lzma`
+  module is missing, the cache is not writable, or the library is older than
+  ABI minor 2. `PYMECARI_MMAP=0` forces the copy-based path.
 
 **Usage notes.**
 
 - **Disk space.** The cache grows by one `.bin` per model; see
   [MODELS.md](MODELS.md#sizes).
-- **Offline copies.** Copying only the `.bin.xz` is enough: the `.bin` is
-  created on first load if the cache is writable. Copy the `.bin` too to skip
-  that step. For read-only shared storage (for example on HPC systems), create
-  the `.bin` elsewhere first, e.g.
+- **Offline copies.** Copying the current `.bin` artifact is enough. For legacy
+  `.bin.xz`, the `.bin` is created on first load if the cache is writable. For
+  read-only shared storage (for example on HPC systems), create the `.bin`
+  elsewhere first, e.g.
   `python -c "import pymecari.models as m; m.ensure_model_bin('prons_pitch')"`,
   and copy both files.
 - **Many processes.** Each process maps the same `.bin`, so the physical memory
@@ -761,7 +770,7 @@ Python binding; other bindings live in their own projects.
 - Treat offsets as UTF-8 bytes and convert to the host language's string units
   ([§9](#9-text-utf-8-and-offsets)).
 
-**Adopting ABI v1 minors 1–4.** The function list, output formats and
+**Adopting ABI v1 minors 1–8.** The function list, output formats and
 ownership are in [§3](#3-c-abi) and the header; they are not repeated here.
 
 - **Nothing breaks.** The twelve minor-0 functions and the JSON schema are
@@ -806,7 +815,10 @@ ownership are in [§3](#3-c-abi) and the header; they are not repeated here.
   text with the annotations removed; mapping them back to the original text is
   the caller's job (runs of whitespace before an annotation become one space).
   See `src/pymecari/_markup.py`.
-- **Auxiliary models** (minor 4). `mecari_engine_foreign_to_kana()` returns
-  `MECARI_NOT_FOUND` for the `tenji` model. The pronunciation aligner needs
-  `mecari_pron_aligner.bin`, a separate file of the model release that the
-  caller downloads and passes in.
+- **Auxiliary and Tenji models** (minor 5 candidate). `mecari_engine_foreign_to_kana()` remains
+  unavailable for the `tenji` analyzer because that model does not embed foreign-to-kana data;
+  standalone `foreign_to_kana` is explicit. The pronunciation aligner uses
+  `mecari_pron_aligner.bin`. Tenji conversion additionally uses `mecari_tenji.bin` and the separate
+  `ja_tenji_whitespace.bin`, with rule-only kana/braille conversion available without model files.
+  Preprocess exposes forward Tenji fields and reverse `tenji_hiragana` fields as a separate output
+  family; they cannot be combined with ordinary analysis fields.

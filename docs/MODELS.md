@@ -37,20 +37,20 @@ a model or when you call `pymecari.download_model()`.
 
 ## Available models
 
-Upstream release: [`models-20261217`](https://github.com/google/mecari/releases/tag/models-20261217).
+Default upstream release: [`models-20261223`](https://github.com/google/mecari/releases/tag/models-20261223).
 License of the models: Apache License 2.0. From the upstream README: *"The training data for
 these models is not open-source but the trained models are available under the Apache 2
 license."* All models target Tokyo Standard Japanese (標準語).
 
 | Key (`model=`) | File | Upstream C++ analyzer class | `pron_type` | `has_pitch_accent` | Use | Status |
 |---|---|---|---|---|---|---|
-| `readings` | `mecari_readings.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `readings` | `False` | Orthographic readings (furigana) | ✅ |
-| `readings_pitch` | `mecari_readings_pitch.bin.xz` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `readings` | `True` | Readings + accent phrase boundaries and accent nuclei | ✅ |
-| `prons` | `mecari_prons.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `prons` | `False` | Pronunciation (for TTS) | ✅ |
-| `prons_pitch` (default) | `mecari_prons_pitch.bin.xz` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `prons` | `True` | Pronunciation + accent phrase boundaries and accent nuclei (for TTS) | ✅ |
-| `tenji` | `mecari_tenji.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `tenji` | `False` | Braille-compatible readings | ❌ Not supported / experimental |
+| `readings` | `mecari_readings.bin` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `readings` | `False` | Orthographic readings (furigana) | ✅ |
+| `readings_pitch` | `mecari_readings_pitch.bin` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `readings` | `True` | Readings + accent phrase boundaries and accent nuclei | ✅ |
+| `prons` | `mecari_prons.bin` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `prons` | `False` | Pronunciation (for TTS) | ✅ |
+| `prons_pitch` (default) | `mecari_prons_pitch.bin` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `prons` | `True` | Pronunciation + accent phrase boundaries and accent nuclei (for TTS) | ✅ |
+| `tenji` | `mecari_tenji.bin` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `tenji` | `False` | Readings for Japanese braille conversion | 🚧 Native integration pending build verification |
 
-All four supported models are covered by the golden-output tests in the six-wheel
+The four reading/pronunciation models are covered by the golden-output tests in the six-wheel
 [candidate install run](https://github.com/ayutaz/pymecari/actions/runs/51355117988).
 This verifies loading/output compatibility, not linguistic accuracy on all inputs.
 See [platform scope](PLATFORMS.md) for optional Arrow and final-release boundaries.
@@ -78,34 +78,39 @@ From the upstream README:
   (down-step position) of each phrase. Without `pitch`, `PronPart.accent_type` is `None` and
   `AnalysisResult.accent_phrases` is empty.
 
-All four models return **hiragana** in pymecari, as the upstream README states (for example
+The reading/pronunciation models return **hiragana** in pymecari, as the upstream README states (for example
 `pronunciation("今日はいい天気です。")` → `きょーわいーてんきです`). Use `g2p(text, kana=True)`
 for katakana moras.
 
-### `tenji` (not supported)
+### `tenji`
 
-`mecari_tenji.bin.xz` produces Braille-compatible readings for the
-[Tenji](https://github.com/google/tenji) project. It is outside pymecari's supported scope. The
-`"tenji"` entry is listed in `pymecari.models.MODELS`, but it may be removed or behave
-differently in the future. Per the upstream README, the foreign-script-to-kana model is embedded
-in all Mecari models **except** `mecari_tenji.bin`, so this model handles Latin-script input
-differently.
+`mecari_tenji.bin` produces the reading form consumed by the
+[Tenji](https://github.com/google/tenji) project. The
+`TenjiConverter` exposes Japanese-to-kana-for-Tenji and Japanese-to-Tenji conversion when the
+native Tenji adapter and its whitespace model are available; the model-dependent path remains 🚧
+until the candidate native build and official vectors pass. Kana-to-Tenji and Tenji-to-Hiragana
+are model-free. Per the upstream README, the foreign-script-to-kana model is embedded in all
+Mecari models **except** `mecari_tenji.bin`, so this model handles Latin-script input differently.
 
 ### Auxiliary models
 
-The upstream release also contains two auxiliary models (C ABI v1 minor 4, pymecari 0.2.0 or later):
+The Mecari and Tenji releases contain auxiliary models (ABI v1 minor 5 candidate):
 
 | Model | File | Size (bytes) | SHA256 | Used by |
 |---|---|---:|---|---|
 | `pron_aligner` | `mecari_pron_aligner.bin` (raw FlatBuffer, not XZ) | 556,696 | `f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918` | `pymecari.PronAligner`, downloaded on first use |
-| — | `mecari_foreign_to_kana.bin` | 1,885,512 | — | not downloaded: every analysis model but `tenji` embeds the same kind of model, used by `Analyzer.foreign_to_kana` |
+| `foreign_to_kana` | `mecari_foreign_to_kana.bin` | 1,885,512 | `1e84189d…` | standalone foreign-script conversion; embedded in analysis models other than `tenji` |
+| `tenji_whitespace` | `ja_tenji_whitespace.bin` | 2,392,672 | `8affe6b4…` | Google Tenji whitespace insertion; separate `google/tenji` release |
 
-`pymecari.models.AUX_MODELS` lists `pron_aligner`; `pymecari download pron_aligner` fetches it.
+`pymecari.models.AUX_MODELS` lists all three entries; `pymecari download NAME` fetches the selected
+artifact. The foreign-to-kana model is explicit in v0.5 and is never silently added to a Tenji
+conversion.
 
 ## Download and verification
 
 - Models are downloaded over HTTPS from
-  `https://github.com/google/mecari/releases/download/models-20261217/`.
+  `https://github.com/google/mecari/releases/download/models-20261223/` (Tenji whitespace uses
+  `https://github.com/google/tenji/releases/download/models-20261222/`).
 - pymecari pins the expected size and SHA256 of every model in `ModelSpec`
   (`pymecari.models.MODELS` and `AUX_MODELS`) and checks every downloaded or cached file against them. A
   mismatch raises `ModelIntegrityError`.
@@ -114,8 +119,16 @@ The upstream release also contains two auxiliary models (C ABI v1 minor 4, pymec
   3 times with exponential backoff. Other HTTP errors fail at once with `ModelDownloadError`.
 - An inter-process file lock (`<file>.lock`) prevents concurrent processes from downloading the
   same model twice.
-- A `<file>.verified` marker (size + mtime) lets later runs skip re-hashing. A corrupted cached
-  file is deleted and downloaded again (or raises `ModelIntegrityError` in offline mode).
+- The lock is used for both raw `.bin` releases and legacy `.bin.xz` releases. If several
+  processes start with an empty cache, one process downloads the artifact and the others
+  re-check the verified file after acquiring the lock; they do not publish partial bytes.
+- Downloads and XZ expansion use process-specific temporary files and atomic replacement. A
+  stale `.part` or `.tmp` file from an interrupted process is ignored and removed on the next
+  attempt. A truncated XZ stream is never promoted to a `.bin` sidecar.
+- A `<file>.verified` marker records the release and artifact provenance for diagnostics. It is
+  not an integrity boundary: cached files are checked for size and SHA-256 on every access. A
+  corrupted cached file is deleted and downloaded again (or raises `ModelIntegrityError` in
+  offline mode).
 - `download_model(name, force=True)` always downloads again.
 - `PYMECARI_MODEL_BASE_URL` switches the download source to a mirror (`http`, `https` or `file`
   URLs; files are fetched from `<base>/<filename>`). The pinned SHA256 is still verified, so the
@@ -123,12 +136,12 @@ The upstream release also contains two auxiliary models (C ABI v1 minor 4, pymec
 
 ### Checking a file manually
 
-The SHA256 of the downloaded `.bin.xz` files is not copied into this document (it is pinned in
+The SHA256 of the downloaded files is not copied into this document (it is pinned in
 `pymecari.models.MODELS`). The authoritative list is the official
-[`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261217/SHA256SUMS.txt).
+[`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261223/SHA256SUMS.txt).
 
 ```bash
-curl -LO https://github.com/google/mecari/releases/download/models-20261217/SHA256SUMS.txt
+curl -LO https://github.com/google/mecari/releases/download/models-20261223/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt      # Linux
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt  # macOS
 ```
@@ -150,23 +163,27 @@ Layout:
 ```
 <cache>/
   models/
-    models-20261217/
-      mecari_prons_pitch.bin.xz
-      mecari_prons_pitch.bin.xz.verified
-      mecari_prons_pitch.bin.xz.lock
-      mecari_prons_pitch.bin          # uncompressed copy, made on first load
+    models-20261223/
+      mecari_prons_pitch.bin
+      mecari_prons_pitch.bin.verified
       mecari_prons_pitch.bin.lock
-      mecari_readings.bin.xz
+      mecari_readings.bin
       ...
 ```
 
-The uncompressed `mecari_<name>.bin` is made from the verified `.bin.xz` the first time a model
-is loaded by name, and memory-mapped from then on (no XZ decompression; processes share it). It
-costs extra disk space (the "Decompressed size" column [below](#sizes)), is checked against a
-pinned SHA256 on every load, and is deleted and recreated if it does not match. To copy a cache
-to an offline machine, copying the `.bin.xz` files is enough; with only the `.bin` files, a model
-loads offline too (when memory-mapped loading is on). `PYMECARI_MMAP=0` turns this off. See
+For legacy compressed releases, the uncompressed `mecari_<name>.bin` is made from the verified
+`.bin.xz` the first time a model is loaded by name, and memory-mapped from then on. For the current
+`models-20261223` release the published artifacts are already raw `.bin` files and are verified and
+used directly. Every raw file is checked against its pinned SHA256 on access and is replaced when
+it does not match. To copy a cache
+to an offline machine, copying the `.bin` files is enough; legacy `.bin.xz` files are also accepted.
+`PYMECARI_MMAP=0` turns mmap loading off. See
 [API.md](API.md#model-loading) and [ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading).
+
+On Windows, keep the cache on a local filesystem when possible. The same lock and atomic
+replacement rules are used by the Windows and POSIX implementations; do not copy a model while
+its `.part` file is still present. Copy the completed `.bin` and its optional `.verified` marker,
+then run one offline verification before starting a long job.
 
 ```python
 import pymecari
@@ -190,7 +207,7 @@ export PYMECARI_CACHE_DIR=/path/to/cache PYMECARI_OFFLINE=1
 ```
 
 You can also place the file downloaded from the release page at
-`<cache>/models/models-20261217/<file>` yourself. It is still verified against the pinned SHA256.
+`<cache>/models/models-20261223/<file>` yourself. It is still verified against the pinned SHA256.
 
 **2. Point an `Analyzer` at a model file.**
 
@@ -225,17 +242,19 @@ resume a run with another model.
 
 ## Sizes
 
-Compressed sizes are taken from the GitHub release assets of `models-20261217`; decompressed
-sizes and SHA256 are those of the `.bin` inside each verified `.bin.xz` (pinned in
-`ModelSpec.bin_size` / `bin_sha256`).
+Sizes and hashes below are the locally verified raw assets from `models-20261223`; the complete
+manifest, source URLs and auxiliary assets are in [model-assets.json](audit/model-assets.json).
 
-| File | Compressed size (bytes) | Decompressed size (bytes) | Decompressed SHA256 |
-|---|---:|---:|---|
-| `mecari_readings.bin.xz` | 14,992,520 | 17,234,280 | `047efa62…87491fd27` |
-| `mecari_readings_pitch.bin.xz` | 26,280,884 | 29,793,944 | `d2e70b36…1381318c47` |
-| `mecari_prons.bin.xz` | 15,178,696 | 17,444,288 | `c2593581…c5623b71` |
-| `mecari_prons_pitch.bin.xz` | 25,312,888 | 28,460,512 | `addba190…0ec966a` |
-| `mecari_tenji.bin.xz` | 12,717,308 | — | — |
+| File | Size (bytes) | SHA256 |
+|---|---:|---|
+| `mecari_readings.bin` | 17,814,192 | `136fd0e0…c86068b3` |
+| `mecari_readings_pitch.bin` | 29,896,240 | `dd09fba8…527f61ea` |
+| `mecari_prons.bin` | 17,806,848 | `f9f5d915…254cea63` |
+| `mecari_prons_pitch.bin` | 31,335,104 | `68955f77…7a1031b9` |
+| `mecari_tenji.bin` | 15,419,296 | `bffd8bcc…eb28a712` |
+| `mecari_pron_aligner.bin` | 556,696 | `f6a09e04…c42463918` |
+| `mecari_foreign_to_kana.bin` | 1,885,512 | `1e84189d…c6d758a` |
+| `ja_tenji_whitespace.bin` | 2,392,672 | `8affe6b4…f494ed` |
 
 Load time and memory per model: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 

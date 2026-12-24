@@ -26,13 +26,22 @@ passed in both online (empty model cache initially) and offline phases, and
 `pymecari.reading("東京")` returned `とうきょう` ✅. The Colab quickstart remains unverified
 🚧. <!-- TODO(verify): run examples/colab/pymecari_quickstart.ipynb on Colab with 0.3.0 from PyPI. -->
 
-**2026-12-24 checkpoint:** release 0.4.0 is authorized, but is not published or
-tagged. PRs #75–#82 are merged into develop; [release PR #83](https://github.com/ayutaz/pymecari/pull/83)
-is open. Documentation consistency corrections must land before the final release
-checks. The changelog keeps an unreleased-candidate label until the release date is set. Local code, scale/recovery
-measurements and open release gates are in the [development ledger](design/v0.4.0-status.md)
-and [draft notes](release-notes/v0.4.0-draft.md). The expanded notebook's 15 code cells
-passed locally; this does not change the hosted-Colab verification status above.
+**2026-12-24 release record:** v0.4.0 was published to
+[PyPI](https://pypi.org/project/pymecari/0.4.0/) and as a public
+[GitHub Release](https://github.com/ayutaz/pymecari/releases/tag/v0.4.0).
+The release source is `96d81b5d3769f8b4b081f01579017b19441270f9`, and
+[release run 51548630087](https://github.com/ayutaz/pymecari/actions/runs/51548630087)
+completed successfully. The seven distributions (six wheels and one sdist) match
+the GitHub assets, PyPI SHA256 digests and `SHA256SUMS.txt`. A clean Windows
+CPython 3.14.7 installation from PyPI passed both online and
+`PYMECARI_OFFLINE=1` smoke tests. The expanded notebook's 15 code cells passed
+locally; hosted Colab verification remains separate.
+
+The [development ledger](design/v0.4.0-status.md) and
+[v0.4.0 release notes](release-notes/v0.4.0-draft.md) retain measurements and
+limitations. The separate [main Benchmark run 51545264075](https://github.com/ayutaz/pymecari/actions/runs/51545264075)
+could not acquire a macOS ARM64 hosted runner; its retry is a benchmark concern,
+not a failure of the published release build.
 
 ## Versioning
 
@@ -116,10 +125,13 @@ Before tagging:
      (bumped when functions were added; the function list is in
      [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi)).
    - The patches in `patches/` (list them if they changed since the last release).
-   - Upstream Mecari commit (`third_party/mecari`, currently
-     `00416d6d72baf77b68d848cb88bb68dd93cab6fe`).
-   - Model release (`MODEL_RELEASE = "models-20261217"` in `src/pymecari/models.py`) and
-     the pinned SHA256 values.
+   - Upstream Mecari commit and model release. The published v0.4.0 baseline is
+     `00416d6d72baf77b68d848cb88bb68dd93cab6fe` with `models-20261217`;
+     the v0.5 candidate currently under review is `e6e47b6bf48fe26dff37d8eb224374674626a676`
+     with `models-20261223` and a separate Google Tenji `models-20261222`
+     whitespace model. Record the final pinned SHA256 values from the manifest.
+     Do not treat the candidate values as release evidence until the hosted
+     wheel and compatibility matrices complete.
 4. The platform table and benchmark numbers in the README contain only verified results.
 5. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the bundled license files match
    the dependencies actually linked.

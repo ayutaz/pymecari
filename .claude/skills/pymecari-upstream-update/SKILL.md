@@ -7,7 +7,9 @@ description: 上流 google/mecari の新しいコミットやモデルのリリ�
 
 AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流の更新は専用の変更で、互換テストの結果と一緒に行う」に従い、
 **この作業だけの作業ブランチ**（例: `chore/upstream-models-YYYYMMDD`）で行う。進め方の基本は `pymecari-dev-workflow` skill。
-0.2.1 で `8c688b8` / `models-20261212` から `00416d6` / `models-20261217` に上げたときの手順。
+0.2.1 の更新例（`8c688b8` / `models-20261212` から `00416d6` / `models-20261217`）を
+踏まえ、現行の更新では実行時点の固定 SHA とモデルタグを必ず再取得する。v0.5候補の比較点は
+Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676` と `models-20261223` である。
 
 ## 1. 調べる
 
@@ -30,22 +32,32 @@ git -C third_party/mecari diff --stat <固定中> <新> ; git -C third_party/mec
 
 ```bash
 mkdir -p <scratchpad>/mYYYYMMDD && cd <scratchpad>/mYYYYMMDD
-for f in SHA256SUMS.txt mecari_readings.bin.xz mecari_readings_pitch.bin.xz mecari_prons.bin.xz mecari_prons_pitch.bin.xz mecari_tenji.bin.xz mecari_pron_aligner.bin mecari_foreign_to_kana.bin; do
+for f in SHA256SUMS.txt mecari_readings.bin mecari_readings_pitch.bin mecari_prons.bin mecari_prons_pitch.bin mecari_tenji.bin mecari_pron_aligner.bin mecari_foreign_to_kana.bin; do
   curl -sSLf -o $f https://github.com/google/mecari/releases/download/models-YYYYMMDD/$f; done
 sha256sum -c SHA256SUMS.txt
 ```
 
-展開後のサイズと SHA256（`ModelSpec.bin_size` / `bin_sha256` に使う。tenji は不要）:
+展開後のサイズと SHA256（`ModelSpec.bin_size` / `bin_sha256` に使う。tenji と補助モデルも
+省略せず、実際の形式に合わせて記録する）:
 
 ```python
-import lzma, hashlib
-for n in ["readings", "readings_pitch", "prons", "prons_pitch", "tenji"]:
-    raw = open(f"mecari_{n}.bin.xz", "rb").read(); b = lzma.decompress(raw)
-    print(n, hashlib.sha256(raw).hexdigest(), len(raw), len(b), hashlib.sha256(b).hexdigest())
+import hashlib
+import lzma
+from pathlib import Path
+
+for n in ["readings", "readings_pitch", "prons", "prons_pitch", "tenji",
+          "pron_aligner", "foreign_to_kana"]:
+    path = Path(f"mecari_{n}.bin")
+    if not path.exists():
+        path = path.with_suffix(".bin.xz")
+    raw = path.read_bytes()
+    decoded = lzma.decompress(raw) if path.suffix == ".xz" else raw
+    print(n, hashlib.sha256(raw).hexdigest(), len(raw),
+          len(decoded), hashlib.sha256(decoded).hexdigest())
 ```
 
 まず今のライブラリのまま `Analyzer(model_path=…)` で 5 つのモデルを読めるか試すと、形式の互換性が早くわかる
-（`models-20261217` は `8c688b8` のライブラリでも読めた）。
+旧版モデルとの互換性は履歴として記録し、現行候補の5モデルと補助モデルを実モデルで検証する。
 
 ## 3. submodule とパッチ
 
@@ -87,7 +99,8 @@ grep -rnE "<旧版>|<旧コミット短縮>|<旧 SHA256 の先頭 8 桁>|<旧サ
 WSL の作業コピーに同期して、上流を同じコミットにし、`build_native.py --with-cli --test` でライブラリと公式 CLI を作る
 （WSL はスクリプトファイルで実行する。`pymecari-dev-workflow` 参照）。続けて:
 
-1. 公式 CLI との一致（4 モデル）: `scripts/compare_with_cli.py --cli build/bin/mecari_analyze_main --model <M>/mecari_<m>.bin.xz --input tests/data/test_sentences.tsv --backend pymecari`
+1. 公式 CLI との一致（4 読み・発音モデル＋tenji。tenji は pitch/markup を要求せず、点字変換は Tenji 参照系で別比較）:
+   `scripts/compare_with_cli.py --cli build/bin/mecari_analyze_main --model <M>/mecari_<m>.bin --input tests/data/test_sentences.tsv --backend pymecari`
    と `scripts/compare_markup_with_cli.py`。すべて一致してから次へ。
 2. golden の作り直し: `PYMECARI_CACHE_DIR=… PYTHONPATH=src python scripts/update_golden.py`（Linux か macOS で。Windows では作らない）。
    差分（`git diff --stat tests/data/golden`）を見て、変わった文と内容を把握する。CHANGELOG に書く材料になる。

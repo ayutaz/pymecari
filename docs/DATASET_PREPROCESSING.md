@@ -1,5 +1,27 @@
 # 大量テキストの前処理（数百万〜数億文）
 
+
+## 0.5 候補の追加機能
+
+この節は開発版を対象とする。公開済み 0.4 の利用者は[移行手順](MIGRATING_0_5.md)を参照。
+
+```bash
+pymecari preprocess a.jsonl.xz --input-file b.jsonl.xz -o first.jsonl --workers 2 --fields pron --on-error record
+pymecari preprocess first.jsonl -o retry.jsonl --fields pron --retry-errors --replace-fields --on-error record
+pymecari preprocess sentences.jsonl -o braille.parquet --model tenji --fields tenji_kana,tenji,tenji_edits
+pymecari preprocess braille.parquet --text-field tenji -o back.parquet --fields tenji_hiragana,tenji_hiragana_edits --offline
+```
+
+- 失敗行だけの再処理では、成功行を出力しない。入力の安定した ID を保持し、再処理結果は ID で元の失敗行と置き換える。全体への単純な追記は重複の原因になる。
+  JSONL の欠落した `error`、null、空文字列は成功扱い。前回と同じ生成列を指定する。
+  `--on-input-error skip` で捨てた行や `--on-error skip` の行は元の入力を修正して処理する。
+- 複数入力の解析エラーは、ファイル名や本文を追加せず、メタデータ内の入力順（1始まり）で識別する。
+  列指向では元ファイル内の行番号（1始まり）、テキストでは各入力の展開後のレコード終了位置（バイト）を示す。
+  連結時に補う末尾改行も数える。圧縮ファイル内の位置ではない。
+- XZ は 64 MiB のデコーダメモリ制限を使用する。これは展開後の総サイズやプロセスのメモリ使用量の上限ではない。
+- 点字用かな・点字は原文から生成する。逆変換は点字を入力としてモデルなしでひらがなを返す。元の漢字は復元できない。
+  `*_edits` は UTF-8 バイトと Python 文字位置を別々に保持する。通常解析と点字の列は別の実行で生成する。
+
 pymecari（Google Mecari の**非公式**コミュニティ Python バインディング）で、TTS や ASR のデータセットを
 前処理するときの使い方です。速度とメモリの実測値は [BENCHMARKS.md](BENCHMARKS.md#大規模処理と-020-の最適化実測) にあります。
 
@@ -60,14 +82,14 @@ pymecari preprocess data.jsonl -o records.jsonl --text-field sentence      # 他
 pymecari preprocess data.csv -o out.csv --fields pron,moras            # CSV/TSV は列を足して出力
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent,phonemes --resume   # 中断したところから再開
 pymecari preprocess data.parquet -o out.parquet --fields pron,accent   # Parquet（pyarrow が必要、§3.2）
-pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         # gzip / zstd で圧縮した入力
+pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         # gzip / zstd / XZ で圧縮した入力
 ```
 
 | オプション | 意味 |
 |---|---|
 | `--format auto\|txt\|jsonl\|csv\|tsv\|parquet\|arrow` | 入力形式。`auto` は拡張子で決める（`.jsonl`・`.ndjson`・`.csv`・`.tsv`・`.parquet`・`.pq`・`.arrow`・`.feather`・`.ipc`・`.arrows`、それ以外は 1 行 1 文のテキスト。`in.jsonl.gz` は JSONL） |
 | `--output-format jsonl\|csv\|tsv\|parquet\|arrow` | 出力形式。既定は出力ファイルの拡張子（`.jsonl`・`.csv`・`.tsv`・`.parquet`・`.arrow`・`.feather` など）で決め、分からなければ CSV/TSV/Parquet/Arrow の入力ならその形式、それ以外は JSONL |
-| `--compression auto\|none\|gzip\|zstd` | テキスト入力（TXT・JSONL・CSV・TSV）の圧縮。既定 `auto` は先頭のバイトで判定する。zstd は Python 3.14 以降の標準ライブラリか `zstandard`（`pip install "pymecari[zstd]"`）を使う |
+| `--compression auto\|none\|gzip\|zstd\|xz` | テキスト入力（TXT・JSONL・CSV・TSV）の圧縮。既定 `auto` は先頭のバイトで判定する。zstd は Python 3.14 以降の標準ライブラリか `zstandard`（`pip install "pymecari[zstd]"`）を使う |
 | `--row-group-size N` | Parquet の行グループ（Arrow IPC ならレコードバッチ）の行数（既定 10,000）。Parquet / Arrow の出力だけに効く |
 | `--text-field` | JSONL のキー、または CSV/TSV/Parquet/Arrow の列名（既定 `text`） |
 | `--fields` | 出力する項目: `pron`・`moras`・`accent`（アクセント句）・`phonemes`・`prosody`（`*_pitch` モデルのみ）・`normalized`・`tokens`。`pron` だけなら、軽い経路（結果オブジェクトを作らない）で処理する |
@@ -75,12 +97,14 @@ pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         
 | `--resume` | チェックポイントから再開する。出力に影響するものが 1 つでも違えば、違う項目を表示して拒否する（下記）。チェックポイントより後に書かれた出力は切り捨てる |
 | `--no-meta` | 完了時に `<出力>.meta.json`（件数・エラー数・チェックポイントと同じ設定）を書かない |
 | `--on-error fail\|skip\|record` | 解析できない文で止める（既定）／その行を落とす／`error` 欄つきで出力する |
+| `--retry-errors` | 0.5 候補。前回の `error` が空でない行だけを再処理。`--replace-fields --on-error record` が必要 |
 | `--on-input-error fail\|skip` | 壊れた入力レコード（不正な JSON、テキストの欄が無い・null、列数の違う CSV 行）で止める（既定、終了コード 2）／落として数える（最初の 10 件は標準エラーに出す） |
 | `--replace-fields` | 出力する項目と同じ名前（`pron`・`moras` など）の入力の欄・列を、生成した値で置き換えてよい。指定しなければ拒否する（元の値を黙って上書きしない） |
 | `--threads`, `--batch-size` | `analyze_iter` と同じ |
 | `--progress SEC` | SEC 秒ごとに進み具合を標準エラーに出す |
-| `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。出力は 1 プロセスの場合とバイト単位で同じ。`auto` は CPU 予算を基に、開発版では利用可能メモリも考慮する。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。TXT・JSONL・CSV・TSV（非圧縮）、開発版では Parquet / Arrow IPC ファイルも対象 |
+| `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。テキスト出力は逐次処理とバイト単位で照合し、列指向出力は型・メタデータ・順序・全行の値で照合する。`auto` は CPU 予算を基に、利用可能メモリも考慮する。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。TXT・JSONL・CSV・TSV（gzip / zstd / XZ は一時展開）、Parquet / Arrow IPC ファイルと IPC ストリーム入力も対象 |
 | `--shards N` | `--workers` のときに要求するシャードの数。既定はテキストでワーカー数、開発版の Parquet / Arrow で最大ワーカー数 × 4。入力の境界が少なければ減る |
+| `--input-file PATH\|GLOB` | 主入力の後ろに追加する入力。引数の順序を保持し、glob は辞書順に展開する。TXT / JSONL / CSV / TSV の同形式・同圧縮だけを許可し、CSV/TSV はヘッダーが完全一致している必要がある。`--workers` が必要 |
 | `--cache FILE` | 処理済みの文のキャッシュ（SQLite）。前に処理した文（同じモデル・`--fields`・オプション・ユーザー辞書・pymecari とネイティブの版）は解析せずに結果を使う。ファイルが無ければ作る |
 | `--memory-limit 2GiB` | 開発版。全処理の目標メモリ予算。OS の強制上限ではない。利用可能メモリと推定値で自動ワーカー数・バッチサイズを抑える。明示したワーカー数の推定最低量が収まらなければ、出力を作る前に拒否する |
 | `--max-text-chars N` | 正の整数。デコード済み解析対象を Python の `len`（Unicode コードポイント数）で数え、超過時はキャッシュ参照・推論の前に必ず入力エラーで停止する。skip/record 指定でも行を落として続行しない。既定は無制限。読み込み・Arrow バッファ・他の列の上限ではない。再開には同じ値が必要で、変更する場合は新規実行する |
@@ -112,7 +136,7 @@ pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         
   実際のライブラリでの確認（2026-12-19、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、`prons_pitch`、`--fields pron -t 24 --checkpoint-every 1000`）:
   40 万行の JSONL を 65 秒で SIGTERM して止め（24〜27 万件で停止）、`--resume` した出力は、中断しなかった出力とバイト単位で一致した（seek する版、しない版とも）。
   <!-- TODO(verify): 再開までの時間の差は未計測（40 万行では読み直しも 1 秒未満。差が出るのは数千万行以上の入力）。 -->
-- `--cache` のキーは、文の UTF-8 の SHA-256 と、結果に影響する設定（モデルの SHA256、`--fields`、`--prosody-style`、ユーザー辞書、pymecari とネイティブライブラリの版）。設定が違う実行は別の名前空間に入るので、1 つのファイルを共有できる。解析エラーは保存しない。出力は、キャッシュを使わない場合とバイト単位で同じ。入力を数千件ずつの塊で読み、塊の中でキャッシュに無い文だけを解析するので、メモリ使用量は塊の大きさで決まる。SQLite の WAL モードを使うので、複数のプロセスから同じファイルを使える（書き込みは順番待ちになる）。重複の多いデータや、設定を変えずに何度も作り直すデータで効く。
+- `--cache` のキーは、文の UTF-8 の SHA-256 と、結果に影響する設定（モデルと点字用補助モデルの SHA256、`--fields`、`--prosody-style`、ユーザー辞書、pymecari とネイティブライブラリの版）。設定が違う実行は別の名前空間に入るので、1 つのファイルを共有できる。解析エラーは保存しない。出力は、キャッシュを使わない場合とバイト単位で同じ。入力を数千件ずつの塊で読み、塊の中でキャッシュに無い文だけを解析するので、メモリ使用量は塊の大きさで決まる。SQLite の WAL モードを使うので、複数のプロセスから同じファイルを使える（書き込みは順番待ちになる）。重複の多いデータや、設定を変えずに何度も作り直すデータで効く。
 
   実測（2026-12-17、WSL2 Ubuntu 24.04、Ryzen 9 5900X、Python 3.12.3、`prons_pitch`、`-t 8`、
   `--fields` は 2 通り）: 入力は合成コーパスの 30 万行（前半 20 万行の後に、その先頭 10 万行をもう一度並べたもの）で、
@@ -202,10 +226,10 @@ pymecari preprocess data.parquet -o out.parquet --fields pron,moras,accent
 pymecari preprocess data.parquet -o out.jsonl          # Parquet → JSONL
 pymecari preprocess corpus.jsonl.gz -o out.parquet     # 圧縮 JSONL → Parquet
 pymecari preprocess data.parquet -o out.parquet --resume
-pymecari preprocess data.parquet -o out.parquet --workers auto  # 開発版（v0.4.0 候補）
+pymecari preprocess data.parquet -o out.parquet --workers auto
 ```
 
-- **開発版の並列処理**: Parquet の Row Group、Arrow IPC ファイルの RecordBatch の境界で連続した行範囲に分ける。
+- **並列処理**: Parquet の Row Group、Arrow IPC ファイルの RecordBatch の境界で連続した行範囲に分ける。
   `--workers auto` と組み合わせられる。既定はワーカー数の最大 4 倍のシャード（`--shards N` で変更できる）で、
   空いたワーカーへ順番に割り当てる。入力の境界が少なければシャードも少なく、単一の巨大な Row Group は分割しない。
   ワーカーは入力の行番号と処理済み Arrow 部品を記録し、再開時には完了シャードと途中のチェックポイントを再利用する。
@@ -213,9 +237,13 @@ pymecari preprocess data.parquet -o out.parquet --workers auto  # 開発版（v0
   Parquet のバイト連結はしない。ワーカーごとの最終ファイルを作らないため、組み立ての重複も避けられる。
 - 並列時も列・型・null・入れ子・メタデータは既存の Arrow 経路で保持する。行グループの境界は Parquet のフッターで求める。
   Arrow IPC は境界の探索と各ワーカーの開始行までのスキップで、バッチを 1 つずつ読む。IPC ストリーム（`.arrows`）は
-  ランダムアクセス用の索引が無いため、引き続き単一プロセスのみ。テキスト入力から Parquet / Arrow 出力への並列変換も
-  共通スキーマの推定が必要なため未対応。圧縮入力・複数ファイルとの並列処理は未対応。
-  詳細な状態・残る検証は [v0.4.0 開発台帳](design/v0.4.0-status.md)。
+  親プロセスが RecordBatch 単位で一時 IPC ファイルへ変換してから並列処理する（展開後ファイル分の空き容量が必要）。
+  テキスト入力から Parquet / Arrow 出力への並列変換は、
+  親プロセスが単一プロセスと同じ規則でスキーマを推定してから worker に共有する。gzip / zstd / XZ 入力は親プロセスが一時ファイルへ
+  順に展開してからシャードに分ける（展開後の入力を置く空き容量が必要）。`--input-file` で複数の同形式テキストを明示順に連結できる。
+  Parquet / Arrow の複数入力も、PyArrow で RecordBatch を一時ファイルへ順に書き出してから処理する。
+  schema・列 metadata が一致しない入力は拒否する。Arrow staging では dictionary 列の値を保持したまま通常の値型へ正規化する。
+  詳細な状態・残る検証は [入出力の対応表](audit/dataset-matrix.md)。
 
 - **入力**: レコードバッチ（Parquet は行グループ）ごとに読み、全行を読み込まない。行バッファは入力の行グループや
   `--row-group-size` の影響を受けるが、フッターと部品一覧のメタデータはグループ数・チェックポイント数とともに増える。
@@ -242,8 +270,11 @@ pymecari preprocess data.parquet -o out.parquet --workers auto  # 開発版（v0
   テキスト入力の不正な UTF-8（孤立したサロゲート）は Arrow の文字列にできないので、U+FFFD に置き換える。
 - **Parquet / Arrow → JSONL / CSV**: JSON に無い型は文字列にする（日付・時刻は ISO 8601、Decimal は 10 進の文字列、バイナリは base64）。
   CSV では文字列のリストを空白区切り、それ以外の入れ子の値を JSON で書く（生成する列と同じ）。
-- **圧縮された入力**: TXT・JSONL・CSV・TSV は gzip（標準ライブラリ）と zstd で圧縮されていてもよい。既定では先頭のバイトで判定する（拡張子は見ない）。
-  出力の圧縮には対応しない（`-o out.jsonl.gz` は拒否する）。圧縮して保存するなら Parquet を使うか、`-o -` の出力を `gzip` などに渡す（標準出力では再開できない）。
+- **圧縮された入力**: TXT・JSONL・CSV・TSV は gzip・XZ（標準ライブラリ）と zstd で圧縮されていてもよい。既定では先頭のバイトで判定する（拡張子は見ない）。
+  `--workers` を指定すると、圧縮バイトを直接分割せず親プロセスが一時的な非圧縮ファイルへストリーム展開してから処理する。
+  展開後の入力とシャード出力を置く空き容量が必要で、容量不足時はワーカー開始前に停止し一時ファイルを削除する。
+  中断後の `--resume` では元の圧縮入力から再展開し、元ファイルのサイズ・更新時刻が変わっていれば拒否する。出力の圧縮には対応しない
+  （`-o out.jsonl.gz` は拒否する）。圧縮して保存するなら Parquet を使うか、`-o -` の出力を `gzip` などに渡す（標準出力では再開できない）。
 
 #### Parquet / Arrow の出力と再開の仕組み
 
@@ -264,7 +295,8 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
   出力を読み直すことはない。
 - 入力は、チェックポイントの `input_rows` 行目から読む。Parquet は、それより前の行グループをフッターの行数だけで飛ばし、中身を読まない
   （行グループの途中からなら、その行グループだけ読んで先頭を捨てる）。Arrow IPC はレコードバッチ単位で飛ばす（圧縮されたバッチは展開される）。
-  圧縮されたテキスト入力は、バイト位置で飛べないので、先頭から展開して件数を数え直す（解析はしない）。
+  圧縮されたテキスト入力は、ワーカー実行では毎回一時ファイルへ展開して同じシャード境界を再構成する。
+  単一プロセスでは従来どおり先頭から展開して件数を数え直す（解析はしない）。
 - 完了したチェックポイントがあり、組み立ての途中で止まっていた（`"assembled": false`）場合は、組み立てだけをやり直す。
 - 出力の行グループの大きさ（`--row-group-size`）と pyarrow の版もチェックポイントの設定に入る（出力のバイト列が変わるため）。違えば再開を拒否する。
 
@@ -376,13 +408,11 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --r
   manifest にエラーを記録して、そのワーカーの終了コード（入力エラーは 2、それ以外は 1）で終わる。原因を直して `--resume` すれば続きから処理できる。
 - **進み具合**: `--progress SEC` では、全ワーカーの合計の件数・件数/秒・入力を読んだ割合・残り時間の見込み（この実行で読んだバイト数/秒から計算）・終わったシャードの数を出す。
 - ワーカーは `spawn` で起動する（Linux・macOS・Windows で同じ）。親がモデルと展開済みの `.bin` を 1 回だけ用意し、各ワーカーはそれを mmap するので、
-  モデルのメモリは共有される（`PYMECARI_MMAP=0` では各ワーカーが XZ を展開する）。
+  読み取り専用ページを共有できる。`PYMECARI_MMAP=0` の場合はプロセスごとに読み込む。点字の逆変換にはモデルが不要。
 - 次の場合は、理由を表示して拒否する（終了コード 2）。
   - 標準入力・標準出力・`--limit`。
-  - 圧縮された入力（`--compression gzip|zstd`、または `auto` で gzip / zstd と判定された入力）。圧縮ファイルは、テキストのバイト位置で
-    途中から読めないので、シャードに分けられない。先に展開してから `--workers` を使う。
-  - Arrow IPC ストリーム、およびテキスト入力から Parquet / Arrow への変換。
-    開発版では Parquet / Arrow IPC ファイルの並列入出力に対応（§3.2）。0.3.0 では単一プロセスのみ。
+- gzip / zstd / XZ と Arrow IPC ストリームは、並列処理では親が一時ファイルへ変換してから読み込む。
+  入力の展開先と出力先の両方に空き容量が必要。圧縮ストリームの任意のバイト位置から復号はしない。
 - `--cache` は全ワーカーで共有できる（SQLite の WAL）。
 
 確認したこと（2026-12-19、WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X、Python 3.12.3、`prons_pitch`、`--fields pron,accent`）:
@@ -390,7 +420,7 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --r
 `--workers 4 -t 1` で処理し、`--workers` なし（`-t 4`）の出力と 3 形式ともバイト単位で一致した。
 結合テスト（`tests/integration/test_preprocess_workers.py`）では、SIGTERM で止めて `--resume` した出力の一致も確かめている。
 この段落は 2026-12-19 の測定記録。候補版の Windows/Linux 実モデル・列指向処理と、
-6 種類の wheel の追加検証は [対応環境](PLATFORMS.md)と[開発台帳](design/v0.4.0-status.md)に記録する。
+6 種類の wheel の追加検証は [対応環境](PLATFORMS.md)と[配布物の検証記録](audit/platform-compatibility.md)に記録する。
 
 **速度とメモリの実測**（2026-12-19、WSL2 Ubuntu 24.04、AMD Ryzen 9 5900X 24 論理 CPU、Python 3.12.3、`prons_pitch`（models-20261217）、
 `benchmarks/data/generated/synth-100000.txt` の 10 万行、`benchmarks/bench_preprocess_workers.py --repeat 3`。中央値（最小〜最大）。

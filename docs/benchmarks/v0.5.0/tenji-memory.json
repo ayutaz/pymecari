@@ -1,0 +1,134 @@
+[
+  {
+    "platform": "Linux x86_64",
+    "python": "3.12.16",
+    "source": "e33e103",
+    "psutil": "7.2.2",
+    "sample_interval_s": 0.05,
+    "workers": 2,
+    "threads": 1,
+    "batch": 128,
+    "memory_target": "1GiB",
+    "model_tag": "models-20261223",
+    "whitespace_tag": "models-20261222",
+    "input": "one repeated sentence per direction, no result cache",
+    "native_sha256": "ec74a9bf083cee1f17f064937e8db911c45897e39b198f7fc9e4d9c1942f0dc5",
+    "results": [
+      {
+        "case": "forward",
+        "fields": "tenji,tenji_edits",
+        "rows": 4000,
+        "samples": 57,
+        "samples_with_both_workers": 40,
+        "peak_bytes": {
+          "pss": 126446592,
+          "uss": 122523648,
+          "rss": 177684480
+        },
+        "wall_seconds": 3.782,
+        "shared_model_budget": true,
+        "estimated_model_bytes": 17811968,
+        "output_sha256": "1da1cdbfdcfacf4725e541467437d96b8a8ccad4bb365f4cfdd9843f59dbecfc"
+      },
+      {
+        "case": "aligned",
+        "fields": "tenji,tenji_edits",
+        "rows": 4000,
+        "samples": 53,
+        "samples_with_both_workers": 43,
+        "peak_bytes": {
+          "pss": 118018048,
+          "uss": 114360320,
+          "rss": 169836544
+        },
+        "wall_seconds": 3.407,
+        "shared_model_budget": true,
+        "estimated_model_bytes": 18368664,
+        "output_sha256": "610b07e402e0d90e14bbac188a0506614b6b24b35e06583c3185c3e25feebff4"
+      },
+      {
+        "case": "reverse",
+        "fields": "tenji_hiragana,tenji_hiragana_edits",
+        "rows": 4000,
+        "samples": 28,
+        "samples_with_both_workers": 19,
+        "peak_bytes": {
+          "pss": 63591424,
+          "uss": 59949056,
+          "rss": 113201152
+        },
+        "wall_seconds": 1.767,
+        "shared_model_budget": false,
+        "estimated_model_bytes": 0,
+        "output_sha256": "a1e8fd5da27f09e9931725bcbc9bc2c3774e186a3fc22858dbede192d0c74dd5"
+      }
+    ],
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor"
+  },
+  {
+    "platform": "Linux x86_64",
+    "python": "3.12.16",
+    "source": "e33e103",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "psutil": "7.2.2",
+    "sample_interval_s": 0.05,
+    "workers": 2,
+    "threads": 1,
+    "batch": 128,
+    "memory_target": "1GiB",
+    "model_tag": "models-20261223",
+    "whitespace_tag": "models-20261222",
+    "input": "one repeated sentence per direction, no result cache",
+    "native_sha256": "ec74a9bf083cee1f17f064937e8db911c45897e39b198f7fc9e4d9c1942f0dc5",
+    "results": [
+      {
+        "case": "forward",
+        "fields": "tenji,tenji_edits",
+        "rows": 4000,
+        "samples": 48,
+        "samples_with_both_workers": 39,
+        "peak_bytes": {
+          "pss": 141754368,
+          "uss": 137916416,
+          "rss": 192704512
+        },
+        "wall_seconds": 3.083,
+        "shared_model_budget": true,
+        "estimated_model_bytes": 17811968,
+        "output_sha256": "1da1cdbfdcfacf4725e541467437d96b8a8ccad4bb365f4cfdd9843f59dbecfc"
+      },
+      {
+        "case": "aligned",
+        "fields": "tenji,tenji_edits",
+        "rows": 4000,
+        "samples": 55,
+        "samples_with_both_workers": 42,
+        "peak_bytes": {
+          "pss": 124460032,
+          "uss": 120590336,
+          "rss": 175050752
+        },
+        "wall_seconds": 3.719,
+        "shared_model_budget": true,
+        "estimated_model_bytes": 18368664,
+        "output_sha256": "610b07e402e0d90e14bbac188a0506614b6b24b35e06583c3185c3e25feebff4"
+      },
+      {
+        "case": "reverse",
+        "fields": "tenji_hiragana,tenji_hiragana_edits",
+        "rows": 4000,
+        "samples": 28,
+        "samples_with_both_workers": 19,
+        "peak_bytes": {
+          "pss": 64680960,
+          "uss": 61014016,
+          "rss": 114335744
+        },
+        "wall_seconds": 1.754,
+        "shared_model_budget": false,
+        "estimated_model_bytes": 0,
+        "output_sha256": "a1e8fd5da27f09e9931725bcbc9bc2c3774e186a3fc22858dbede192d0c74dd5"
+      }
+    ]
+  }
+]

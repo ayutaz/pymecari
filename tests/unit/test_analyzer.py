@@ -82,6 +82,46 @@ def test_type_errors(make_analyzer: Callable[..., Any]) -> None:
         a.analyze_batch(["ok", 1])
 
 
+def test_analyze_options_uses_explicit_native_contract(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    calls: list[tuple[str, int, int, int]] = []
+
+    def analyze_ex(text: str, input_format: int, output_format: int, flags: int) -> bytes:
+        calls.append((text, input_format, output_format, flags))
+        return json.dumps(a.fake_engine.analyze(text), ensure_ascii=False).encode()
+
+    a.fake_engine.analyze_ex = analyze_ex  # type: ignore[attr-defined]
+    result = a.analyze_options(
+        "東京",
+        output_format="json",
+        normalize_input=False,
+        predict_accents=False,
+    )
+    assert isinstance(result, AnalysisResult)
+    assert calls == [("東京", 0, 0, 0)]
+    with pytest.raises(ValueError, match="input_format"):
+        a.analyze_options("東京", input_format="detect")
+
+
+def test_diagnostics_is_explicit_and_bounded(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+    calls: list[tuple[str, int]] = []
+
+    def diagnostics(text: str, *, max_output_bytes: int = 0) -> dict[str, Any]:
+        calls.append((text, max_output_bytes))
+        return {
+            "normalized_text": text,
+            "has_normalization_changes": False,
+            "sections": [{"title": "test", "messages": ["message"]}],
+        }
+
+    a.fake_engine.diagnostics = diagnostics  # type: ignore[attr-defined]
+    assert a.diagnostics("東京", max_output_bytes=4096)["sections"][0]["title"] == "test"
+    assert calls == [("東京", 4096)]
+    with pytest.raises(ValueError, match="max_output_bytes"):
+        a.diagnostics("東京", max_output_bytes=-1)
+
+
 def test_close_is_idempotent_and_blocks_further_use(make_analyzer: Callable[..., Any]) -> None:
     a = make_analyzer()
     engine = a.fake_engine
@@ -234,6 +274,43 @@ def test_analyze_iter_fallback_order_and_outputs(make_analyzer: Callable[..., An
     assert a.pronunciation_batch(texts) == [r.pron for r in want]
     assert a.accent_batch(texts[:3]) == [a.accent(t) for t in texts[:3]]
     assert a.g2p_batch(texts[:3], kana=True) == [a.g2p(t, kana=True) for t in texts[:3]]
+
+
+def test_selected_fields_use_light_pron_path_and_keep_shapes(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+    text = "東京に行きました。"
+    full = a.analyze(text).to_dict()
+    assert a.analyze_fields(text) == {"pron": full["pron"]}
+    assert a.analyze_fields(text, "pron,moras") == {
+        "pron": full["pron"],
+        "moras": list(a.analyze(text).moras),
+    }
+    assert a.analyze_fields(text, ["normalized"]) == {"normalized_text": full["normalized_text"]}
+    assert a.analyze_fields(text, "full") == full
+    assert [r["pron"] for r in a.analyze_batch_fields([text, text])] == [
+        full["pron"],
+        full["pron"],
+    ]
+    assert list(a.analyze_iter_fields([text, text], "pron", batch_size=1)) == [
+        {"pron": full["pron"]},
+        {"pron": full["pron"]},
+    ]
+
+
+def test_selected_fields_validate_and_return_errors(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+    with pytest.raises(ValueError, match="unknown field"):
+        a.analyze_fields("東京", "bogus")
+    with pytest.raises(ValueError, match="full"):
+        a.analyze_fields("東京", "full,pron")
+    with pytest.raises(ValueError, match="at least one"):
+        a.analyze_fields("東京", [])
+    with pytest.raises(ValueError, match="prosody_style"):
+        a.analyze_fields("東京", "prosody", prosody_style="bad")
 
 
 def test_analyze_iter_validates_arguments(make_analyzer: Callable[..., Any]) -> None:

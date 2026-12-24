@@ -191,7 +191,7 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
  * ------------------------------------------------------------------------ */
 
 /* Minor version of the C ABI: bumped when functions are added compatibly. */
-#define MECARI_CAPI_ABI_MINOR_VERSION 4
+#define MECARI_CAPI_ABI_MINOR_VERSION 8
 
 /* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
 MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
@@ -223,16 +223,55 @@ MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
 #define MECARI_OUTPUT_JSON 0
 #define MECARI_OUTPUT_COMPACT_JSON 1
 #define MECARI_OUTPUT_PRON 2
+#define MECARI_OUTPUT_MCORPUS 3
+#define MECARI_OUTPUT_LTSV 4
+
+#define MECARI_INPUT_PLAIN 0
+#define MECARI_INPUT_CORPUS 1
+#define MECARI_INPUT_DETECT 2
+#define MECARI_ANALYZE_NORMALIZE_INPUT (1u << 0)
+#define MECARI_ANALYZE_PREDICT_ACCENTS (1u << 1)
+#define MECARI_ANALYZE_APPLY_MARKUP_CONSTRAINTS (1u << 2)
+#define MECARI_ANALYZE_IGNORE_MARKUP_PITCH_ACCENT (1u << 3)
 
 /*
  * Same as mecari_engine_analyze_json() with a selectable output format. The
  * analysis is identical for every format; only the serialization differs.
- * Unknown `output_format` returns MECARI_INVALID_ARGUMENT.
+ * Input text is limited to INT32_MAX UTF-8 bytes. Unknown `output_format`
+ * returns MECARI_INVALID_ARGUMENT.
  */
 MECARI_CAPI_EXPORT int mecari_engine_analyze(const MecariEngine* engine,
                                              const char* text, size_t text_len,
                                              int output_format, char** out,
                                              size_t* out_len, char** err_msg);
+
+/* ------------------------------------------------------------------------
+ * Addition in ABI v1, minor version 6: explicit upstream analysis options.
+ * ------------------------------------------------------------------------ */
+/* Analyze one plain-text line or one mcorpus sentence with explicit options.
+ * MECARI_INPUT_DETECT is rejected at this in-memory ABI boundary. */
+MECARI_CAPI_EXPORT int mecari_engine_analyze_ex(
+    const MecariEngine* engine, const char* text, size_t text_len,
+    int input_format, int output_format, uint32_t flags, char** out,
+    size_t* out_len, char** err_msg);
+
+/*
+ * Addition in ABI v1, minor version 7. Run an explicitly requested bounded
+ * diagnostics pass. The result is JSON with normalized_text,
+ * has_normalization_changes, and upstream diagnostic sections/messages. It
+ * does not expose scores, probabilities, or N-best candidates. A zero limit
+ * uses the native 1 MiB default; the maximum is 16 MiB.
+ */
+MECARI_CAPI_EXPORT int mecari_engine_analyze_diagnostics(
+    const MecariEngine* engine, const char* text, size_t text_len,
+    uint64_t max_output_bytes, char** out_json, size_t* out_len,
+    char** err_msg);
+
+/* Atomically set a caller-owned batch cancellation flag.  NULL is a no-op.
+ * This helper lets bindings update the flag without racing the native batch
+ * worker's atomic load. */
+MECARI_CAPI_EXPORT void mecari_cancel_flag_store(int32_t* cancel_flag,
+                                                 int32_t value);
 
 /* Result of mecari_engine_analyze_batch(); owned by the caller. */
 typedef struct MecariBatch MecariBatch;
@@ -243,6 +282,10 @@ typedef struct MecariBatch MecariBatch;
  * this call (0 = number of hardware threads; never more than `n`; 1 = only
  * the calling thread). The threads are created and joined inside the call;
  * nothing keeps running after it returns. Results are in input order.
+ * Each input is limited to INT32_MAX UTF-8 bytes (the maximum coordinate size
+ * accepted by the upstream ICU/edit and alignment APIs), and `n` is limited
+ * to 2^20 items. Larger values are rejected before caller-owned buffers are
+ * read or result metadata is allocated.
  *
  * Per-item failures (e.g. invalid UTF-8) do not fail the call: they are
  * reported per item (see mecari_batch_view). The call itself fails only for
@@ -287,7 +330,7 @@ MECARI_CAPI_EXPORT void mecari_batch_destroy(MecariBatch* batch);
 /*
  * Flag for mecari_engine_create_ex(): the library may use the model bytes in
  * place instead of copying them. It does so only for a raw (uncompressed)
- * FlatBuffer whose address is 8-byte aligned (e.g. a read-only or
+ * FlatBuffer whose address is 16-byte aligned (e.g. a read-only or
  * copy-on-write memory mapping of a `.bin` file); XZ input is always
  * decompressed into memory owned by the engine. When set, the caller must keep
  * the bytes alive and unchanged until mecari_engine_destroy() returns.
@@ -428,6 +471,74 @@ MECARI_CAPI_EXPORT int mecari_pron_aligner_to_pron(
 MECARI_CAPI_EXPORT int mecari_normalize(const char* text, size_t text_len,
                                         int for_braille, char** out,
                                         size_t* out_len, char** err_msg);
+
+/* ------------------------------------------------------------------------
+ * Additions in ABI v1, minor version 5: Google Tenji conversion.
+ * ------------------------------------------------------------------------
+ *
+ * Tenji conversion results are JSON objects of the following form:
+ *   {"output": "...",
+ *    "edits": [{"has_change": bool, "source_index": uint32,
+ *               "old_length": uint32, "destination_index": uint32,
+ *               "new_length": uint32}, ...],
+ *    "supported_prefix_bytes": uint64,
+ *    "diagnostics": "..." | null}
+ *
+ * All edit coordinates are UTF-8 byte offsets.  They are not Python code
+ * point offsets or UTF-16 offsets.  `diagnostics` is an upstream diagnostic
+ * string and may be empty/null; it is not a substitute for an error status.
+ * The rule-only conversions do not need a model handle.  The Japanese
+ * conversions require the Mecari Tenji model and the matching whitespace
+ * model, and optionally accept the pronunciation aligner model.
+ */
+typedef struct MecariTenjiAdapter MecariTenjiAdapter;
+typedef struct MecariForeignToKanaAdapter MecariForeignToKanaAdapter;
+
+/* Creates a Tenji converter. The model bytes are copied and may be released
+ * as soon as this function returns. `pron_aligner_data` may be NULL exactly
+ * when `pron_aligner_len` is zero. The two required model buffers must be
+ * non-NULL and non-empty. Both raw FlatBuffers and XZ-compressed buffers are
+ * accepted; the native implementation verifies them before use. */
+MECARI_CAPI_EXPORT int mecari_tenji_create(
+    const uint8_t* mecari_model_data, size_t mecari_model_len,
+    const uint8_t* whitespace_model_data, size_t whitespace_model_len,
+    const uint8_t* pron_aligner_data, size_t pron_aligner_len,
+    uint64_t max_decompressed_bytes, MecariTenjiAdapter** out,
+    char** err_msg);
+
+/* NULL is allowed. Destroy must not race with another call on the adapter. */
+MECARI_CAPI_EXPORT void mecari_tenji_destroy(MecariTenjiAdapter* adapter);
+
+/* Model-free rule conversions. */
+MECARI_CAPI_EXPORT int mecari_tenji_kana_to_tenji(
+    const char* kana, size_t kana_len, char** out_json, size_t* out_len,
+    char** err_msg);
+
+MECARI_CAPI_EXPORT int mecari_tenji_to_hiragana(
+    const char* tenji, size_t tenji_len, char** out_json, size_t* out_len,
+    char** err_msg);
+
+/* Model-backed Japanese conversions. */
+MECARI_CAPI_EXPORT int mecari_tenji_japanese_to_kana(
+    const MecariTenjiAdapter* adapter, const char* text, size_t text_len,
+    char** out_json, size_t* out_len, char** err_msg);
+
+MECARI_CAPI_EXPORT int mecari_tenji_japanese_to_tenji(
+    const MecariTenjiAdapter* adapter, const char* text, size_t text_len,
+    char** out_json, size_t* out_len, char** err_msg);
+
+/* Standalone foreign-to-kana model. This is separate from MecariEngine and
+ * does not implicitly load or alter ordinary analysis. The input may be a raw
+ * FlatBuffer or XZ-compressed model; the native side owns a verified copy. */
+MECARI_CAPI_EXPORT int mecari_foreign_to_kana_create(
+    const uint8_t* model_data, size_t model_len,
+    uint64_t max_decompressed_bytes, MecariForeignToKanaAdapter** out,
+    char** err_msg);
+MECARI_CAPI_EXPORT void mecari_foreign_to_kana_destroy(
+    MecariForeignToKanaAdapter* adapter);
+MECARI_CAPI_EXPORT int mecari_foreign_to_kana_convert(
+    const MecariForeignToKanaAdapter* adapter, const char* text,
+    size_t text_len, char** out_json, size_t* out_len, char** err_msg);
 
 /*
  * Splits a pronunciation into moras (non-mora chars become individual code

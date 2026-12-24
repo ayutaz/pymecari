@@ -7,10 +7,13 @@ EXPORTS
     mecari_build_info
     mecari_capi_abi_minor_version
     mecari_capi_abi_version
+    mecari_cancel_flag_store
     mecari_count_moras
     mecari_engine_analyze
     mecari_engine_analyze_batch
     mecari_engine_analyze_corpus
+    mecari_engine_analyze_ex
+    mecari_engine_analyze_diagnostics
     mecari_engine_analyze_json
     mecari_engine_analyze_markup
     mecari_engine_analyze_markup_corpus
@@ -19,6 +22,9 @@ EXPORTS
     mecari_engine_destroy
     mecari_engine_foreign_to_kana
     mecari_engine_info_json
+    mecari_foreign_to_kana_convert
+    mecari_foreign_to_kana_create
+    mecari_foreign_to_kana_destroy
     mecari_free
     mecari_is_special_pron
     mecari_normalize
@@ -27,3 +33,9 @@ EXPORTS
     mecari_pron_aligner_destroy
     mecari_pron_aligner_to_pron
     mecari_split_moras_json
+    mecari_tenji_create
+    mecari_tenji_destroy
+    mecari_tenji_japanese_to_kana
+    mecari_tenji_japanese_to_tenji
+    mecari_tenji_kana_to_tenji
+    mecari_tenji_to_hiragana

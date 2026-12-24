@@ -14,6 +14,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 import pyarrow as pa
@@ -27,11 +28,14 @@ from datasets import load_dataset  # noqa: E402
 
 sys.path = _paths
 
-from bench_columnar import sha256
+from bench_columnar import sha256  # noqa: E402
 
 REVISION = "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"
 DATASET = "wikimedia/wikipedia"
 CONFIG = "20231101.ja"
+MIN_TEXT_CHARS = 10
+MAX_TEXT_CHARS = 500
+ROW_GROUP_SIZE = 1000
 
 
 def main() -> None:
@@ -60,7 +64,11 @@ def main() -> None:
     count = characters = articles = 0
     pending: list[dict[str, object]] = []
     with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
-        with sqlite3.connect(str(Path(tmp) / "seen.sqlite")) as seen:
+        # ``Connection.__exit__`` commits but does not close the handle.  On
+        # Windows an open SQLite handle prevents TemporaryDirectory cleanup,
+        # which used to make a complete Parquet extraction exit non-zero after
+        # writing its footer and before writing provenance.
+        with closing(sqlite3.connect(str(Path(tmp) / "seen.sqlite"))) as seen:
             seen.execute("PRAGMA cache_size=-8192")
             seen.execute("CREATE TABLE seen (text TEXT PRIMARY KEY) WITHOUT ROWID")
             stream = load_dataset(DATASET, CONFIG, revision=REVISION, split="train", streaming=True)
@@ -69,7 +77,7 @@ def main() -> None:
                     articles += 1
                     for match in re.finditer(r"[^\n。！？]+[。！？]?", article["text"]):
                         text = match.group().strip()
-                        if not 10 <= len(text) <= 500 or not re.search(
+                        if not MIN_TEXT_CHARS <= len(text) <= MAX_TEXT_CHARS or not re.search(
                             r"[\u3040-\u30ff\u3400-\u9fff]", text
                         ):
                             continue
@@ -88,9 +96,10 @@ def main() -> None:
                         )
                         count += 1
                         characters += len(text)
-                        if len(pending) == 1000 or count == args.rows:
+                        if len(pending) == ROW_GROUP_SIZE or count == args.rows:
                             writer.write_table(
-                                pa.Table.from_pylist(pending, schema=schema), row_group_size=1000
+                                pa.Table.from_pylist(pending, schema=schema),
+                                row_group_size=ROW_GROUP_SIZE,
                             )
                             pending.clear()
                             seen.commit()
@@ -109,7 +118,10 @@ def main() -> None:
         "config": CONFIG,
         "license": "dataset card: CC-BY-SA-3.0 / GFDL; some content CC-BY-SA only",
         "attribution": "Wikimedia contributors; article IDs, URLs and titles retained locally",
-        "selection": "stream order; split at Japanese sentence terminators/newlines; strip; 10-500 code points; Japanese character present; exact-text dedup via SQLite",
+        "selection": (
+            "stream order; split at Japanese sentence terminators/newlines; strip; "
+            "10-500 code points; Japanese character present; exact-text dedup via SQLite"
+        ),
         "rows": count,
         "distinct_texts": count,
         "characters": characters,

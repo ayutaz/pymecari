@@ -35,6 +35,10 @@
 #include "absl/strings/string_view.h"
 #include "mecari/pron_type.h"
 
+namespace subako_nlp {
+struct FeatureIndexerData;
+}
+
 namespace pymecari {
 
 // Default cap for the decompressed model size (mecari_capi.h).
@@ -46,6 +50,14 @@ inline constexpr uint64_t kXzDecoderMemLimitBytes = 256ULL << 20;
 // (the C ABI never writes to stdout/stderr) and registers the embedded ICU
 // data. Safe to call from many threads; returns the same status every time.
 absl::Status EnsureLibraryInitialized();
+
+// Validates a Subako FeatureIndexerData object, including the optional static
+// lookup-cache layout and Elias-Fano/key/id consistency.  This is shared by
+// Mecari model loading and Tenji's nested MaxEnt models so every native model
+// path applies the same OOB/invalid-cache checks before dereferencing cache
+// entries.
+absl::Status ValidateFeatureIndexerData(
+    const subako_nlp::FeatureIndexerData* indexer);
 
 // Whether the ICU data slice is embedded in the library (build-time option).
 bool IcuDataEmbedded();
@@ -99,7 +111,7 @@ class Engine {
   // Creates an engine from XZ-compressed or raw FlatBuffer model bytes.
   // `max_decompressed_bytes == 0` means kDefaultMaxDecompressedBytes.
   // `profile` (optional) receives stage timings.
-  // `borrow`: for a raw (not XZ) FlatBuffer whose address is 8-byte aligned,
+  // `borrow`: for a raw (not XZ) FlatBuffer whose address is 16-byte aligned,
   // keep pointers into `model_bytes` instead of copying it. The caller must
   // then keep the bytes alive and unchanged until the engine is destroyed.
   // Ignored (the bytes are copied) for XZ input or a misaligned address.
@@ -121,17 +133,47 @@ class Engine {
   std::string InfoJson() const;
 
   // Output formats of Analyze() (values = MECARI_OUTPUT_* in mecari_capi.h).
-  enum class OutputKind : int { kJson = 0, kCompactJson = 1, kPron = 2 };
+  enum class OutputKind : int {
+    kJson = 0,
+    kCompactJson = 1,
+    kPron = 2,
+    kMcorpus = 3,
+    kLtsv = 4,
+  };
+
+  enum class InputKind : int { kPlain = 0, kCorpus = 1 };
+
+  // Flags for AnalyzeEx (values = MECARI_ANALYZE_* in mecari_capi.h).
+  static constexpr uint32_t kNormalizeInput = 1u << 0;
+  static constexpr uint32_t kPredictAccents = 1u << 1;
+  static constexpr uint32_t kApplyMarkupConstraints = 1u << 2;
+  static constexpr uint32_t kIgnoreMarkupPitchAccent = 1u << 3;
 
   // See mecari_engine_analyze_json() in mecari_capi.h. `profile` (optional)
   // accumulates stage timings; the output does not depend on it.
   absl::StatusOr<std::string> AnalyzeJson(
       absl::string_view text, AnalyzeProfile* profile = nullptr) const;
 
+  // Runs one explicitly requested analysis diagnostics pass.  The result is
+  // a bounded JSON object containing normalization metadata and the upstream
+  // AnalyzerDiagnostics sections/messages.  It intentionally does not expose
+  // lattice nodes, scores, probabilities, or N-best candidates: those values
+  // are not part of the stable Mecari binding contract.  A zero limit uses a
+  // 1 MiB cap; the normal analysis path never constructs diagnostics.
+  absl::StatusOr<std::string> AnalyzeDiagnostics(
+      absl::string_view text, uint64_t max_output_bytes = 0) const;
+
   // Same analysis as AnalyzeJson(), serialized as `kind` (see
   // mecari_engine_analyze() in mecari_capi.h). Thread-safe (const).
   absl::StatusOr<std::string> Analyze(absl::string_view text, OutputKind kind,
                                       AnalyzeProfile* profile = nullptr) const;
+
+  // One plain-text line or one mcorpus sentence with explicit upstream CLI
+  // options. This is intentionally a bounded, in-memory operation; file
+  // format detection and streaming belong to the Python/CLI layer.
+  absl::StatusOr<std::string> AnalyzeEx(absl::string_view text,
+                                        InputKind input_kind, OutputKind kind,
+                                        uint32_t flags) const;
 
   // See mecari_engine_analyze_corpus() in mecari_capi.h. `format` is
   // "mcorpus" or "ltsv".

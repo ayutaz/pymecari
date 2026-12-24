@@ -1,0 +1,38 @@
+diff --git a/mecari/filesystem.cc b/mecari/filesystem.cc
+index 55cbb56..daf3a9a 100644
+--- a/mecari/filesystem.cc
++++ b/mecari/filesystem.cc
+@@ -123,14 +123,16 @@ class PosixReadableFile : public ReadableFile {
+       return;
+     }
+     const std::string path(filename);
+-    struct stat st{};
+-    if (::stat(path.c_str(), &st) == 0) {
+-      if (S_ISDIR(st.st_mode)) {
++    std::error_code file_error;
++    const std::filesystem::file_status st =
++        std::filesystem::status(path, file_error);
++    if (!file_error) {
++      if (std::filesystem::is_directory(st)) {
+         status_ = absl::FailedPreconditionError(
+             absl::StrCat("\"", filename, "\": Is a directory"));
+         return;
+       }
+-      is_regular_file_ = S_ISREG(st.st_mode);
++      is_regular_file_ = std::filesystem::is_regular_file(st);
+     }
+     is_ = new std::ifstream(
+         path, is_binary ? std::ios::binary | std::ios::in : std::ios::in);
+diff --git a/mecari/filesystem_test.cc b/mecari/filesystem_test.cc
+--- a/mecari/filesystem_test.cc
++++ b/mecari/filesystem_test.cc
+@@ -209,7 +209,8 @@ TEST(FilesystemTest, GetBinaryProtoTest) {
+   TestProto test_proto;
+   test_proto.set_str("hello");
+   ABSL_EXPECT_OK(
+-      filesystem::SetContents(filename, test_proto.SerializeAsString()));
++      filesystem::SetContents(filename, test_proto.SerializeAsString(),
++                              /*is_binary=*/true));
+   {
+     TestProto test_proto;
+     ABSL_ASSERT_OK(filesystem::GetBinaryProto(filename, &test_proto));

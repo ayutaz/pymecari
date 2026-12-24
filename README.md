@@ -14,6 +14,11 @@ Python bindings for [Google Mecari](https://github.com/google/mecari), a Japanes
 > **Unofficial.** pymecari is a community-maintained project. It is not an official Google product
 > and is not affiliated with or endorsed by Google. Mecari itself is Copyright Google LLC (Apache License 2.0).
 
+> **Development status:** This branch contains unreleased 0.5 candidate work. The published-wheel
+> support statements below refer to 0.4.0; the current candidate has local Linux native, Tenji
+> reference, scale, sanitizer and Windows regression evidence, while the final six-wheel matrix
+> remains open. See [the release audit](docs/audit/remaining-scope.md).
+
 ## Installation
 
 ```bash
@@ -64,20 +69,28 @@ From the command line (large files, in order, resumable):
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # continue after an interruption
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 worker processes, same output
-pymecari preprocess data.parquet -o out.parquet --workers auto  # development version; needs [parquet]
+pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0; needs [parquet]
 pymecari analyze "今日はいい天気です。"
+pymecari tenji japanese-to-tenji "東京の23区"
+pymecari tenji kana-to-tenji "とーきょーの 23く"
 ```
 
-The v0.4.0 candidate (not yet published; see [release status](docs/RELEASING.md)) adds Parquet / Arrow IPC file multiprocessing. See the
-[v0.4.0 work and verification status](docs/design/v0.4.0-status.md) and
-[preprocessing guide](docs/DATASET_PREPROCESSING.md); 0.3.0 handles these formats in one process.
+For dataset conversion, `preprocess --model tenji --fields tenji_kana,tenji,tenji_kana_edits`
+selects forward Tenji columns. The candidate also defines `tenji_hiragana` and
+`tenji_hiragana_edits` for braille input; reverse-column retry support is still under development.
+
+The v0.4.0 release adds Parquet / Arrow IPC file multiprocessing. See the
+[v0.4.0 release and verification record](docs/release-notes/v0.4.0-draft.md),
+[development status](docs/design/v0.4.0-status.md) and
+[preprocessing guide](docs/DATASET_PREPROCESSING.md). Ongoing v0.5 work is tracked in
+[the remaining-scope audit](docs/audit/remaining-scope.md); that page does not indicate a v0.5 release.
 It also adds `--memory-limit 2GiB`, an advisory worker/batch budget (not an OS memory limit).
 Use `--max-text-chars N` to stop before inference on oversized decoded text; it does not bound input parsing or other columns.
 See [usage patterns](docs/USE_CASES.md) for dataset and interactive examples.
 
-The outputs above were produced with the `models-20261212` models by a local macOS arm64 build, and are unchanged
-with `models-20261217` (checked on Linux x86_64, WSL2).
-The first call downloads the model (about 15–26 MB compressed) into the cache.
+The historical output examples above were produced with `models-20261212` and checked against
+`models-20261217`; the current candidate defaults to the raw `models-20261223` assets. The first
+call downloads the required model into the cache.
 Easy to get wrong: `start`/`end` are Python `str` (code point) offsets and `byte_start`/`byte_end` are UTF-8 byte
 offsets (neither is UTF-16); `accent_type` `0` means *heiban* (flat), while `None` means unknown / no accent information.
 Every field is described in [docs/API.md](docs/API.md).
@@ -85,7 +98,9 @@ Every field is described in [docs/API.md](docs/API.md).
 ## Features
 
 - Runs the **official Mecari C++ core** in-process via a small C ABI and `ctypes` (no re-implementation). The CLI can run multiple worker processes.
-- All four official models: `readings`, `readings_pitch`, `prons`, `prons_pitch`.
+- Five analyzer models: `readings`, `readings_pitch`, `prons`, `prons_pitch`, and `tenji`.
+- Google Tenji conversion: Japanese-to-kana, Japanese-to-Unicode-braille, kana-to-braille and
+  braille-to-hiragana, with UTF-8 byte edit records and Python code-point spans.
 - Structured output: tokens, pronunciation parts, accent phrase boundaries and accent nucleus,
   with character **and** UTF-8 byte offsets into both the original and the normalized text.
 - Automatic model download with SHA256 verification, a local cache and an offline mode.
@@ -93,7 +108,7 @@ Every field is described in [docs/API.md](docs/API.md).
 - The GIL is released during native calls. Batch/streaming APIs use native threads; free-threaded `analyze_batch` can parallelize result construction on Python threads ([threading](docs/ARCHITECTURE.md#7-threading-and-the-gil)), and `pymecari preprocess` processes TXT / JSONL / CSV / TSV files (gzip / zstd compressed too) and, with `pip install "pymecari[parquet]"`, Parquet / Arrow files, with checkpoints and resume ([large datasets](docs/DATASET_PREPROCESSING.md)).
 - G2P helpers produce phonemes and prosody symbols for TTS front-ends such as [piper-plus](docs/PIPER_PLUS.md).
 - Forced readings and accents on spans of a text, and user dictionaries (`Analyzer.analyze_with`, `UserDictionary`, `--user-dict`), using upstream's constrained analysis ([API](docs/API.md#forced-readings-and-user-dictionaries)).
-- Upstream's auxiliary models: character-level alignment of a word and its reading, reading-to-pronunciation conversion (`PronAligner`), and foreign words to kana (`Analyzer.foreign_to_kana`) ([API](docs/API.md#auxiliary-models)).
+- Upstream's auxiliary models: character-level alignment of a word and its reading, reading-to-pronunciation conversion (`PronAligner`), foreign words to kana (`Analyzer.foreign_to_kana`), and the Tenji whitespace model ([API](docs/API.md#auxiliary-models)).
 
 ## Models and offline use
 
@@ -103,16 +118,19 @@ Every field is described in [docs/API.md](docs/API.md).
 | `readings_pitch` | Same as `readings` | Yes |
 | `prons` | Pronunciation (東京 → とーきょー, は → わ) | No |
 | `prons_pitch` (default) | Same as `prons` | Yes |
+| `tenji` | Tenji-compatible Japanese readings; no pitch fields | No |
 
 - Models come from the official Mecari release
-  [`models-20261217`](https://github.com/google/mecari/releases/tag/models-20261217) (Apache License 2.0).
-  They are **not** bundled in the wheel. All four return hiragana. The `tenji` model is ❌ not supported.
+  [`models-20261223`](https://github.com/google/mecari/releases/tag/models-20261223) (Apache License 2.0).
+  They are **not** bundled in the wheel. The reading/pronunciation models return hiragana; the
+  `tenji` model returns the Tenji-compatible reading form. The separate Google Tenji
+  `ja_tenji_whitespace.bin` model is loaded only for Japanese-to-Tenji conversion.
 - `import pymecari` never touches the network. Downloads happen on first analysis or via `pymecari.download_model()`.
 - `PYMECARI_CACHE_DIR` sets the cache, `PYMECARI_OFFLINE=1` forbids downloads, and
   `pymecari.Analyzer(model_path=...)` loads a local file.
-- On first load, an uncompressed copy of the model is kept next to the `.bin.xz` and memory-mapped
-  afterwards: faster loading, and processes share the model's memory (`PYMECARI_MMAP=0` turns
-  this off). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading); measurements: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- Current raw `.bin` assets are verified and memory-mapped directly; legacy `.bin.xz` assets are
+  still accepted and can be expanded into a verified raw cache. Processes share the mapped model
+  pages (`PYMECARI_MMAP=0` turns mmap off). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading).
 - Cache layout, hashes, mirrors and air-gapped setups: [docs/MODELS.md](docs/MODELS.md).
 
 ## Supported platforms
@@ -169,6 +187,7 @@ The documents below, plus a reference generated from the docstrings, are also pu
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How pymecari is put together |
 | [docs/RELEASING.md](docs/RELEASING.md) | Release process (maintainers) |
+| [docs/audit/remaining-scope.md](docs/audit/remaining-scope.md) | Current v0.5 investigation and explicitly unverified scope |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [CHANGELOG.md](CHANGELOG.md) | Changes |
 
@@ -180,7 +199,9 @@ issues that also reproduce with the official Mecari CLI belong upstream.
 - **No part-of-speech tags, no lemmas.** Mecari predicts pronunciation and pitch accent; it is not a
   morphological analyzer. Use MeCab, Sudachi, etc. if you need POS.
 - Token boundaries are Mecari's short-unit words and may differ from other tokenizers.
-- The `tenji` model is not supported.
+- Tenji model-backed conversion is available in the 0.5 candidate API and CLI. The independent
+  reference matched 29 conversion cases and 411 structured-analysis cases; final published-wheel
+  verification remains a release gate.
 - All models target Tokyo Standard Japanese (標準語), as stated upstream.
 
 ## License and attribution

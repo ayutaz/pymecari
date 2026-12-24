@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import lzma
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -51,8 +52,14 @@ def test_xz_magic_then_garbage(tmp_path: Path) -> None:
 def test_truncated_xz_model(tmp_path: Path) -> None:
     from pymecari import models
 
+    # Current releases publish raw .bin files.  Build a temporary legacy XZ
+    # artifact so this still exercises the native XZ decoder's truncation path.
     real = models.model_path(SMALL_MODEL)
-    with real.open("rb") as f:
+    compressed = tmp_path / "full.bin.xz"
+    with real.open("rb") as source, lzma.open(compressed, "wb") as target:
+        while chunk := source.read(1 << 20):
+            target.write(chunk)
+    with compressed.open("rb") as f:
         head = f.read(1024 * 1024)
     assert head.startswith(b"\xfd7zXZ\x00")
     _assert_model_load_error(_write(tmp_path, "truncated.bin.xz", head))

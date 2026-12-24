@@ -20,8 +20,11 @@ Pure Python (no native calls here): the analyzer passes its own functions in.
 
 from __future__ import annotations
 
+import csv
 import itertools
+import os
 import re
+import tempfile
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from os import PathLike
@@ -59,7 +62,8 @@ def _leading_spaces(s: str) -> int:
     return n
 
 
-_TSV_COLUMNS = (2, 3)
+_DICT_COLUMNS = (2, 3)
+_DICT_FORMATS = frozenset(("tsv", "csv"))
 
 
 def escape(text: str) -> str:
@@ -426,30 +430,160 @@ class UserDictionary:
         self._entries[surface] = (pron, accent_type)
 
     @classmethod
-    def load(cls, path: str | PathLike[str]) -> UserDictionary:
-        """Read a UTF-8 TSV file: ``surface<TAB>pron[<TAB>accent_type]`` per line.
+    def load(
+        cls,
+        path: str | PathLike[str],
+        *,
+        format: str = "auto",
+        duplicate: str = "replace",
+    ) -> UserDictionary:
+        """Read a UTF-8 TSV or CSV dictionary.
 
-        Empty lines and lines starting with ``#`` are skipped. An empty
-        ``accent_type`` column means "predict".
+        The file contains ``surface``, ``pron`` and an optional
+        ``accent_type`` column.  ``format="auto"`` selects CSV for a
+        ``.csv`` suffix and TSV for every other suffix, preserving the
+        original ``UserDictionary.load(path)`` behaviour.  UTF-8 BOMs,
+        quoted CSV/TSV fields and quoted newlines are accepted.  Empty lines
+        and lines whose first field starts with ``#`` are skipped.  An empty
+        ``accent_type`` column means ``None`` (predict).
+
+        Duplicate surfaces replace the earlier entry by default, matching
+        :meth:`add`.  Pass ``duplicate="error"`` when loading an input that
+        must contain each surface only once.
         """
+        fmt = cls._dictionary_format(path, format)
+        if duplicate not in {"replace", "error"}:
+            raise ValueError("duplicate must be 'replace' or 'error'")
         d = cls()
-        for lineno, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            cols = line.split("\t")
-            if len(cols) not in _TSV_COLUMNS:
-                raise ValueError(f"{path}:{lineno}: expected 2 or 3 tab-separated columns")
-            accent: int | None = None
-            if len(cols) == _TSV_COLUMNS[1] and cols[2].strip():
+        delimiter = "," if fmt == "csv" else "\t"
+        source = Path(path)
+        try:
+            with source.open("r", encoding="utf-8-sig", newline="") as stream:
+                reader = csv.reader(stream, delimiter=delimiter, strict=True)
                 try:
-                    accent = int(cols[2])
-                except ValueError:
-                    raise ValueError(f"{path}:{lineno}: accent_type must be an integer") from None
-            try:
-                d.add(cols[0], cols[1].strip(), accent)
-            except ValueError as exc:
-                raise ValueError(f"{path}:{lineno}: {exc}") from None
+                    for cols in reader:
+                        lineno = reader.line_num
+                        if not cols or not any(col.strip() for col in cols):
+                            continue
+                        if cols[0].lstrip().startswith("#"):
+                            continue
+                        if len(cols) not in _DICT_COLUMNS:
+                            raise ValueError(f"{source}:{lineno}: expected 2 or 3 {fmt} columns")
+                        accent: int | None = None
+                        if len(cols) == _DICT_COLUMNS[1] and cols[2].strip():
+                            try:
+                                accent = int(cols[2].strip())
+                            except ValueError:
+                                raise ValueError(
+                                    f"{source}:{lineno}: accent_type must be an integer"
+                                ) from None
+                        if duplicate == "error" and cols[0] in d:
+                            raise ValueError(f"{source}:{lineno}: duplicate surface {cols[0]!r}")
+                        try:
+                            d.add(cols[0], cols[1].strip(), accent)
+                        except ValueError as exc:
+                            raise ValueError(f"{source}:{lineno}: {exc}") from None
+                except csv.Error as exc:
+                    raise ValueError(
+                        f"{source}:{reader.line_num}: malformed {fmt}: {exc}"
+                    ) from None
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"{source}: invalid UTF-8: {exc}") from None
         return d
+
+    @staticmethod
+    def _dictionary_format(path: str | PathLike[str], format: str) -> str:
+        if format == "auto":
+            format = "csv" if Path(path).suffix.lower() == ".csv" else "tsv"
+        if format not in _DICT_FORMATS:
+            raise ValueError("format must be 'auto', 'tsv' or 'csv'")
+        return format
+
+    def save(self, path: str | PathLike[str], *, format: str = "auto") -> Path:
+        """Atomically write this dictionary as UTF-8 TSV or CSV and return its path.
+
+        ``format="auto"`` uses CSV for a ``.csv`` suffix and TSV otherwise.
+        The output has no header, uses a deterministic LF line ending, and
+        writes an empty accent column for entries whose accent should be
+        predicted.
+        """
+        fmt = self._dictionary_format(path, format)
+        destination = Path(path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        delimiter = "," if fmt == "csv" else "\t"
+        temporary: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="",
+                dir=destination.parent,
+                prefix=f".{destination.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as stream:
+                temporary = Path(stream.name)
+                writer = csv.writer(stream, delimiter=delimiter, lineterminator="\n")
+                for surface, pron, accent in self:
+                    writer.writerow((surface, pron, "" if accent is None else accent))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, destination)
+        finally:
+            if temporary is not None and temporary.exists():
+                temporary.unlink()
+        return destination
+
+    def copy(self) -> UserDictionary:
+        """Return an independent mutable copy of this dictionary."""
+        return type(self)(self)
+
+    def snapshot(self) -> UserDictionary:
+        """Return a copy suitable for an immutable configuration snapshot.
+
+        The returned object can still be modified by its owner with
+        :meth:`add`; modifying it never changes this dictionary.
+        """
+        return self.copy()
+
+    def with_entry(self, surface: str, pron: str, accent_type: int | None = None) -> UserDictionary:
+        """Return a copy with one entry added or replaced."""
+        result = self.copy()
+        result.add(surface, pron, accent_type)
+        return result
+
+    def updated(
+        self,
+        entries: Mapping[str, str | tuple[str, int | None]]
+        | Iterable[tuple[str, str] | tuple[str, str, int | None]],
+    ) -> UserDictionary:
+        """Return a copy with all ``entries`` added in input order."""
+        result = self.copy()
+        incoming: Iterable[Any] = entries.items() if isinstance(entries, Mapping) else entries
+        for item in incoming:
+            surface, value = item[0], item[1:]
+            if len(value) == 1 and isinstance(value[0], tuple):
+                value = value[0]
+            result.add(surface, *value)
+        return result
+
+    def without(self, surface: str) -> UserDictionary:
+        """Return a copy without ``surface``; missing surfaces are ignored."""
+        if not isinstance(surface, str):
+            raise TypeError(f"surface must be str, not {type(surface).__name__}")
+        result = self.copy()
+        if surface in result._entries:
+            del result._entries[surface]
+            result._lengths = {}
+            for entry in result._entries:
+                result._lengths.setdefault(entry[0], []).append(len(entry))
+            for lengths in result._lengths.values():
+                lengths.sort(reverse=True)
+        return result
+
+    def remove(self, surface: str) -> UserDictionary:
+        """Alias for :meth:`without`, returning a new dictionary."""
+        return self.without(surface)
 
     def find(self, text: str) -> list[ReadingOverride]:
         """Overrides for every match in ``text`` (leftmost, then longest, no overlaps)."""
