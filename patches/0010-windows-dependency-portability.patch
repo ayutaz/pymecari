@@ -232,12 +232,12 @@ new file mode 100644
 index 0000000..cefac78
 --- /dev/null
 +++ b/ci/tcmalloc_windows.patch
-@@ -0,0 +1,343 @@
+@@ -0,0 +1,344 @@
 +diff --git a/tcmalloc/internal/BUILD b/tcmalloc/internal/BUILD
 +index 69cd510..9ee53d4 100644
 +--- a/tcmalloc/internal/BUILD
 ++++ b/tcmalloc/internal/BUILD
-+@@ -1612,9 +1612,10 @@ cc_library(
++@@ -1612,9 +1612,11 @@ cc_library(
 +     ],
 +     deps = [
 +         ":config",
@@ -246,6 +246,7 @@ index 0000000..cefac78
 +-        ":util",
 ++    ] + select({
 ++        "@platforms//os:windows": [":logging", ":util"],
+++        "@platforms//os:macos": [":logging", ":util"],
 ++        "//conditions:default": [":cpu_utils", ":logging", ":util"],
 ++    }) + [
 +         "@com_google_absl//absl/base",
@@ -345,14 +346,14 @@ index 0000000..cefac78
 + #ifndef TCMALLOC_INTERNAL_SYSINFO_H_
 + #define TCMALLOC_INTERNAL_SYSINFO_H_
 + 
-++#if !defined(_WIN32)
+++#if defined(__linux__)
 + #include <sched.h>
 ++#endif
 + #include <sys/types.h>
 + 
 + #include <cstddef>
 + #include <optional>
-++#if defined(_WIN32)
+++#if defined(_WIN32) || defined(__APPLE__)
 ++#include <thread>
 ++#endif
 + 
@@ -360,7 +361,7 @@ index 0000000..cefac78
 + #include "absl/base/call_once.h"
 + #include "absl/functional/function_ref.h"
 + #include "tcmalloc/internal/config.h"
-++#if !defined(_WIN32)
+++#if defined(__linux__)
 + #include "tcmalloc/internal/cpu_utils.h"
 ++#endif
 + #include "tcmalloc/internal/logging.h"
@@ -370,7 +371,7 @@ index 0000000..cefac78
 +   return result;
 + }
 + 
-++#elif defined(_WIN32)
+++#elif defined(_WIN32) || defined(__APPLE__)
 ++
 ++[[nodiscard]] inline std::optional<int> NumCPUsMaybe() {
 ++  const unsigned int cpus = std::thread::hardware_concurrency();
