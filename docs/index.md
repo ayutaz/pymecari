@@ -17,7 +17,7 @@ pymecari.pronunciation("今日は良い天気です。")  # 'きょーわよい�
 ```
 
 Source, issues and the README: <https://github.com/ayutaz/pymecari>.
-Try it without installing: the [Colab quickstart](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb)
+Notebook and demo sources: the [Colab quickstart](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb)
 (🚧 not yet run on Colab) or the [Hugging Face Spaces demo](../examples/spaces/) (files for a Gradio Space; 🚧 not yet deployed).
 Changes per version: [CHANGELOG](../CHANGELOG.md). Plans and open work: [GitHub issues](https://github.com/ayutaz/pymecari/issues).
 
@@ -31,6 +31,7 @@ Pages marked (Japanese) are written in Japanese; the others are in English.
 |---|---|
 | [API overview](API.md) | Every public function and class, with examples: results, offsets, accents, errors, forced readings, user dictionaries, auxiliary models, the `pymecari` command, environment variables |
 | [Reference](reference/pymecari.md) | Signatures and docstrings, generated from the code |
+| [Usage patterns](USE_CASES.md) | Dataset, streaming and interactive starting points with their verification limits |
 | [Models](MODELS.md) | The models, download and SHA256 checks, the cache, offline use |
 | [Dataset preprocessing](DATASET_PREPROCESSING.md) (Japanese) | Millions of texts: which API, streaming, `pymecari preprocess`, several processes, HPC, Hugging Face Datasets |
 | [piper-plus](PIPER_PLUS.md) (Japanese) | Phonemes and prosody symbols for piper-plus |
@@ -41,7 +42,7 @@ Pages marked (Japanese) are written in Japanese; the others are in English.
 
 | Page | Read it for |
 |---|---|
-| [Benchmarks](BENCHMARKS.md) (Japanese) | Speed, memory and accuracy compared with other libraries; thread scaling, model loading, large datasets and the 0.2.0 optimizations; how everything is measured |
+| [Benchmarks](BENCHMARKS.md) (Japanese) | Speed, memory and accuracy compared with other libraries; thread scaling, model loading, large datasets the historical optimizations and v0.4.0 candidate comparisons; how everything is measured |
 
 ### Contributing and internals
 

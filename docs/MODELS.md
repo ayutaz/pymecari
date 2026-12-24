@@ -44,13 +44,16 @@ license."* All models target Tokyo Standard Japanese (標準語).
 
 | Key (`model=`) | File | Upstream C++ analyzer class | `pron_type` | `has_pitch_accent` | Use | Status |
 |---|---|---|---|---|---|---|
-| `readings` | `mecari_readings.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `readings` | `False` | Orthographic readings (furigana) | 🚧 |
-| `readings_pitch` | `mecari_readings_pitch.bin.xz` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `readings` | `True` | Readings + accent phrase boundaries and accent nuclei | 🚧 |
-| `prons` | `mecari_prons.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `prons` | `False` | Pronunciation (for TTS) | 🚧 |
-| `prons_pitch` (default) | `mecari_prons_pitch.bin.xz` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `prons` | `True` | Pronunciation + accent phrase boundaries and accent nuclei (for TTS) | 🚧 |
+| `readings` | `mecari_readings.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `readings` | `False` | Orthographic readings (furigana) | ✅ |
+| `readings_pitch` | `mecari_readings_pitch.bin.xz` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `readings` | `True` | Readings + accent phrase boundaries and accent nuclei | ✅ |
+| `prons` | `mecari_prons.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `prons` | `False` | Pronunciation (for TTS) | ✅ |
+| `prons_pitch` (default) | `mecari_prons_pitch.bin.xz` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `prons` | `True` | Pronunciation + accent phrase boundaries and accent nuclei (for TTS) | ✅ |
 | `tenji` | `mecari_tenji.bin.xz` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `tenji` | `False` | Braille-compatible readings | ❌ Not supported / experimental |
 
-<!-- TODO(verify): confirm that all four supported models load and analyze correctly on every platform, then switch 🚧 to ✅ -->
+All four supported models are covered by the golden-output tests in the six-wheel
+[candidate install run](https://github.com/ayutaz/pymecari/actions/runs/51355117988).
+This verifies loading/output compatibility, not linguistic accuracy on all inputs.
+See [platform scope](PLATFORMS.md) for optional Arrow and final-release boundaries.
 
 The `model=` argument also accepts the upstream base name or file name as aliases:
 `"mecari_prons_pitch"`, `"mecari_prons_pitch.bin.xz"` and `"mecari_prons_pitch.bin"` all mean
@@ -139,8 +142,8 @@ Cache directory, in order of precedence:
 3. `%LOCALAPPDATA%\pymecari\Cache` on Windows, `~/.cache/pymecari` elsewhere
 
 The code checks `PYMECARI_CACHE_DIR` and `XDG_CACHE_HOME` before it looks at the platform, so both
-apply on Windows too (`pymecari.models.cache_dir()`). The unit tests check this order on Linux only.
-<!-- TODO(verify): PYMECARI_CACHE_DIR / XDG_CACHE_HOME precedence on a real Windows run -->
+apply on Windows too (`pymecari.models.cache_dir()`). The platform unit suites cover this precedence; see the
+[Windows/Linux unit evidence](PLATFORMS.md).
 
 Layout:
 

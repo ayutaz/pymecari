@@ -1,0 +1,2 @@
+version,workers,threads,repeat,records,wall_s,records_per_s,characters_per_s,peak_rss_one_process_bytes,peak_pss_total_bytes,peak_uss_total_bytes,sha256
+candidate,auto,0,0,1000000,4.2722796829998515,234067.0728976792,6710548.729775423,171618304,296089600,239022080,6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad

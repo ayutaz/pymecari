@@ -39,7 +39,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import IO, Any, cast
 
-from . import _arrow_io, _cpu, models
+from . import _arrow_io, _cpu, _memory, models
 from ._markup import UserDictionary
 from ._result_cache import ResultCache, text_key
 from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
@@ -262,6 +262,20 @@ def _csv_header_end(f: IO[bytes], delimiter: str) -> int:
     with contextlib.suppress(StopIteration, csv.Error):  # reported when the input is read
         next(csv.reader(lines, delimiter=delimiter))
     return lines.offset
+
+
+def _bounded_texts(records: Iterable[tuple[Any, str]], maximum: int) -> Iterator[tuple[Any, str]]:
+    """Reject oversized decoded text before cache lookup or native inference.
+
+    This is not a bound on parser/Arrow buffers or on other columns. Always stop:
+    silently dropping a row here would break the reader's checkpoint accounting.
+    """
+    for record, text in records:
+        if len(text) > maximum:
+            raise _InputError(
+                f"text has {len(text):,} characters, exceeding --max-text-chars {maximum:,}"
+            )
+        yield record, text
 
 
 def _iter_txt(f: Iterable[bytes]) -> Iterator[tuple[Any, str]]:
@@ -836,6 +850,8 @@ def _preprocess_settings(
         "pymecari": _package_version(),
         "native": {"build": _native_build_info(), "abi_minor_version": _native_abi_minor()},
     }
+    if getattr(args, "max_text_chars", None) is not None:
+        settings["input"]["max_text_chars"] = args.max_text_chars
     if out_fmt in _arrow_io.ARROW_FORMATS:
         settings["output"]["row_group_size"] = args.row_group_size
     if arrow_in or out_fmt in _arrow_io.ARROW_FORMATS:
@@ -915,6 +931,7 @@ def _path_conflict(
         ]
         if parts:
             writes.append(("the part directory", _arrow_io.parts_dir(output)))
+            writes.append(("the temporary output", output.with_name(output.name + ".tmp")))
     if args.cache:
         writes.append(("--cache", Path(args.cache)))
     for i, (name, path) in enumerate(writes):
@@ -1122,6 +1139,64 @@ def _int_or_zero(data: dict[str, Any], key: str) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
+def _plan_memory(
+    args: argparse.Namespace, workers: int, *, auto: bool = False
+) -> _memory.Plan | None:
+    """Apply an advisory batch/worker plan; no effect without an explicit/auto budget."""
+    from .analyzer import _mmap_enabled  # noqa: PLC0415
+
+    explicit = getattr(args, "memory_limit", None)
+    if explicit is None and not auto:
+        return None
+    available = _memory.memory_report()
+    headroom = available["available_bytes"]
+    budget = explicit
+    if headroom is not None:
+        safe = headroom * 4 // 5
+        budget = safe if budget is None else min(budget, safe)
+    if budget is None:  # unknown platform: retain the CPU-only plan
+        _info("available memory is unknown; retaining CPU-based workers/batch size")
+        return None
+    spec = models.resolve_model(args.model)
+    model_bytes = spec.bin_size or (512 << 20)
+    shared = _mmap_enabled()
+    if args.model_path:
+        path = Path(args.model_path)
+        shared = shared and path.suffix.lower() == ".bin"
+        model_bytes = path.stat().st_size if path.suffix.lower() == ".bin" else (512 << 20)
+    plan = _memory.plan(
+        budget=budget,
+        workers=workers,
+        batch_size=args.batch_size,
+        model_bytes=model_bytes,
+        auto_workers=auto,
+        model_shared=shared,
+        full_result=args.fields.strip() != "pron",
+        arrow_output=(
+            args.output_format
+            or _detect_output_format(
+                Path(args.output), _detect_format(Path(args.input), args.format)
+            )
+        )
+        in _arrow_io.ARROW_FORMATS,
+        row_group_size=args.row_group_size,
+        cache=bool(args.cache),
+    )
+    args.batch_size = plan.batch_size
+    args.memory_plan = {
+        **plan.report(),
+        "requested_bytes": explicit,
+        "available_at_start": available,
+    }
+    _info(
+        f"advisory memory target {budget:,} bytes: {plan.workers} workers, "
+        f"batch size {plan.batch_size} (estimated {plan.estimated_bytes:,} bytes; "
+        f"model pages estimated {'shared once' if shared else 'private per worker'}; "
+        "not an OS limit)"
+    )
+    return plan
+
+
 def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912, PLR0915
     # Set when this process runs one shard of a --workers run (see _parallel.WorkerContext).
     worker = getattr(args, "worker", None)
@@ -1193,6 +1268,12 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     if conflict:
         _err(conflict)
         return 2
+    if worker is None:
+        try:
+            _plan_memory(args, 1)
+        except (ValueError, OSError) as exc:
+            _err(str(exc))
+            return 2
     compression: str = settings["input"]["compression"]
     seekable = is_file and _seekable_input(settings)
 
@@ -1266,11 +1347,18 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         # Seek to where the checkpoint's last record ended instead of re-reading.
         resume_at = None if finishing else _resume_offset(resumed, settings, skip)
         if arrow_in:
-            source = _arrow_io.ArrowInput(input_path, in_fmt, args.text_field)
+            source = _arrow_io.ArrowInput(
+                input_path, in_fmt, args.text_field, use_threads=worker is None
+            )
             stack.callback(source.close)
             header = source.names
             in_schema = source.schema
-            records = source.records(start.value[4], bad)
+            first = start.value[4]
+            end = None
+            if worker is not None:
+                first = max(first, worker.shard.start)
+                end = worker.shard.end
+            records = source.records(first, bad, end)
         else:
             if worker is not None:
                 at = resume_at[0] if resume_at is not None else None
@@ -1320,6 +1408,8 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             bad.replaying = False
         if args.limit is not None:
             records = itertools.islice(records, max(0, args.limit - skip))
+        if args.max_text_chars is not None:
+            records = _bounded_texts(records, args.max_text_chars)
         # Each record carries the number of malformed records dropped before it and,
         # for text input, the input position after it (read before the next record).
         counted: Iterator[tuple[tuple[Any, int, int, int], str]]
@@ -1494,10 +1584,10 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
             input_exhausted = args.limit is None or done < args.limit
         checkpoint(complete=True, input_exhausted=input_exhausted)
         if is_file:
-            if sink is not None:
+            if sink is not None and worker is None:
                 sink.assemble(output, out_fmt, args.row_group_size)
                 checkpoint(complete=True, input_exhausted=input_exhausted, assembled=True)
-            else:
+            elif sink is None:
                 out.close()
             if args.meta:
                 _write_json_atomic(
@@ -1511,6 +1601,11 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                         "limit": args.limit,
                         "input_exhausted": input_exhausted,
                         "settings": settings,
+                        **(
+                            {"memory_plan": args.memory_plan}
+                            if hasattr(args, "memory_plan")
+                            else {}
+                        ),
                         "finished": _utc_now(),
                     },
                 )
@@ -1615,7 +1710,7 @@ def _cmd_download(args: argparse.Namespace) -> int:
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
-    from . import __version__, _native  # noqa: PLC0415
+    from . import __version__, _memory, _native  # noqa: PLC0415
 
     info: dict[str, Any] = {
         "pymecari": __version__,
@@ -1623,6 +1718,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
         "cache_dir": str(models.cache_dir()),
         "usable_cpus": usable_cpu_count(),
         "cpu": _cpu.cpu_report(),
+        "memory": _memory.memory_report(),
     }
     try:
         info["native"] = _native.build_info()
@@ -1688,6 +1784,15 @@ def _workers_arg(value: str) -> int | str:
     return "auto" if value == "auto" else _positive_int(value)
 
 
+def _memory_arg(value: str) -> int:
+    from ._memory import parse_bytes  # noqa: PLC0415
+
+    try:
+        return parse_bytes(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="pymecari",
@@ -1728,7 +1833,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="N",
         help=f"rows per Parquet row group / Arrow record batch (default: {DEFAULT_ROW_GROUP_SIZE})",
     )
-    p.add_argument("--text-field", default="text", help="JSONL key / CSV column with the text")
+    p.add_argument(
+        "--text-field",
+        default="text",
+        help="JSONL key or CSV/TSV/Parquet/Arrow column with the text",
+    )
     p.add_argument(
         "--fields",
         default="pron",
@@ -1736,6 +1845,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--prosody-style", default="piper-plus", choices=("piper-plus", "espnet"))
     p.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
+    p.add_argument(
+        "--max-text-chars",
+        type=int,
+        default=None,
+        help="stop before inference when decoded text exceeds N characters (default: unlimited)",
+    )
     p.add_argument("--checkpoint-every", type=int, default=10_000, help="records per checkpoint")
     p.add_argument("--resume", action="store_true", help="continue from the checkpoint")
     p.add_argument("--overwrite", action="store_true", help="replace an existing output")
@@ -1767,6 +1882,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--limit", type=int, default=None, help="process at most N records")
     p.add_argument(
+        "--memory-limit",
+        type=_memory_arg,
+        default=None,
+        metavar="BYTES|MiB|GiB",
+        help="advisory total preprocessing memory budget (e.g. 2GiB), not an OS limit; "
+        "caps auto workers and batch size using estimates; long records/wide columns may exceed it",
+    )
+    p.add_argument(
         "--cache",
         default=None,
         metavar="FILE",
@@ -1782,14 +1905,15 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="N|auto",
         help="split the input into shards processed by N worker processes, then merge "
-        "(same output as one process); auto: from the usable CPUs (see pymecari info)",
+        "(same output as one process); TXT/JSONL/CSV/TSV, Parquet and Arrow IPC files; "
+        "auto: usable CPU and available memory budgets (see pymecari info)",
     )
     p.add_argument(
         "--shards",
         type=_positive_int,
         default=None,
         metavar="N",
-        help="with --workers: number of shards (default: the number of workers)",
+        help="with --workers: requested shard count (text: workers; columnar: up to workers x 4)",
     )
     _add_model_args(p)
     p.set_defaults(func=_cmd_preprocess)
@@ -1842,7 +1966,7 @@ def _sigterm_as_interrupt() -> Iterator[None]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    for name in ("threads", "batch_size", "checkpoint_every", "row_group_size"):
+    for name in ("threads", "batch_size", "checkpoint_every", "row_group_size", "max_text_chars"):
         value = getattr(args, name, None)
         if value is not None and value < (0 if name == "threads" else 1):
             _err(f"--{name.replace('_', '-')} must be positive")

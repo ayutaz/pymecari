@@ -1,0 +1,62 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-21T19:11:19Z",
+    "os": "Linux",
+    "os_release": "6.18.58.1-microsoft-standard-WSL2",
+    "os_version": "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cpu_count_logical": 24,
+    "python": "3.12.16",
+    "python_implementation": "CPython",
+    "is_ci": false,
+    "github_actions": false,
+    "runner_os": null,
+    "runner_arch": null,
+    "runner_name": null,
+    "runner_environment": null,
+    "gil_enabled": true,
+    "memory_bytes": 33607852032
+  },
+  "dataset": {
+    "rows": 1000000,
+    "characters": 28669341,
+    "source": {
+      "title": "ITA コーパス（mmorise/ita-corpus、424 文）",
+      "source": "https://github.com/mmorise/ita-corpus/tree/994844bcac6925c900fd4ab45beab11b0b9ea7bd（emotion / recitation の transcript_utf8.txt の文と読み）。実行時にダウンロード、リポジトリには含めない",
+      "license": "パブリックドメイン（ita-corpus の README）",
+      "commit": "994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+      "sha256": {
+        "emotion_transcript_utf8.txt": "4d03d760b1a5cb49deee519b357f758a63cd75cab00d5cf441694414e859a3b6",
+        "recitation_transcript_utf8.txt": "385fe5ed754ce0363510526a0ca09ebd657682e3a5097fcbaa757f6b239ffbd9"
+      },
+      "n": 424,
+      "n_accent": 0,
+      "quick_subset": false
+    },
+    "input_bytes": 29937922,
+    "input_sha256": "77eb17fc866296ddb6f31c60cef4c1b74432633ca98444a3be6ddcf3ef8272a5"
+  },
+  "native": {
+    "abi_version": 1,
+    "pymecari_native_version": "0.3.0",
+    "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+    "compiler": "clang 22.1.8",
+    "cxx_stdlib": "libstdc++ 20260123",
+    "icu_data": "embedded"
+  },
+  "workers": 4,
+  "threads": 6,
+  "fault": "parent hard kill",
+  "killed_after_s": 0.9172352199998386,
+  "worker_stop_after_parent_death_s": 0.10156136800014792,
+  "records_checkpointed_before_resume": 4537,
+  "resume_to_completion_s": 32.91984510800012,
+  "uninterrupted_s": 34.45625644599977,
+  "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+  "all_rows_verified": true,
+  "byte_identical": true,
+  "errors": 0,
+  "cache": false
+}

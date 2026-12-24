@@ -3,7 +3,8 @@
 このページは、`pymecari.phonemes` で Mecari の解析結果を音素列や韻律記号列に変え、
 [piper-plus](https://github.com/ayutaz/piper-plus) などの TTS に渡すための説明です。
 `pymecari.phonemes` は、発音・アクセント句の始まり・下がり目から、OpenJTalk 風の音素列と、piper-plus と同じ韻律記号つきの記号列を作ります。
-使うのは標準ライブラリだけです。
+使うのは標準ライブラリだけです。ここでは既存の変換規則と当時の比較を説明します。
+v0.4.0 で外部 piper-plus への新規統合や、その最新版との互換性検証は行っていません。
 
 > **OpenJTalk のフルコンテキストラベルとの完全互換は主張しません。**
 > 合わせているのは、音素の種類（inventory）、かな→音素の表、A1/A2/A3 の定義、piper-plus の記号規則です。

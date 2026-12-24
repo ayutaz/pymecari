@@ -274,7 +274,8 @@ pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arr
          [--row-group-size 10000] [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
          [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
          [--on-error fail|skip|record] [--on-input-error fail|skip] [--replace-fields]
-         [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]] <model args>
+         [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]]
+         [--memory-limit BYTES|KiB|MiB|GiB|TiB] [--max-text-chars N] <model args>
 pymecari analyze [TEXT ...] [--fields full] <model args>
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
@@ -294,6 +295,11 @@ pymecari info
   imported only when used; missing pyarrow is a usage error (2). Their output is staged in
   `<output>.parts/` and assembled into `<output>` when the run completes (docs/API.md). zstd input needs
   `compression.zstd` (3.14+) or `zstandard` (`pymecari[zstd]`).
+- `--max-text-chars N` is an optional positive code-point limit on decoded analysis
+  text. Exceeding it always stops with input-error status 2 before cache/native calls,
+  even with skip/record policies. It does not bound parsing or other columns. When
+  set, it is part of checkpoint settings and must match on resume; when absent,
+  existing settings retain their shape.
 - `cli.main(argv=None) -> int` and `cli.build_parser()` are the entry points.
 
 ## `preprocess --workers` and the CPU budget (internal modules `_parallel`, `_cpu`)
@@ -314,8 +320,8 @@ pymecari info
   format-2 checkpoint, `part-NNNNN.<fmt>.lock`, `lock`. `<output>.meta.json` gains
   `parallel: {workers, threads, header_end, shards}`.
 - `_parallel._unsupported(...)` refuses (status 2) stdin, stdout, `--limit`, compressed input
-  (`settings["input"]["compression"]` other than `none`) and `parquet` / `arrow` input or output,
-  before `<output>.parts/` (also used by `_arrow_io` for Parquet / Arrow output) is touched.
+  (`settings["input"]["compression"]` other than `none`) and text -> columnar output.
+  IPC streams are refused while discovering boundaries, before workers start.
 - Boundaries: `_parallel.line_boundaries(f, size, n) -> list[int]` (TXT/JSONL, seek + scan to the next
   `\n`), `_parallel.csv_boundaries(f, size, n, delimiter) -> (header_end, list[int])` (one sequential
   `csv` parse, lines split as by `newline=""`). Shards are non-empty except the only shard of an empty
@@ -330,3 +336,46 @@ pymecari info
   `plan_workers(budget, workers | None, threads | None) -> (workers, threads, warning | None)`
   (`AUTO_THREADS_PER_WORKER = 6`, `MAX_DEFAULT_THREADS = 32`), `cpu_report() -> dict` (`pymecari info`
   key `cpu`). `analyzer._cgroup_cpu_limit()` delegates to it; the Python API's defaults are unchanged.
+
+### Columnar process additions (v0.4.0 candidate; ABI unchanged)
+
+- `Shard.unit` defaults to `"bytes"` (old manifests remain readable), or `"rows"`.
+  Row manifests add `range_unit: "rows"` and `input_rows`, with contiguous half-open
+  row ranges. `identity()` adds `unit` for row shards. Worker `progress` reports
+  rows consumed, rather than bytes, for these ranges.
+- `ArrowInput.boundaries(n)` returns at most n shards at Row Group / IPC file
+  RecordBatch boundaries. `records(start, bad, end=None)` stops at the exclusive
+  end row. `ArrowInput(..., use_threads=True)` preserves the single-process read
+  default; workers set it false. IPC streams cannot provide boundaries.
+- `cli` reads row workers from `max(checkpoint.input_rows, shard.start)` through
+  `shard.end`; input positions remain absolute. Columnar workers checkpoint committed
+  streams without assembling an output. `_complete_counts` verifies part names,
+  sizes and total output rows. `_merge_arrow` builds the original output schema
+  and passes committed streams in shard order to `ArrowSink.assemble`.
+- `ArrowSink.validate_parts(directory, parts)` validates committed checkpoint entries
+  without mutating files. Assembly verifies every part's schema and row count.
+  Fixed output row groups make bytes independent of worker/checkpoint boundaries.
+- User-facing API signatures and C ABI do not change. Checkpoint version 2 and
+  manifest version 1 remain; row manifests add fields instead of changing text ones.
+- New manifests also retain `requested_shards` (positive int or None). Resume
+  accepts the original request or actual shard count when fewer boundaries exist.
+  Symlink/junction staging roots and nested worker staging are refused.
+
+### Advisory preprocessing memory budget (v0.4.0 candidate)
+
+- `_memory.memory_report()` reports current host/cgroup available bytes and
+  `advisory_only`. `_memory.cgroup_memory(root, proc_cgroup)` returns smallest
+  finite limit and headroom across v1/v2 parent groups; unknown limits are None.
+  When usage cannot be read, a finite limit caps the planning estimate; that
+  fallback is not measured free headroom.
+- `_memory.plan(...) -> Plan` caps auto worker counts and batch size using planning
+  allowances, counting the intended shared mmap once. Explicit worker counts that
+  cannot fit the estimated minimum raise ValueError. It is not runtime enforcement.
+- `cli._plan_memory(args, workers, auto=False)` applies an explicit
+  `args.memory_limit` (positive bytes) or detected headroom for `--workers auto`,
+  mutates `args.batch_size`, records `args.memory_plan` and returns Plan or None.
+  The parent applies it once; workers inherit the selected batch size. CPU threads
+  are recalculated when the auto worker count is reduced.
+- `preprocess --memory-limit BYTES|KiB|MiB|GiB|TiB` and `info.memory` are additions.
+  Execution plans go in metadata, not checkpoint settings: changing a budget is
+  resume-compatible. Analyzer public API/defaults and native ABI are unchanged.

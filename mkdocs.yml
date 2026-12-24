@@ -65,6 +65,7 @@ nav:
       - piper-plus (Japanese): PIPER_PLUS.md
       - Platforms: PLATFORMS.md
       - Troubleshooting: TROUBLESHOOTING.md
+      - Use cases: USE_CASES.md
   - Reference:
       - pymecari: reference/pymecari.md
       - Analyzer: reference/analyzer.md
@@ -74,8 +75,20 @@ nav:
       - Errors: reference/errors.md
   - Performance:
       - Benchmarks (Japanese): BENCHMARKS.md
+      - v0.4.0 measurements:
+          - Report: benchmarks/2026-12-22/README.md
+          - 10k rows: benchmarks/2026-12-22/columnar-10k.md
+          - 100k rows: benchmarks/2026-12-22/columnar-100k.md
+          - 1M rows: benchmarks/2026-12-22/columnar-1m.md
+          - 1M rows with cache: benchmarks/2026-12-22/columnar-1m-cache.md
+          - 10M rows: benchmarks/2026-12-22/columnar-10m.md
+          - Final 100k comparison: benchmarks/2026-12-22/final-100k.md
+          - Advisory memory budget: benchmarks/2026-12-22/memory-1m-cache.md
   - Project:
       - Building: BUILDING.md
       - Architecture: ARCHITECTURE.md
       - Releasing: RELEASING.md
       - Python API contract: design/python_api_contract.md
+      - v0.4.0 development status: design/v0.4.0-status.md
+      - v0.4.0 integration history: design/v0.4.0-pr-plan.md
+      - v0.4.0 release draft: release-notes/v0.4.0-draft.md

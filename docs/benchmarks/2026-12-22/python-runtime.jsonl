@@ -1,0 +1,6 @@
+{"python": "3.11.15", "gil_before": true, "gil_after_analysis": true}
+{"python": "3.12.16", "gil_before": true, "gil_after_analysis": true}
+{"python": "3.13.18", "gil_before": true, "gil_after_analysis": true}
+{"python": "3.14.11", "gil_before": true, "gil_after_analysis": true}
+{"python": "3.13.18", "gil_before": false, "gil_after_analysis": false}
+{"python": "3.14.11", "gil_before": false, "gil_after_analysis": false}

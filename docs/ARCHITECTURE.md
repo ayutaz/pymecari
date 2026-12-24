@@ -4,10 +4,11 @@ pymecari is an **unofficial, community-maintained** Python binding for
 [Google Mecari](https://github.com/google/mecari); it is not a Google product.
 It calls the official Mecari C++ core **in-process**: a small native library
 (`mecari_capi`) wraps the core behind a plain C ABI, and the Python package
-loads that library with `ctypes`. Analysis results cross the boundary as JSON
-and are turned into frozen dataclasses on the Python side. The native library
-is built *inside* the pinned upstream source tree with Bazel, so upstream's
-dependency overrides apply unchanged.
+loads that library with `ctypes`. Structured analysis results use compact JSON
+(or the verbose compatibility path)
+and become frozen dataclasses on the Python side; pronunciation-only batches use
+UTF-8 string views without JSON. The native library
+is built *inside* the pinned upstream source tree with Bazel, with the portability and lookup-cache patches listed in `patches/README.md`.
 
 ```
  Python API          pymecari: reading() / pronunciation() / accent() / g2p() / analyze()
@@ -34,7 +35,8 @@ dependency overrides apply unchanged.
 
 The exact list of statically linked libraries and their licenses is kept in
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-<!-- TODO(verify): confirm the final link set with `bazel cquery 'deps(//pymecari_native:mecari_capi)'` and update the box above. -->
+The Linux dependency-graph/symbol audit is recorded in that notice; equivalent
+macOS/Windows component audits remain unverified.
 
 This page describes the code as it is and the design decisions behind it.
 Which platforms and Python versions are verified is tracked in
@@ -83,14 +85,21 @@ src/pymecari/
   __main__.py      `python -m pymecari`
   _result_cache.py SQLite cache for `pymecari preprocess --cache`
   _arrow_io.py     Parquet / Arrow IPC input and output of `preprocess` (optional pyarrow, imported lazily)
-  _parallel.py     `pymecari preprocess --workers`: shards, worker processes (spawn), manifest, merge
+  _parallel.py     `preprocess --workers`: text-byte / columnar-row shards, spawn, manifest, merge
   _cpu.py          CPU budget: affinity, cgroup v2 / v1 quota, workers x threads
+  _memory.py       advisory preprocessing budgets and host/cgroup memory probes (development)
   _lib/            built native library (not in git)
   py.typed
 ```
 
 `_markup.py`, `aligner.py`, `cli.py`, `__main__.py` and `_result_cache.py` are in
 pymecari 0.2.0 or later; `_arrow_io.py`, `_parallel.py` and `_cpu.py` in 0.3.0 or later.
+Development adds `_memory.py`, Row Group / IPC file shards and direct assembly of
+committed worker streams through the single-process writer. The parent bounds
+active jobs; row buffers stay bounded, but footer/checkpoint metadata still grows
+with group/part count. Memory limits are advisory startup estimates, not OS caps.
+The C ABI and Analyzer signatures remain unchanged. Current verification and
+remaining release gates: [v0.4.0 ledger](design/v0.4.0-status.md).
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).
@@ -111,7 +120,7 @@ The internal interfaces between these modules are fixed in
 Lifecycle of one analyzer:
 
 ```python
-with pymecari.Analyzer("prons_pitch") as a:   # resolve model -> read bytes -> mecari_engine_create
+with pymecari.Analyzer("prons_pitch") as a:   # resolve model -> mmap (or bytes) -> create engine
     r = a.analyze("今日はいい天気ですね。")       # mecari_engine_analyze_json -> AnalysisResult
 # __exit__ -> close() -> (after in-flight calls) mecari_engine_destroy
 ```
@@ -120,8 +129,9 @@ with pymecari.Analyzer("prons_pitch") as a:   # resolve model -> read bytes -> m
    size and SHA256 match, or downloads it (unless offline).
    `Analyzer(model_path=...)` loads a local `.bin.xz` / `.bin` file instead,
    with no download and no checksum.
-2. **Create the engine.** The file is read into memory and passed to
-   `mecari_engine_create()` (see [§6](#6-model-loading)).
+2. **Create the engine.** Prefer the verified uncompressed cache and
+   `mecari_engine_create_ex()` with a retained mmap; fall back to owned model
+   bytes when mmap is unavailable (see [§6](#6-model-loading)).
 3. **Analyze.** Any number of concurrent `analyze()` calls.
 4. **Close.** `close()` is idempotent; later calls raise `PymecariError`. If
    `close()` is never called, `Analyzer` and `NativeEngine` both close in
@@ -233,7 +243,7 @@ Notes for other bindings (uMecari / Unity, WebAssembly) are in
 
 Memory held by an engine is roughly the decompressed model plus the analyzer's
 working structures. RSS per model is measured in [BENCHMARKS.md](BENCHMARKS.md).
-<!-- TODO(verify): measure RSS per loaded model (readings, readings_pitch, prons, prons_pitch). -->
+The per-model tables retain their measured version, OS and loading mode.
 
 **Versioning.** `MECARI_CAPI_ABI_VERSION` (currently `1`) is bumped on **any**
 incompatible change of the header **or** of the JSON schema, and the Python
@@ -241,7 +251,7 @@ side's `EXPECTED_ABI_VERSION` is bumped in the same change. Compatible additions
 (a new optional JSON field, a new function) do not bump the ABI version; new
 functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `4`). Bindings must
 ignore unknown JSON fields.
-<!-- TODO(verify): agree on this rule in docs/design/python_api_contract.md; the header only says "bumped on any incompatible change". -->
+The same compatibility rule is recorded in [CONTRIBUTING.md](../CONTRIBUTING.md#changing-the-contracts).
 
 **Exported symbols.** Only `mecari_*` symbols are exported:
 `-fvisibility=hidden` (Linux, macOS) plus a linker version script
@@ -379,8 +389,9 @@ Model files come from the internet, so the loader treats them as untrusted:
 2. **Bounded XZ decompression.** `.bin.xz` input is detected by magic bytes.
    Decompressed output is capped (`max_decompressed_bytes`, default 512 MiB; a
    raw `.bin` larger than the cap is rejected with `MECARI_RESOURCE_EXHAUSTED`)
-   and the XZ decoder memory limit is fixed at 256 MiB, so a malicious archive
-   cannot exhaust memory. XZ integrity-check (CRC) failures are rejected.
+   and the XZ decoder memory limit is fixed at 256 MiB, to bound these loader
+   allocations; this does not cap the total process memory. XZ integrity-check
+   (CRC) failures are rejected.
 3. **Aligned copy.** The FlatBuffer is copied into an 8-byte aligned buffer,
    unless the caller passes `MECARI_CREATE_NO_COPY` with an aligned raw `.bin`
    (see [below](#memory-mapped-model-cache)).

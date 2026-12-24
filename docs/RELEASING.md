@@ -26,6 +26,14 @@ passed in both online (empty model cache initially) and offline phases, and
 `pymecari.reading("東京")` returned `とうきょう` ✅. The Colab quickstart remains unverified
 🚧. <!-- TODO(verify): run examples/colab/pymecari_quickstart.ipynb on Colab with 0.3.0 from PyPI. -->
 
+**2026-12-24 checkpoint:** release 0.4.0 is authorized, but is not published or
+tagged. PRs #75–#82 are merged into develop; [release PR #83](https://github.com/ayutaz/pymecari/pull/83)
+is open. Documentation consistency corrections must land before the final release
+checks. The changelog keeps an unreleased-candidate label until the release date is set. Local code, scale/recovery
+measurements and open release gates are in the [development ledger](design/v0.4.0-status.md)
+and [draft notes](release-notes/v0.4.0-draft.md). The expanded notebook's 15 code cells
+passed locally; this does not change the hosted-Colab verification status above.
+
 ## Versioning
 
 - [Semantic Versioning](https://semver.org/). Before 1.0.0, minor versions may contain
@@ -93,7 +101,13 @@ Before tagging:
 
 1. All CI on `main` is green: wheel builds, install tests on Python 3.11–3.15 and the
    free-threaded 3.13t–3.15t (the 3.16 pre-release job is informational), and the
-   compatibility tests against the official `mecari_analyze_main` CLI.
+   compatibility tests against the official `mecari_analyze_main` CLI. Check the
+   expected workflow run IDs, their exact `headSha`, `status=completed` and
+   `conclusion=success`, including all six wheel jobs (Windows ARM64 is otherwise
+   informational). A transient empty/partial PR-check list after a rerun, or
+   `mergeStateStatus=CLEAN`, is not proof that CI passed. Repeat these checks for
+   the resulting main merge commit before tagging; manually dispatch compatibility
+   if needed. A source change invalidates the previous release gate.
 2. [CHANGELOG.md](../CHANGELOG.md): move items from `[Unreleased]` to a new
    `## [X.Y.Z] - YYYY-MM-DD` section and update the compare links.
 3. Check and record:
@@ -120,7 +134,8 @@ Release (`main` and `develop` are protected: changes go from a work branch to `d
 
 8. Merge the release PR (`develop` → `main`). The push to `main` also publishes the docs site
    to GitHub Pages (`docs.yml`); check the site afterwards.
-9. Tag and push (`X.Y.Z` is the new version):
+9. Wait for the checks above on the resulting main commit, then tag and push
+   (`X.Y.Z` is the new version):
 
    ```bash
    git switch main
@@ -129,10 +144,15 @@ Release (`main` and `develop` are protected: changes go from a work branch to `d
    git push origin vX.Y.Z
    ```
 
-10. Approve the `pypi` deployment, then check and publish the draft GitHub Release.
+10. The maintainer approves the protected `pypi` deployment. Automation must not
+    approve or bypass it. Verify all six wheels and the sdist against both PyPI
+    SHA256 values and `SHA256SUMS.txt`, then publish the draft GitHub Release.
 11. In a clean environment, `pip install pymecari==X.Y.Z` from PyPI and run the `python -c`
     check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). Also run the Colab notebook
-    `examples/colab/pymecari_quickstart.ipynb`, which installs `pymecari>=0.2.1` from PyPI.
+    `examples/colab/pymecari_quickstart.ipynb`. It currently pins `pymecari[parquet]==0.3.0`;
+    update its and the Spaces demo's package pins only after the new version exists on
+    PyPI, then repeat `scripts/verify_examples.py` in a dedicated environment and perform
+    the separate hosted Colab/Space checks. Local execution is not a hosted-platform pass.
 
 Never move or delete a pushed release tag, and never force-push.
 

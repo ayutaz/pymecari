@@ -1,0 +1,24 @@
+{
+  "platform": "Windows-11-10.0.22631-SP0",
+  "python": "3.12.13",
+  "spaces": {
+    "pymecari": "0.3.0",
+    "gradio": "6.34.0",
+    "models_tested": [
+      "prons_pitch",
+      "prons",
+      "readings_pitch",
+      "readings"
+    ],
+    "request_validation": true,
+    "local_http_queue_smoke": true,
+    "hosted_space": false,
+    "source_sha256": "7e8d0030f48358b7642605a53bc380ec9308dc0c57f71f0fa28b39ad96f9cd64"
+  },
+  "notebook": {
+    "executed_code_cells": 15,
+    "all_cells_passed": true,
+    "hosted_colab": false,
+    "source_sha256": "51611c1d453a7a346e9e67a33fb36d7f44651a9c390c3caafc0209e76bccb13a"
+  }
+}

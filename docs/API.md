@@ -656,7 +656,7 @@ is part of the checkpoint settings).
 | `--output-format jsonl\|csv\|tsv\|parquet\|arrow` | Output format; defaults to the output file's extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`, `.parquet`, `.pq`, `.arrow`, `.feather`, `.ipc`), else to the input format for CSV / TSV / Parquet / Arrow input, else JSONL. Compressed output names (`.gz`, `.zst`, ...) are refused. |
 | `--compression auto\|none\|gzip\|zstd` | Compression of text input (TXT / JSONL / CSV / TSV). `auto` (default) detects gzip and zstd from the first bytes. zstd uses `compression.zstd` (Python 3.14+) or the `zstandard` package (`pip install "pymecari[zstd]"`). |
 | `--row-group-size N` | Rows per Parquet row group / Arrow record batch of a Parquet / Arrow output (default 10,000). |
-| `--text-field NAME` | JSONL key or CSV / TSV column with the text (default `text`). Other keys / columns are kept. |
+| `--text-field NAME` | JSONL key or CSV / TSV / Parquet / Arrow column with the text (default `text`). Other keys / columns are kept. |
 | `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`. Default `pron`. `pron` alone uses the light `reading_batch` path. (`analyze` takes the same names, or `full` for the whole `to_dict()`; its default is `full`.) |
 | `--prosody-style piper-plus\|espnet` | Style of the `prosody` field (`to_prosody_symbols(style=...)`). Default `piper-plus`. `analyze` always uses `piper-plus`. |
 | `--checkpoint-every N` | Every N records, fsync the output and write `<output>.ckpt.json` (records done, output bytes, and the run's settings: see below). Default 10,000. |
@@ -668,8 +668,10 @@ is part of the checkpoint settings).
 | `--replace-fields` | Allow input keys / columns named like an output field (`pron`, `moras`, `accent_phrases`, `phonemes`, `prosody`, `normalized_text`, `tokens`, and `error` with `--on-error record`) and replace them. Without it such inputs are refused (status 2), so a generated value never silently replaces an original one. |
 | `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch (default 1024). |
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
-| `--workers N\|auto` | Split the input into shards and process them with N worker processes, then concatenate the parts into the output: byte-identical to a single-process run, in the same order. `auto` picks N from the [CPU budget](#cpu-budget). `-t/--threads` is then per worker (default: the budget divided by N, at most 32). Uncompressed TXT / JSONL / CSV / TSV only. See [Worker processes](#worker-processes-preprocess---workers). |
-| `--shards N` | With `--workers`: number of shards (default: the number of workers). More shards than workers balance uneven shards and make each resumable unit smaller. |
+| `--workers N\|auto` | Split input into shards processed by N workers and merge in order, byte-identical to a single-process run. `auto` uses CPU and available memory budgets. `-t/--threads` is per worker. Uncompressed TXT / JSONL / CSV / TSV; development adds Parquet / Arrow IPC files. See [Worker processes](#worker-processes-preprocess---workers). |
+| `--memory-limit 2GiB` | Development: advisory total worker/batch budget, not an OS limit. See [Memory budget](#memory-budget-development--v040-candidate). |
+| `--max-text-chars N` | Optional positive limit on decoded text, counted with Python `len` (Unicode code points). Exceeding it always stops with an input error before cache lookup/inference, regardless of skip/record policies. Default unlimited. Does not bound parsing, Arrow buffers or other columns. Resume requires the same limit; change it only when starting a new run. |
+| `--shards N` | With `--workers`: requested number of shards (default: workers for text; up to four times workers for Parquet / Arrow, limited by input boundaries). More shards than workers balance uneven shards and make each resumable unit smaller. |
 
 - Output order equals input order; an empty text line is still one record.
 - Ctrl+C (SIGINT) or SIGTERM (e.g. a batch scheduler's time limit) stops the run after the record being
@@ -770,8 +772,9 @@ Examples and throughput: [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) (J
 
 `pymecari preprocess INPUT -o OUTPUT --workers N` splits one input file into shards (contiguous
 ranges of records), runs each shard in a worker process with the single-process code above, and
-merges the parts. The output and `<output>.meta.json` match a single-process run (the metadata adds a
-`parallel` object with the shards, workers and threads).
+merges the parts. Output bytes match a single-process run with the same input, output options and PyArrow
+version. Metadata is not byte-identical: it includes execution-specific counts such as
+cache hits and a `parallel` object with the shards, workers, threads and memory plan.
 
 - **Shards.** TXT and JSONL are split by byte offsets: for each target offset `k * size / N`, the file
   is read from there to the next newline, so a shard always starts at a line start (no pass over the
@@ -779,17 +782,34 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
   the file once from the start with the same `csv` settings as `preprocess` (up to the last
   boundary); every worker reads the header and then its own byte range. A shard is never empty, so a
   small file gets fewer shards. Line numbers in a worker's messages count from the start of its shard.
+- **Columnar input (development / v0.4.0 candidate).** Parquet shards end at Row Group boundaries;
+  Arrow IPC file shards end at RecordBatch boundaries. The manifest uses `range_unit: "rows"`
+  and `input_rows`; each part checkpoint stores the absolute input row and the row range.
+  The default is up to four shards per worker, limited by available boundaries. `--shards N`
+  requests at most N shards. Work is dispatched as workers finish, with at most the selected worker count active.
+  Columns, nulls, nested values and metadata follow the existing Arrow path. Row Group boundaries
+  use Parquet footer metadata; finding IPC boundaries reads batches one at a time, and an IPC
+  worker currently reads earlier batches to find its starting row. IPC streams stay single-process.
+  Columnar workers disable PyArrow's internal read threads to avoid a second pool per worker.
+  New manifests retain the requested `--shards` value, so the same command resumes even
+  if the input supplied fewer boundaries. For older manifests, omit `--shards` when resuming.
 - **Workers** are started with the `spawn` method (Linux, macOS and Windows alike). The parent fetches
   the model and its uncompressed `.bin` once; each worker memory-maps it, so the model's pages are
   shared (with `PYMECARI_MMAP=0` every worker decompresses its own copy). Messages of a worker are
   prefixed with `shard K/N`.
 - **Files.** `<output>.parts/` holds `manifest.json` (format `_parallel.PARTS_VERSION` = 1: the
-  run's settings, every shard's byte range, status, counts and error, written atomically by the
+  run's settings, every shard's byte or row range, status, counts and error, written atomically by the
   parent only), one part file per shard with its own checkpoint (format 2, whose settings add
-  `input.shard`: the shard's index and byte range, so a part is never resumed against another range),
-  and lock files. When all shards are complete the parts are concatenated in order into the output
+  `input.shard`: the shard's index and byte or row range, so a part is never resumed against another range),
+  and lock files. For text output, completed parts are concatenated in order into the output
   (through a temporary file, then renamed: the disk needs room for the parts and the output at the
   end), `<output>.meta.json` is written, and `<output>.parts/` is deleted unless `--keep-checkpoint`.
+  For Parquet / Arrow output workers instead retain committed Arrow streams under
+  `part-NNNNN.<fmt>.parts/`; they do not write a duplicate assembled file. The parent passes these
+  streams in shard order through the single-process Arrow assembler. Output row groups depend only
+  on `--row-group-size`, so the same rows/options/PyArrow version give the same bytes, including
+  after resuming. Memory holds an output row group plus bounded input batches; it does not hold all
+  output rows. Part names, sizes, row counts and schemas are checked; errors keep resumable parts.
 - **Resume.** `--resume` reads the manifest, refuses any difference of the settings (as for a
   checkpoint), and runs only the shards that are not complete (each continues from its own
   checkpoint). `--workers` and `--threads` may change; the shards cannot. A damaged manifest or part
@@ -798,6 +818,7 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
 - **No duplicate work.** The parent holds an OS lock on `<output>.parts/lock` (a second run on the
   same output is refused) and every worker one on its part. OS locks are released when a process
   dies, so a killed run never leaves a stale lock.
+  Symlink/junction staging roots are refused; shard staging directories are checked too.
 - **Signals and failures.** SIGINT / SIGTERM to the parent are passed to the workers, which stop at a
   record boundary and write a checkpoint; the parent exits with 130 / 143. A second signal stops them
   at once (their checkpoints stay consistent). If the parent dies, its workers notice and stop the
@@ -809,13 +830,48 @@ merges the parts. The output and `<output>.meta.json` match a single-process run
   fraction of the input read, an ETA (from bytes read per second in this run) and the shards done.
 - Not combined with (status 2, with the reason): stdin input, stdout output, `--limit`, compressed
   input (`--compression gzip|zstd`, or gzip / zstd detected by `auto`: a compressed file has no byte
-  offsets into its text, so it cannot be split into shards; decompress it first), and Parquet / Arrow
-  input or output (row groups and a file footer instead of concatenable bytes, and their output is
-  staged in the same `<output>.parts/` directory; splitting Parquet input by row group is not
-  implemented yet). `--cache` may be shared by the workers.
+  offsets into its text, so it cannot be split into shards; decompress it first), Arrow IPC streams,
+  and text input with Parquet / Arrow output (requires a shared schema inference pass).
+  Parquet / Arrow file input can produce Parquet, Arrow, JSONL, CSV or TSV. `--cache` may be shared
+  by the workers. Multiple input files/globs and compressed shards are not supported yet.
 - On Linux and macOS each worker is in its own process group, so Ctrl+C reaches the parent only. If a
   script calls `pymecari.cli.main()` with `--workers`, the usual `spawn` rule applies: guard the
   script's entry point with `if __name__ == "__main__":`.
+
+### Memory budget (development / v0.4.0 candidate)
+
+`preprocess --memory-limit 2GiB` supplies an **advisory total run budget**, not an
+OS-enforced RSS/PSS limit. Binary `KiB`, `MiB`, `GiB`, `TiB` and whole bytes are
+accepted. `--workers auto` also considers currently available memory when it can
+be detected. The planner reserves headroom, caps automatic worker counts and
+batch size, and reports the selected settings and their estimated memory.
+Explicit worker counts are retained; an estimate that cannot fit is a usage error
+before output creation. Reducing the automatic worker count redistributes the CPU
+thread budget. With no explicit budget and no `auto`, existing defaults are unchanged.
+
+`pymecari info` adds `memory` with available physical memory, the smallest cgroup
+limit and headroom, the smaller available value, and `advisory_only: true`. Linux
+checks `MemAvailable` and nested cgroup v2 `memory.max`/`memory.current` or v1
+`memory.limit_in_bytes`/`memory.usage_in_bytes`, including parent/sibling usage.
+Windows uses `GlobalMemoryStatusEx`; macOS uses `vm_stat` (candidate verification
+is tracked separately). If detection fails, `auto` keeps its CPU-only plan;
+an explicit budget still works. Swap is not counted as available physical memory.
+If a finite cgroup limit is readable but current usage is not, the limit is used
+as an upper planning cap; this fallback is not measured free headroom.
+
+The estimates allow for interpreter/buffers, the selected output fields, cache
+lookup chunks and output row groups. A model intended for mmap is counted once;
+with `PYMECARI_MMAP=0` it is estimated per worker. They are planning allowances,
+not measured peaks. A failed mmap fallback, native allocations, unusually long
+texts, large nested columns, other processes and writer buffering can exceed them.
+This does not dynamically monitor RSS, enforce an OS limit, resize Arrow row
+groups, cap the SQLite database or bound whole-record size. The separate `--max-text-chars`
+guard rejects oversized decoded analysis text before inference, not before parsing. For strict isolation,
+use an OS/container limit with appropriate margin and retain checkpoints.
+
+The execution plan is recorded in output metadata (`memory_plan`, or
+`parallel.memory_plan`). It does not affect output settings: budgets, workers and
+batch sizes can change when resuming, with identical output bytes.
 
 ### CPU budget
 
@@ -828,8 +884,10 @@ systemd `CPUQuota`). `pymecari info` shows the parts under `cpu`: `os_cpu_count`
 `cgroup_quota` (in CPUs, `null` if unlimited), `PYMECARI_NUM_THREADS`, `usable`, `default_threads`
 (`num_threads=None`, at most 32) and `preprocess_workers_auto`.
 
-`preprocess --workers auto` uses `max(1, usable // 6)` workers (or `usable // --threads`) and splits the
-usable CPUs evenly between them (at most 32 threads each). Six threads per worker comes from one
+`preprocess --workers auto` starts with `max(1, usable // 6)` workers (or `usable // --threads`) and splits the
+usable CPUs evenly between them (at most 32 threads each). The memory planner can then
+reduce workers/batch size and redistribute threads; `cpu.preprocess_workers_auto` is the
+CPU-only suggestion, not the final plan. Six threads per worker comes from one
 measurement (24 logical CPUs, where 4 workers x 6 threads was the fastest split for full results;
 [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md) section 4); other machines are not measured.
 <!-- TODO(verify): the auto split on machines other than the 24-CPU WSL2 host. -->

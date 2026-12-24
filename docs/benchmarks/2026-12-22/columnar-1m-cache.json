@@ -1,0 +1,2358 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-21T18:53:43Z",
+    "os": "Linux",
+    "os_release": "6.18.58.1-microsoft-standard-WSL2",
+    "os_version": "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cpu_count_logical": 24,
+    "python": "3.12.16",
+    "python_implementation": "CPython",
+    "is_ci": false,
+    "github_actions": false,
+    "runner_os": null,
+    "runner_arch": null,
+    "runner_name": null,
+    "runner_environment": null,
+    "gil_enabled": true,
+    "memory_bytes": 33607852032
+  },
+  "cpu_budget": {
+    "os_cpu_count": 24,
+    "affinity": 24,
+    "cgroup_quota": null,
+    "PYMECARI_NUM_THREADS": null,
+    "usable": 24,
+    "default_threads": 24,
+    "preprocess_workers_auto": {
+      "workers": 4,
+      "threads": 6
+    }
+  },
+  "version": "0.3.1.dev3+ged9584c07",
+  "source_files_sha256": {
+    "__init__.py": "846bdd3052739e7811e351180938a83dd08e24aaf04e700dae91cb8a59de9a97",
+    "__main__.py": "fa6c1ade2aa86be1f0f44c116e2b21bd7ac4c86fa864004c50e09d8e32443c73",
+    "_arrow_io.py": "23b8180aa2a1057f28887bbb46cfc5c0c5902511f83df40c64ae914e3553c980",
+    "_convert.py": "235e27bee8c34870a32b6bcf041979976fcaf012824f18af016241b5b8887995",
+    "_cpu.py": "e6231b3ce86e72dc7ea5bcac332a5fb2864b78c89ff3da2362aea042ae323007",
+    "_markup.py": "11878edd475542082cbb2b42d8b646f16008fb5fb555219d41bb99fc98c4acf1",
+    "_native.py": "1061e7563beb07e8d71608ea8f597baef6e81a7f28760a1491cc039336e15191",
+    "_parallel.py": "e2d39c19be1aea0be918a250ba19f13f2bc6831f6ec9765a16fd52e5b6f83151",
+    "_result_cache.py": "77f256ca5e2e5f8d4e5ca0a13766425579e82fd798b7e1add4b449f0d98ee86d",
+    "aligner.py": "e7f809965dd25684c039d6fcda6a85978b2095a3c16ab542f285b5828f423560",
+    "analyzer.py": "dce3d785f4b3aa19b0dd010177d092260b6aee4cd052212a9b48c6b6a97fb1b6",
+    "cli.py": "3ea6348e2305e8041cd0e55a5769558a51d102fa99770721c436f87e9f03e9d6",
+    "errors.py": "7038c571fe9d886684eaf1587b00c27155ad7aaddc556f6e971ce47111bd9654",
+    "models.py": "c208c873415b58cdad6b606f06e0c9cdc6e41d33676d9be00183e05743344aac",
+    "phonemes.py": "7be5d0796141196298db9f2a93b54732872e2e782a365e2746fa971f2a4101e2",
+    "types.py": "05e4b01520caceba4a9ed78052e3a1e320f5f3981988894f837062733bf593c6"
+  },
+  "native": {
+    "abi_version": 1,
+    "pymecari_native_version": "0.3.0",
+    "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+    "compiler": "clang 22.1.8",
+    "cxx_stdlib": "libstdc++ 20260123",
+    "icu_data": "embedded"
+  },
+  "model": "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9",
+  "pyarrow": "27.0.0",
+  "cache": true,
+  "fields": "pron",
+  "batch_size": 1024,
+  "row_group_size": 10000,
+  "timing": "startup, initialization, processing, checkpoints, assembly; validation excluded",
+  "sampling": "0.5s; CPU/I/O counters sampled, short-lived processes may be missed",
+  "runs": [
+    {
+      "version": "0.3.0",
+      "repeat": 0,
+      "workers": 0,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 0,
+      "wall_s": 5.202734821999911,
+      "samples": [
+        {
+          "t_s": 0.0005390449998685654,
+          "rss_max_process": 2863104,
+          "pss_total": 560128,
+          "uss_total": 147456
+        },
+        {
+          "t_s": 0.5014127459999145,
+          "rss_max_process": 226906112,
+          "pss_total": 202012672,
+          "uss_total": 179937280
+        },
+        {
+          "t_s": 1.006978879999906,
+          "rss_max_process": 249180160,
+          "pss_total": 224339968,
+          "uss_total": 202231808
+        },
+        {
+          "t_s": 1.5103634619999866,
+          "rss_max_process": 253767680,
+          "pss_total": 228927488,
+          "uss_total": 206819328
+        },
+        {
+          "t_s": 2.0137298219999593,
+          "rss_max_process": 256421888,
+          "pss_total": 231581696,
+          "uss_total": 209473536
+        },
+        {
+          "t_s": 2.5172445819998757,
+          "rss_max_process": 259981312,
+          "pss_total": 235141120,
+          "uss_total": 213032960
+        },
+        {
+          "t_s": 3.02075442499995,
+          "rss_max_process": 260534272,
+          "pss_total": 235694080,
+          "uss_total": 213585920
+        },
+        {
+          "t_s": 3.5240180939999846,
+          "rss_max_process": 266346496,
+          "pss_total": 241506304,
+          "uss_total": 219398144
+        },
+        {
+          "t_s": 4.027771590999919,
+          "rss_max_process": 267141120,
+          "pss_total": 242300928,
+          "uss_total": 220192768
+        },
+        {
+          "t_s": 4.531385041000021,
+          "rss_max_process": 262324224,
+          "pss_total": 237477888,
+          "uss_total": 215375872
+        },
+        {
+          "t_s": 5.035172170999886,
+          "rss_max_process": 299307008,
+          "pss_total": 274350080,
+          "uss_total": 252137472
+        }
+      ],
+      "peak_rss_one_process_bytes": 299307008,
+      "peak_pss_total_bytes": 274350080,
+      "peak_uss_total_bytes": 252137472,
+      "sampled_cpu_s": 9.11,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 231919616,
+      "records": 1000000,
+      "records_per_s": 192206.60560508902,
+      "characters_per_s": 5510436.718544808,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: cache: 983,612 hits, 16,388 misses"
+      ],
+      "sampled_cpu_capacity_percent": 7.295842404426504
+    },
+    {
+      "version": "candidate",
+      "repeat": 0,
+      "workers": 0,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 0,
+      "wall_s": 5.151861227999916,
+      "samples": [
+        {
+          "t_s": 0.0005273649999253394,
+          "rss_max_process": 3092480,
+          "pss_total": 781312,
+          "uss_total": 221184
+        },
+        {
+          "t_s": 0.5015408100000514,
+          "rss_max_process": 232595456,
+          "pss_total": 206430208,
+          "uss_total": 183091200
+        },
+        {
+          "t_s": 1.0053250189998835,
+          "rss_max_process": 262950912,
+          "pss_total": 236822528,
+          "uss_total": 213450752
+        },
+        {
+          "t_s": 1.508388855000021,
+          "rss_max_process": 264146944,
+          "pss_total": 238018560,
+          "uss_total": 214646784
+        },
+        {
+          "t_s": 2.0118600470000274,
+          "rss_max_process": 272093184,
+          "pss_total": 245964800,
+          "uss_total": 222593024
+        },
+        {
+          "t_s": 2.515357002999963,
+          "rss_max_process": 266752000,
+          "pss_total": 240623616,
+          "uss_total": 217251840
+        },
+        {
+          "t_s": 3.018947523999941,
+          "rss_max_process": 268165120,
+          "pss_total": 242042880,
+          "uss_total": 218664960
+        },
+        {
+          "t_s": 3.5238082010000653,
+          "rss_max_process": 265695232,
+          "pss_total": 239572992,
+          "uss_total": 216195072
+        },
+        {
+          "t_s": 4.027413670999977,
+          "rss_max_process": 267960320,
+          "pss_total": 241838080,
+          "uss_total": 218460160
+        },
+        {
+          "t_s": 4.530888476999962,
+          "rss_max_process": 262836224,
+          "pss_total": 236713984,
+          "uss_total": 213336064
+        },
+        {
+          "t_s": 5.034496250000075,
+          "rss_max_process": 280244224,
+          "pss_total": 254011392,
+          "uss_total": 230522880
+        }
+      ],
+      "peak_rss_one_process_bytes": 280244224,
+      "peak_pss_total_bytes": 254011392,
+      "peak_uss_total_bytes": 230522880,
+      "sampled_cpu_s": 8.780000000000001,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 236642304,
+      "records": 1000000,
+      "records_per_s": 194104.6071980913,
+      "characters_per_s": 5564851.173433134,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: cache: 983,612 hits, 16,388 misses"
+      ],
+      "sampled_cpu_capacity_percent": 7.100993546663507
+    },
+    {
+      "version": "candidate",
+      "repeat": 0,
+      "workers": 1,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 4,
+      "wall_s": 5.712497172999974,
+      "samples": [
+        {
+          "t_s": 0.0005081670001345628,
+          "rss_max_process": 2527232,
+          "pss_total": 336896,
+          "uss_total": 147456
+        },
+        {
+          "t_s": 0.501460692000137,
+          "rss_max_process": 171892736,
+          "pss_total": 189386752,
+          "uss_total": 156561408
+        },
+        {
+          "t_s": 1.0069386350000968,
+          "rss_max_process": 192524288,
+          "pss_total": 212094976,
+          "uss_total": 179204096
+        },
+        {
+          "t_s": 1.511502959000154,
+          "rss_max_process": 188588032,
+          "pss_total": 208158720,
+          "uss_total": 175267840
+        },
+        {
+          "t_s": 2.0167057860001023,
+          "rss_max_process": 143896576,
+          "pss_total": 163644416,
+          "uss_total": 130953216
+        },
+        {
+          "t_s": 2.520864162999942,
+          "rss_max_process": 148127744,
+          "pss_total": 167875584,
+          "uss_total": 135184384
+        },
+        {
+          "t_s": 3.0248852360000456,
+          "rss_max_process": 139550720,
+          "pss_total": 159349760,
+          "uss_total": 126660608
+        },
+        {
+          "t_s": 3.5292295579999973,
+          "rss_max_process": 150310912,
+          "pss_total": 170109952,
+          "uss_total": 137420800
+        },
+        {
+          "t_s": 4.034007883999948,
+          "rss_max_process": 78364672,
+          "pss_total": 61312000,
+          "uss_total": 39333888
+        },
+        {
+          "t_s": 4.536976443999947,
+          "rss_max_process": 146030592,
+          "pss_total": 165643264,
+          "uss_total": 132833280
+        },
+        {
+          "t_s": 5.041453280000042,
+          "rss_max_process": 154501120,
+          "pss_total": 174113792,
+          "uss_total": 141303808
+        },
+        {
+          "t_s": 5.545627584000158,
+          "rss_max_process": 138633216,
+          "pss_total": 120686592,
+          "uss_total": 97263616
+        }
+      ],
+      "peak_rss_one_process_bytes": 192524288,
+      "peak_pss_total_bytes": 212094976,
+      "peak_uss_total_bytes": 179204096,
+      "sampled_cpu_s": 8.18,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 423047168,
+      "records": 1000000,
+      "records_per_s": 175054.79122624057,
+      "characters_per_s": 5018705.503348899,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 0/4: cache: 233,612 hits, 16,388 misses",
+        "pymecari: shard 1/4: cache: 250,000 hits, 0 misses",
+        "pymecari: shard 2/4: cache: 250,000 hits, 0 misses",
+        "pymecari: shard 3/4: cache: 250,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 5.966450800961033
+    },
+    {
+      "version": "candidate",
+      "repeat": 0,
+      "workers": 2,
+      "threads": 0,
+      "effective_threads": 12,
+      "shards": 8,
+      "wall_s": 4.024086198000077,
+      "samples": [
+        {
+          "t_s": 0.0006155900000521797,
+          "rss_max_process": 1646592,
+          "pss_total": 374784,
+          "uss_total": 208896
+        },
+        {
+          "t_s": 0.5015008550001312,
+          "rss_max_process": 153542656,
+          "pss_total": 257325056,
+          "uss_total": 201129984
+        },
+        {
+          "t_s": 1.0269172490000074,
+          "rss_max_process": 172859392,
+          "pss_total": 297113600,
+          "uss_total": 240029696
+        },
+        {
+          "t_s": 1.5338454230000025,
+          "rss_max_process": 122986496,
+          "pss_total": 173845504,
+          "uss_total": 119406592
+        },
+        {
+          "t_s": 2.039410076999957,
+          "rss_max_process": 146350080,
+          "pss_total": 243567616,
+          "uss_total": 186585088
+        },
+        {
+          "t_s": 2.545197486999996,
+          "rss_max_process": 150167552,
+          "pss_total": 249632768,
+          "uss_total": 192737280
+        },
+        {
+          "t_s": 3.0507753669999147,
+          "rss_max_process": 132214784,
+          "pss_total": 209764352,
+          "uss_total": 152891392
+        },
+        {
+          "t_s": 3.556564408999975,
+          "rss_max_process": 133230592,
+          "pss_total": 152769536,
+          "uss_total": 120057856
+        }
+      ],
+      "peak_rss_one_process_bytes": 172859392,
+      "peak_pss_total_bytes": 297113600,
+      "peak_uss_total_bytes": 240029696,
+      "sampled_cpu_s": 12.85,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 321507328,
+      "records": 1000000,
+      "records_per_s": 248503.62313237425,
+      "characters_per_s": 7124435.111317526,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 1/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 0/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 2/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 3/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 4/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 5/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 6/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 7/8: cache: 125,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 13.305298155212538
+    },
+    {
+      "version": "candidate",
+      "repeat": 0,
+      "workers": 4,
+      "threads": 0,
+      "effective_threads": 6,
+      "shards": 16,
+      "wall_s": 3.551596527000129,
+      "samples": [
+        {
+          "t_s": 0.0005523020001874102,
+          "rss_max_process": 2314240,
+          "pss_total": 332800,
+          "uss_total": 147456
+        },
+        {
+          "t_s": 0.5014845069999865,
+          "rss_max_process": 142106624,
+          "pss_total": 374675456,
+          "uss_total": 313868288
+        },
+        {
+          "t_s": 1.036848254000006,
+          "rss_max_process": 155516928,
+          "pss_total": 421013504,
+          "uss_total": 359354368
+        },
+        {
+          "t_s": 1.5628690150001603,
+          "rss_max_process": 78295040,
+          "pss_total": 161518592,
+          "uss_total": 126693376
+        },
+        {
+          "t_s": 2.0702937600001405,
+          "rss_max_process": 78319616,
+          "pss_total": 118435840,
+          "uss_total": 93679616
+        },
+        {
+          "t_s": 2.5749263469999732,
+          "rss_max_process": 78323712,
+          "pss_total": 102733824,
+          "uss_total": 78659584
+        },
+        {
+          "t_s": 3.079633240000021,
+          "rss_max_process": 78323712,
+          "pss_total": 49829888,
+          "uss_total": 37629952
+        }
+      ],
+      "peak_rss_one_process_bytes": 155516928,
+      "peak_pss_total_bytes": 421013504,
+      "peak_uss_total_bytes": 359354368,
+      "sampled_cpu_s": 18.79,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 210317312,
+      "records": 1000000,
+      "records_per_s": 281563.51443576114,
+      "characters_per_s": 8072240.408517259,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 2/16: cache: 46,616 hits, 16,384 misses",
+        "pymecari: shard 1/16: cache: 45,616 hits, 16,384 misses",
+        "pymecari: shard 3/16: cache: 45,616 hits, 16,384 misses",
+        "pymecari: shard 0/16: cache: 46,616 hits, 16,384 misses",
+        "pymecari: shard 5/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 4/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 6/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 7/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 8/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 10/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 11/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 9/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 12/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 15/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 13/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 14/16: cache: 63,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 22.0440768176998
+    },
+    {
+      "version": "candidate",
+      "repeat": 0,
+      "workers": 8,
+      "threads": 0,
+      "effective_threads": 3,
+      "shards": 32,
+      "wall_s": 4.05183387399984,
+      "samples": [
+        {
+          "t_s": 0.0005228329998772097,
+          "rss_max_process": 1839104,
+          "pss_total": 386048,
+          "uss_total": 221184
+        },
+        {
+          "t_s": 0.5013514459999442,
+          "rss_max_process": 134361088,
+          "pss_total": 594465792,
+          "uss_total": 530067456
+        },
+        {
+          "t_s": 1.049248291999902,
+          "rss_max_process": 138342400,
+          "pss_total": 607234048,
+          "uss_total": 542146560
+        },
+        {
+          "t_s": 1.5739225919999171,
+          "rss_max_process": 147861504,
+          "pss_total": 691579904,
+          "uss_total": 626253824
+        },
+        {
+          "t_s": 2.1258726669998396,
+          "rss_max_process": 147914752,
+          "pss_total": 363545600,
+          "uss_total": 301391872
+        },
+        {
+          "t_s": 2.638683404999938,
+          "rss_max_process": 135708672,
+          "pss_total": 420397056,
+          "uss_total": 354938880
+        },
+        {
+          "t_s": 3.162295264000022,
+          "rss_max_process": 133513216,
+          "pss_total": 445721600,
+          "uss_total": 378159104
+        },
+        {
+          "t_s": 3.684774508999908,
+          "rss_max_process": 127799296,
+          "pss_total": 109828096,
+          "uss_total": 86384640
+        }
+      ],
+      "peak_rss_one_process_bytes": 147914752,
+      "peak_pss_total_bytes": 691579904,
+      "peak_uss_total_bytes": 626253824,
+      "sampled_cpu_s": 36.4,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 261591040,
+      "records": 1000000,
+      "records_per_s": 246801.8263080545,
+      "characters_per_s": 7075645.717848385,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 2/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 1/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 6/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 7/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 3/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 5/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 4/32: cache: 15,616 hits, 16,384 misses",
+        "pymecari: shard 0/32: cache: 15,616 hits, 16,384 misses",
+        "pymecari: shard 8/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 9/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 10/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 11/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 12/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 13/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 14/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 15/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 16/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 17/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 18/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 19/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 21/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 20/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 22/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 23/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 24/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 25/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 26/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 27/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 29/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 28/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 30/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 31/32: cache: 31,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 37.43161032338826
+    },
+    {
+      "version": "candidate",
+      "repeat": 0,
+      "workers": 16,
+      "threads": 0,
+      "effective_threads": 1,
+      "shards": 64,
+      "wall_s": 7.13243033699996,
+      "samples": [
+        {
+          "t_s": 0.0005454209999697923,
+          "rss_max_process": 2764800,
+          "pss_total": 500736,
+          "uss_total": 147456
+        },
+        {
+          "t_s": 0.5016057659997841,
+          "rss_max_process": 129048576,
+          "pss_total": 994009088,
+          "uss_total": 926695424
+        },
+        {
+          "t_s": 1.047634558999789,
+          "rss_max_process": 130523136,
+          "pss_total": 1028823040,
+          "uss_total": 961753088
+        },
+        {
+          "t_s": 1.5946567149999282,
+          "rss_max_process": 130703360,
+          "pss_total": 1033803776,
+          "uss_total": 966733824
+        },
+        {
+          "t_s": 2.1344821739999134,
+          "rss_max_process": 146329600,
+          "pss_total": 1210833920,
+          "uss_total": 1142730752
+        },
+        {
+          "t_s": 2.6834887059999346,
+          "rss_max_process": 146329600,
+          "pss_total": 1211411456,
+          "uss_total": 1143308288
+        },
+        {
+          "t_s": 3.2334342350000043,
+          "rss_max_process": 145448960,
+          "pss_total": 1208564736,
+          "uss_total": 1140461568
+        },
+        {
+          "t_s": 3.786922812999819,
+          "rss_max_process": 146075648,
+          "pss_total": 804787200,
+          "uss_total": 737017856
+        },
+        {
+          "t_s": 4.322114836999845,
+          "rss_max_process": 134475776,
+          "pss_total": 693292032,
+          "uss_total": 626962432
+        },
+        {
+          "t_s": 4.867594102999874,
+          "rss_max_process": 137981952,
+          "pss_total": 826324992,
+          "uss_total": 758808576
+        },
+        {
+          "t_s": 5.440232938999998,
+          "rss_max_process": 136482816,
+          "pss_total": 497413120,
+          "uss_total": 430522368
+        },
+        {
+          "t_s": 5.9906681249999565,
+          "rss_max_process": 134242304,
+          "pss_total": 975591424,
+          "uss_total": 903958528
+        },
+        {
+          "t_s": 6.587156350999976,
+          "rss_max_process": 135671808,
+          "pss_total": 350573568,
+          "uss_total": 289153024
+        },
+        {
+          "t_s": 7.098770095999953,
+          "rss_max_process": 136835072,
+          "pss_total": 118857728,
+          "uss_total": 95465472
+        }
+      ],
+      "peak_rss_one_process_bytes": 146329600,
+      "peak_pss_total_bytes": 1211411456,
+      "peak_uss_total_bytes": 1143308288,
+      "sampled_cpu_s": 85.15,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 343781376,
+      "records": 1000000,
+      "records_per_s": 140204.66415387657,
+      "characters_per_s": 4019575.3264179635,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 8/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 4/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 2/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 3/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 6/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 11/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 0/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 14/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 12/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 13/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 10/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 7/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 9/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 19/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 17/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 16/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 5/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 15/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 18/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 1/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 20/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 23/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 21/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 22/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 24/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 26/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 25/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 27/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 28/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 29/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 31/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 30/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 32/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 34/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 33/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 35/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 36/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 38/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 39/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 37/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 40/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 41/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 42/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 43/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 44/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 45/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 47/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 46/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 48/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 49/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 50/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 53/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 55/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 51/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 52/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 54/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 56/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 58/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 57/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 59/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 60/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 61/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 63/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 62/64: cache: 16,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 49.743446469594126
+    },
+    {
+      "version": "candidate",
+      "repeat": 1,
+      "workers": 0,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 0,
+      "wall_s": 5.865451514999904,
+      "samples": [
+        {
+          "t_s": 0.0008553569998639432,
+          "rss_max_process": 2797568,
+          "pss_total": 495616,
+          "uss_total": 147456
+        },
+        {
+          "t_s": 0.502093959999911,
+          "rss_max_process": 229793792,
+          "pss_total": 203680768,
+          "uss_total": 180350976
+        },
+        {
+          "t_s": 1.0112106889998813,
+          "rss_max_process": 257810432,
+          "pss_total": 231717888,
+          "uss_total": 208355328
+        },
+        {
+          "t_s": 1.5147448739999163,
+          "rss_max_process": 257748992,
+          "pss_total": 231656448,
+          "uss_total": 208293888
+        },
+        {
+          "t_s": 2.0182613389999915,
+          "rss_max_process": 261963776,
+          "pss_total": 235871232,
+          "uss_total": 212508672
+        },
+        {
+          "t_s": 2.52188136399991,
+          "rss_max_process": 269844480,
+          "pss_total": 243751936,
+          "uss_total": 220389376
+        },
+        {
+          "t_s": 3.0253832459998193,
+          "rss_max_process": 270295040,
+          "pss_total": 244202496,
+          "uss_total": 220839936
+        },
+        {
+          "t_s": 3.5290897689999383,
+          "rss_max_process": 271118336,
+          "pss_total": 245025792,
+          "uss_total": 221663232
+        },
+        {
+          "t_s": 4.0333343389997935,
+          "rss_max_process": 271552512,
+          "pss_total": 245459968,
+          "uss_total": 222097408
+        },
+        {
+          "t_s": 4.539077634999785,
+          "rss_max_process": 262422528,
+          "pss_total": 236329984,
+          "uss_total": 212967424
+        },
+        {
+          "t_s": 5.042872911999893,
+          "rss_max_process": 264740864,
+          "pss_total": 238648320,
+          "uss_total": 215285760
+        },
+        {
+          "t_s": 5.54717689999984,
+          "rss_max_process": 300597248,
+          "pss_total": 274394112,
+          "uss_total": 250920960
+        }
+      ],
+      "peak_rss_one_process_bytes": 300597248,
+      "peak_pss_total_bytes": 274394112,
+      "peak_uss_total_bytes": 250920960,
+      "sampled_cpu_s": 9.799999999999999,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 226426880,
+      "records": 1000000,
+      "records_per_s": 170489.85869931214,
+      "characters_per_s": 4887831.896092396,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: cache: 983,612 hits, 16,388 misses"
+      ],
+      "sampled_cpu_capacity_percent": 6.961669230221911
+    },
+    {
+      "version": "candidate",
+      "repeat": 1,
+      "workers": 1,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 4,
+      "wall_s": 6.318688865000013,
+      "samples": [
+        {
+          "t_s": 0.0005397249999532505,
+          "rss_max_process": 2727936,
+          "pss_total": 491520,
+          "uss_total": 143360
+        },
+        {
+          "t_s": 0.5015153389999796,
+          "rss_max_process": 166285312,
+          "pss_total": 186232832,
+          "uss_total": 153923584
+        },
+        {
+          "t_s": 1.007060657000011,
+          "rss_max_process": 192356352,
+          "pss_total": 211972096,
+          "uss_total": 179249152
+        },
+        {
+          "t_s": 1.5129154399999152,
+          "rss_max_process": 189186048,
+          "pss_total": 208801792,
+          "uss_total": 176078848
+        },
+        {
+          "t_s": 2.0179993270000978,
+          "rss_max_process": 78483456,
+          "pss_total": 78999552,
+          "uss_total": 54738944
+        },
+        {
+          "t_s": 2.52096610600006,
+          "rss_max_process": 148336640,
+          "pss_total": 167994368,
+          "uss_total": 135114752
+        },
+        {
+          "t_s": 3.0254482099999223,
+          "rss_max_process": 148377600,
+          "pss_total": 168035328,
+          "uss_total": 135155712
+        },
+        {
+          "t_s": 3.529704244999948,
+          "rss_max_process": 139554816,
+          "pss_total": 159284224,
+          "uss_total": 126554112
+        },
+        {
+          "t_s": 4.033771981999962,
+          "rss_max_process": 150327296,
+          "pss_total": 170056704,
+          "uss_total": 137326592
+        },
+        {
+          "t_s": 4.538541889000044,
+          "rss_max_process": 143069184,
+          "pss_total": 162798592,
+          "uss_total": 130068480
+        },
+        {
+          "t_s": 5.044077851000111,
+          "rss_max_process": 145854464,
+          "pss_total": 165781504,
+          "uss_total": 133120000
+        },
+        {
+          "t_s": 5.548352797000007,
+          "rss_max_process": 154349568,
+          "pss_total": 174276608,
+          "uss_total": 141615104
+        },
+        {
+          "t_s": 6.052206874999911,
+          "rss_max_process": 138530816,
+          "pss_total": 120481792,
+          "uss_total": 97058816
+        }
+      ],
+      "peak_rss_one_process_bytes": 192356352,
+      "peak_pss_total_bytes": 211972096,
+      "peak_uss_total_bytes": 179249152,
+      "sampled_cpu_s": 8.620000000000001,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 397623296,
+      "records": 1000000,
+      "records_per_s": 158260.68055655056,
+      "characters_per_s": 4537229.417767817,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 0/4: cache: 233,612 hits, 16,388 misses",
+        "pymecari: shard 1/4: cache: 250,000 hits, 0 misses",
+        "pymecari: shard 2/4: cache: 250,000 hits, 0 misses",
+        "pymecari: shard 3/4: cache: 250,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 5.684196109989442
+    },
+    {
+      "version": "candidate",
+      "repeat": 1,
+      "workers": 2,
+      "threads": 0,
+      "effective_threads": 12,
+      "shards": 8,
+      "wall_s": 3.9752638729999035,
+      "samples": [
+        {
+          "t_s": 0.0005996699999286648,
+          "rss_max_process": 2580480,
+          "pss_total": 364544,
+          "uss_total": 139264
+        },
+        {
+          "t_s": 0.5015508469998622,
+          "rss_max_process": 153513984,
+          "pss_total": 256018432,
+          "uss_total": 199778304
+        },
+        {
+          "t_s": 1.026456436999979,
+          "rss_max_process": 172556288,
+          "pss_total": 295520256,
+          "uss_total": 238436352
+        },
+        {
+          "t_s": 1.5341766080000525,
+          "rss_max_process": 132112384,
+          "pss_total": 191612928,
+          "uss_total": 135823360
+        },
+        {
+          "t_s": 2.0403213679999226,
+          "rss_max_process": 146604032,
+          "pss_total": 243776512,
+          "uss_total": 186609664
+        },
+        {
+          "t_s": 2.5463234779999766,
+          "rss_max_process": 150585344,
+          "pss_total": 249859072,
+          "uss_total": 192745472
+        },
+        {
+          "t_s": 3.051913476999971,
+          "rss_max_process": 139546624,
+          "pss_total": 222997504,
+          "uss_total": 166055936
+        },
+        {
+          "t_s": 3.5585861810000097,
+          "rss_max_process": 121352192,
+          "pss_total": 103502848,
+          "uss_total": 80154624
+        }
+      ],
+      "peak_rss_one_process_bytes": 172556288,
+      "peak_pss_total_bytes": 295520256,
+      "peak_uss_total_bytes": 238436352,
+      "sampled_cpu_s": 12.59,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 332861440,
+      "records": 1000000,
+      "records_per_s": 251555.62799038982,
+      "characters_per_s": 7211934.07932563,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 0/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 1/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 2/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 3/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 4/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 5/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 6/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 7/8: cache: 125,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 13.196188984995867
+    },
+    {
+      "version": "candidate",
+      "repeat": 1,
+      "workers": 4,
+      "threads": 0,
+      "effective_threads": 6,
+      "shards": 16,
+      "wall_s": 3.4882546810001713,
+      "samples": [
+        {
+          "t_s": 0.0005220820000886306,
+          "rss_max_process": 1437696,
+          "pss_total": 373760,
+          "uss_total": 208896
+        },
+        {
+          "t_s": 0.5014199450001797,
+          "rss_max_process": 141570048,
+          "pss_total": 373976064,
+          "uss_total": 313376768
+        },
+        {
+          "t_s": 1.0373956990001716,
+          "rss_max_process": 155328512,
+          "pss_total": 421116928,
+          "uss_total": 359624704
+        },
+        {
+          "t_s": 1.5540894110001773,
+          "rss_max_process": 85794816,
+          "pss_total": 173148160,
+          "uss_total": 122802176
+        },
+        {
+          "t_s": 2.0608162550001907,
+          "rss_max_process": 78327808,
+          "pss_total": 135773184,
+          "uss_total": 104792064
+        },
+        {
+          "t_s": 2.5662652220000837,
+          "rss_max_process": 78331904,
+          "pss_total": 119833600,
+          "uss_total": 90570752
+        },
+        {
+          "t_s": 3.071544860000131,
+          "rss_max_process": 112939008,
+          "pss_total": 94897152,
+          "uss_total": 71475200
+        }
+      ],
+      "peak_rss_one_process_bytes": 155328512,
+      "peak_pss_total_bytes": 421116928,
+      "peak_uss_total_bytes": 359624704,
+      "sampled_cpu_s": 17.74,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 224305152,
+      "records": 1000000,
+      "records_per_s": 286676.31565057475,
+      "characters_per_s": 8218821.050009964,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 1/16: cache: 45,616 hits, 16,384 misses",
+        "pymecari: shard 0/16: cache: 46,616 hits, 16,384 misses",
+        "pymecari: shard 2/16: cache: 46,616 hits, 16,384 misses",
+        "pymecari: shard 3/16: cache: 45,616 hits, 16,384 misses",
+        "pymecari: shard 4/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 5/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 6/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 7/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 9/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 8/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 10/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 11/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 12/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 13/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 14/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 15/16: cache: 62,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 21.190157665171647
+    },
+    {
+      "version": "candidate",
+      "repeat": 1,
+      "workers": 8,
+      "threads": 0,
+      "effective_threads": 3,
+      "shards": 32,
+      "wall_s": 3.9449345109999285,
+      "samples": [
+        {
+          "t_s": 0.0005060179998963577,
+          "rss_max_process": 1236992,
+          "pss_total": 326656,
+          "uss_total": 204800
+        },
+        {
+          "t_s": 0.5014294099999006,
+          "rss_max_process": 134549504,
+          "pss_total": 593632256,
+          "uss_total": 529309696
+        },
+        {
+          "t_s": 1.0607170650000626,
+          "rss_max_process": 140873728,
+          "pss_total": 634439680,
+          "uss_total": 569049088
+        },
+        {
+          "t_s": 1.5879385589998947,
+          "rss_max_process": 147894272,
+          "pss_total": 692152320,
+          "uss_total": 626810880
+        },
+        {
+          "t_s": 2.160498958000062,
+          "rss_max_process": 130187264,
+          "pss_total": 341881856,
+          "uss_total": 275857408
+        },
+        {
+          "t_s": 2.6776928859999316,
+          "rss_max_process": 133267456,
+          "pss_total": 423614464,
+          "uss_total": 359514112
+        },
+        {
+          "t_s": 3.1988511309998557,
+          "rss_max_process": 136458240,
+          "pss_total": 503411712,
+          "uss_total": 437891072
+        },
+        {
+          "t_s": 3.728519733999974,
+          "rss_max_process": 128172032,
+          "pss_total": 110217216,
+          "uss_total": 86855680
+        }
+      ],
+      "peak_rss_one_process_bytes": 147894272,
+      "peak_pss_total_bytes": 692152320,
+      "peak_uss_total_bytes": 626810880,
+      "sampled_cpu_s": 37.3,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 259104768,
+      "records": 1000000,
+      "records_per_s": 253489.63264450454,
+      "characters_per_s": 7267380.7182500325,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 1/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 4/32: cache: 15,616 hits, 16,384 misses",
+        "pymecari: shard 7/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 6/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 0/32: cache: 15,616 hits, 16,384 misses",
+        "pymecari: shard 2/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 3/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 5/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 9/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 8/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 11/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 10/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 12/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 14/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 13/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 15/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 17/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 16/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 18/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 19/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 20/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 21/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 22/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 23/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 24/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 25/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 27/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 26/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 28/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 29/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 30/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 31/32: cache: 31,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 39.39651374016674
+    },
+    {
+      "version": "candidate",
+      "repeat": 1,
+      "workers": 16,
+      "threads": 0,
+      "effective_threads": 1,
+      "shards": 64,
+      "wall_s": 6.523760415000197,
+      "samples": [
+        {
+          "t_s": 0.0005464800001391268,
+          "rss_max_process": 4116480,
+          "pss_total": 1067008,
+          "uss_total": 241664
+        },
+        {
+          "t_s": 0.5014518730001782,
+          "rss_max_process": 129314816,
+          "pss_total": 1003591680,
+          "uss_total": 936562688
+        },
+        {
+          "t_s": 1.0417775850000908,
+          "rss_max_process": 130494464,
+          "pss_total": 1028929536,
+          "uss_total": 961855488
+        },
+        {
+          "t_s": 1.5886703760002092,
+          "rss_max_process": 130564096,
+          "pss_total": 1033881600,
+          "uss_total": 966807552
+        },
+        {
+          "t_s": 2.1342860160000328,
+          "rss_max_process": 146075648,
+          "pss_total": 1210583040,
+          "uss_total": 1142542336
+        },
+        {
+          "t_s": 2.6737591760002033,
+          "rss_max_process": 146075648,
+          "pss_total": 1211463680,
+          "uss_total": 1143422976
+        },
+        {
+          "t_s": 3.219004193000046,
+          "rss_max_process": 148893696,
+          "pss_total": 1171132416,
+          "uss_total": 1102381056
+        },
+        {
+          "t_s": 3.7541193940000994,
+          "rss_max_process": 146415616,
+          "pss_total": 857441280,
+          "uss_total": 787775488
+        },
+        {
+          "t_s": 4.3137897510000585,
+          "rss_max_process": 140120064,
+          "pss_total": 746304512,
+          "uss_total": 676925440
+        },
+        {
+          "t_s": 4.88527110300015,
+          "rss_max_process": 142397440,
+          "pss_total": 667138048,
+          "uss_total": 598974464
+        },
+        {
+          "t_s": 5.445242947999986,
+          "rss_max_process": 138387456,
+          "pss_total": 809519104,
+          "uss_total": 740417536
+        },
+        {
+          "t_s": 6.010899730000119,
+          "rss_max_process": 138584064,
+          "pss_total": 424456192,
+          "uss_total": 355401728
+        }
+      ],
+      "peak_rss_one_process_bytes": 148893696,
+      "peak_pss_total_bytes": 1211463680,
+      "peak_uss_total_bytes": 1143422976,
+      "sampled_cpu_s": 77.49,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 312520704,
+      "records": 1000000,
+      "records_per_s": 153285.82541147317,
+      "characters_per_s": 4394603.59918799,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 2/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 5/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 0/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 11/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 1/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 14/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 3/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 10/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 4/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 6/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 16/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 9/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 8/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 7/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 17/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 19/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 18/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 13/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 15/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 20/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 12/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 21/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 22/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 23/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 24/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 25/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 26/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 27/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 28/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 29/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 30/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 32/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 31/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 33/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 34/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 35/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 36/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 37/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 39/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 38/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 40/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 41/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 42/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 43/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 45/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 44/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 46/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 47/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 50/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 49/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 48/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 53/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 52/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 51/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 54/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 55/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 56/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 58/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 57/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 59/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 60/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 61/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 62/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 63/64: cache: 15,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 49.4921608797294
+    },
+    {
+      "version": "0.3.0",
+      "repeat": 1,
+      "workers": 0,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 0,
+      "wall_s": 5.097722568000108,
+      "samples": [
+        {
+          "t_s": 0.0005028729999594361,
+          "rss_max_process": 3489792,
+          "pss_total": 815104,
+          "uss_total": 229376
+        },
+        {
+          "t_s": 0.5015302960000554,
+          "rss_max_process": 229294080,
+          "pss_total": 204453888,
+          "uss_total": 182345728
+        },
+        {
+          "t_s": 1.0045142310000301,
+          "rss_max_process": 257314816,
+          "pss_total": 232441856,
+          "uss_total": 210300928
+        },
+        {
+          "t_s": 1.507785277000039,
+          "rss_max_process": 259047424,
+          "pss_total": 234174464,
+          "uss_total": 212033536
+        },
+        {
+          "t_s": 2.0109779409999646,
+          "rss_max_process": 263684096,
+          "pss_total": 238811136,
+          "uss_total": 216670208
+        },
+        {
+          "t_s": 2.5140093120000984,
+          "rss_max_process": 266055680,
+          "pss_total": 241182720,
+          "uss_total": 219041792
+        },
+        {
+          "t_s": 3.017234202000054,
+          "rss_max_process": 266539008,
+          "pss_total": 241666048,
+          "uss_total": 219525120
+        },
+        {
+          "t_s": 3.5209468800001105,
+          "rss_max_process": 261804032,
+          "pss_total": 236931072,
+          "uss_total": 214790144
+        },
+        {
+          "t_s": 4.024046705000046,
+          "rss_max_process": 262905856,
+          "pss_total": 238032896,
+          "uss_total": 215891968
+        },
+        {
+          "t_s": 4.527443113000118,
+          "rss_max_process": 270032896,
+          "pss_total": 245159936,
+          "uss_total": 223019008
+        },
+        {
+          "t_s": 5.031208471000127,
+          "rss_max_process": 308383744,
+          "pss_total": 283400192,
+          "uss_total": 261148672
+        }
+      ],
+      "peak_rss_one_process_bytes": 308383744,
+      "peak_pss_total_bytes": 283400192,
+      "peak_uss_total_bytes": 261148672,
+      "sampled_cpu_s": 8.56,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 236961792,
+      "records": 1000000,
+      "records_per_s": 196166.03035192454,
+      "characters_per_s": 5623950.816775675,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: cache: 983,612 hits, 16,388 misses"
+      ],
+      "sampled_cpu_capacity_percent": 6.996588415885308
+    },
+    {
+      "version": "0.3.0",
+      "repeat": 2,
+      "workers": 0,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 0,
+      "wall_s": 5.105545319999919,
+      "samples": [
+        {
+          "t_s": 0.0008099340000171651,
+          "rss_max_process": 1576960,
+          "pss_total": 374784,
+          "uss_total": 208896
+        },
+        {
+          "t_s": 0.5020425149998573,
+          "rss_max_process": 230391808,
+          "pss_total": 205379584,
+          "uss_total": 183263232
+        },
+        {
+          "t_s": 1.0101898999998866,
+          "rss_max_process": 248721408,
+          "pss_total": 223823872,
+          "uss_total": 201674752
+        },
+        {
+          "t_s": 1.5135236869998607,
+          "rss_max_process": 255393792,
+          "pss_total": 230496256,
+          "uss_total": 208347136
+        },
+        {
+          "t_s": 2.0167173029999503,
+          "rss_max_process": 263864320,
+          "pss_total": 238966784,
+          "uss_total": 216817664
+        },
+        {
+          "t_s": 2.520343541999864,
+          "rss_max_process": 260149248,
+          "pss_total": 235251712,
+          "uss_total": 213102592
+        },
+        {
+          "t_s": 3.0237520719999793,
+          "rss_max_process": 268660736,
+          "pss_total": 243763200,
+          "uss_total": 221614080
+        },
+        {
+          "t_s": 3.5273948649999056,
+          "rss_max_process": 264056832,
+          "pss_total": 239159296,
+          "uss_total": 217010176
+        },
+        {
+          "t_s": 4.0309683619998395,
+          "rss_max_process": 264855552,
+          "pss_total": 239958016,
+          "uss_total": 217808896
+        },
+        {
+          "t_s": 4.534241917999907,
+          "rss_max_process": 263122944,
+          "pss_total": 238225408,
+          "uss_total": 216076288
+        },
+        {
+          "t_s": 5.0380318219999936,
+          "rss_max_process": 305356800,
+          "pss_total": 280346624,
+          "uss_total": 258084864
+        }
+      ],
+      "peak_rss_one_process_bytes": 305356800,
+      "peak_pss_total_bytes": 280346624,
+      "peak_uss_total_bytes": 258084864,
+      "sampled_cpu_s": 8.8,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 236961792,
+      "records": 1000000,
+      "records_per_s": 195865.4633977504,
+      "characters_per_s": 5615333.760273125,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: cache: 983,612 hits, 16,388 misses"
+      ],
+      "sampled_cpu_capacity_percent": 7.1817336579175155
+    },
+    {
+      "version": "candidate",
+      "repeat": 2,
+      "workers": 0,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 0,
+      "wall_s": 5.457174099999975,
+      "samples": [
+        {
+          "t_s": 0.0005240770001364581,
+          "rss_max_process": 1372160,
+          "pss_total": 371712,
+          "uss_total": 208896
+        },
+        {
+          "t_s": 0.5014582900000732,
+          "rss_max_process": 228663296,
+          "pss_total": 202612736,
+          "uss_total": 179310592
+        },
+        {
+          "t_s": 1.00793524300002,
+          "rss_max_process": 250777600,
+          "pss_total": 224694272,
+          "uss_total": 201359360
+        },
+        {
+          "t_s": 1.5116384940001808,
+          "rss_max_process": 262717440,
+          "pss_total": 236634112,
+          "uss_total": 213299200
+        },
+        {
+          "t_s": 2.0150288600000295,
+          "rss_max_process": 264884224,
+          "pss_total": 238800896,
+          "uss_total": 215465984
+        },
+        {
+          "t_s": 2.5188539279999986,
+          "rss_max_process": 260952064,
+          "pss_total": 234868736,
+          "uss_total": 211533824
+        },
+        {
+          "t_s": 3.023477716000116,
+          "rss_max_process": 262766592,
+          "pss_total": 236683264,
+          "uss_total": 213348352
+        },
+        {
+          "t_s": 3.5277309069999774,
+          "rss_max_process": 262696960,
+          "pss_total": 236613632,
+          "uss_total": 213278720
+        },
+        {
+          "t_s": 4.03215481899997,
+          "rss_max_process": 262942720,
+          "pss_total": 236859392,
+          "uss_total": 213524480
+        },
+        {
+          "t_s": 4.536248554000167,
+          "rss_max_process": 261279744,
+          "pss_total": 235196416,
+          "uss_total": 211861504
+        },
+        {
+          "t_s": 5.039540820000184,
+          "rss_max_process": 294924288,
+          "pss_total": 268730368,
+          "uss_total": 245284864
+        }
+      ],
+      "peak_rss_one_process_bytes": 294924288,
+      "peak_pss_total_bytes": 268730368,
+      "peak_uss_total_bytes": 245284864,
+      "sampled_cpu_s": 8.46,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 221229056,
+      "records": 1000000,
+      "records_per_s": 183245.02419668168,
+      "characters_per_s": 5253514.085247918,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: cache: 983,612 hits, 16,388 misses"
+      ],
+      "sampled_cpu_capacity_percent": 6.4593871029330305
+    },
+    {
+      "version": "candidate",
+      "repeat": 2,
+      "workers": 1,
+      "threads": 0,
+      "effective_threads": 24,
+      "shards": 4,
+      "wall_s": 5.611296797000023,
+      "samples": [
+        {
+          "t_s": 0.0005413810001755337,
+          "rss_max_process": 4165632,
+          "pss_total": 1098752,
+          "uss_total": 241664
+        },
+        {
+          "t_s": 0.501609905000123,
+          "rss_max_process": 176713728,
+          "pss_total": 196205568,
+          "uss_total": 163454976
+        },
+        {
+          "t_s": 1.0069170990000202,
+          "rss_max_process": 191795200,
+          "pss_total": 211254272,
+          "uss_total": 178470912
+        },
+        {
+          "t_s": 1.5116626190001625,
+          "rss_max_process": 191565824,
+          "pss_total": 211024896,
+          "uss_total": 178241536
+        },
+        {
+          "t_s": 2.016749810000192,
+          "rss_max_process": 144027648,
+          "pss_total": 163571712,
+          "uss_total": 130662400
+        },
+        {
+          "t_s": 2.520967386000166,
+          "rss_max_process": 148295680,
+          "pss_total": 167839744,
+          "uss_total": 134930432
+        },
+        {
+          "t_s": 3.024844531000099,
+          "rss_max_process": 138993664,
+          "pss_total": 158489600,
+          "uss_total": 125849600
+        },
+        {
+          "t_s": 3.528905628000075,
+          "rss_max_process": 150122496,
+          "pss_total": 169892864,
+          "uss_total": 137252864
+        },
+        {
+          "t_s": 4.03308663100006,
+          "rss_max_process": 78364672,
+          "pss_total": 71666688,
+          "uss_total": 48697344
+        },
+        {
+          "t_s": 4.536809221000112,
+          "rss_max_process": 145911808,
+          "pss_total": 165606400,
+          "uss_total": 132947968
+        },
+        {
+          "t_s": 5.040958829000147,
+          "rss_max_process": 154476544,
+          "pss_total": 174171136,
+          "uss_total": 141512704
+        },
+        {
+          "t_s": 5.544982074000018,
+          "rss_max_process": 138854400,
+          "pss_total": 120879104,
+          "uss_total": 97472512
+        }
+      ],
+      "peak_rss_one_process_bytes": 191795200,
+      "peak_pss_total_bytes": 211254272,
+      "peak_uss_total_bytes": 178470912,
+      "sampled_cpu_s": 7.78,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 411500544,
+      "records": 1000000,
+      "records_per_s": 178211.924297897,
+      "characters_per_s": 5109218.427962595,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 0/4: cache: 233,612 hits, 16,388 misses",
+        "pymecari: shard 1/4: cache: 250,000 hits, 0 misses",
+        "pymecari: shard 2/4: cache: 250,000 hits, 0 misses",
+        "pymecari: shard 3/4: cache: 250,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 5.777036545990161
+    },
+    {
+      "version": "candidate",
+      "repeat": 2,
+      "workers": 2,
+      "threads": 0,
+      "effective_threads": 12,
+      "shards": 8,
+      "wall_s": 3.9062543089999053,
+      "samples": [
+        {
+          "t_s": 0.00045793499998580955,
+          "rss_max_process": 1581056,
+          "pss_total": 366592,
+          "uss_total": 208896
+        },
+        {
+          "t_s": 0.5012766259999353,
+          "rss_max_process": 153583616,
+          "pss_total": 256141312,
+          "uss_total": 199729152
+        },
+        {
+          "t_s": 1.0089155199998459,
+          "rss_max_process": 171286528,
+          "pss_total": 294713344,
+          "uss_total": 237486080
+        },
+        {
+          "t_s": 1.5155257059998348,
+          "rss_max_process": 132759552,
+          "pss_total": 215066624,
+          "uss_total": 158162944
+        },
+        {
+          "t_s": 2.0222165299999233,
+          "rss_max_process": 146305024,
+          "pss_total": 240630784,
+          "uss_total": 200802304
+        },
+        {
+          "t_s": 2.5275520640000195,
+          "rss_max_process": 150499328,
+          "pss_total": 249699328,
+          "uss_total": 192622592
+        },
+        {
+          "t_s": 3.033976710999923,
+          "rss_max_process": 139710464,
+          "pss_total": 232334336,
+          "uss_total": 175362048
+        },
+        {
+          "t_s": 3.5394921229999454,
+          "rss_max_process": 136151040,
+          "pss_total": 118234112,
+          "uss_total": 94920704
+        }
+      ],
+      "peak_rss_one_process_bytes": 171286528,
+      "peak_pss_total_bytes": 294713344,
+      "peak_uss_total_bytes": 237486080,
+      "sampled_cpu_s": 12.13,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 348831744,
+      "records": 1000000,
+      "records_per_s": 255999.7176056937,
+      "characters_per_s": 7339343.199941336,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 0/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 1/8: cache: 108,616 hits, 16,384 misses",
+        "pymecari: shard 2/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 3/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 4/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 5/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 6/8: cache: 125,000 hits, 0 misses",
+        "pymecari: shard 7/8: cache: 125,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 12.93865239398777
+    },
+    {
+      "version": "candidate",
+      "repeat": 2,
+      "workers": 4,
+      "threads": 0,
+      "effective_threads": 6,
+      "shards": 16,
+      "wall_s": 3.6430054949998976,
+      "samples": [
+        {
+          "t_s": 0.0005182620000141469,
+          "rss_max_process": 2555904,
+          "pss_total": 337920,
+          "uss_total": 143360
+        },
+        {
+          "t_s": 0.5061855899998591,
+          "rss_max_process": 142401536,
+          "pss_total": 376326144,
+          "uss_total": 315551744
+        },
+        {
+          "t_s": 1.0565235729998221,
+          "rss_max_process": 155484160,
+          "pss_total": 422910976,
+          "uss_total": 361320448
+        },
+        {
+          "t_s": 1.5771426589999464,
+          "rss_max_process": 78225408,
+          "pss_total": 91549696,
+          "uss_total": 67891200
+        },
+        {
+          "t_s": 2.0812114079999446,
+          "rss_max_process": 139935744,
+          "pss_total": 230548480,
+          "uss_total": 173678592
+        },
+        {
+          "t_s": 2.5870176899998114,
+          "rss_max_process": 141725696,
+          "pss_total": 378520576,
+          "uss_total": 316956672
+        },
+        {
+          "t_s": 3.0969919019998997,
+          "rss_max_process": 146325504,
+          "pss_total": 383666176,
+          "uss_total": 322179072
+        },
+        {
+          "t_s": 3.6090585790000205,
+          "rss_max_process": 138817536,
+          "pss_total": 120843264,
+          "uss_total": 97394688
+        }
+      ],
+      "peak_rss_one_process_bytes": 155484160,
+      "peak_pss_total_bytes": 422910976,
+      "peak_uss_total_bytes": 361320448,
+      "sampled_cpu_s": 23.38,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 378736640,
+      "records": 1000000,
+      "records_per_s": 274498.62520726945,
+      "characters_per_s": 7869694.690098404,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 2/16: cache: 46,616 hits, 16,384 misses",
+        "pymecari: shard 3/16: cache: 45,616 hits, 16,384 misses",
+        "pymecari: shard 1/16: cache: 45,616 hits, 16,384 misses",
+        "pymecari: shard 0/16: cache: 46,616 hits, 16,384 misses",
+        "pymecari: shard 5/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 4/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 7/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 6/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 8/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 9/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 10/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 11/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 13/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 12/16: cache: 63,000 hits, 0 misses",
+        "pymecari: shard 15/16: cache: 62,000 hits, 0 misses",
+        "pymecari: shard 14/16: cache: 63,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 26.740741072274833
+    },
+    {
+      "version": "candidate",
+      "repeat": 2,
+      "workers": 8,
+      "threads": 0,
+      "effective_threads": 3,
+      "shards": 32,
+      "wall_s": 4.373265164000031,
+      "samples": [
+        {
+          "t_s": 0.0005053219999808789,
+          "rss_max_process": 1740800,
+          "pss_total": 395264,
+          "uss_total": 221184
+        },
+        {
+          "t_s": 0.5014091959999405,
+          "rss_max_process": 134639616,
+          "pss_total": 591799296,
+          "uss_total": 527577088
+        },
+        {
+          "t_s": 1.0850466179999785,
+          "rss_max_process": 136994816,
+          "pss_total": 605626368,
+          "uss_total": 541298688
+        },
+        {
+          "t_s": 1.615547554999921,
+          "rss_max_process": 147111936,
+          "pss_total": 690286592,
+          "uss_total": 625090560
+        },
+        {
+          "t_s": 2.1900319269998363,
+          "rss_max_process": 148164608,
+          "pss_total": 442214400,
+          "uss_total": 376324096
+        },
+        {
+          "t_s": 2.713438541999949,
+          "rss_max_process": 139640832,
+          "pss_total": 441141248,
+          "uss_total": 374210560
+        },
+        {
+          "t_s": 3.23192754899992,
+          "rss_max_process": 135868416,
+          "pss_total": 389720064,
+          "uss_total": 324943872
+        },
+        {
+          "t_s": 3.7469949049998377,
+          "rss_max_process": 130404352,
+          "pss_total": 332617728,
+          "uss_total": 271130624
+        },
+        {
+          "t_s": 4.256916350999973,
+          "rss_max_process": 128253952,
+          "pss_total": 110271488,
+          "uss_total": 86900736
+        }
+      ],
+      "peak_rss_one_process_bytes": 148164608,
+      "peak_pss_total_bytes": 690286592,
+      "peak_uss_total_bytes": 625090560,
+      "sampled_cpu_s": 39.31,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 296263680,
+      "records": 1000000,
+      "records_per_s": 228662.1008558613,
+      "characters_per_s": 6555591.74321308,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 1/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 3/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 7/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 6/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 5/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 4/32: cache: 15,616 hits, 16,384 misses",
+        "pymecari: shard 2/32: cache: 14,616 hits, 16,384 misses",
+        "pymecari: shard 0/32: cache: 15,616 hits, 16,384 misses",
+        "pymecari: shard 8/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 9/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 10/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 11/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 12/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 13/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 14/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 15/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 16/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 17/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 18/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 19/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 20/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 21/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 22/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 23/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 24/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 25/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 26/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 27/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 28/32: cache: 32,000 hits, 0 misses",
+        "pymecari: shard 29/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 30/32: cache: 31,000 hits, 0 misses",
+        "pymecari: shard 31/32: cache: 31,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 37.45294660268295
+    },
+    {
+      "version": "candidate",
+      "repeat": 2,
+      "workers": 16,
+      "threads": 0,
+      "effective_threads": 1,
+      "shards": 64,
+      "wall_s": 6.500701298999957,
+      "samples": [
+        {
+          "t_s": 0.0005070259999229165,
+          "rss_max_process": 2580480,
+          "pss_total": 424960,
+          "uss_total": 143360
+        },
+        {
+          "t_s": 0.5014302889999271,
+          "rss_max_process": 129069056,
+          "pss_total": 992356352,
+          "uss_total": 924925952
+        },
+        {
+          "t_s": 1.047118902999955,
+          "rss_max_process": 130441216,
+          "pss_total": 1028772864,
+          "uss_total": 961638400
+        },
+        {
+          "t_s": 1.5952089309998883,
+          "rss_max_process": 130752512,
+          "pss_total": 1033761792,
+          "uss_total": 966627328
+        },
+        {
+          "t_s": 2.1410460590000184,
+          "rss_max_process": 146268160,
+          "pss_total": 1210423296,
+          "uss_total": 1142304768
+        },
+        {
+          "t_s": 2.6814877550000347,
+          "rss_max_process": 146268160,
+          "pss_total": 1211500544,
+          "uss_total": 1143382016
+        },
+        {
+          "t_s": 3.2378196839999873,
+          "rss_max_process": 145530880,
+          "pss_total": 1218775040,
+          "uss_total": 1150623744
+        },
+        {
+          "t_s": 3.7926513790000627,
+          "rss_max_process": 144252928,
+          "pss_total": 774979584,
+          "uss_total": 707309568
+        },
+        {
+          "t_s": 4.342737344999932,
+          "rss_max_process": 142450688,
+          "pss_total": 860803072,
+          "uss_total": 789549056
+        },
+        {
+          "t_s": 4.895421945999942,
+          "rss_max_process": 133734400,
+          "pss_total": 834031616,
+          "uss_total": 763334656
+        },
+        {
+          "t_s": 5.472978559000012,
+          "rss_max_process": 138260480,
+          "pss_total": 724513792,
+          "uss_total": 654049280
+        },
+        {
+          "t_s": 6.021407473999943,
+          "rss_max_process": 138780672,
+          "pss_total": 348798976,
+          "uss_total": 288194560
+        }
+      ],
+      "peak_rss_one_process_bytes": 146268160,
+      "peak_pss_total_bytes": 1218775040,
+      "peak_uss_total_bytes": 1150623744,
+      "sampled_cpu_s": 77.0,
+      "sampled_read_bytes": 0,
+      "sampled_write_bytes": 303579136,
+      "records": 1000000,
+      "records_per_s": 153829.55684394177,
+      "characters_per_s": 4410192.0210378505,
+      "output_bytes": 18247883,
+      "sha256": "6ae542cb373c1d7b7c54bfdb517689850df6271181b14b7e792fca5979ea68ad",
+      "records_verified": true,
+      "byte_identical_to_first": true,
+      "errors": 0,
+      "input_errors": 0,
+      "cache_report": [
+        "pymecari: shard 2/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 10/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 3/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 15/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 4/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 6/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 13/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 11/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 12/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 7/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 14/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 0/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 16/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 17/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 1/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 5/64: cache: 0 hits, 15,000 misses",
+        "pymecari: shard 18/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 8/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 9/64: cache: 0 hits, 16,000 misses",
+        "pymecari: shard 19/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 23/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 21/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 22/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 24/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 25/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 26/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 20/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 27/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 28/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 29/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 30/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 31/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 33/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 32/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 34/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 37/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 36/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 35/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 38/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 39/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 40/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 41/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 42/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 44/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 43/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 45/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 46/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 47/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 48/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 49/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 50/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 51/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 53/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 54/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 52/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 55/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 58/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 56/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 57/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 59/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 60/64: cache: 16,000 hits, 0 misses",
+        "pymecari: shard 61/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 63/64: cache: 15,000 hits, 0 misses",
+        "pymecari: shard 62/64: cache: 16,000 hits, 0 misses"
+      ],
+      "sampled_cpu_capacity_percent": 49.35364948743132
+    }
+  ],
+  "dataset": {
+    "rows": 1000000,
+    "characters": 28669341,
+    "source": {
+      "title": "ITA コーパス（mmorise/ita-corpus、424 文）",
+      "source": "https://github.com/mmorise/ita-corpus/tree/994844bcac6925c900fd4ab45beab11b0b9ea7bd（emotion / recitation の transcript_utf8.txt の文と読み）。実行時にダウンロード、リポジトリには含めない",
+      "license": "パブリックドメイン（ita-corpus の README）",
+      "commit": "994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+      "sha256": {
+        "emotion_transcript_utf8.txt": "4d03d760b1a5cb49deee519b357f758a63cd75cab00d5cf441694414e859a3b6",
+        "recitation_transcript_utf8.txt": "385fe5ed754ce0363510526a0ca09ebd657682e3a5097fcbaa757f6b239ffbd9"
+      },
+      "n": 424,
+      "n_accent": 0,
+      "quick_subset": false
+    },
+    "input_bytes": 29937922,
+    "input_sha256": "77eb17fc866296ddb6f31c60cef4c1b74432633ca98444a3be6ddcf3ef8272a5",
+    "input_row_group_size": 1000
+  },
+  "core_source_reference": "0790cba + snapshot-from-0790cba.patch; raw module hashes are authoritative",
+  "provenance_note": "Raw module hashes identify the executed copy; generated version label may reflect its initial editable installation."
+}
