@@ -36,10 +36,22 @@ index 8406a30..c970867 100644
  ])
 diff --git a/ci/gloop_windows_extra.patch b/ci/gloop_windows_extra.patch
 new file mode 100644
-index 0000000..0909036
+index 0000000..81fc122
 --- /dev/null
 +++ b/ci/gloop_windows_extra.patch
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,199 @@
++diff --git a/gloop/base/BUILD b/gloop/base/BUILD
++index 1709166..e0d1bb7 100644
++--- a/gloop/base/BUILD
+++++ b/gloop/base/BUILD
++@@ -1996,6 +1996,7 @@ cc_library(
++         "@tcmalloc//tcmalloc:malloc_extension",
++     ] + select({
++         "@platforms//os:linux": POSIX_DEPS,
+++        "@platforms//os:macos": [":nsscache", ":process_state"],
++         "@platforms//os:windows": [],
++         "//conditions:default": [":nsscache"],
++     }),
 +diff --git a/gloop/base/googleinit.cc b/gloop/base/googleinit.cc
 +index a2b853c..4d1c8f0 100644
 +--- a/gloop/base/googleinit.cc
