@@ -276,6 +276,43 @@ def test_analyze_iter_fallback_order_and_outputs(make_analyzer: Callable[..., An
     assert a.g2p_batch(texts[:3], kana=True) == [a.g2p(t, kana=True) for t in texts[:3]]
 
 
+def test_selected_fields_use_light_pron_path_and_keep_shapes(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+    text = "東京に行きました。"
+    full = a.analyze(text).to_dict()
+    assert a.analyze_fields(text) == {"pron": full["pron"]}
+    assert a.analyze_fields(text, "pron,moras") == {
+        "pron": full["pron"],
+        "moras": list(a.analyze(text).moras),
+    }
+    assert a.analyze_fields(text, ["normalized"]) == {"normalized_text": full["normalized_text"]}
+    assert a.analyze_fields(text, "full") == full
+    assert [r["pron"] for r in a.analyze_batch_fields([text, text])] == [
+        full["pron"],
+        full["pron"],
+    ]
+    assert list(a.analyze_iter_fields([text, text], "pron", batch_size=1)) == [
+        {"pron": full["pron"]},
+        {"pron": full["pron"]},
+    ]
+
+
+def test_selected_fields_validate_and_return_errors(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+    with pytest.raises(ValueError, match="unknown field"):
+        a.analyze_fields("東京", "bogus")
+    with pytest.raises(ValueError, match="full"):
+        a.analyze_fields("東京", "full,pron")
+    with pytest.raises(ValueError, match="at least one"):
+        a.analyze_fields("東京", [])
+    with pytest.raises(ValueError, match="prosody_style"):
+        a.analyze_fields("東京", "prosody", prosody_style="bad")
+
+
 def test_analyze_iter_validates_arguments(make_analyzer: Callable[..., Any]) -> None:
     a = make_analyzer()
     for bad in (0, -2, True, "4"):

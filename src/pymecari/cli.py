@@ -49,7 +49,13 @@ from ._input_set import InputSetError, expand_inputs, identities
 from ._markup import UserDictionary
 from ._result_cache import ResultCache, text_key
 from ._tenji_preprocess import TenjiPreprocessAnalyzer
-from .analyzer import DEFAULT_BATCH_SIZE, Analyzer, usable_cpu_count
+from .analyzer import (
+    DEFAULT_BATCH_SIZE,
+    Analyzer,
+    _normalize_selected_fields,
+    _select_result_fields,
+    usable_cpu_count,
+)
 from .errors import AnalysisError, PymecariError
 from .tenji import TenjiConverter, TenjiResult, kana_to_tenji, tenji_to_hiragana
 from .types import AnalysisResult
@@ -450,7 +456,7 @@ def _iter_delimited(  # noqa: PLR0913
 # --------------------------------------------------------------------------- output fields
 
 
-def _field_values(  # noqa: PLR0912
+def _field_values(
     result: AnalysisResult | str, fields: Sequence[str], options: dict[str, Any]
 ) -> dict[str, Any]:
     """Values of the requested fields (JSON-compatible)."""
@@ -475,30 +481,8 @@ def _field_values(  # noqa: PLR0912
         return out
     if isinstance(result, str):  # output="pron" fast path
         return {"pron": result}
-    values: dict[str, Any] = {}
-    for f in fields:
-        if f == "pron":
-            values["pron"] = result.pron
-        elif f == "moras":
-            values["moras"] = list(result.moras)
-        elif f == "accent":
-            values["accent_phrases"] = [
-                {"pron": p.pron, "accent_type": p.accent_type, "mora_count": p.mora_count}
-                for p in result.accent_phrases
-            ]
-        elif f == "phonemes":
-            from .phonemes import to_phonemes  # noqa: PLC0415
-
-            values["phonemes"] = list(to_phonemes(result))
-        elif f == "prosody":
-            from .phonemes import to_prosody_symbols  # noqa: PLC0415
-
-            values["prosody"] = list(to_prosody_symbols(result, style=options["prosody_style"]))
-        elif f == "normalized":
-            values["normalized_text"] = result.normalized_text
-        elif f == "tokens":
-            values["tokens"] = [t.to_dict() for t in result.tokens]
-    return values
+    selected = _normalize_selected_fields(fields)
+    return _select_result_fields(result, selected, prosody_style=options["prosody_style"])
 
 
 def _tenji_edits(result: TenjiResult) -> list[dict[str, Any]]:

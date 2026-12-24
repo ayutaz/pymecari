@@ -154,6 +154,9 @@ with Analyzer("prons_pitch") as a:
 | `analyze(text) -> AnalysisResult` | Analyze one text. Any length; newlines are fine. Non-`str` input raises `TypeError`. |
 | `analyze_batch(texts, *, num_threads=None) -> list[AnalysisResult]` | Analyze many texts in parallel. Results are in input order. |
 | `analyze_iter(texts, *, num_threads=None, batch_size=None, output="result", on_error="raise")` | Stream: yields results lazily in input order with bounded memory. `output="pron"` yields only the reading string. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
+| `analyze_fields(text, fields=("pron",), *, prosody_style="piper-plus") -> dict` | Return only selected fields. Supported names are `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`, `tokens`, and `full`. A pron-only request uses the light native output path. |
+| `analyze_batch_fields(texts, fields=("pron",), *, num_threads=None, prosody_style="piper-plus") -> list[dict]` | Batch form of `analyze_fields`, preserving input order. |
+| `analyze_iter_fields(texts, fields=("pron",), *, num_threads=None, batch_size=None, on_error="raise", prosody_style="piper-plus")` | Bounded streaming form of `analyze_fields`. With `on_error="return"`, an `AnalysisError` is yielded in the failed item's position. |
 | `reading(text) -> str` | `analyze(text).pron`. |
 | `pronunciation(text) -> str` | Same as `reading()`. |
 | `accent(text) -> list[AccentPhrase]` | Accent phrases; `[]` for models without pitch accent. |
@@ -186,6 +189,11 @@ Notes:
   `on_error="raise"` the first failing text raises after the results before it; with
   `on_error="return"` an `AnalysisError` is yielded in its place. Closing the generator cancels
   work that has not started.
+- The `*_fields` methods project the same `AnalysisResult` contract into a small dictionary.
+  `fields="pron"` or `fields=("pron",)` uses the native pronunciation-only path and avoids
+  constructing structured Python result objects. Other fields use the compact native result,
+  then construct only the requested output values. `full` is equivalent to
+  `AnalysisResult.to_dict()` and cannot be combined with another field.
 - `reading()` and `pronunciation()` return the same thing. Which one you get depends on the
   analyzer's model, not on the method name.
 - `g2p()` works with any model, but only `prons` models give pronunciations (`readings` models

@@ -1,0 +1,37 @@
+"""Field selection must agree with model-backed full analysis at batch boundaries."""
+
+from __future__ import annotations
+
+import pytest
+
+from pymecari import Analyzer
+
+pytestmark = pytest.mark.native
+
+
+@pytest.mark.parametrize(
+    "model_name", ["readings", "readings_pitch", "prons", "prons_pitch", "tenji"]
+)
+def test_selected_fields_match_model_results(model_name: str) -> None:
+    texts = ["東京の23区", "東京へ行く。", "平成", "東京へ行く。"]
+    with Analyzer(model=model_name) as analyzer:
+        results = [analyzer.analyze(text) for text in texts]
+        expected = [result.to_dict() for result in results]
+        assert analyzer.analyze_batch_fields(texts, "full", num_threads=2) == expected
+        assert analyzer.analyze_batch_fields(texts, "pron", num_threads=2) == [
+            {"pron": result.pron} for result in results
+        ]
+        fields = ("pron", "normalized", "tokens", "accent")
+        rows = list(analyzer.analyze_iter_fields(iter(texts), fields, num_threads=2, batch_size=2))
+        assert rows == [analyzer.analyze_fields(text, fields) for text in texts]
+        for row, result in zip(rows, results, strict=True):
+            assert row == {
+                "pron": result.pron,
+                "normalized_text": result.normalized_text,
+                "tokens": [token.to_dict() for token in result.tokens],
+                "accent_phrases": [
+                    {"pron": a.pron, "mora_count": a.mora_count, "accent_type": a.accent_type}
+                    for a in result.accent_phrases
+                ],
+            }
+        assert [result.to_dict() for result in results] == expected

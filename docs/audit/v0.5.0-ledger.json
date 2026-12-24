@@ -228,11 +228,11 @@
       "baseline_support": "partially implemented; output selection remains open",
       "plan": "Record native construction, serialization and Python allocation costs for full and selected outputs on identical texts.",
       "changed_paths": ["native/include/pymecari/mecari_capi.h", "src/pymecari/_native.py", "src/pymecari/analyzer.py"],
-      "tests": [".cache/v050/integration-linux-updated.log"],
-      "environment": ["WSL2 Linux native integration"],
-      "result": "Compact/pronunciation and selected output paths are present in the ABI, but a measured low-memory fields matrix and all output combinations are not complete.",
-      "evidence": ["docs/audit/corpus-api.md", "docs/audit/remaining-scope.md"],
-      "blockers": ["Measure and verify selected-field construction, transfer and memory behavior on the final native build."]
+      "tests": [".cache/v050/integration-linux-updated.log", "benchmarks/bench_selected_fields.py", "tests/integration/test_selected_fields.py"],
+      "environment": ["WSL2 Linux native integration", "Windows x64 CPython 3.12.13"],
+      "result": "Added selection for single, batch and streaming calls. Pron-only avoids JSON and structured objects. Other selections project the compact result. Measured FFI payload, warm runs and Python allocations. Checked all five models.",
+      "evidence": ["docs/audit/corpus-api.md", "docs/audit/remaining-scope.md", "docs/benchmarks/v0.5.0/selected-fields-windows.json"],
+      "blockers": ["Measure any further native specialization on the final build. Accent and token projections still build compact results."]
     },
     {
       "id": "MAP-01",

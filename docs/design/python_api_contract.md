@@ -97,6 +97,12 @@ class Analyzer:
                  offline: bool | None = None, max_decompressed_bytes: int = 0)
     analyze(text) -> AnalysisResult
     analyze_batch(texts, *, num_threads: int | None = None) -> list[AnalysisResult]
+    analyze_fields(text, fields=("pron",), *, prosody_style="piper-plus") -> dict
+    analyze_batch_fields(texts, fields=("pron",), *, num_threads: int | None = None,
+                         prosody_style="piper-plus") -> list[dict]
+    analyze_iter_fields(texts, fields=("pron",), *, num_threads: int | None = None,
+                        batch_size: int | None = None, on_error="raise",
+                        prosody_style="piper-plus") -> Iterator[dict | AnalysisError]
     reading(text) / pronunciation(text) -> str; accent(text) -> list[AccentPhrase]; g2p(text, *, kana=False) -> list[str]
     model_info -> ModelInfo (property); closed -> bool (property); close(); __enter__/__exit__
 get_shared_analyzer(model: str) -> Analyzer; close_shared_analyzers() -> None
@@ -104,6 +110,13 @@ download_model, model_path, cache_dir, MODELS, MODEL_RELEASE, normalize, split_m
 errors, models, types                         # submodules; every exception class and result type is re-exported
 ```
 Module-level functions reuse one lazily created, process-wide Analyzer per model (thread-safe creation).
+
+`*_fields` accepts `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,
+`tokens`, or `full`, as a string or iterable of strings. `full` cannot be combined
+with another field. A pron-only request selects the native pronunciation output,
+while other selections use compact native JSON and project the existing result
+values. The selected dictionaries are output-oriented and do not alter
+`AnalysisResult` or its `to_dict()` contract.
 
 ## Phonemes: `pymecari.phonemes` (owned by the g2p/piper-plus work)
 

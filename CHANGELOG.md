@@ -16,6 +16,9 @@ or additional platform support is claimed before the corresponding tests.
 
 ### Added
 
+- Select output fields with `Analyzer.analyze_fields`, `analyze_batch_fields`
+  and `analyze_iter_fields`. Pronunciation-only requests avoid JSON decoding.
+
 - The `corpus` command reads plain text or one mcorpus sentence per line,
   preserves native LTSV and mcorpus output separators and accepts explicit
   normalization, accent and markup options. LTSV input is unsupported.

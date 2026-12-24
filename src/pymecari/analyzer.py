@@ -112,6 +112,68 @@ def _check_num_threads(num_threads: object) -> None:
 
 
 _Output = Literal["result", "pron"]
+_SelectedField = Literal[
+    "pron", "moras", "accent", "phonemes", "prosody", "normalized", "tokens", "full"
+]
+
+_SELECTED_FIELDS = frozenset(
+    {"pron", "moras", "accent", "phonemes", "prosody", "normalized", "tokens", "full"}
+)
+
+
+def _normalize_selected_fields(fields: str | Iterable[str]) -> tuple[_SelectedField, ...]:
+    """Validate and normalize the public selected-output field list."""
+    if isinstance(fields, str):
+        values = tuple(part.strip() for part in fields.split(",") if part.strip())
+    else:
+        values = tuple(fields)
+    if not values:
+        raise ValueError("fields must contain at least one field")
+    if any(not isinstance(value, str) for value in values):
+        raise TypeError("fields must contain only strings")
+    if "full" in values and len(values) != 1:
+        raise ValueError("'full' cannot be combined with another field")
+    unknown = sorted(set(values) - _SELECTED_FIELDS)
+    if unknown:
+        raise ValueError(f"unknown field(s): {', '.join(unknown)}")
+    return cast(tuple[_SelectedField, ...], tuple(dict.fromkeys(values)))
+
+
+def _select_result_fields(
+    result: AnalysisResult,
+    fields: tuple[_SelectedField, ...],
+    *,
+    prosody_style: Literal["piper-plus", "espnet"],
+) -> dict[str, Any]:
+    """Project an analysis without changing the established result object."""
+    if fields == ("full",):
+        return result.to_dict()
+    output: dict[str, Any] = {}
+    for field in fields:
+        if field == "pron":
+            output["pron"] = result.pron
+        elif field == "moras":
+            output["moras"] = list(result.moras)
+        elif field == "accent":
+            output["accent_phrases"] = [
+                {"pron": p.pron, "accent_type": p.accent_type, "mora_count": p.mora_count}
+                for p in result.accent_phrases
+            ]
+        elif field == "phonemes":
+            from .phonemes import to_phonemes  # noqa: PLC0415
+
+            output["phonemes"] = list(to_phonemes(result))
+        elif field == "prosody":
+            from .phonemes import to_prosody_symbols  # noqa: PLC0415
+
+            output["prosody"] = list(to_prosody_symbols(result, style=prosody_style))
+        elif field == "normalized":
+            output["normalized_text"] = result.normalized_text
+        elif field == "tokens":
+            output["tokens"] = [token.to_dict() for token in result.tokens]
+    return output
+
+
 #: Texts per native batch call in analyze_iter() when batch_size is None.
 DEFAULT_BATCH_SIZE = 1024
 
@@ -264,6 +326,77 @@ class Analyzer:
             return build_result_compact(json.loads(raw_bytes), text, self._model_info)
         raw = engine.analyze(text)
         return build_result(raw, text, self._model_info, self._split_moras)
+
+    def analyze_fields(
+        self,
+        text: str,
+        fields: str | Iterable[str] = ("pron",),
+        *,
+        prosody_style: Literal["piper-plus", "espnet"] = "piper-plus",
+    ) -> dict[str, Any]:
+        """Analyze ``text`` and return only the requested output fields.
+
+        ``fields`` accepts comma-separated names or an iterable containing
+        ``pron``, ``moras``, ``accent``, ``phonemes``, ``prosody``,
+        ``normalized``, ``tokens`` or ``full``. A pron-only request uses the
+        native pronunciation output path and avoids constructing a structured
+        result. Other requests reuse the compact native path and project the
+        established :class:`AnalysisResult` values without changing them.
+        """
+        selected = _normalize_selected_fields(fields)
+        if prosody_style not in {"piper-plus", "espnet"}:
+            raise ValueError("prosody_style must be 'piper-plus' or 'espnet'")
+        if selected == ("pron",):
+            return {"pron": self.reading(text)}
+        return _select_result_fields(self.analyze(text), selected, prosody_style=prosody_style)
+
+    def analyze_batch_fields(
+        self,
+        texts: Iterable[str],
+        fields: str | Iterable[str] = ("pron",),
+        *,
+        num_threads: int | None = None,
+        prosody_style: Literal["piper-plus", "espnet"] = "piper-plus",
+    ) -> list[dict[str, Any]]:
+        """Analyze many texts with :meth:`analyze_fields`, preserving input order."""
+        selected = _normalize_selected_fields(fields)
+        if prosody_style not in {"piper-plus", "espnet"}:
+            raise ValueError("prosody_style must be 'piper-plus' or 'espnet'")
+        if selected == ("pron",):
+            return [{"pron": value} for value in self.reading_batch(texts, num_threads=num_threads)]
+        return [
+            _select_result_fields(result, selected, prosody_style=prosody_style)
+            for result in self.analyze_batch(texts, num_threads=num_threads)
+        ]
+
+    def analyze_iter_fields(  # noqa: PLR0913
+        self,
+        texts: Iterable[str],
+        fields: str | Iterable[str] = ("pron",),
+        *,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+        on_error: Literal["raise", "return"] = "raise",
+        prosody_style: Literal["piper-plus", "espnet"] = "piper-plus",
+    ) -> Iterator[dict[str, Any] | AnalysisError]:
+        """Stream selected fields in input order with bounded native batches."""
+        selected = _normalize_selected_fields(fields)
+        if prosody_style not in {"piper-plus", "espnet"}:
+            raise ValueError("prosody_style must be 'piper-plus' or 'espnet'")
+        output: _Output = "pron" if selected == ("pron",) else "result"
+        for result in self.analyze_iter(
+            texts,
+            num_threads=num_threads,
+            batch_size=batch_size,
+            output=output,
+            on_error=on_error,
+        ):
+            if isinstance(result, AnalysisError):
+                yield result
+            elif output == "pron":
+                yield {"pron": result}
+            else:
+                yield _select_result_fields(result, selected, prosody_style=prosody_style)
 
     def diagnostics(self, text: str, *, max_output_bytes: int = 0) -> dict[str, Any]:
         """Return an explicit, bounded upstream diagnostics report.
