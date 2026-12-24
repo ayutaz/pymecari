@@ -3,7 +3,8 @@
 This is a correctness harness, not a throughput benchmark.  It runs the
 existing ``pymecari preprocess`` CLI, compares complete output hashes, and
 injects one parent interruption before resuming from the checkpoint.  The
-input corpus is never uploaded or copied by this script.
+original corpus is never modified or uploaded; a bounded prefix may be copied.
+Use a new, empty output directory for each run.
 
 Example (after the native build succeeds)::
 
@@ -21,7 +22,6 @@ import contextlib
 import hashlib
 import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -90,14 +90,8 @@ def bounded_input(input_path: Path, output: Path, limit: int) -> Path:
     metadata = pq.ParquetFile(input_path).metadata
     if metadata.num_rows <= limit:
         return input_path
-    if output.is_file():
-        try:
-            if pq.ParquetFile(output).metadata.num_rows == limit:
-                return output
-        except Exception:
-            output.unlink(missing_ok=True)
-        else:
-            output.unlink(missing_ok=True)
+    if output.exists():
+        raise FileExistsError(f"refusing to replace an existing prefix: {output}")
     schema = pq.ParquetFile(input_path).schema_arrow
     remaining = limit
     with pq.ParquetWriter(output, schema) as writer:
@@ -187,6 +181,15 @@ def kill_and_resume(
     return sha256(output), len(list(parts.glob("part-*.ckpt.json")))
 
 
+def prepare_output_dir(path: Path) -> None:
+    """Claim a fresh directory; never remove another run's evidence."""
+    path.mkdir(parents=True, exist_ok=True)
+    if any(path.iterdir()):
+        raise ValueError("output directory must be empty; choose a new directory")
+    with (path / "harness-owner.json").open("x", encoding="utf-8") as stream:
+        json.dump({"harness": "verify_real_preprocess", "schema_version": 1}, stream)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
@@ -199,7 +202,10 @@ def main() -> None:
         parser.error("limit, workers and threads must be positive")
     if not args.input.is_file():
         parser.error(f"input does not exist: {args.input}")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        prepare_output_dir(args.output_dir)
+    except (ValueError, FileExistsError) as exc:
+        parser.error(str(exc))
     env = dict(os.environ, PYMECARI_OFFLINE="1")
     bounded = bounded_input(
         args.input,
@@ -211,15 +217,6 @@ def main() -> None:
     sequential = args.output_dir / "sequential.parquet"
     parallel = args.output_dir / "parallel.parquet"
     resumed = args.output_dir / "resumed.parquet"
-    for stale in (
-        resumed,
-        resumed.with_name(resumed.name + ".ckpt.json"),
-        resumed.with_name(resumed.name + ".meta.json"),
-    ):
-        stale.unlink(missing_ok=True)
-    stale_parts = resumed.with_name(resumed.name + ".parts")
-    if stale_parts.is_dir():
-        shutil.rmtree(stale_parts)
     run(
         command(bounded, sequential, workers=None, threads=1, limit=None),
         env=env,
