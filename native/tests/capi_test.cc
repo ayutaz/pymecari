@@ -257,23 +257,24 @@ TEST(CapiTest, NormalizeAndMoras) {
   char* err = nullptr;
   size_t len = 0;
   const std::string in = "ｶﾞｷﾞｸﾞ  ＡＢＣ  ";
-  CallResult r =
-      Take(mecari_normalize(in.data(), in.size(), 0, &out, &len, &err), out,
-           len, err);
+  // Function arguments may be evaluated in either order. Fill the output
+  // parameters before passing their values and ownership to Take.
+  int rc = mecari_normalize(in.data(), in.size(), 0, &out, &len, &err);
+  CallResult r = Take(rc, out, len, err);
   ASSERT_EQ(r.rc, MECARI_OK) << r.err;
   EXPECT_EQ(r.out, "ガギグ ABC");
 
   const std::string bad = "\xFF";
   out = err = nullptr;
-  r = Take(mecari_normalize(bad.data(), bad.size(), 0, &out, &len, &err), out,
-           len, err);
+  rc = mecari_normalize(bad.data(), bad.size(), 0, &out, &len, &err);
+  r = Take(rc, out, len, err);
   EXPECT_EQ(r.rc, MECARI_INVALID_ARGUMENT);
   EXPECT_FALSE(r.err.empty());
 
   const std::string pron = "きょーわ";
   out = err = nullptr;
-  r = Take(mecari_split_moras_json(pron.data(), pron.size(), &out, &len, &err),
-           out, len, err);
+  rc = mecari_split_moras_json(pron.data(), pron.size(), &out, &len, &err);
+  r = Take(rc, out, len, err);
   ASSERT_EQ(r.rc, MECARI_OK) << r.err;
   EXPECT_EQ(r.out, "[\"きょ\",\"ー\",\"わ\"]");
   EXPECT_EQ(mecari_count_moras(pron.data(), pron.size()), 3u);

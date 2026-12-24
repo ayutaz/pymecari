@@ -1,0 +1,578 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+index 8850fee..340aa50 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -110,6 +110,7 @@ git_override(
+         "//ci:gloop_portable.patch",
+         "//ci:gloop_windows.patch",
+         "//ci:gloop_linux_old_headers.patch",
++        "//ci:gloop_windows_extra.patch",
+         # pymecari: Android (Bionic) has <byteswap.h>; patch from uMecari.
+         # pymecari itself does not build or claim Android support.
+         "//ci:gloop_android.patch",
+@@ -130,6 +131,7 @@ git_override(
+     patches = [
+         "//ci:tcmalloc_emscripten.patch",
+         "//ci:tcmalloc_portable.patch",
++        "//ci:tcmalloc_windows.patch",
+     ],
+     remote = "https://github.com/google/tcmalloc",
+ )
+diff --git a/ci/BUILD b/ci/BUILD
+index 8406a30..c970867 100644
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -25,9 +25,11 @@ exports_files([
+     "gloop_portable.patch",
+     "gloop_sysinfo_wasm.patch",
+     "gloop_windows.patch",
++    "gloop_windows_extra.patch",
+     "icu_asan_odr.patch",
+     "icu_data_override.patch",
+     "tcmalloc_emscripten.patch",
+     "tcmalloc_portable.patch",
++    "tcmalloc_windows.patch",
+     "xz_emscripten.patch",
+ ])
+diff --git a/ci/gloop_windows_extra.patch b/ci/gloop_windows_extra.patch
+new file mode 100644
+index 0000000..0909036
+--- /dev/null
++++ b/ci/gloop_windows_extra.patch
+@@ -0,0 +1,187 @@
++diff --git a/gloop/base/googleinit.cc b/gloop/base/googleinit.cc
++index a2b853c..4d1c8f0 100644
++--- a/gloop/base/googleinit.cc
+++++ b/gloop/base/googleinit.cc
++@@ -115,7 +115,9 @@
++ 
++ #include <stdint.h>
++ 
++-#ifndef _WIN32
+++#ifdef _WIN32
+++#include <windows.h>
+++#else
++ #include <pthread.h>
++ #endif  // _WIN32
++ 
++diff --git a/gloop/base/init_google.cc b/gloop/base/init_google.cc
++index 309f2ea..d7c5e24 100644
++--- a/gloop/base/init_google.cc
+++++ b/gloop/base/init_google.cc
++@@ -26,6 +26,10 @@
++ #include <cstdlib>
++ #include <iostream>
++ #include <iterator>
+++#ifdef _WIN32
+++#include <winsock2.h>
+++#pragma comment(lib, "Ws2_32.lib")
+++#endif
++ 
++ #include "absl/base/internal/scheduling_mode.h"
++ #include "absl/base/log_severity.h"
++@@ -135,6 +139,8 @@ inline void GoogleInitMainStackLimits() {}
++ #error BASE_CONFIG_DEFAULT_UID_FLAG cannot be directly set
++ #elif defined(__linux__) && !defined(__ANDROID__)
++ #define BASE_CONFIG_DEFAULT_UID_FLAG ""  // Means 'do not change uid'
+++#else
+++#define BASE_CONFIG_DEFAULT_UID_FLAG ""
++ #endif
++ 
++ ABSL_FLAG(std::string, uid, BASE_CONFIG_DEFAULT_UID_FLAG,
++@@ -174,7 +180,7 @@ ABSL_FLAG(int32_t,
++ 
++ // Operating system name used for diagnostic error messages.  Only
++ // defined for operating systems for which errors are reported.
++-#if defined(COMPILER_MSVC)
+++#if defined(COMPILER_MSVC) || defined(_WIN32)
++ static const char kOsName[] = "Windows";
++ #endif
++ 
++diff --git a/gloop/tools/filewrapper.cc b/gloop/tools/filewrapper.cc
++index 754c515..a6e7d23 100644
++--- a/gloop/tools/filewrapper.cc
+++++ b/gloop/tools/filewrapper.cc
++@@ -743,6 +743,7 @@ void EncapsulateFiles(const std::vector<std::string>& infiles,
++   FatalError("objcopy-based embedding is not supported on Windows; use "
++              "--data_in_cc");
++   return;
+++}
++ #else
++   const std::string set_symbol_size = GetRunfilePath("<path>");
++ 
++diff --git a/gloop/concurrent/rcu/pile.cc b/gloop/concurrent/rcu/pile.cc
++index ebb9ece..56280a7 100644
++--- a/gloop/concurrent/rcu/pile.cc
+++++ b/gloop/concurrent/rcu/pile.cc
++@@ -21,7 +21,11 @@
++ #include "gloop/concurrent/rcu/pile.h"
++ 
++ #include <errno.h>
+++#if defined(_WIN32)
+++#include <windows.h>
+++#else
++ #include <sys/mman.h>
+++#endif
++ 
++ #include <atomic>
++ #include <cstddef>
++@@ -44,19 +48,35 @@ using ::base::subtle::percpu::FreeHandle;
++ 
++ void UnmapSlice(void* p, size_t size, int i, int cpu) {
++   absl::UnRegisterLivePointers(p, size);
+++#if defined(_WIN32)
+++  if (!::VirtualFree(p, 0, MEM_RELEASE)) {
+++    ABSL_RAW_LOG(FATAL, "Unmapping %p slice %d on %d failed: %lu", p, i, cpu,
+++                 static_cast<unsigned long>(::GetLastError()));
+++  }
+++#else
++   if (0 != munmap(p, size)) {
++     ABSL_RAW_LOG(FATAL, "Unmapping %p slice %d on %d failed: %d", p, i, cpu,
++                  errno);
++   }
+++#endif
++ }
++ 
++ void* MapSlice(size_t size, size_t slice, int cpu) {
+++#if defined(_WIN32)
+++  void* ptr = ::VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT,
+++                             PAGE_READWRITE);
+++  if (ptr == nullptr) {
+++    ABSL_RAW_LOG(FATAL, "Mapping slice %zu on %d failed: %lu", slice, cpu,
+++                 static_cast<unsigned long>(::GetLastError()));
+++  }
+++#else
++   void* ptr = mmap(nullptr, size, PROT_READ | PROT_WRITE,
++                    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++   if (ptr == MAP_FAILED) {
++     ABSL_RAW_LOG(FATAL, "Mapping slice %zu on %d failed: %d", slice, cpu,
++                  errno);
++   }
+++#endif
++   absl::RegisterLivePointers(ptr, size);
++   return ptr;
++ }
++diff --git a/gloop/concurrent/rcu/rcu.cc b/gloop/concurrent/rcu/rcu.cc
++index 2d35ab0..5bda1d9 100644
++--- a/gloop/concurrent/rcu/rcu.cc
+++++ b/gloop/concurrent/rcu/rcu.cc
++@@ -20,8 +20,15 @@
++ 
++ #include "gloop/concurrent/rcu/rcu.h"
++ 
+++#if defined(_WIN32)
+++#include <cerrno>
+++#include <process.h>
+++#include <windows.h>
+++#include <new>
+++#else
++ #include <pthread.h>
++ #include <semaphore.h>
+++#endif
++ #include <stdint.h>
++ 
++ #include <algorithm>
++@@ -45,6 +52,54 @@
++ #include "tcmalloc/internal/sysinfo.h"
++ #include "tcmalloc/malloc_extension.h"
++ 
+++#if defined(_WIN32)
+++struct sem_t {
+++  HANDLE handle = nullptr;
+++};
+++inline int sem_init(sem_t* sem, int, unsigned value) {
+++  sem->handle = ::CreateSemaphoreW(nullptr, static_cast<LONG>(value),
+++                                   LONG_MAX, nullptr);
+++  return sem->handle == nullptr ? static_cast<int>(::GetLastError()) : 0;
+++}
+++inline int sem_post(sem_t* sem) {
+++  return ::ReleaseSemaphore(sem->handle, 1, nullptr) ? 0
+++                                                      : static_cast<int>(::GetLastError());
+++}
+++inline int sem_wait(sem_t* sem) {
+++  return ::WaitForSingleObject(sem->handle, INFINITE) == WAIT_OBJECT_0
+++             ? 0
+++             : static_cast<int>(::GetLastError());
+++}
+++
+++using pthread_t = HANDLE;
+++struct PthreadStart {
+++  void* (*start)(void*);
+++  void* arg;
+++};
+++inline unsigned __stdcall PthreadThunk(void* raw) noexcept {
+++  auto* start = static_cast<PthreadStart*>(raw);
+++  void* (*fn)(void*) = start->start;
+++  void* arg = start->arg;
+++  delete start;
+++  fn(arg);
+++  return 0;
+++}
+++inline int pthread_create(pthread_t* thread, const void* /*attr*/,
+++                          void* (*start)(void*), void* arg) {
+++  auto* state = new (std::nothrow) PthreadStart{start, arg};
+++  if (state == nullptr) return ERROR_NOT_ENOUGH_MEMORY;
+++  uintptr_t handle = _beginthreadex(nullptr, 0, &PthreadThunk, state, 0, nullptr);
+++  if (handle == 0) {
+++    delete state;
+++    return EAGAIN;
+++  }
+++  *thread = reinterpret_cast<HANDLE>(handle);
+++  ::CloseHandle(*thread);
+++  *thread = nullptr;
+++  return 0;
+++}
+++#endif
+++
++ // So we'd like to make run_domain_callbacks_thread a google3 thread, but
++ // dependency layering makes it tricky, so we use a raw pthread.  Now, our
++ // thread library provides an API for registering external threads (with this
+diff --git a/ci/tcmalloc_windows.patch b/ci/tcmalloc_windows.patch
+new file mode 100644
+index 0000000..cefac78
+--- /dev/null
++++ b/ci/tcmalloc_windows.patch
+@@ -0,0 +1,343 @@
++diff --git a/tcmalloc/internal/BUILD b/tcmalloc/internal/BUILD
++index 69cd510..9ee53d4 100644
++--- a/tcmalloc/internal/BUILD
+++++ b/tcmalloc/internal/BUILD
++@@ -1612,9 +1612,10 @@ cc_library(
++     ],
++     deps = [
++         ":config",
++-        ":cpu_utils",
++-        ":logging",
++-        ":util",
+++    ] + select({
+++        "@platforms//os:windows": [":logging", ":util"],
+++        "//conditions:default": [":cpu_utils", ":logging", ":util"],
+++    }) + [
++         "@com_google_absl//absl/base",
++         "@com_google_absl//absl/base:core_headers",
++         "@com_google_absl//absl/functional:function_ref",
++diff --git a/tcmalloc/internal/logging.cc b/tcmalloc/internal/logging.cc
++index 4cdd667..d7d7972 100644
++--- a/tcmalloc/internal/logging.cc
+++++ b/tcmalloc/internal/logging.cc
++@@ -19,14 +19,21 @@
++ #include <iterator>
++ 
++ #include "absl/base/thread_annotations.h"
++-#ifdef _WINDOWS
+++#ifdef _WIN32
++ #include <io.h>
+++#define open _open
+++#define write _write
+++#define close _close
+++#define O_CREAT _O_CREAT
+++#define O_WRONLY _O_WRONLY
+++#define O_APPEND _O_APPEND
+++#define O_TRUNC _O_TRUNC
++ #endif
++ #include <stdarg.h>
++ #include <stdio.h>
++ #include <stdlib.h>
++ #include <string.h>
++-#ifdef __linux__
+++#if defined(__linux__)
++ #include <unistd.h>
++ #endif  // __linux__
++ 
++@@ -69,6 +76,8 @@ static void WriteMessage(const char* msg, int length) {
++   const int fd =
++ #ifdef _WINDOWS
++       fileno(stderr);
+++#elif defined(_WIN32)
+++      _fileno(stderr);
++ #else
++       STDERR_FILENO;
++ #endif
++diff --git a/tcmalloc/internal/logging.h b/tcmalloc/internal/logging.h
++index dd4a937..c9e299e 100644
++--- a/tcmalloc/internal/logging.h
+++++ b/tcmalloc/internal/logging.h
++@@ -19,7 +19,11 @@
++ 
++ #include <stdint.h>
++ #include <stdlib.h>
+++#if defined(_WIN32)
+++using pid_t = unsigned long;
+++#else
++ #include <sys/types.h>
+++#endif
++ 
++ #include <algorithm>
++ #include <cstddef>
++diff --git a/tcmalloc/internal/sysinfo.cc b/tcmalloc/internal/sysinfo.cc
++index 585aa77..ccdbd96 100644
++--- a/tcmalloc/internal/sysinfo.cc
+++++ b/tcmalloc/internal/sysinfo.cc
++@@ -14,8 +14,10 @@
++ 
++ #include "tcmalloc/internal/sysinfo.h"
++ 
+++#if __linux__
++ #include <fcntl.h>
++ #include <sched.h>
+++#endif
++ 
++ #include <algorithm>
++ #include <array>
++@@ -23,13 +25,17 @@
++ #include <cstring>
++ #include <optional>
++ 
+++#if __linux__
++ #include "absl/base/optimization.h"
++ #include "absl/functional/function_ref.h"
++ #include "absl/strings/numbers.h"
++ #include "absl/strings/string_view.h"
+++#endif
++ #include "tcmalloc/internal/config.h"
+++#if __linux__
++ #include "tcmalloc/internal/cpu_utils.h"
++ #include "tcmalloc/internal/util.h"
+++#endif
++ 
++ GOOGLE_MALLOC_SECTION_BEGIN
++ namespace tcmalloc {
++diff --git a/tcmalloc/internal/sysinfo.h b/tcmalloc/internal/sysinfo.h
++index 8c27014..b7486d7 100644
++--- a/tcmalloc/internal/sysinfo.h
+++++ b/tcmalloc/internal/sysinfo.h
++@@ -15,17 +15,24 @@
++ #ifndef TCMALLOC_INTERNAL_SYSINFO_H_
++ #define TCMALLOC_INTERNAL_SYSINFO_H_
++ 
+++#if !defined(_WIN32)
++ #include <sched.h>
+++#endif
++ #include <sys/types.h>
++ 
++ #include <cstddef>
++ #include <optional>
+++#if defined(_WIN32)
+++#include <thread>
+++#endif
++ 
++ #include "absl/base/attributes.h"
++ #include "absl/base/call_once.h"
++ #include "absl/functional/function_ref.h"
++ #include "tcmalloc/internal/config.h"
+++#if !defined(_WIN32)
++ #include "tcmalloc/internal/cpu_utils.h"
+++#endif
++ #include "tcmalloc/internal/logging.h"
++ 
++ GOOGLE_MALLOC_SECTION_BEGIN
++@@ -65,6 +72,13 @@ namespace sysinfo_internal {
++   return result;
++ }
++ 
+++#elif defined(_WIN32)
+++
+++[[nodiscard]] inline std::optional<int> NumCPUsMaybe() {
+++  const unsigned int cpus = std::thread::hardware_concurrency();
+++  return static_cast<int>(cpus == 0 ? 1 : cpus);
+++}
+++
++ #else  // __linux__
++ 
++ [[nodiscard]] inline std::optional<int> NumCPUsMaybe() { return std::nullopt; }
++diff --git a/tcmalloc/internal/util.cc b/tcmalloc/internal/util.cc
++index 8c04c3d..4013c3e 100644
++--- a/tcmalloc/internal/util.cc
+++++ b/tcmalloc/internal/util.cc
++@@ -14,9 +14,14 @@
++ #include "tcmalloc/internal/util.h"
++ 
++ #include <errno.h>
+++#if defined(_WIN32)
+++#include <io.h>
+++#include <fcntl.h>
+++#else
++ #include <fcntl.h>
++ #include <poll.h>
++ #include <signal.h>
+++#endif
++ #include <stdarg.h>
++ #include <string.h>
++ 
++@@ -27,7 +32,9 @@
++ #define HAS_PROCESS_VM_READV 1
++ #endif
++ #endif  // defined(__linux__)
+++#if !defined(_WIN32)
++ #include <unistd.h>
+++#endif
++ 
++ #include <algorithm>
++ #include <limits>
++@@ -55,7 +62,12 @@ int signal_safe_open(const char* path, int flags, ...) {
++   va_end(ap);
++ 
++   do {
+++#if defined(_WIN32)
+++    fd = ((flags & O_CREAT) ? _open(path, flags, static_cast<int>(mode))
+++                            : _open(path, flags));
+++#else
++     fd = ((flags & O_CREAT) ? open(path, flags, mode) : open(path, flags));
+++#endif
++   } while (fd == -1 && errno == EINTR);
++ 
++   return fd;
++@@ -65,7 +77,12 @@ int signal_safe_close(int fd) {
++   int rc;
++ 
++   do {
++-    rc = close(fd);
+++    rc =
+++#if defined(_WIN32)
+++        _close(fd);
+++#else
+++        close(fd);
+++#endif
++   } while (rc == -1 && errno == EINTR);
++ 
++   return rc;
++@@ -77,7 +94,12 @@ ssize_t signal_safe_write(int fd, const char* buf, size_t count,
++   size_t total_bytes = 0;
++ 
++   do {
++-    rc = write(fd, buf + total_bytes, count - total_bytes);
+++    rc =
+++#if defined(_WIN32)
+++        _write(fd, buf + total_bytes, static_cast<unsigned int>(count - total_bytes));
+++#else
+++        write(fd, buf + total_bytes, count - total_bytes);
+++#endif
++     if (rc > 0) total_bytes += rc;
++   } while ((rc > 0 && count > total_bytes) || (rc == -1 && errno == EINTR));
++ 
++@@ -87,6 +109,12 @@ ssize_t signal_safe_write(int fd, const char* buf, size_t count,
++ }
++ 
++ int signal_safe_poll(struct pollfd* fds, int nfds, absl::Duration timeout) {
+++#if defined(_WIN32)
+++  (void)fds;
+++  (void)nfds;
+++  (void)timeout;
+++  return 0;
+++#else
++   int rc = 0;
++   absl::Duration elapsed = absl::ZeroDuration();
++ 
++@@ -103,6 +131,7 @@ int signal_safe_poll(struct pollfd* fds, int nfds, absl::Duration timeout) {
++   }
++ 
++   return rc;
+++#endif
++ }
++ 
++ ssize_t signal_safe_read(int fd, char* buf, size_t count, size_t* bytes_read) {
++@@ -119,7 +148,12 @@ ssize_t signal_safe_read(int fd, char* buf, size_t count, size_t* bytes_read) {
++   pfd.revents = 0;
++ 
++   do {
++-    rc = read(fd, buf + total_bytes, count - total_bytes);
+++    rc =
+++#if defined(_WIN32)
+++        _read(fd, buf + total_bytes, static_cast<unsigned int>(count - total_bytes));
+++#else
+++        read(fd, buf + total_bytes, count - total_bytes);
+++#endif
++     if (rc > 0) total_bytes += rc;
++ 
++     if (rc == 0) break;  // EOF
++@@ -138,6 +172,15 @@ ssize_t signal_safe_read(int fd, char* buf, size_t count, size_t* bytes_read) {
++ 
++ ssize_t signal_safe_pread(int fd, char* absl_nonnull buf, size_t count,
++                           off_t offset, size_t* absl_nullable bytes_read) {
+++#if defined(_WIN32)
+++  (void)fd;
+++  (void)buf;
+++  (void)count;
+++  (void)offset;
+++  if (bytes_read != nullptr) *bytes_read = 0;
+++  errno = ENOTSUP;
+++  return -1;
+++#else
++   if (offset < 0 ||
++       count > static_cast<size_t>(std::numeric_limits<off_t>::max() - offset)) {
++     if (bytes_read != nullptr) *bytes_read = 0;
++@@ -161,6 +204,7 @@ ssize_t signal_safe_pread(int fd, char* absl_nonnull buf, size_t count,
++     rc = total_bytes;  // return the cumulative bytes read
++   }
++   return rc;
+++#endif
++ }
++ 
++ bool SafeCopyMemory(absl::Span<const absl::string_view> src_chunks, void* dst) {
++diff --git a/tcmalloc/internal/util.h b/tcmalloc/internal/util.h
++index a60cfa1..9280a97 100644
++--- a/tcmalloc/internal/util.h
+++++ b/tcmalloc/internal/util.h
++@@ -16,14 +16,35 @@
++ #define TCMALLOC_INTERNAL_UTIL_H_
++ 
++ #include <errno.h>
+++#if defined(_WIN32)
+++#include <io.h>
+++#include <fcntl.h>
+++#include <sys/types.h>
+++#else
++ #include <poll.h>  // IWYU pragma: keep
++ #include <sched.h>
++ #include <signal.h>
+++#include <sys/types.h>
+++#endif
++ #include <stddef.h>
++ #include <string.h>
++-#include <sys/types.h>
++ #include <time.h>
++ 
+++#if defined(_WIN32)
+++using ssize_t = long long;
+++using mode_t = int;
+++// The portable build does not use the POSIX polling path, but keeps the
+++// pollfd ABI required by the shared TCMalloc utility declarations.
+++struct pollfd {
+++  int fd;
+++  short events;
+++  short revents;
+++};
+++#ifndef POLL_IN
+++#define POLL_IN 0x0001
+++#endif
+++#endif
+++
++ #include "absl/base/nullability.h"
++ #include "absl/strings/string_view.h"
++ #include "absl/time/time.h"
++@@ -138,11 +159,17 @@ class ScopedSigmask {
++   ~ScopedSigmask() noexcept;
++ 
++  private:
+++#if !defined(_WIN32)
++   void Setmask(int how, sigset_t* set, sigset_t* old);
++ 
++   sigset_t old_set_;
+++#endif
++ };
++ 
+++#if defined(_WIN32)
+++inline ScopedSigmask::ScopedSigmask() noexcept {}
+++inline ScopedSigmask::~ScopedSigmask() noexcept {}
+++#else
++ inline ScopedSigmask::ScopedSigmask() noexcept {
++   sigset_t set;
++   sigfillset(&set);
++@@ -165,6 +192,7 @@ inline void ScopedSigmask::Setmask(int how, sigset_t* set, sigset_t* old) {
++   const int result = pthread_sigmask(how, set, old);
++   TC_CHECK_EQ(result, 0);
++ }
+++#endif
++ 
++ // RAII class that will restore errno to the value it has when created.
++ class ErrnoRestorer {
