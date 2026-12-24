@@ -71,6 +71,7 @@ cc_library(
         "//mecari:corpus_to_ltsv",
         "//mecari:detokenizer",
         "//mecari:input_normalization",
+        "//mecari:pymecari_ltsv_reader",
         "//mecari:japanese_analyzer_linear",
         "//mecari:japanese_analyzer_linear_pron_only",
         "//mecari:japanese_analyzer_linear_pron_only_resources",

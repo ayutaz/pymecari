@@ -322,9 +322,9 @@ different versions of abseil / gloop / subako_nlp than upstream tests against.
    git) the tree is copied instead.
 2. **Apply `patches/*.patch` in lexical (name) order** with `git apply -p1`, or
    with a small built-in unified-diff applier when git is not available. There
-   are seven tracked overlay patches: portability for macOS, Windows/clang-cl
+   are eight tracked overlay patches covering portability for macOS, Windows/clang-cl
    and old Linux headers (`0001`, `0002`, `0007`--`0010`), plus the retained
-   Android/Bionic overlay (`0004`). The historical `0003`, `0005` and `0006`
+   Android/Bionic overlay (`0004`) and isolated LTSV reader (`0011`). The historical `0003`, `0005` and `0006`
    fixes are already present in the selected upstream dependency revisions and
    are not applied. What each one does and why is in
    [patches/README.md](../patches/README.md).

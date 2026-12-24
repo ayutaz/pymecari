@@ -59,6 +59,7 @@
 #include "mecari/detokenizer.h"
 #include "mecari/foreign_script/foreign_to_kana/foreign_to_kana.h"
 #include "mecari/input_normalization.h"
+#include "mecari/io.h"
 #include "mecari/japanese_analyzer_linear.h"
 #include "mecari/japanese_analyzer_linear_pron_only.h"
 #include "mecari/japanese_analyzer_linear_pron_only_resources.h"
@@ -1425,8 +1426,14 @@ absl::StatusOr<std::string> Engine::AnalyzeEx(
   if ((flags & ~kKnownFlags) != 0) {
     return absl::InvalidArgumentError("Unknown analyze flags.");
   }
-  if (input_kind != InputKind::kPlain && input_kind != InputKind::kCorpus) {
+  if (input_kind != InputKind::kPlain && input_kind != InputKind::kCorpus &&
+      input_kind != InputKind::kLtsv) {
     return absl::InvalidArgumentError("Unknown input kind.");
+  }
+  if (input_kind == InputKind::kLtsv && kind != OutputKind::kMcorpus &&
+      kind != OutputKind::kLtsv) {
+    return absl::InvalidArgumentError(
+        "LTSV input supports only mcorpus or ltsv output.");
   }
   if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
       kind != OutputKind::kPron && kind != OutputKind::kMcorpus &&
@@ -1525,8 +1532,22 @@ absl::StatusOr<std::string> Engine::AnalyzeEx(
     std::string line(text);
     if (input_kind == InputKind::kCorpus) {
       ABSL_RETURN_IF_ERROR(mecari::ParseMcorpusSentence(text, &input));
+    } else if (input_kind == InputKind::kLtsv) {
+      mecari::TrainingCorpus corpus;
+      // Parser diagnostics can contain entire input lines.
+      if (!mecari::io::LoadTrainingCorpusFromLTSVString(text, &corpus).ok()) {
+        return absl::InvalidArgumentError("Invalid LTSV corpus input.");
+      }
+      if (corpus.sentences_size() != 1) {
+        return absl::InvalidArgumentError(
+            "LTSV input must contain exactly one complete sentence block.");
+      }
+      input = corpus.sentences(0);
+    }
+    if (input_kind == InputKind::kCorpus || input_kind == InputKind::kLtsv) {
       if (constraints) {
-        if (normalize) {
+        // ProcessLineWithMarkupConstraints normalizes before removing accents.
+        if (normalize || ignore_accent) {
           for (auto& token : *input.mutable_tokens()) {
             ABSL_ASSIGN_OR_RETURN(std::string normalized,
                                   mecari::NormalizeAndRewrite(token.surface()));
@@ -1549,7 +1570,9 @@ absl::StatusOr<std::string> Engine::AnalyzeEx(
             },
             [&](const auto& analyzer) -> absl::Status {
               typename std::decay_t<decltype(analyzer)>::lattice_type lattice;
-              if (input_kind == InputKind::kCorpus && constraints) {
+              if ((input_kind == InputKind::kCorpus ||
+                   input_kind == InputKind::kLtsv) &&
+                  constraints) {
                 ABSL_ASSIGN_OR_RETURN(
                     const auto nodes,
                     analyzer.Analyze(input, &lattice, /*diagnostics=*/nullptr));
@@ -1560,13 +1583,10 @@ absl::StatusOr<std::string> Engine::AnalyzeEx(
                     lattice.text(), nodes, &output,
                     /*use_oracle_accent=*/!ignore_accent);
               }
+              // ProcessLine uses ordinary normalization even for the Tenji
+              // model. Braille normalization belongs to the JSON/API path.
               if (normalize) {
-                ABSL_ASSIGN_OR_RETURN(
-                    line,
-                    mecari::NormalizeAndRewrite(
-                        mecari::NormalizeTextOptions{.for_braille =
-                                                         (pron_type_ == PronType::kTenji)},
-                        line));
+                ABSL_ASSIGN_OR_RETURN(line, mecari::NormalizeAndRewrite(line));
               }
               ABSL_ASSIGN_OR_RETURN(
                   const auto nodes,

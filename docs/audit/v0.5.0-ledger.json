@@ -158,17 +158,17 @@
       "id": "API-01",
       "requirement": "Official normalization/corpus/options parity",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": "e6e47b6bf48fe26dff37d8eb224374674626a676",
-      "upstream_symbols": ["ParseMcorpusSentence"],
+      "upstream_symbols": ["ParseMcorpusSentence", "io::LoadTrainingCorpusFromLTSVString", "ProcessLine", "ProcessLineWithMarkupConstraints"],
       "baseline_support": "partially audited against upstream flags",
       "plan": "Compare input detection, LTSV and mcorpus options against upstream using escaped, empty and constrained examples.",
-      "changed_paths": ["native/include/pymecari/mecari_capi.h", "native/src/engine.cc", "docs/audit/corpus-api.md", "src/pymecari/cli.py"],
+      "changed_paths": ["patches/0011-ltsv-reader.patch", "src/pymecari/_native.py", "src/pymecari/analyzer.py", "native/include/pymecari/mecari_capi.h", "native/src/engine.cc", "docs/audit/corpus-api.md", "src/pymecari/cli.py"],
       "tests": [".cache/v050/integration-linux-updated.log", "tests/compatibility/test_cli_compat.py", "tests/unit/test_cli_corpus.py", "tests/integration/test_analyze_options.py"],
       "environment": ["WSL2 Linux native integration; official options inventory", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL", "WSL2 Linux x86_64"],
-      "result": "Added corpus CLI and checked normalization, detect, empty pronunciations and markup on independent executable cases. The bound parser reads one mcorpus sentence per line.",
+      "result": "Added corpus CLI and checked normalization, detect, empty pronunciations and markup on independent executable cases. The ABI 1.9 LTSV reader matched all 40 reference files across 5 models, 405 nonempty blocks each, 2 output formats and 4 flag combinations on Linux.",
       "evidence": ["docs/audit/corpus-api.md", "docs/audit/remaining-scope.md", "docs/audit/rc1-verification.json", "docs/audit/cli-parity.md"],
-      "blockers": ["LTSV corpus input needs a native file-format parser. Do not treat LTSV output as bidirectional support."]
+      "blockers": []
     },
     {
       "id": "API-02",

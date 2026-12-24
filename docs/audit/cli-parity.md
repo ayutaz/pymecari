@@ -86,3 +86,28 @@ asserts that pathless `detect` is rejected.
 - Old official CLI comparison: **unverified**, because the binary/source was
   not retained in the available artifacts.
 - No release or external upload was performed by this check.
+
+## LTSV input regression matrix
+
+WSL2 Ubuntu x86_64, Clang 18, CPython 3.12.16, Mecari `e6e47b6`,
+`models-20261223`, ABI 1.9. The independent CLI executable had SHA-256
+`ab595b8c067cd0475d36dd87b52eb438a706d22bcbefabcf2ad1ea4d5fed54e9`.
+The local static-C++ library had SHA-256
+`16b4c0eabe5c74c77f39f3c58c7848f2397028d73991f0186ec22c4ef0bdb31f`.
+
+With `MECARI_CLI`, `MECARI_TEST_MODEL_DIR` and the native library configured,
+run `python -m pytest tests/compatibility/test_cli_compat.py -k ltsv_input`.
+The official CLI first produced LTSV from 411 plain input units for each
+of the five models. Each file contained 405 nonempty sentence blocks.
+Empty separators carry no tokens and do not become synthetic sentences.
+Both readers processed the entire file. All 40 output files were byte-identical
+across five models, two output formats and four combinations of constraints,
+normalization and ignoring accent markup (off/on/off, on/on/off, on/off/off,
+on/off/on). Accent prediction was off for Tenji. This measures implementation
+agreement, not prediction accuracy.
+
+The initial Tenji comparison exposed a normalization difference for `½`.
+The CLI-compatible serializers now use ordinary normalization like upstream
+`ProcessLine`. Normal Tenji JSON analysis still uses braille normalization.
+`ProcessLineWithMarkupConstraints` normalizes before stripping accents even
+when explicit normalization is off. Both behaviors are covered by the matrix.

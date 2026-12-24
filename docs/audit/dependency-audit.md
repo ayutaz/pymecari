@@ -125,12 +125,13 @@ environment; no blanket "all dependencies clean" claim is made here.
 
 The tracked pymecari portability patches were checked against an exported
 clean Mecari `e6e47b6` tree. The retained v0.5 set is 0001, 0002, 0004, 0007,
-0008, 0009 and 0010; 0003, 0005 and 0006 are historical entries whose fixes
+0008, 0009, 0010 and 0011. The overlays 0003, 0005 and 0006 are historical entries whose fixes
 are already present upstream. The current source and patch pins must remain
 fixed while the RC1 artifact evidence is reviewed.
 
 | Patch | Current finding | v0.5 action |
 |---|---|---|
+| 0011 | The native library needs only the in-memory LTSV parser from `mecari/io.cc`. | Compile that subset under a target-local define. Linux cquery includes `//mecari:pymecari_ltsv_reader` and excludes `//mecari:io` and bounded_bundle. Other link paths can still include filesystem and Gloop base utilities. |
 | 0001 portable module overrides | Fails unchanged at `MODULE.bazel`/`ci/BUILD`. Upstream now already carries `gloop_sysinfo_wasm.patch`, `tcmalloc_emscripten.patch`, the ICU data override, and GCC-like flag scoping. The local `cc_configure_extension`, Gloop portable/Windows/old-kernel patches, and TCMalloc portable patch remain candidates. | Rebase against the new module. Do not duplicate upstream's already integrated patch files. The Windows filewrapper hunk needs manual rebase because Gloop replaced `fts` with a recursive `dirent` implementation. |
 | 0002 platform-specific Bazel config | Fails at the old `.bazelrc` context. Upstream already scopes GCC-like options. | Rebase only the still-needed `GLOOP_PORTABLE_BUILD`, TCMalloc warning, clang-cl toolchain and Windows ARM64 settings. |
 | 0003 build tool without `InitGoogle` | Integrated upstream as `02f64fcf96520bde95381440ac887ba54f462e14`; the old patch fails because the source already uses `absl::ParseCommandLine`. | Retire; do not carry a duplicate patch. |

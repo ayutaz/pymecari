@@ -428,7 +428,7 @@ class Analyzer:
         self,
         text: str,
         *,
-        input_format: Literal["plain", "corpus", "detect"] = "plain",
+        input_format: Literal["plain", "corpus", "ltsv", "detect"] = "plain",
         output_format: Literal[
             "json", "compact", "compact_json", "pron", "mcorpus", "ltsv"
         ] = "compact",
@@ -439,7 +439,9 @@ class Analyzer:
     ) -> AnalysisResult | str:
         """Analyze one line with the upstream CLI's explicit options.
 
-        ``input_format="corpus"`` accepts one mcorpus sentence. ``detect``
+        ``input_format="corpus"`` accepts one mcorpus sentence. ``ltsv``
+        accepts exactly one sentence for mcorpus or LTSV output.
+        ``detect``
         requires a filename and is intentionally rejected by this in-memory
         API. JSON and compact JSON return :class:`AnalysisResult`; ``pron``,
         ``mcorpus`` and ``ltsv`` return their UTF-8 text serialization.
@@ -447,12 +449,14 @@ class Analyzer:
         """
         if not isinstance(text, str):
             raise TypeError(f"text must be str, not {type(text).__name__}")
-        if input_format not in {"plain", "corpus"}:
-            raise ValueError("input_format must be 'plain' or 'corpus'")
+        if input_format not in {"plain", "corpus", "ltsv"}:
+            raise ValueError("input_format must be 'plain', 'corpus' or 'ltsv'")
         if output_format == "compact_json":
             output_format = "compact"
         if output_format not in {"json", "compact", "pron", "mcorpus", "ltsv"}:
             raise ValueError("unknown output_format")
+        if input_format == "ltsv" and output_format not in {"ltsv", "mcorpus"}:
+            raise ValueError("LTSV input requires mcorpus or ltsv output")
         for name, value in (
             ("normalize_input", normalize_input),
             ("predict_accents", predict_accents),
@@ -473,7 +477,11 @@ class Analyzer:
                 "analyze_options needs a native library with C ABI v1 minor >= 6 "
                 "(mecari_engine_analyze_ex)"
             )
-        input_kind = _native.INPUT_PLAIN if input_format == "plain" else _native.INPUT_CORPUS
+        input_kind = {
+            "plain": _native.INPUT_PLAIN,
+            "corpus": _native.INPUT_CORPUS,
+            "ltsv": _native.INPUT_LTSV,
+        }[input_format]
         output_kinds = {
             "json": _native.OUTPUT_JSON,
             "compact": _native.OUTPUT_COMPACT_JSON,

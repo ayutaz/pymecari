@@ -1,0 +1,113 @@
+--- a/mecari/BUILD
++++ b/mecari/BUILD
+@@ -605,6 +605,26 @@
+         "@abseil-cpp//absl/strings:string_view",
+         "@abseil-cpp//absl/types:span",
+         "@subako_nlp//subako_nlp/structured_perceptron:evaluation_cc_proto",
++    ],
++)
++
++cc_library(
++    name = "pymecari_ltsv_reader",
++    local_defines = ["PYMECARI_LTSV_READER_ONLY"],
++    srcs = ["io.cc"],
++    hdrs = ["io.h"],
++    deps = [
++        ":corpus_cc_proto",
++        ":ltsv",
++        ":pron_type",
++        "//mecari/pitch_accent:japanese_pitch_accent_annotation_parser",
++        "//mecari/pron_converter:pron_aligner_data",
++        "@abseil-cpp//absl/status",
++        "@abseil-cpp//absl/status:status_builder",
++        "@abseil-cpp//absl/status:status_macros",
++        "@abseil-cpp//absl/status:statusor",
++        "@abseil-cpp//absl/strings",
++        "@gloop//gloop/util/status:ret_check",
+     ],
+ )
+ 
+--- a/mecari/io.cc
++++ b/mecari/io.cc
+@@ -33,24 +33,38 @@
+ #include "absl/strings/str_cat.h"
+ #include "absl/strings/str_split.h"
+ #include "absl/strings/string_view.h"
++
++#ifndef PYMECARI_LTSV_READER_ONLY
+ #include "gloop/base/sysinfo.h"
+ #include "gloop/thread/fiber/contrib/bounded_bundle/bounded_bundle.h"
++
++#endif  // PYMECARI_LTSV_READER_ONLY
+ #include "gloop/util/status/ret_check.h"
+ #include "mecari/corpus.pb.h"
++
++#ifndef PYMECARI_LTSV_READER_ONLY
+ #include "mecari/corpus/concatenate_corpora.h"
+ #include "mecari/corpus_to_ltsv.h"
+ #include "mecari/filesystem.h"
+ #include "mecari/japanese_mcorpus_format.h"
++
++#endif  // PYMECARI_LTSV_READER_ONLY
+ #include "mecari/ltsv.h"
+ #include "mecari/pitch_accent/japanese_pitch_accent_annotation_parser.h"
++
++#ifndef PYMECARI_LTSV_READER_ONLY
+ #include "mecari/pron_converter/convert_to_tenji_reading.h"
+ #include "mecari/pron_converter/pron_aligner_data.h"
+ #include "mecari/pron_type.h"
+ #include "mecari/proto_util.h"
+ #include "mecari/xz_decompress_file.h"
+ 
++
++#endif  // PYMECARI_LTSV_READER_ONLY
+ namespace mecari::io {
+ 
++
++#ifndef PYMECARI_LTSV_READER_ONLY
+ absl::Status ReadTextOrXzFileLines(absl::string_view path,
+                                    std::function<void(absl::string_view)> fn) {
+   if (absl::EndsWith(path, ".xz")) {
+@@ -85,6 +99,8 @@
+   return absl::OkStatus();
+ }
+ 
++
++#endif  // PYMECARI_LTSV_READER_ONLY
+ absl::Status ParseTokenFromLTSV(absl::string_view line, Token* entry) {
+   ABSL_ASSIGN_OR_RETURN(LTSV ltsv, FromLTSVLine(line));
+   for (const auto& [key, value] : ltsv) {
+@@ -183,6 +199,8 @@
+   return token;
+ }
+ 
++
++#ifndef PYMECARI_LTSV_READER_ONLY
+ std::string GetBuildInfo() { return ""; }
+ 
+ absl::StatusOr<std::vector<std::string>> GetFilenames(
+@@ -277,6 +295,8 @@
+   return filesystem::SetContents(filename, out.str());
+ }
+ 
++
++#endif  // PYMECARI_LTSV_READER_ONLY
+ namespace {
+ 
+ class LTSVCorpusParser {
+@@ -322,6 +342,8 @@
+   return absl::OkStatus();
+ }
+ 
++
++#ifndef PYMECARI_LTSV_READER_ONLY
+ absl::Status LoadTrainingCorpusFromLTSV(absl::string_view filename,
+                                         TrainingCorpus* training_corpus) {
+   LTSVCorpusParser parser(training_corpus);
+@@ -526,4 +548,6 @@
+   return absl::OkStatus();
+ }
+ 
++
++#endif  // PYMECARI_LTSV_READER_ONLY
+ }  // namespace mecari::io

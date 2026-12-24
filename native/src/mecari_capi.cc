@@ -312,6 +312,8 @@ int mecari_engine_analyze_ex(const MecariEngine* engine, const char* text,
     input_kind = pymecari::Engine::InputKind::kPlain;
   } else if (input_format == MECARI_INPUT_CORPUS) {
     input_kind = pymecari::Engine::InputKind::kCorpus;
+  } else if (input_format == MECARI_INPUT_LTSV) {
+    input_kind = pymecari::Engine::InputKind::kLtsv;
   } else {
     return Fail(MECARI_INVALID_ARGUMENT, "Unknown input_format.", err_msg);
   }

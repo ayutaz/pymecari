@@ -141,7 +141,7 @@ class Engine {
     kLtsv = 4,
   };
 
-  enum class InputKind : int { kPlain = 0, kCorpus = 1 };
+  enum class InputKind : int { kPlain = 0, kCorpus = 1, kLtsv = 3 };
 
   // Flags for AnalyzeEx (values = MECARI_ANALYZE_* in mecari_capi.h).
   static constexpr uint32_t kNormalizeInput = 1u << 0;

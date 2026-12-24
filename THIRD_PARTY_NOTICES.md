@@ -79,7 +79,7 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 | GCC runtime: libstdc++, libgcc (`libgcc.a`, `libgcc_eh.a`) — **Linux wheels only** | from the newest gcc-toolset in the `manylinux_2_28` image, the GCC installation clang selects (`--config=pymecari_static_cxx`, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-overlay-build)) | GPL-3.0-or-later WITH GCC-exception-3.1 | <https://gcc.gnu.org/> | [GCC Runtime Library Exception 3.1](https://www.gnu.org/licenses/gcc-exception-3.1.html) |
 | LLVM libc++ / libc++abi (if statically linked) | toolchain-dependent | Apache-2.0 WITH LLVM-exception | <https://github.com/llvm/llvm-project> | [libcxx/LICENSE.TXT](https://github.com/llvm/llvm-project/blob/main/libcxx/LICENSE.TXT) |
 
-<!-- TODO(verify): whether protobuf is linked into mecari_capi (only needed for the mcorpus/ltsv CLI-compat path?). -->
+The Linux v0.5 native link includes protobuf. See the [resolved dependency audit](docs/audit/dependency-audit.md).
 <!-- TODO(verify): whether libc++ is statically linked on each OS (macOS normally uses the system libc++; Windows uses the MSVC runtime?) and the exact LLVM version used. -->
 <!-- TODO(verify): which ICU data (.dat slice from @icu//icu4c/source/common:platform) is embedded; if it contains the CJ word-break dictionary (cjdict), the IPADIC-derived notice in ICU's LICENSE applies to the binary. -->
 

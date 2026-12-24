@@ -71,6 +71,7 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # �
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
 pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0。[parquet] が必要
 pymecari analyze "今日はいい天気です。"
+pymecari corpus tokens.ltsv --output-format mcorpus -o sentences.mcorpus  # 0.5.0 RC
 pymecari tenji japanese-to-tenji "東京の23区"
 pymecari tenji kana-to-tenji "とーきょーの 23く"
 ```

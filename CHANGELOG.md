@@ -21,7 +21,9 @@ or additional platform support is claimed before the corresponding tests.
 
 - The `corpus` command reads plain text or one mcorpus sentence per line,
   preserves native LTSV and mcorpus output separators and accepts explicit
-  normalization, accent and markup options. LTSV input is unsupported.
+  normalization, accent and markup options. ABI v1 minor 9 adds bounded LTSV
+  sentence input with LTSV or mcorpus output. The Tenji model now follows
+  official CLI normalization for these two output formats.
 
 - Model-free Braille input in `preprocess` via `tenji_hiragana` and
   `tenji_hiragana_edits`. Forward conversion includes the auxiliary model

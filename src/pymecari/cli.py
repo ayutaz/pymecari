@@ -1963,6 +1963,8 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
 
 def _corpus_input_format(path: Path, requested: str) -> str:
     """Resolve the official corpus input mode from an explicit mode or suffix."""
+    if requested == "corpus" and path.suffix.lower() == ".ltsv":
+        return "ltsv"
     if requested != "detect":
         return requested
     suffix = path.suffix.lower() if str(path) != "-" else ""
@@ -1984,6 +1986,54 @@ def _iter_corpus_units(stream: IO[str], limit: int | None) -> Iterator[tuple[int
             yield number, None
         elif text:
             yield number, text
+
+
+_EOS_OVERLAP = len("\teos:true")
+_LTSV_EOS = re.compile(r"(?:^|\t)eos:(?i:true|yes|y|t|1)(?=\t|$)", re.ASCII)
+
+
+def _ltsv_line(stream: IO[str], line: str, limit: int | None) -> tuple[str | None, bool]:
+    """Drain oversized lines in chunks, retaining EOS fields across chunk boundaries."""
+    text = line.rstrip("\r\n")
+    if limit is None or len(text) <= limit:
+        return text, bool(_LTSV_EOS.search(text))
+    eos = False
+    while not line.endswith(("\r", "\n")) and (line := stream.readline(65536)):
+        # Only a tab terminates a field mid-line. Preserve a partial field
+        # including its preceding tab, without inventing a new line start.
+        eos |= bool(_LTSV_EOS.search(text + "!"))
+        text = (text if len(text) <= _EOS_OVERLAP else "!" + text[-_EOS_OVERLAP:]) + line.rstrip(
+            "\r\n"
+        )
+    return None, eos or bool(_LTSV_EOS.search(text))
+
+
+def _iter_ltsv_units(stream: IO[str], limit: int | None) -> Iterator[tuple[int, str | None]]:
+    """Bound the entire sentence including internal newlines, even without EOS."""
+    start = 1
+    number = size = 0
+    lines: list[str] = []
+    too_long = False
+    read_size = -1 if limit is None else limit + 2
+    while line := stream.readline(read_size):
+        number += 1
+        text, eos = _ltsv_line(stream, line, limit)
+        if not lines and not too_long:
+            start = number
+        if text != "" and not too_long:
+            size += len(text or "") + int(bool(lines))
+            if text is None or (limit is not None and size > limit):
+                too_long = True
+                lines.clear()
+            else:
+                lines.append(text)
+        if (eos or text == "") and (lines or too_long):
+            yield start, None if too_long else "\n".join(lines)
+            lines.clear()
+            size = 0
+            too_long = False
+    if lines or too_long:
+        yield start, None if too_long else "\n".join(lines)
 
 
 @contextlib.contextmanager
@@ -2009,8 +2059,8 @@ def _cmd_corpus(args: argparse.Namespace) -> int:
     """Process plain or mcorpus sentences and preserve native output delimiters."""
     input_path, output_path = Path(args.input), Path(args.output)
     mode = _corpus_input_format(input_path, args.input_format)
-    if mode != "plain" and input_path.suffix.lower() == ".ltsv":
-        _err("LTSV input needs the upstream corpus loader. Supply .mcorpus or plain text.")
+    if mode == "ltsv" and args.output_format not in ("mcorpus", "ltsv"):
+        _err("LTSV input requires mcorpus or ltsv output.")
         return 2
     if mode == "plain" and (args.apply_markup_constraints or args.ignore_markup_pitch_accent):
         _err("markup options require corpus input")
@@ -2032,13 +2082,18 @@ def _cmd_corpus(args: argparse.Namespace) -> int:
             analyzer = stack.enter_context(
                 Analyzer(args.model, model_path=args.model_path, offline=args.offline)
             )
-            for index, text in _iter_corpus_units(stream, args.max_text_chars):
+            units = (
+                _iter_ltsv_units(stream, args.max_text_chars)
+                if mode == "ltsv"
+                else _iter_corpus_units(stream, args.max_text_chars)
+            )
+            for index, text in units:
                 try:
                     if text is None:
                         raise ValueError("text exceeds --max-text-chars")
                     result = analyzer.analyze_options(
                         text,
-                        input_format=cast(Literal["plain", "corpus"], mode),
+                        input_format=cast(Literal["plain", "corpus", "ltsv"], mode),
                         output_format=args.output_format,
                         normalize_input=args.normalize_input,
                         predict_accents=args.predict_accents,
@@ -2406,9 +2461,9 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("-o", "--output", default="-", help="output file or - for stdout")
     p.add_argument(
         "--input-format",
-        choices=("plain", "corpus", "detect"),
+        choices=("plain", "corpus", "ltsv", "detect"),
         default="detect",
-        help="plain lines or mcorpus sentences. Detect uses .mcorpus. LTSV is output only",
+        help="plain lines, mcorpus sentences, or LTSV corpus blocks. Detect uses suffix",
     )
     p.add_argument(
         "--output-format",
@@ -2424,7 +2479,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         "--max-text-chars",
         type=_positive_int,
         default=1 << 20,
-        help="maximum characters per line (default 1048576)",
+        help="maximum characters per sentence including internal LTSV newlines (default 1048576)",
     )
     _add_model_args(p)
     p.set_defaults(func=_cmd_corpus)

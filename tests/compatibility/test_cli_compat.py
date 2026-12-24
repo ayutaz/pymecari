@@ -21,6 +21,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -201,3 +202,79 @@ def test_self_consistency_without_cli(compare: ModuleType, model: str) -> None:
     if not res.ok:
         bad = [r["uid"] for r in res.units if not r["match"]][:20]
         pytest.fail(f"{model}: kinds={res.summary['diff_kinds']}; first={bad}")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("model", MODELS)
+def test_ltsv_input_matches_official_cli(compare: ModuleType, model: str, tmp_path: Path) -> None:
+    """Use upstream-generated tokens, then independently re-read them on both sides."""
+    from pymecari import cli
+
+    exe, model_dir = _env_or_skip()
+    model_path = _model_path(model_dir, model)
+    if not model_path.is_file():
+        pytest.skip(f"{model_path} not found")
+    plain = tmp_path / "input.txt"
+    units, _excluded = compare.build_units(compare.load_sentences(DATA))
+    texts = [unit.text for unit in units]
+    assert texts
+    plain.write_text("\n".join(texts) + "\n", encoding="utf-8", newline="\n")
+    tokens = tmp_path / "tokens.ltsv"
+    accents = model != "tenji"
+
+    def reference(source: Path, output: Path, fmt: str, *options: str) -> None:
+        subprocess.run(
+            [
+                exe,
+                f"--model={model_path}",
+                f"--input={source}",
+                "--input_format=detect",
+                f"--output={output}",
+                f"--output_format={fmt}",
+                f"--predict_accents={str(accents).lower()}",
+                *options,
+            ],
+            check=True,
+            timeout=120,
+            env=compare._cli_env(exe),
+        )
+
+    reference(plain, tokens, "ltsv")
+    assert tokens.read_bytes().split(b"\n")[:-1].count(b"") == len(texts)
+    for fmt in ("mcorpus", "ltsv"):
+        for case, (constrained, normalize, ignore) in enumerate(
+            [(False, True, False), (True, True, False), (True, False, False), (True, False, True)]
+        ):
+            expected = tmp_path / f"expected-{case}.{fmt}"
+            actual = tmp_path / f"actual-{case}.{fmt}"
+            reference(
+                tokens,
+                expected,
+                fmt,
+                f"--apply_markup_constraints={str(constrained).lower()}",
+                f"--normalize_input={str(normalize).lower()}",
+                f"--ignore_markup_pitch_accent={str(ignore).lower()}",
+            )
+            args = [
+                "corpus",
+                str(tokens),
+                "-o",
+                str(actual),
+                "--output-format",
+                fmt,
+                "--model",
+                model,
+                "--model-path",
+                str(model_path),
+                "--offline",
+            ]
+            if constrained:
+                args.append("--apply-markup-constraints")
+            if not normalize:
+                args.append("--no-normalize-input")
+            if ignore:
+                args.append("--ignore-markup-pitch-accent")
+            if not accents:
+                args.append("--no-predict-accents")
+            assert cli.main(args) == 0
+            assert actual.read_bytes() == expected.read_bytes()

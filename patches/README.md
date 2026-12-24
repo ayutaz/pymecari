@@ -34,6 +34,7 @@ already exists) instead of patching gloop twice.
 | `0006-feature-lookup-cache.patch` | `MODULE.bazel`: appends `//ci:subako_nlp_feature_lookup_cache.patch` to the subako_nlp `git_override` `patches` (after 0005's patch) and `//ci:gloop_elias_fano_find.patch` to the gloop `patches` (after 0004's `gloop_android.patch`); both files added to `ci/` and `ci/BUILD` `exports_files`. The gloop patch adds `elias_fano::Decoder::Find(v)` (`gloop/util/coding/elias_fano/coding.h`): the search of `Exists()` returning the index of `v`, or `size()`. The subako_nlp patch gives `FeatureIndexerImpl` (`subako_nlp/structured_perceptron/feature_indexer.cc`) a direct-mapped memo of `idFromFingerprint`: 2^18 64-bit entries (`fingerprint << 32 \| id`, 2 MiB from `calloc`) per indexer, shared by all threads, read and written with relaxed `__atomic` builtins; fingerprint 0 is not cached; without the table (allocation failure) every call does the lookup. A miss uses `Find` instead of `LowerBound` + `IteratorAt`. | The Elias-Fano lookup (`LowerBound` + `IteratorAt`, two selects) is about 60 % of inference time (perf, `docs/BENCHMARKS.md`) and the same fingerprints recur within and across texts. The result is a pure function of the immutable indexer and the fingerprint (fingerprints are unique keys, so `Find` returns the index the old check accepted), so output does not change (byte-identical on 20,000 texts, 4 models, JSON / pron, 1 / 8 threads). `__atomic` builtins rather than `std::atomic_ref` because Apple's libc++ may lack it; all platforms build with clang. Not proposed upstream yet. |
 | `0009-windows-filesystem.patch` | Use C++ filesystem status queries and write the upstream protobuf test fixture in binary mode. | The Windows CRT lacks POSIX file-type macros and text mode rewrites serialized newline bytes. |
 | `0010-windows-dependency-portability.patch` | Apply follow-up Gloop and TCMalloc patches after their existing portability patches. | Give macOS `init_google` its required `process_state` dependency; keep Linux CPU-set headers and the cpu_utils dependency out of macOS and Windows sysinfo. macOS and Windows use `std::thread::hardware_concurrency` with a minimum of one. Use Windows synchronization, allocation and CRT APIs for the dependency subset built by the binding. The Gloop callback worker uses a process-lifetime Win32 semaphore and closes its thread handle after startup. |
+| `0011-ltsv-reader.patch` | Build the in-memory upstream LTSV reader as a separate target. | A target-local define excludes file, corpus writer and parallel loader code from this translation unit. The upstream CLI still builds the full reader. |
 
 The portability patches are rebased against the v0.5 Mecari candidate
 (`e6e47b6bf48fe26dff37d8eb224374674626a676`).  The tracked files are generated
@@ -45,7 +46,7 @@ historical records only; no file with those names is applied now.
 
 ## Clean-tree re-audit (2026-12-25)
 
-The seven tracked overlays (`0001`, `0002`, `0004`, `0007`--`0010`) apply in
+The eight tracked overlays (`0001`, `0002`, `0004`, `0007`--`0011`) apply in
 lexical order to a clean Mecari archive at the pinned commit. The nested
 TCMalloc sequence (`tcmalloc_emscripten.patch`, `tcmalloc_portable.patch`, and
 `tcmalloc_windows.patch`) also applies to the pinned TCMalloc archive.
