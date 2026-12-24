@@ -111,18 +111,21 @@ The Linux v0.5 native link includes protobuf. See the [resolved dependency audit
 - **Subako NLP** has no vendored third-party code at the pinned commit; it depends on the same Bazel
   modules listed above (abseil, gloop, protobuf, flatbuffers, xxhash, icu, libunibreak, marisa-trie, re2).
 
-## 3. Not distributed
+## 3. Additional link inputs and build dependencies
 
-These appear in the Bazel dependency graph but, as far as we can tell, are **not** linked into the
-shipped library (build tooling, dev-only dependencies, or Gloop dependencies not reached by Mecari).
-Checked on 2026-12-25 for the Linux x86_64 candidate: TCMalloc, zlib, BoringSSL and googletest are in the
-`bazel cquery` graph but none of their symbols is in the library (`readelf`/`ldd` and symbol review).
-🚧 macOS, Windows and Linux aarch64 are not independently scanned.
+The Linux x86_64 ABI 1.9 link action on 2026-12-25 included zlib objects,
+Google RPC status protobuf code and TCMalloc extension and hook objects.
+The link action did not include the TCMalloc allocator implementation.
+The ELF dynamic dependency list alone cannot identify static link inputs.
+See [the dependency audit](docs/audit/dependency-audit.md). The following
+license files come from the resolved Bazel repositories.
 
-| Component | Why it is in the graph | License |
+| Component | Link input or dependency | License |
 |---|---|---|
-| TCMalloc (`google/tcmalloc`, override commit `5cdc16a61ceb97d4e06a4fa6f8957f8aca353684`) | non-dev dependency of Gloop; Mecari overrides it; not present in the Linux candidate ELF NEEDED set | Apache-2.0 |
-| zlib, BoringSSL, gRPC, googleapis | non-dev dependencies of Gloop | Zlib / Apache-2.0 & others / Apache-2.0 / Apache-2.0 |
+| TCMalloc (`google/tcmalloc`, override commit `5cdc16a61ceb97d4e06a4fa6f8957f8aca353684`) | `malloc_extension`, hook helpers | [Apache-2.0](licenses/tcmalloc-LICENSE) |
+| zlib 1.3.2 | `@zlib//:z` | [Zlib](licenses/zlib-LICENSE) |
+| googleapis 0.0.0-20260716-3e4ab771 | `google/rpc/status.proto` | [Apache-2.0](licenses/googleapis-LICENSE) |
+| BoringSSL, gRPC | Gloop dependencies outside the inspected link action | Apache-2.0 & others / Apache-2.0 |
 | googletest, Google Benchmark, protobuf-matchers, fuzztest | test / benchmark only (dev dependencies) | BSD-3-Clause / Apache-2.0 / Apache-2.0 / Apache-2.0 |
 | emsdk | WebAssembly toolchain for the upstream web demo only | MIT / NCSA (Emscripten) |
 | Bazel rules (`platforms`, `bazel_skylib`, `rules_cc`, `rules_license`, `rules_shell`, `rules_proto`, `rules_python`, ...) | build rules only | Apache-2.0 |

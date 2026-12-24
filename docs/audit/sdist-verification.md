@@ -99,3 +99,22 @@ also passed `scripts/ci/check_installed_preprocess.py` from a directory with
 Japanese characters and spaces. Its 80-row forward output hash matched the
 [Windows check](p0-verification.json), with 80 model-free reverse records
 and exactly 16 requested retries.
+
+## ABI 1.9 local check before the additional license files
+
+The Linux x86_64 checkout at `47a7ce14546b01ea49e1afe0e67c74d863797c57`
+built with Clang 18, static C++ runtime and CPython 3.12.16. The source
+archive was unpacked outside Git and rebuilt. All 46 decompressed wheel
+members matched. Both installed wheels passed the offline smoke test.
+The checkout wheel also passed the staged preprocessing smoke test and
+converted `surface:東京` with an EOS field to mcorpus outside the repository.
+
+| Artifact | SHA-256 |
+|---|---|
+| Linux wheel | `e6aff848811430f50d62c1a4bf56a20172f5bc5b02c1a9b957f885d942a46bff` |
+| sdist | `072513f035e317c2ee1267b3304eab18fa3ccee55211dce067e825ad5f153e60` |
+| Rebuilt wheel | `b13e2d4e18ef550706c25dd2d0fa1ce6c6907023dfde31aae65b027c72192530` |
+| Native library in both wheels | `16b4c0eabe5c74c77f39f3c58c7848f2397028d73991f0186ec22c4ef0bdb31f` |
+
+The subsequent [license review](dependency-audit.md) requires a new build.
+These local artifacts are unsuitable for distribution.

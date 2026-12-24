@@ -215,3 +215,26 @@ error outside this configured dependency set.
 The plain opt build (`aabbe6e969029534cf7bacadca2ee1c86d2b97164a0142d58778096e1dfbd80e`)
 uses dynamic libstdc++ and libgcc_s. Check the separate
 `--config=pymecari_static_cxx` build for wheel distribution.
+
+## ABI 1.9 Linux link check
+
+At `47a7ce1` the Linux x86_64 static-C++ build had the same 37
+`mecari_*` exports as the header. `readelf -d` found libm, libc and
+the dynamic loader. The local Ubuntu build requires GLIBC_2.38 and
+cannot establish the manylinux_2_28 release baseline.
+
+Reproduce in the generated workspace with the same Clang 18 toolchain.
+
+```sh
+bazelisk cquery --config=opt --config=pymecari_static_cxx 'deps(//pymecari_native:libmecari_capi.so)' --output=label
+bazelisk aquery --config=opt --config=pymecari_static_cxx 'mnemonic("CppLink", //pymecari_native:libmecari_capi.so)' --output=text
+```
+
+The second command included zlib objects, `status.pb.pic.o` and TCMalloc
+extension and hook objects. The prior notice incorrectly grouped these with
+build-only dependencies. Their license texts were added after this build.
+They came from the resolved `zlib+`, `googleapis+` and `tcmalloc+` repositories.
+The [component manifest](sbom-components-v0.5.0.json) retains the earlier
+artifact fields as historical evidence. It also lists these additional
+components for subsequent inventory generation. Link inputs alone do not
+prove retention of every symbol after dead-code elimination.

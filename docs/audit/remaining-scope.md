@@ -47,6 +47,8 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 
 ### 追加の検証記録
 
+- `a406c22` で ABI 1.9 を含む同じ Linux 試験を再実行。1,574件成功、Windows junction 専用1件をスキップ、fork 警告3件。後続の `47a7ce1` で文書とヘッダの同期テストも追加し単体で確認。
+
 - `e2833a8` の Linux x86_64・CPython 3.12.16・PyArrow 27 環境で `python -m pytest tests --tb=short -q -rs` を実行。1,560件成功、Windows junction 専用1件をスキップ、fork 警告3件。後続の ABI 1.9 の結果とは区別する。
 
 - [0.4.0 からの変更](inventory-0.4-to-0.5.md)、[実モデルと CLI の比較](cli-parity.md)、[点字数詞と補助モデル](auxiliary-reference.md)
