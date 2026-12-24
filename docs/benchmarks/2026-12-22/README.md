@@ -191,7 +191,7 @@ PYTHONPATH=src python benchmarks/bench_freethreaded.py run \
   --out-json .cache/ft.json --out-md .cache/ft.md
 ```
 
-### 追加検証: 実際のディスク容量不足からの復旧
+### 追加検証: 実ネイティブワーカーの強制終了
 
 別途、実ネイティブのワーカーを強制終了する 100,000 行試験も実施した。
 WSL2 / Ryzen 9 5900X / CPython 3.12.16、2 ワーカー × 2 スレッド。
@@ -201,6 +201,8 @@ WSL2 / Ryzen 9 5900X / CPython 3.12.16、2 ワーカー × 2 スレッド。
 記録された所要時間を速度比較には使わない。再実行には
 `benchmarks/bench_columnar_recovery.py --fault worker --rows 100000 --workers 2 --threads 2 --out RESULT.json`
 を使用できる。既存の親強制終了試験は既定の `--fault parent`。
+
+### 追加検証: 実際のディスク容量不足からの復旧
 
 2026-12-22、WSL2 Linux x86_64 / Ryzen 9 5900X / CPython 3.12.16、同じ
 v0.3.0 ネイティブライブラリ・モデルで実施。新規の専用 tmpfs（128 MiB）に

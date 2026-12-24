@@ -13,7 +13,8 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - `main` と `develop` は保護済み（PR 必須、管理者にも適用）。直接 push しない。force push・履歴の書き換えもしない。
 - 流れ: 作業ブランチ（`feat/…`、`fix/…`、`docs/…`、`chore/…`）→ PR → `develop` → リリース PR（`develop` → `main`）→ タグ。
 - PR を出したら CI を最後まで見て、全部成功したらマージまで行う（ユーザーの方針「CI 通ったらそのまま全部マージして進めて」）。
-  - `gh pr checks <番号> --watch` で待つ。失敗したらログを読んで直し、同じブランチに追加コミットする。
+  - 対象 SHA と必須 workflow の run ID を記録し、すべて `completed/success` を確認する。再実行直後の部分的な PR checks や `CLEAN` だけではマージしない。
+  - `gh pr checks <番号> --watch` は進捗確認に使う。失敗したらログを読んで直し、同じブランチに追加コミットする。
   - マージは `gh pr merge <番号> --merge`（マージコミット）。`--admin` で保護を回避しない。
 - ブランチを切り替えても submodule の作業ツリーは追従しない。`third_party/mecari` を動かした後に別のブランチへ移ったら、`git submodule update third_party/mecari` で、そのブランチの固定に戻す（`git status` に ` M third_party/mecari` が出ていたら要注意）。
 - 作業が終わったら、取り込み済みのブランチと worktree は消してよい（ローカル・リモートとも `main` と `develop` だけ残す運用）。
@@ -23,10 +24,10 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 
 | ワークフロー | 中身 |
 |---|---|
-| `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows 3.12）、ネイティブビルドと結合テスト |
+| `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows/macOS 3.12、Arrow 必須）、ネイティブビルドと結合テスト |
 | `build-wheels.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
 | `compatibility.yml` | Linux で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 モデル、markup も） |
-| `benchmark.yml` | main への push 後に計測。A/B 回帰チェック（前の main の wheel と比べる） |
+| `benchmark.yml` | main への push 後に計測。A/B 比較（前の main の wheel）。共有 runner の時間は参考値。性能ゲートは専用 runner を設定した場合のみ |
 | `docs.yml` | main への push で GitHub Pages（https://ayutaz.github.io/pymecari/）を更新 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
 
@@ -34,15 +35,16 @@ macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時�
 
 ## ローカルでのビルドと検証（Windows ホスト + WSL2 Ubuntu）
 
-- Windows の Python には開発用の pymecari が入っていない。テスト・ビルド・計測は WSL の作業コピー `/root/work/pymecari`（git 管理外のコピー）で行う。
-  - venv: `/root/work/venv312/bin/python`（dev 依存入り）、モデルのキャッシュ: `PYMECARI_CACHE_DIR=/root/pymecari-cache`。
-  - bazelisk は `/root/.local/bin`。`CC=/usr/bin/clang CXX=/usr/bin/clang++ PYMECARI_BAZEL_DISK_CACHE=/root/.cache/bazel-disk` を付ける。
-  - ビルド: `python3 scripts/build_native.py --bazel bazelisk --with-cli --test`（`--with-cli` で公式 CLI も `build/bin/` に作る）。
+- 実行前に Windows/WSL それぞれの Python、仮想環境、ネイティブライブラリとモデルの版を確認する。
+  保存済みの個人用パスや「この OS には未導入」という過去の前提を使わない。
+  WSL の作業コピー・venv・モデルキャッシュはタスク専用に選び、`PYMECARI_NATIVE_LIB` と
+  `PYMECARI_CACHE_DIR` を明示する。ビルドは `python3 scripts/build_native.py --bazel bazelisk --with-cli --test`。
+  必要に応じ `CC` / `CXX` を絶対パス、`PYMECARI_BAZEL_DISK_CACHE` を専用キャッシュにする。
 - **WSL のコマンドは必ずスクリプトファイルにして実行する。** Git Bash から `wsl.exe -d Ubuntu -- bash -c '… $var …'` と直接書くと、変数が空に展開される。
   過去に `rsync --delete $SRC/$d/ $DST/$d/` が全体同期になり、WSL の `build/` を消した。
-  - scratchpad に LF 改行の `*.sh` を書き（`sed -i 's/\r$//'`）、`MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -u root -- bash /mnt/c/…/script.sh` で実行する。
+  - scratchpad に LF 改行の `*.sh` を書き（`sed -i 's/\r$//'`）、`wsl.exe -d Ubuntu -u root -- bash <WSL から見た script.sh の絶対パス>` で実行する。
   - 同期は `rsync -a --delete --exclude _lib/ --exclude __pycache__/ "$W/src/" "$D/src/"` のように、スクリプト内で引用符付きのパスを使う。
-- 長いビルドや計測は `run_in_background` で動かし、完了の通知を待つ。
+- 長いビルドや計測は利用可能な非同期実行機能で動かし、終了コードとログを確認する。
 
 ## ドキュメントのルール（AGENTS.md の補足）
 

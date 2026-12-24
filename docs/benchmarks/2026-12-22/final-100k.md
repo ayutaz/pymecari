@@ -1,5 +1,8 @@
 # Columnar preprocessing (measured)
 
+Environment, source identity, warmup and limitations: [dated report](README.md).
+Raw measurements: [final-100k.json](final-100k.json).
+
 100,000 rows; model `prons`; fields `pron`; cache False.
 
 | Version | Workers | Median seconds (range) | Records/s |

@@ -62,13 +62,13 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 
 ```bash
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
-pymecari preprocess corpus.txt -o out.jsonl --resume   # 中断したところから再開
-pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # 中断したところから再開
+pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
 pymecari preprocess data.parquet -o out.parquet --workers auto  # 開発版。[parquet] が必要
 pymecari analyze "今日はいい天気です。"
 ```
 
-開発版では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しています。
+v0.4.0 候補版（未公開。[公開状況](docs/RELEASING.md)）では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しています。
 [v0.4.0 の作業・検証状況](docs/design/v0.4.0-status.md)と
 [前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。0.3.0 ではこれらの形式は単一プロセスで処理します。
 また、ワーカー数・バッチサイズの目標予算 `--memory-limit 2GiB` を追加しています（OS による強制メモリ上限ではありません）。
@@ -84,13 +84,13 @@ pymecari analyze "今日はいい天気です。"
 
 ## 特徴
 
-- **公式の Mecari C++ コア**を、小さな C ABI と `ctypes` を通してプロセス内で実行します（再実装なし、subprocess なし）。
+- **公式の Mecari C++ コア**を、小さな C ABI と `ctypes` を通してプロセス内で実行します（再実装ではありません）。CLI では複数のワーカープロセスも使えます。
 - 公式の 4 モデル `readings`・`readings_pitch`・`prons`・`prons_pitch` を使えます。
 - 構造化出力: トークン、発音パート、アクセント句の境界とアクセント核を返します。
   元のテキストと正規化後のテキストのそれぞれについて、文字位置**と** UTF-8 バイト位置が付きます。
 - モデルを自動でダウンロードし、SHA256 で検証します。ローカルキャッシュとオフライン動作にも対応します。
 - ICU データをネイティブライブラリに埋め込んでいます。OS の ICU の版によって結果が変わりません。
-- ネイティブ呼び出し中は GIL を解放します。`Analyzer.analyze_batch` とストリーミング用の `Analyzer.analyze_iter` はネイティブのスレッドで解析します。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイル（gzip / zstd で圧縮したものも）と、`pip install "pymecari[parquet]"` を入れれば Parquet / Arrow のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
+- ネイティブ呼び出し中は GIL を解放します。一括・ストリーミング API はネイティブのスレッドを使い、Free-threaded 版の `analyze_batch` は Python スレッドで結果の組み立ても並列化します（[スレッド処理](docs/ARCHITECTURE.md#7-threading-and-the-gil)）。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイル（gzip / zstd で圧縮したものも）と、`pip install "pymecari[parquet]"` を入れれば Parquet / Arrow のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
 - テキストの一部に読みとアクセントを指定でき、ユーザー辞書も使えます（`Analyzer.analyze_with`、`UserDictionary`、`--user-dict`）。上流の制約付き解析を使います（[API](docs/API.md#forced-readings-and-user-dictionaries)）。
 - 上流の補助モデルを使えます。単語と読みの文字単位の対応付けと、読みから発音への変換（`PronAligner`）、外来語のかな変換（`Analyzer.foreign_to_kana`）です（[API](docs/API.md#auxiliary-models)）。

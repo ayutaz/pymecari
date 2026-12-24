@@ -5,7 +5,7 @@ description: pymecari の新しい版（X.Y.Z）を PyPI と GitHub Release に�
 
 # pymecari のリリース
 
-正式な手順書は `docs/RELEASING.md`（必ず先に読む）。ここには、実際のリリース（0.1.0、0.2.0、0.2.1）でわかった進め方と注意点を書く。
+正式な手順書は `docs/RELEASING.md`（必ず先に読む）。ここには、実際のリリース（0.1.0〜0.3.0）でわかった進め方と注意点を書く。
 ブランチ・PR・CI の基本は `pymecari-dev-workflow` skill。
 
 ## 版の決め方（0.x の間）
@@ -22,7 +22,9 @@ description: pymecari の新しい版（X.Y.Z）を PyPI と GitHub Release に�
    上流のコミット、モデルの版、C ABI の版を書く。✅ / 🚧 は検証の状況に合わせる。
    `docs/RELEASING.md` の「Check and record」の各値（上流コミット、`MODEL_RELEASE`）が最新か確かめる。
 2. 作業ブランチ → `develop` の PR を出し、CI がすべて成功したらマージする。
-3. **リリース PR（`develop` → `main`）** を出す。タイトルは `Release X.Y.Z: develop into main`。CI 成功後にマージする。
+3. **リリース PR（`develop` → `main`）** を出す。タイトルは `Release X.Y.Z: develop into main`。
+   対象 SHA と必須 workflow の run ID を照合し、全ジョブ成功後にマージする。部分的な PR checks 表示だけで判断しない。
+   マージ後の main SHA でも全 wheel・CI・docs・公式 CLI 比較の成功を確認してからタグを作る。
    main への push で docs サイトと Benchmark も動く。
 4. **タグを打つ**（main を pull してから。タグは main のマージコミットに打つ）:
    ```bash
