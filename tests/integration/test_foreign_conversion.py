@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from pymecari import ForeignToKanaConverter, models
+from pymecari import Analyzer, ForeignToKanaConverter, models
 
 pytestmark = [pytest.mark.native, pytest.mark.model("foreign_to_kana")]
 
@@ -30,3 +30,14 @@ def test_foreign_batch_and_iterator_match_single_calls() -> None:
 
 def test_foreign_model_is_explicitly_cached() -> None:
     assert models.is_cached("foreign_to_kana")
+
+
+@pytest.mark.model("foreign_to_kana", "prons", "prons_pitch", "readings", "readings_pitch")
+@pytest.mark.parametrize("model_name", ["prons", "prons_pitch", "readings", "readings_pitch"])
+def test_embedded_matches_standalone_reference_cases(model_name: str) -> None:
+    texts = ["emperor  world\tPython", "", "日本語", "123", "a\u200b b", "北京 New-York 1982"]
+    with (
+        ForeignToKanaConverter(offline=True) as converter,
+        Analyzer(model=model_name, offline=True) as analyzer,
+    ):
+        assert [analyzer.foreign_to_kana(text) for text in texts] == converter.convert_batch(texts)

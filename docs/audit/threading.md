@@ -1,6 +1,6 @@
 # Threading and fork safety audit
 
-Status: **Python-side fork guards implemented; native integration evidence remains pending**.
+The [native lifecycle probe](concurrency.md) covers WSL fork, spawn and forkserver plus Windows free-threaded spawn. Subinterpreters remain unsupported.
 
 This audit separates three cases that have different safety contracts:
 
@@ -14,8 +14,8 @@ This audit separates three cases that have different safety contracts:
 
 | Area | Current behavior | Risk | Status |
 | --- | --- | --- | --- |
-| `NativeEngine` / `NativePronAligner` | A per-object Python lock protects the in-flight counter and native destruction. Each wrapper records its creation PID and rejects inherited handles before touching the copied lock or native destructor. | The upstream native handle itself has no general fork-safety guarantee. | ✅ Python guard implemented; 🚧 native integration test pending. |
-| `NativeTenjiAdapter` | Uses the same creation-PID guard and does not destroy a handle inherited by a child. | Tenji's thread-compatible converter still needs a built-library fork test. | ✅ Python guard implemented; 🚧 native integration test pending. |
+| `NativeEngine` / `NativePronAligner` | A per-object Python lock protects the in-flight counter and native destruction. Each wrapper records its creation PID and rejects inherited handles before touching the copied lock or native destructor. | The upstream native handle itself has no general fork-safety guarantee. | Python guard implemented. See the lifecycle probe for tested cases. |
+| `NativeTenjiAdapter` | Uses the same creation-PID guard and does not destroy a handle inherited by a child. | Tenji's thread-compatible converter still needs a built-library fork test. | Python guard implemented. See the lifecycle probe for tested cases. |
 | `_native._lib_lock` | A process-global `threading.Lock` protects lazy `ctypes.CDLL` loading. The loader replaces it when the process PID changes. | Fork during library loading can still inherit partially initialized native global state. | ✅ Python lock reset implemented; 🚧 native integration test pending. |
 | `analyzer._shared` | One lazily-created Analyzer per model, protected by `_shared_lock`. | A child can otherwise see the parent Analyzer and its native handle. A fork while `_shared_lock` is held can block forever. | ✅ The child fork hook now replaces the registry and lock; the child creates an Analyzer lazily. |
 | `preprocess --workers` | Worker processes use `spawn`; no parent Analyzer is inherited. | None from POSIX fork inheritance in this path. | ✅ Existing design. |

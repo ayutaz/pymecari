@@ -174,7 +174,14 @@ std::string AnalyzerResultJson(
     first_token = false;
     json += "{\"surface\":\"" + JsonEscape(token.surface) +
             "\",\"normalized_surface\":\"" +
-            JsonEscape(token.normalized_surface) + "\",\"pron_parts\":[";
+            JsonEscape(token.normalized_surface) +
+            "\",\"orig_byte_begin\":" +
+            std::to_string(token.orig_byte_begin) +
+            ",\"orig_byte_end\":" + std::to_string(token.orig_byte_end) +
+            ",\"norm_byte_begin\":" +
+            std::to_string(token.norm_byte_begin) +
+            ",\"norm_byte_end\":" + std::to_string(token.norm_byte_end) +
+            ",\"pron_parts\":[";
     bool first_part = true;
     for (const auto& part : token.pron_parts) {
       if (!first_part) json += ',';
