@@ -16,6 +16,18 @@ or additional platform support is claimed before the corresponding tests.
 
 ### Added
 
+- The `corpus` command reads plain text or one mcorpus sentence per line,
+  preserves native LTSV and mcorpus output separators and accepts explicit
+  normalization, accent and markup options. LTSV input is unsupported.
+
+- Model-free Braille input in `preprocess` via `tenji_hiragana` and
+  `tenji_hiragana_edits`. Forward conversion includes the auxiliary model
+  identities in the result cache.
+- Streaming XZ text input, source ordinals for multi-file errors, and
+  `--retry-errors --replace-fields --on-error record` for failed rows only.
+  Multi-file Arrow staging opens one source at a time and compressed CSV
+  schema detection uses the decompressed header.
+
 - Google Tenji conversion APIs: Japanese-to-kana, Japanese-to-braille,
   model-free kana-to-braille and braille-to-hiragana, with explicit edit spans.
 - Standalone foreign-to-kana conversion, upstream analysis options and bounded

@@ -23,7 +23,9 @@ Examples::
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -91,6 +93,12 @@ def main(argv: list[str] | None = None) -> int:
         model_path=args.model_path,
         whitespace_model_path=args.whitespace_model_path,
     )
+    # Windows consoles commonly default to cp932, which cannot represent all
+    # Unicode braille cells.  Keep the JSON human-readable when the stream can
+    # be reconfigured, while still working with redirected/non-reconfigurable
+    # streams.
+    with contextlib.suppress(AttributeError, ValueError):
+        sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

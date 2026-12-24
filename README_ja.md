@@ -14,8 +14,9 @@
 > **非公式です。** pymecari はコミュニティが保守するプロジェクトです。Google の公式プロダクトではなく、
 > Google とは提携・承認の関係にありません。Mecari 本体は Copyright Google LLC（Apache License 2.0）です。
 
-> **開発状況:** このブランチは未公開の 0.5 開発版です。以下の配布済み wheel の対応状況は
-> 0.4.0 を対象としています。候補版の検証結果と残る阻害要因は
+> **開発状況:** このブランチは未公開の 0.5 候補版です。以下の配布済み wheel の対応状況は
+> 0.4.0 を対象としています。候補版では Linux ネイティブ、Tenji 参照、規模処理、sanitizer、
+> Windows 回帰のローカル検証が進んでいますが、6環境の最終wheelマトリクスは未完了です。
 > [リリース監査](docs/audit/remaining-scope.md)に記録しています。
 
 ## インストール
@@ -70,7 +71,13 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # �
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
 pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0。[parquet] が必要
 pymecari analyze "今日はいい天気です。"
+pymecari tenji japanese-to-tenji "東京の23区"
+pymecari tenji kana-to-tenji "とーきょーの 23く"
 ```
+
+データセット変換では、`preprocess --model tenji --fields tenji_kana,tenji,tenji_kana_edits`
+で前向きのTenji列を選択できます。候補版には点字入力用の `tenji_hiragana` と
+`tenji_hiragana_edits` もありますが、逆変換列のエラー再試行対応は開発中です。
 
 v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しました。
 [v0.4.0 のリリース・検証記録](docs/release-notes/v0.4.0-draft.md)、
@@ -80,9 +87,9 @@ v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を�
 `--max-text-chars N` で長すぎる解析対象テキストを推論前に拒否できます。入力の読み込みや他の列のメモリ量を制限するものではありません。
 データセットと対話的な利用の例は [用途別ガイド](docs/USE_CASES.md)を参照してください。
 
-上の出力は、`models-20261212` のモデルを使い、手元の macOS arm64 ビルドで得たものです。
-`models-20261217` でも同じ出力になることを確認しました（Linux x86_64、WSL2）。
-初回の呼び出しで、モデル（圧縮時で約 15〜26 MB）をキャッシュへダウンロードします。
+上の出力例は、`models-20261212` で得て `models-20261217` との一致を確認した過去の記録です。
+現在の候補版の既定値は raw 形式の `models-20261223` です。初回の呼び出しで必要なモデルを
+キャッシュへダウンロードします。
 間違えやすい点: `start`/`end` は Python の `str` の位置（コードポイント単位）、`byte_start`/`byte_end` は UTF-8 のバイト位置です
 （どちらも UTF-16 ではありません）。`accent_type` の `0` は平板型、`None` は不明またはアクセント情報なしです。
 全フィールドの説明は [docs/API.md](docs/API.md)（英語）にあります。
@@ -90,7 +97,9 @@ v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を�
 ## 特徴
 
 - **公式の Mecari C++ コア**を、小さな C ABI と `ctypes` を通してプロセス内で実行します（再実装ではありません）。CLI では複数のワーカープロセスも使えます。
-- 公式の 4 モデル `readings`・`readings_pitch`・`prons`・`prons_pitch` を使えます。
+- 5つの解析モデル `readings`・`readings_pitch`・`prons`・`prons_pitch`・`tenji` を使えます。
+- Google Tenji の変換（日本語→かな、 日本語→Unicode点字、かな→点字、点字→ひらがな）に対応し、
+  UTF-8バイト単位の編集情報とPythonコードポイント単位の位置を返します。
 - 構造化出力: トークン、発音パート、アクセント句の境界とアクセント核を返します。
   元のテキストと正規化後のテキストのそれぞれについて、文字位置**と** UTF-8 バイト位置が付きます。
 - モデルを自動でダウンロードし、SHA256 で検証します。ローカルキャッシュとオフライン動作にも対応します。
@@ -98,7 +107,8 @@ v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を�
 - ネイティブ呼び出し中は GIL を解放します。一括・ストリーミング API はネイティブのスレッドを使い、Free-threaded 版の `analyze_batch` は Python スレッドで結果の組み立ても並列化します（[スレッド処理](docs/ARCHITECTURE.md#7-threading-and-the-gil)）。`pymecari preprocess` で TXT / JSONL / CSV / TSV のファイル（gzip / zstd で圧縮したものも）と、`pip install "pymecari[parquet]"` を入れれば Parquet / Arrow のファイルを、チェックポイントと再開つきで処理できます（[大量データの前処理](docs/DATASET_PREPROCESSING.md)）。
 - G2P 補助関数で、[piper-plus](docs/PIPER_PLUS.md) などの TTS フロントエンド向けの音素と韻律記号を作れます。
 - テキストの一部に読みとアクセントを指定でき、ユーザー辞書も使えます（`Analyzer.analyze_with`、`UserDictionary`、`--user-dict`）。上流の制約付き解析を使います（[API](docs/API.md#forced-readings-and-user-dictionaries)）。
-- 上流の補助モデルを使えます。単語と読みの文字単位の対応付けと、読みから発音への変換（`PronAligner`）、外来語のかな変換（`Analyzer.foreign_to_kana`）です（[API](docs/API.md#auxiliary-models)）。
+- 上流の補助モデルを使えます。単語と読みの文字単位の対応付け、読みから発音への変換（`PronAligner`）、
+  外来語のかな変換（`Analyzer.foreign_to_kana`）、Tenji分かち書きモデルです（[API](docs/API.md#auxiliary-models)）。
 
 ## モデルとオフライン利用
 
@@ -108,16 +118,18 @@ v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を�
 | `readings_pitch` | `readings` と同じ | あり |
 | `prons` | 発音（東京 → とーきょー、は → わ） | なし |
 | `prons_pitch`（既定） | `prons` と同じ | あり |
+| `tenji` | 点字変換用の日本語読み。ピッチ情報なし | なし |
 
 - モデルは Mecari の公式リリース
-  [`models-20261217`](https://github.com/google/mecari/releases/tag/models-20261217)（Apache License 2.0）から取得します。
-  wheel には**同梱しません**。4 モデルとも出力はひらがなです。`tenji` モデルは ❌ サポート対象外です。
+  [`models-20261223`](https://github.com/google/mecari/releases/tag/models-20261223)（Apache License 2.0）から取得します。
+  wheel には**同梱しません**。読み・発音モデルはひらがなを返し、`tenji` は点字変換用の読みを返します。
+  日本語から点字へ変換するときだけ、Google Tenji の `ja_tenji_whitespace.bin` を別途読み込みます。
 - `import pymecari` ではネットワーク通信をしません。ダウンロードは初回の解析時か `pymecari.download_model()` のときです。
 - `PYMECARI_CACHE_DIR` でキャッシュの場所を、`PYMECARI_OFFLINE=1` でダウンロードの禁止を指定できます。
   `pymecari.Analyzer(model_path=...)` で手元のファイルも読み込めます。
-- 初回の読み込み時に、展開済みのモデルを `.bin.xz` の隣に保存し、以後はメモリマップで読み込みます。
-  読み込みが速くなり、複数のプロセスでモデルのメモリを共有できます（`PYMECARI_MMAP=0` で無効）。
-  仕組みは [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading)（英語）、実測は [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+- 現在の raw `.bin` は検証後に直接メモリマップします。旧 `.bin.xz` も受け付け、必要なら検証済み raw キャッシュへ展開します。
+  複数プロセスでモデルのページを共有できます（`PYMECARI_MMAP=0` でmmapを無効化）。仕組みは
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-model-loading)（英語）を参照してください。
 - キャッシュの構造、ハッシュ、ミラー、ネットワークの無い環境での使い方: [docs/MODELS.md](docs/MODELS.md)（英語）。
 
 ## 対応プラットフォーム
@@ -186,7 +198,8 @@ pymecari の問題は <https://github.com/ayutaz/pymecari/issues> に報告し�
 - **品詞と原形は出力しません。** Mecari は発音とピッチアクセントの推定器であり、
   形態素解析器ではありません。品詞が必要な場合は MeCab や Sudachi などを使ってください。
 - トークンの区切りは Mecari の短単位で、他の形態素解析器の区切りとは違うことがあります。
-- `tenji` モデルはサポートしません。
+- Tenjiモデルによる変換は0.5候補版のAPIとCLIで利用できます。独立参照では変換29件と構造化解析411件が一致しています。
+  最終公開wheelでの検証はリリースゲートとして残っています。
 - 上流が述べているとおり、すべてのモデルは東京の標準語を対象にしています。
 
 ## ライセンスと帰属

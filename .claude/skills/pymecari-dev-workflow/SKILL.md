@@ -26,7 +26,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 |---|---|
 | `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows/macOS 3.12、Arrow 必須）、ネイティブビルドと結合テスト |
 | `build-wheels.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
-| `compatibility.yml` | Linux で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル、Tenji は別の公式参照ベクター、markup も） |
+| `compatibility.yml` | Linux で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル＋Tenji。Tenji は pitch/markup を要求せず、完全な点字変換は別の公式参照ベクターで確認） |
 | `benchmark.yml` | main への push 後に計測。A/B 比較（前の main の wheel）。共有 runner の時間は参考値。性能ゲートは専用 runner を設定した場合のみ |
 | `docs.yml` | main への push で GitHub Pages（https://ayutaz.github.io/pymecari/）を更新 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |

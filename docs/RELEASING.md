@@ -125,10 +125,13 @@ Before tagging:
      (bumped when functions were added; the function list is in
      [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi)).
    - The patches in `patches/` (list them if they changed since the last release).
-   - Upstream Mecari commit (`third_party/mecari`, currently
-     `00416d6d72baf77b68d848cb88bb68dd93cab6fe`).
-   - Model release (`MODEL_RELEASE = "models-20261217"` in `src/pymecari/models.py`) and
-     the pinned SHA256 values.
+   - Upstream Mecari commit and model release. The published v0.4.0 baseline is
+     `00416d6d72baf77b68d848cb88bb68dd93cab6fe` with `models-20261217`;
+     the v0.5 candidate currently under review is `e6e47b6bf48fe26dff37d8eb224374674626a676`
+     with `models-20261223` and a separate Google Tenji `models-20261222`
+     whitespace model. Record the final pinned SHA256 values from the manifest.
+     Do not treat the candidate values as release evidence until the hosted
+     wheel and compatibility matrices complete.
 4. The platform table and benchmark numbers in the README contain only verified results.
 5. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the bundled license files match
    the dependencies actually linked.

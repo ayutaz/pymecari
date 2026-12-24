@@ -62,6 +62,29 @@ python -c "import pymecari; print(pymecari.__version__)"
 5. Copies the shared library to `src/pymecari/_lib/` (and, with `--with-cli`,
    the official CLI to `build/bin/`).
 
+### Patch audit (2026-12-25)
+
+The seven tracked overlay patches (`0001`, `0002`, `0004`, `0007`–`0010`)
+apply to a clean Mecari archive at
+`e6e47b6bf48fe26dff37d8eb224374674626a676`. The effective Gloop nested order
+is `gloop_emscripten.patch`, `gloop_sysinfo_wasm.patch`,
+`gloop_portable.patch`, `gloop_windows.patch`,
+`gloop_linux_old_headers.patch`, `gloop_windows_extra.patch`, then
+`gloop_android.patch`; all seven apply to clean Gloop
+`ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b`. The TCMalloc nested order
+(`tcmalloc_emscripten.patch`, `tcmalloc_portable.patch`,
+`tcmalloc_windows.patch`) also applies at its pinned commit. The earlier
+standalone Gloop failure was a test-order error: it omitted the two upstream
+Gloop patches that precede `gloop_portable.patch` in the Bzlmod override.
+Android remains outside pymecari's supported distribution; `0004` is retained
+only as an isolated upstream/uMecari overlay.
+
+For this audit, the outer overlays were applied with `git apply --no-index` to
+a `git archive` of the pinned Mecari tree. Bazel's repository rule applies the
+inner `git_override.patches` entries through `ctx.patch`; the order above is
+the order recorded in the generated `MODULE.bazel`, not lexical order of the
+embedded filenames.
+
 ### Options
 
 Matches `python scripts/build_native.py --help`.

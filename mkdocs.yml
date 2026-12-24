@@ -77,6 +77,8 @@ nav:
       - Benchmarks (Japanese): BENCHMARKS.md
       - v0.5.0 measurements (in progress): benchmarks/v0.5.0.md
       - v0.5.0 official CLI comparison: benchmarks/v0.5.0/official-cli-comparison-20261224.md
+      - v0.5.0 Tenji/quality measurement: benchmarks/v0.5.0/quality-ita-jsut-20261225.md
+      - v0.5.0 Windows comparison: benchmarks/v0.5.0/perf_windows_v040_rc1.md
       - v0.4.0 measurements:
           - Report: benchmarks/2026-12-22/README.md
           - 10k rows: benchmarks/2026-12-22/columnar-10k.md
@@ -112,3 +114,9 @@ nav:
       - Upstream monitoring: audit/monitoring.md
       - Monitoring: audit/monitoring.md
       - Artifact verification: audit/artifact-verification.md
+      - Auxiliary reference: audit/auxiliary-reference.md
+      - CLI parity: audit/cli-parity.md
+      - Concurrency: audit/concurrency.md
+      - 0.4 to 0.5 inventory: audit/inventory-0.4-to-0.5.md
+      - SIMD: audit/simd.md
+      - Sdist verification: audit/sdist-verification.md

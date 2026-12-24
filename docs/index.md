@@ -21,6 +21,14 @@ Notebook and demo sources: the [Colab quickstart](https://colab.research.google.
 (🚧 not yet run on Colab) or the [Hugging Face Spaces demo](../examples/spaces/) (files for a Gradio Space; 🚧 not yet deployed).
 Changes per version: [CHANGELOG](../CHANGELOG.md). Plans and open work: [GitHub issues](https://github.com/ayutaz/pymecari/issues).
 
+## Testing the 0.5 candidate
+
+The install command above selects a published release. For the development build,
+see the [migration guide](MIGRATING_0_5.md), [input/output matrix](audit/dataset-matrix.md)
+and [verification status](audit/remaining-scope.md). The candidate adds Japanese
+Braille conversion and mappings. Existing results measured with older models
+remain historical baselines.
+
 ## Which page to read
 
 Pages marked (Japanese) are written in Japanese; the others are in English.

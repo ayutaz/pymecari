@@ -57,6 +57,17 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 
 ## 守るべきルール
 
+### CI と配布検証の境界
+
+`build-wheels.yml` の設定上は、Linux x86_64/aarch64、macOS arm64/x86_64、
+Windows x86_64/arm64 の6 wheelを作り、各 wheel で CPython 3.11–3.15 と
+free-threaded 3.13t–3.15t の install-testを実行する。これは設定された
+マトリクスであり、実際の run が `completed/success` になるまで v0.5 の
+対応実績とは扱わない。install-test はオンライン取得、オフライン再利用、
+空キャッシュ時の `ModelNotFoundError`、free-threaded での GIL 状態を別々に
+確認する。Tenji と5モデルの native/CLI 比較も、同じ最終 SHA の成功 run を
+確認するまで未検証とする。
+
 - **上流 google/mecari へ push / PR / issue 作成をしない。** 上流の不具合は報告文を用意して人間に渡す。
 - **submodule の SHA を勝手に動かさない。** 上流の更新は専用の変更で、互換テストの結果と一緒に行う。
 - **モデル（`*.bin`, `*.bin.xz`）や `.cache/` をコミットしない。** モデルは実行時に公式リリースから取得する。

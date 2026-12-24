@@ -39,6 +39,12 @@ code-point offsets. These are many-to-many edit spans, not a promise of
 character-level alignment. `kana_to_tenji()` and `tenji_to_hiragana()` are the
 model-free alternatives when the input is already kana or braille.
 
+For reverse conversion in dataset preprocessing, the candidate adds the
+selected fields `tenji_hiragana` and `tenji_hiragana_edits`; these are intended
+for braille input and remain separate from the forward fields `tenji_kana`,
+`tenji`, `tenji_kana_edits`, and `tenji_edits`. The reverse result is hiragana
+and does not restore the original kanji.
+
 The candidate does not silently load the foreign-script model for Tenji. Pass
 an explicit model when standalone foreign-to-kana conversion is required.
 
@@ -70,8 +76,9 @@ Before adopting the candidate in a production job:
 4. Run a small interrupted/resumed preprocessing job and compare every output
    row, not only the first few lines.
 5. Record the OS, CPU, Python build, model digests, output fields, workers,
-   threads and memory limit. The benchmark page contains only measured values;
-   the 0.5 large-scale runs are still marked pending until executed.
+   threads and memory limit. The candidate has a pinned-binary 1M full-record
+   equality/recovery result and a 10M stability/retained-memory result; these
+   do not replace final installed-wheel and six-platform verification.
 
 For rollback, keep the 0.4 wheel and its model cache, stop the interrupted
 candidate job, and resume from the last 0.4 checkpoint only with the 0.4
@@ -93,7 +100,8 @@ rather than the older bracket-based form. Do not parse mcorpus by splitting on
 [corpus API evidence](audit/corpus-api.md) records the tested official-CLI
 comparisons. Ordinary `AnalysisResult` field names remain unchanged.
 
-Tenji JSON analysis follows braille-specific normalization. The ordinary
+An independent Tenji reference matched 29 conversion cases and 411 structured
+analysis cases. Tenji JSON analysis follows braille-specific normalization. The ordinary
 official CLI plain-input normalization is not equivalent for every whitespace
 or numeric symbol; these paths must not be compared without aligning their
 normalization options. See the [comparison report](benchmarks/v0.5.0/official-cli-comparison-20261224.md)

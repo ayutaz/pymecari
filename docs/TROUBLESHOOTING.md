@@ -106,6 +106,7 @@ Models are downloaded from `https://github.com/google/mecari/releases/download/m
 | `PYMECARI_MODEL_BASE_URL` uses a scheme other than `http`, `https` or `file`. | Fix the URL. |
 | `download_model(force=True)` was called in offline mode. | Unset `PYMECARI_OFFLINE` / pass `offline=False`, or drop `force=True`. |
 | Timed out waiting for the download lock (another process is downloading the same model). | Wait for the other process to finish, then retry. |
+| Several processes started with an empty cache. | This is supported: they share `<file>.lock`; wait for the first download to finish. If a stale `.part` remains after a killed process, retry with the same cache. |
 
 ### `ModelNotFoundError` in offline mode
 
@@ -133,6 +134,11 @@ pymecari.download_model("prons_pitch", force=True)
 
 or delete the cached file (see [the cache](#i-cannot-find-or-want-to-move-the-model-cache)). If
 the error persists right after a fresh download from the official release, please open an issue.
+
+If the failure concerns a legacy `.bin.xz` cache, remove only the incomplete `.bin` sidecar and
+leave the verified `.bin.xz` in place; pymecari will expand it again. A truncated XZ stream is
+rejected and is never used as a raw model. For the current `models-20261223` release, remove the
+corrupt raw `.bin` and re-run `download_model()`; there is no XZ fallback in that release.
 
 ### `ModelLoadError`
 

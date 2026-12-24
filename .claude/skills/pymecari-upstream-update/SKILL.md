@@ -99,7 +99,7 @@ grep -rnE "<旧版>|<旧コミット短縮>|<旧 SHA256 の先頭 8 桁>|<旧サ
 WSL の作業コピーに同期して、上流を同じコミットにし、`build_native.py --with-cli --test` でライブラリと公式 CLI を作る
 （WSL はスクリプトファイルで実行する。`pymecari-dev-workflow` 参照）。続けて:
 
-1. 公式 CLI との一致（4 読み・発音モデル。tenji は Tenji 参照系で別比較）:
+1. 公式 CLI との一致（4 読み・発音モデル＋tenji。tenji は pitch/markup を要求せず、点字変換は Tenji 参照系で別比較）:
    `scripts/compare_with_cli.py --cli build/bin/mecari_analyze_main --model <M>/mecari_<m>.bin --input tests/data/test_sentences.tsv --backend pymecari`
    と `scripts/compare_markup_with_cli.py`。すべて一致してから次へ。
 2. golden の作り直し: `PYMECARI_CACHE_DIR=… PYTHONPATH=src python scripts/update_golden.py`（Linux か macOS で。Windows では作らない）。
