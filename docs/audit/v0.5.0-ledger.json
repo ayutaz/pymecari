@@ -389,9 +389,9 @@
         "tests/unit/test_run_native_fuzz.py"
       ],
       "environment": ["WSL2 Linux ASan/UBSan isolated build"],
-      "result": "Harness implemented; sanitizer execution not yet complete",
+      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine.",
       "evidence": ["docs/audit/security-audit.md", "docs/audit/fuzz-testing.md"],
-      "blockers": ["Default ASan RSS gate failed; TSan/fuzz execution and final malformed-model corpus remain open."]
+      "blockers": ["TSan/fuzz execution and final malformed-model corpus remain open."]
     },
     {
       "id": "SAFE-02",
@@ -528,14 +528,14 @@
       "status": "incomplete",
       "upstream_revision": null,
       "upstream_symbols": [],
-      "baseline_support": "1M recovery evidence exists; 10M active",
+      "baseline_support": "0.4 has separate historical scale tests",
       "plan": "inspect, implement where missing, test and record evidence",
       "changed_paths": ["docs/benchmarks/v0.5.0.md", "benchmarks/"],
       "tests": [".cache/v050"],
       "environment": ["Pinned-binary Linux 1M correctness/recovery run"],
-      "result": "The 1M pinned-binary correctness/recovery run achieved full-record equality. The 10M soak, distinct corpus and final memory evidence remain active.",
-      "evidence": ["docs/audit/remaining-scope.md", "docs/benchmarks/v0.5.0.md"],
-      "blockers": ["Collect and review the 10M run and final peak-memory/recovery records."]
+      "result": "The 1M pinned-binary correctness/recovery run achieved full-record equality. A separate 10M repeated ITA soak had zero errors and 589138944 bytes peak total PSS.",
+      "evidence": ["docs/benchmarks/v0.5.0/real-preprocess-1m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m.json"],
+      "blockers": ["Working snapshots used different native binaries. Final RC verification remains open."]
     },
     {
       "id": "DIST-01",
@@ -618,7 +618,7 @@
       "changed_paths": ["docs/audit/v0.5.0-ledger.json"],
       "tests": [".cache/v050/integration-linux-updated.log", ".cache/v050/native-retest.log", "docs/audit/reference-testing.md"],
       "environment": ["WSL2 Linux native/integration; Windows unit and free-threaded Python-only checks"],
-      "result": "Independent re-audit evidence includes Linux 722-test integration, native 60-case tests with three documented skips, Tenji 29/29 and 411/411 comparisons, and a 1M recovery equality run. Windows portability, ASan default RSS gate, 10M soak, six-wheel matrix and final committed-source rebuild remain open.",
+      "result": "Independent re-audit evidence includes Linux 722-test integration, native 60-case tests with three documented skips, Tenji 29/29 and 411/411 comparisons, and a 1M recovery equality run. Linux ASan targets and the 10M repeated-input soak passed. The clean platform matrix and final committed-source rebuild remain open.",
       "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md"],
       "blockers": ["Do not mark the RC ready until the active release gates are complete and the final SHA is frozen."]
     }

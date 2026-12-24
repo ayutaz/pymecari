@@ -152,9 +152,13 @@ Evidence: `.cache/v050/integration-linux-updated.log`, `native-retest.log`,
 - Corrected development wheel includes the Tenji license and passes isolated
   offline installed smoke; see `artifact-verification.md`. It is not an RC.
 - The pinned-binary 1M correctness/recovery run completed with full-record
-  equality and is retained as evidence. Windows portability, isolated ASan
-  tests, and the 10M run are active. Their results must be collected before
-  closing the corresponding gates. No six-wheel pass is claimed.
-- Next: finish those runs, preserve results, consolidate semantic commits, run
-  exact-SHA CI and rebuild the final candidate from its committed source.
-  No 0.5 tag, public release or PyPI upload is authorized.
+  equality across sequential, parallel and resumed outputs. The separate
+  [10M stability run](../benchmarks/v0.5.0/preprocess-stability-10m.json)
+  used repeated ITA sentences and completed with zero errors.
+- Both Linux native targets passed under ASan with leak detection enabled.
+  See [the allocator measurement notes](security-audit.md).
+- Windows x64 passed focused reruns of `CapiTest.NormalizeAndMoras` and
+  `FilesystemTest.GetBinaryProtoTest` on the development build. The former
+  now sequences C API output writes before reading the pointers, and the
+  latter writes serialized bytes in binary mode. The full clean build and
+  six-wheel matrix still require verification.

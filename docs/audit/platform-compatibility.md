@@ -5,10 +5,10 @@ Status: **incomplete; no 0.5.0 release candidate is approved**.
 This audit separates the published 0.4.0 evidence from the 0.5 development
 work. The initial snapshot at `0c0592e86e0f60f841790991fd89cb92f7d3a538`
 was an unbuilt historical checkpoint; it must not be read as the current build
-state. The latest local checkpoint is `2d8f223`, where the Linux native library,
+state. One local checkpoint is `2d8f223`, where the Linux native library,
 CLI, native tests, and actual-model integration subsets have run successfully.
-No 0.5 GitHub Actions matrix has completed yet. Windows portability, isolated
-ASan, the 10M preprocessing run, and clean six-wheel verification remain open.
+No 0.5 GitHub Actions matrix has completed yet. See [the current verification record](remaining-scope.md) for subsequent
+Windows, sanitizer and scale tests.
 Source changes must still be rechecked after the Mecari/Tenji submodules and
 model manifest are frozen.
 
