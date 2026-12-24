@@ -604,6 +604,25 @@ def test_concurrent_downloads_multiprocessing(server: FakeServer) -> None:
     assert _leftovers(path) == []
 
 
+def test_concurrent_raw_downloads_multiprocessing(server: FakeServer) -> None:
+    """The same lock contract applies to the current uncompressed release."""
+    spec = _raw_spec(server, name="concurrent_raw")
+    # Keep the fixture intentionally slow enough for spawned processes to
+    # overlap while remaining small and deterministic.
+    server.routes[f"/m/{spec.filename}"] = Route(RAW, delay=0.25)
+    ctx = multiprocessing.get_context("spawn")
+    procs = [ctx.Process(target=models.ensure_model, args=(spec,)) for _ in range(4)]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join(60)
+    assert [p.exitcode for p in procs] == [0, 0, 0, 0]
+    path = models.model_path(spec)
+    assert path.read_bytes() == RAW
+    assert server.count(spec) == 1
+    assert _leftovers(path) == []
+
+
 def _fields(spec: ModelSpec) -> dict[str, object]:
     return {f: getattr(spec, f) for f in ModelSpec.__dataclass_fields__}
 
@@ -739,6 +758,29 @@ def test_corrupted_uncompressed_sidecar_is_rebuilt(server: FakeServer) -> None:
     assert rebuilt is not None
     assert rebuilt.read_bytes() == RAW
     assert server.count(spec) == 1
+
+
+def test_truncated_xz_is_not_promoted_to_uncompressed_cache(server: FakeServer) -> None:
+    """A verified but truncated XZ stream must leave no usable .bin behind."""
+    import lzma
+
+    raw = lzma.compress(RAW, check=lzma.CHECK_CRC64)
+    spec = _xz_spec(server)
+    truncated = raw[:-8]
+    spec = ModelSpec(
+        **{
+            **_fields(spec),
+            "sha256": hashlib.sha256(truncated).hexdigest(),
+            "size": len(truncated),
+            "bin_size": len(RAW),
+            "bin_sha256": hashlib.sha256(RAW).hexdigest(),
+        }
+    )
+    server.add(spec, Route(truncated))
+    assert models.ensure_model_bin(spec) is None
+    assert models.model_path(spec).is_file()
+    assert not models.bin_path(spec).exists()
+    assert not list(models.bin_path(spec).parent.glob("*.tmp"))
 
 
 @pytest.mark.parametrize(

@@ -119,6 +119,12 @@ conversion.
   3 times with exponential backoff. Other HTTP errors fail at once with `ModelDownloadError`.
 - An inter-process file lock (`<file>.lock`) prevents concurrent processes from downloading the
   same model twice.
+- The lock is used for both raw `.bin` releases and legacy `.bin.xz` releases. If several
+  processes start with an empty cache, one process downloads the artifact and the others
+  re-check the verified file after acquiring the lock; they do not publish partial bytes.
+- Downloads and XZ expansion use process-specific temporary files and atomic replacement. A
+  stale `.part` or `.tmp` file from an interrupted process is ignored and removed on the next
+  attempt. A truncated XZ stream is never promoted to a `.bin` sidecar.
 - A `<file>.verified` marker records the release and artifact provenance for diagnostics. It is
   not an integrity boundary: cached files are checked for size and SHA-256 on every access. A
   corrupted cached file is deleted and downloaded again (or raises `ModelIntegrityError` in
@@ -173,6 +179,11 @@ it does not match. To copy a cache
 to an offline machine, copying the `.bin` files is enough; legacy `.bin.xz` files are also accepted.
 `PYMECARI_MMAP=0` turns mmap loading off. See
 [API.md](API.md#model-loading) and [ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading).
+
+On Windows, keep the cache on a local filesystem when possible. The same lock and atomic
+replacement rules are used by the Windows and POSIX implementations; do not copy a model while
+its `.part` file is still present. Copy the completed `.bin` and its optional `.verified` marker,
+then run one offline verification before starting a long job.
 
 ```python
 import pymecari

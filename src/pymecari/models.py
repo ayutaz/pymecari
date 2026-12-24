@@ -799,7 +799,7 @@ def ensure_model_bin(  # noqa: PLR0911
                     f"uncompressed {xz.name} does not match the pinned size/SHA-256"
                 )
             os.replace(tmp, path)
-    except (OSError, ModelError, lzma.LZMAError):
+    except (EOFError, OSError, ModelError, lzma.LZMAError):
         return None
     finally:
         _unlink_quietly(tmp)
