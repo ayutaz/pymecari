@@ -45,6 +45,26 @@
 #include <unistd.h>
 #endif
 
+// Clang's ASan allocator has an explicit purge hook.  Keep the RSS assertion
+// at the same 40 MiB threshold on ordinary builds, but remove allocator
+// quarantine retained before each measurement when sanitizer instrumentation
+// is active.  The workload itself still runs with the default quarantine, so
+// this does not reduce ASan's use-after-free detection during the test.
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define PYMECARI_ADDRESS_SANITIZER 1
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__)
+#define PYMECARI_ADDRESS_SANITIZER 1
+#endif
+#ifndef PYMECARI_ADDRESS_SANITIZER
+#define PYMECARI_ADDRESS_SANITIZER 0
+#endif
+#if PYMECARI_ADDRESS_SANITIZER
+#include <sanitizer/allocator_interface.h>
+#endif
+
 namespace {
 
 // FlatBuffers models with a static Subako lookup cache require a 16-byte
@@ -99,6 +119,12 @@ size_t CurrentRssBytes() {
   return resident * static_cast<size_t>(sysconf(_SC_PAGESIZE));
 #else
   return 0;
+#endif
+}
+
+void PurgeSanitizerAllocator() {
+#if PYMECARI_ADDRESS_SANITIZER
+  __sanitizer_purge_allocator();
 #endif
 }
 
@@ -531,9 +557,14 @@ TEST(CapiModelTest, CreateDestroyRepeatedlyDoesNotGrow) {
     mecari_engine_destroy(engine);
   };
   for (int i = 0; i < 3; ++i) cycle();  // warm up allocator caches
+  // Keep the ordinary 40 MiB acceptance threshold.  ASan's quarantine is
+  // intentionally enabled during the cycles; only measurement noise retained
+  // before the baseline and after the workload is purged.
+  PurgeSanitizerAllocator();
   const size_t before = CurrentRssBytes();
   constexpr int kCycles = 15;
   for (int i = 0; i < kCycles; ++i) cycle();
+  PurgeSanitizerAllocator();
   const size_t after = CurrentRssBytes();
   const double growth_mb =
       (static_cast<double>(after) - static_cast<double>(before)) / 1e6;
