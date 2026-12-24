@@ -1,0 +1,725 @@
+{
+  "schema_version": 1,
+  "last_updated": "2026-12-25",
+  "baseline": "96d81b5d3769f8b4b081f01579017b19441270f9",
+  "release_ready": false,
+  "allowed_states": [
+    "existing_verified",
+    "implemented_verified",
+    "excluded_with_evidence",
+    "incomplete"
+  ],
+  "requirements": [
+    {
+      "id": "INV-01",
+      "requirement": "Fixed revisions and complete upstream/API inventory",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "audited; fixed-source inventory exists",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [],
+      "tests": [],
+      "environment": [],
+      "result": "The offline inventory records the baseline tree, C ABI, Python exports, CLI flags, model manifest and upstream source tree. It has not been regenerated against the final candidate pin.",
+      "evidence": ["scripts/audit_upstream.py", "tests/unit/test_audit_upstream.py", "docs/audit/inventory.json"],
+      "blockers": ["Final Mecari/Tenji pins must be frozen and the inventory regenerated before RC."]
+    },
+    {
+      "id": "DEP-01",
+      "requirement": "Resolved dependency graph and license audit",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "partially audited; graph evidence retained",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [],
+      "tests": [],
+      "environment": [],
+      "result": "Dependency pins, licenses and a candidate SBOM component manifest were reviewed, but the resolved graph still has an unrelated extension error and is not a complete six-platform SBOM.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json"],
+      "blockers": ["Reproduce the final resolved Bazel graph and exact wheel dependency closure."]
+    },
+    {
+      "id": "PATCH-01",
+      "requirement": "Portable patch migration and regression tests",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "partially verified on Linux",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [
+        "patches/README.md"
+      ],
+      "tests": [".cache/v050/native-retest.log", ".cache/v050/capi_test.xml", ".cache/v050/tenji_test.xml"],
+      "environment": ["WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18; native targets"],
+      "result": "Root patches apply; actual Bazel dependency resolution and native build in progress",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Windows portability and final clean-source patch replay remain open."]
+    },
+    {
+      "id": "MODEL-01",
+      "requirement": "Five analyzer models and auxiliary asset manifest",
+      "priority": "P0",
+      "status": "implemented_verified",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "verified manifest and Linux development wheel",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["src/pymecari/models.py", "scripts/ci/fetch_models.py", "docs/audit/model-assets.json"],
+      "tests": [
+        "tests/unit/test_models.py",
+        "scripts/ci/smoke_installed.py"
+      ],
+      "environment": [
+        "Windows unit checks; WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18 for native checks where applicable"
+      ],
+      "result": "Five analyzer and three auxiliary artifacts have fixed source/release identities, measured hashes and verified runtime loading in the Linux development wheel.",
+      "evidence": [
+        "docs/audit/model-assets.json",
+        "docs/audit/artifact-verification.md"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "MODEL-02",
+      "requirement": "Raw/XZ cache and download compatibility",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "partially verified; cache lifecycle tests pass",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [
+        "src/pymecari/models.py"
+      ],
+      "tests": [
+        "tests/unit/test_models.py",
+        "tests/unit/test_model_security.py"
+      ],
+      "environment": ["Windows CPython unit tests; Linux development wheel smoke"],
+      "result": "60 passed, 1 POSIX-only skip on Windows; full lifecycle and platform validation remains open",
+      "evidence": ["tests/unit/test_models.py", "tests/unit/test_model_security.py", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md"],
+      "blockers": ["Complete cross-platform raw/XZ/offline/concurrent-download and clean-wheel checks."]
+    },
+    {
+      "id": "MODEL-03",
+      "requirement": "Verifier semantic safety and aligned mmap",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "source and native checks audited; adversarial coverage incomplete",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [],
+      "tests": [],
+      "environment": [],
+      "result": "FlatBuffer verification, bounded XZ decoding and aligned-buffer fallback are exercised by native tests; semantic malformed-model fuzzing is not complete.",
+      "evidence": ["native/src/engine.cc", "native/tests/capi_test.cc", "docs/audit/security-audit.md"],
+      "blockers": ["Run the remaining malformed-model, mmap and sanitizer coverage on the final build."]
+    },
+    {
+      "id": "TENJI-01",
+      "requirement": "Five-model analysis and numerical readings",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "partially verified with independent reference",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["native/src/tenji.cc", "src/pymecari/tenji.py"],
+      "tests": ["tests/integration/test_tenji_conversion.py", "scripts/compare_tenji.py"],
+      "environment": ["WSL2 Linux x86_64; fixed Tenji reference; models-20261223 and models-20261222"],
+      "result": "The independent analyzer comparison covered 411 structured inputs with zero mismatches, and the conversion reference covered 29 cases. This does not close all five-model numerical/CLI quality checks.",
+      "evidence": ["docs/audit/reference-testing.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Complete the five-model official CLI and label-quality comparison."]
+    },
+    {
+      "id": "TENJI-02",
+      "requirement": "Official Tenji conversion in both directions",
+      "priority": "P0",
+      "status": "implemented_verified",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "verified for reference vectors; lifecycle scope partial",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [],
+      "tests": [
+        "tests/integration/test_tenji_conversion.py",
+        "scripts/compare_tenji.py"
+      ],
+      "environment": [
+        "Windows unit checks; WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18 for native checks where applicable"
+      ],
+      "result": "Four conversion stages matched the independent pinned Tenji reference in 29 cases, with zero mismatches. Full platform/RC verification remains under DIST-01.",
+      "evidence": [
+        "docs/audit/reference-testing.md"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "TENJI-03",
+      "requirement": "Position mapping and lifecycle/batch/preprocess",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "verified for reference vectors; lifecycle scope partial",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["native/src/tenji.cc", "src/pymecari/tenji.py"],
+      "tests": ["tests/integration/test_tenji_conversion.py", "tests/unit/test_tenji.py"],
+      "environment": ["WSL2 Linux x86_64 and Windows Python wrapper tests"],
+      "result": "Independent Tenji conversion vectors and edit records matched 29/29. Batch, reverse conversion and Python lifecycle unit coverage exist; full preprocess/installed-wheel lifecycle remains open.",
+      "evidence": ["docs/audit/reference-testing.md", "docs/audit/upstream-parity.md"],
+      "blockers": ["Run the complete installed-wheel and dataset-column Tenji matrix."]
+    },
+    {
+      "id": "API-01",
+      "requirement": "Official normalization/corpus/options parity",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "partially audited against upstream flags",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["native/include/pymecari/mecari_capi.h", "native/src/engine.cc", "docs/audit/corpus-api.md"],
+      "tests": [".cache/v050/integration-linux-updated.log", "tests/compatibility/test_cli_compat.py"],
+      "environment": ["WSL2 Linux native integration; official options inventory"],
+      "result": "Plain/corpus compatibility and the documented option inventory were exercised in the Linux rerun, but complete official normalize/predict/markup corpus parity is not proven.",
+      "evidence": ["docs/audit/corpus-api.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Finish ABI minor option implementation and independent CLI comparison for every supported format."]
+    },
+    {
+      "id": "API-02",
+      "requirement": "Pron alignment and standalone foreign conversion",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "partially verified by native smoke",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["native/src/engine.cc", "src/pymecari/aligner.py", "src/pymecari/_native.py"],
+      "tests": [".cache/v050/native-new-api.log", "tests/integration/test_tenji_conversion.py"],
+      "environment": ["WSL2 Linux development wheel, offline model cache"],
+      "result": "Foreign conversion and pronunciation-alignment paths passed the recorded actual-model smoke, but full standalone compatibility and fine-grained alignment semantics remain open.",
+      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/artifact-verification.md"],
+      "blockers": ["Complete independent foreign/aligner comparison and installed-wheel coverage."]
+    },
+    {
+      "id": "API-03",
+      "requirement": "Explicit diagnostics and candidate semantics",
+      "priority": "P0",
+      "status": "implemented_verified",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "implemented and tested in recorded native scope",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [],
+      "tests": [
+        "tests/integration/test_diagnostics.py",
+        "tests/unit/test_cli_diagnostics.py"
+      ],
+      "environment": [
+        "Windows unit checks; WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18 for native checks where applicable"
+      ],
+      "result": "Explicit bounded diagnostics API and CLI implemented; five-model real native checks and size/error cases passed. No probability or N-best claim is made.",
+      "evidence": [
+        "docs/audit/remaining-scope.md"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "API-04",
+      "requirement": "Dictionary persistence and snapshots",
+      "priority": "P0",
+      "status": "implemented_verified",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "implemented and tested in Python/Linux scope",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [
+        "src/pymecari/_markup.py"
+      ],
+      "tests": [
+        "tests/unit/test_dictionary_management.py",
+        "tests/integration/test_analyze_with.py"
+      ],
+      "environment": [
+        "Windows unit checks; WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18 for native checks where applicable"
+      ],
+      "result": "Dictionary validation, CSV/TSV persistence and snapshot updates passed focused unit tests and the Linux integration suite. Cross-platform distribution checks remain separate.",
+      "evidence": [
+        "docs/audit/python-review.md"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "API-05",
+      "requirement": "Native selected fields and low-memory output",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "partially implemented; output selection remains open",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["native/include/pymecari/mecari_capi.h", "src/pymecari/_native.py", "src/pymecari/analyzer.py"],
+      "tests": [".cache/v050/integration-linux-updated.log"],
+      "environment": ["WSL2 Linux native integration"],
+      "result": "Compact/pronunciation and selected output paths are present in the ABI, but a measured low-memory fields matrix and all output combinations are not complete.",
+      "evidence": ["docs/audit/corpus-api.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Measure and verify selected-field construction, transfer and memory behavior on the final native build."]
+    },
+    {
+      "id": "MAP-01",
+      "requirement": "Original/normalized/mora/phoneme mappings",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "token-level mapping verified; fine alignment excluded",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [
+        "src/pymecari/mapping.py"
+      ],
+      "tests": [
+        "tests/unit/test_mapping.py"
+      ],
+      "environment": ["Windows Python unit tests"],
+      "result": "Token-granularity mappings implemented and tested; finer PronAligner mapping remains open",
+      "evidence": ["docs/audit/python-review.md", "tests/unit/test_mapping.py"],
+      "blockers": ["PronAligner-backed character/mora/phoneme alignment is not yet verified."]
+    },
+    {
+      "id": "TOOLS-01",
+      "requirement": "Model inspection corpus/evaluation/training inventory",
+      "priority": "P1",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "upstream target inventory recorded",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["docs/audit/corpus-api.md", "scripts/audit_upstream.py"],
+      "tests": ["tests/unit/test_audit_upstream.py"],
+      "environment": ["Fixed upstream source inventory"],
+      "result": "Upstream model, corpus, evaluation, training, prune and quantize targets are listed; they are not all packaged as runtime Python tools.",
+      "evidence": ["docs/audit/corpus-api.md", "docs/audit/inventory.json"],
+      "blockers": ["Do not claim runtime support for source-only upstream targets without a dedicated verified API."]
+    },
+    {
+      "id": "COMP-01",
+      "requirement": "Other implementations fixed-source comparison",
+      "priority": "P1",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "fixed-source comparison completed as audit",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["docs/audit/competitor-comparison.md"],
+      "tests": ["tests/unit/test_mapping.py"],
+      "environment": ["Pinned public comparator repositories; source/API review"],
+      "result": "Comparator repositories and licensing/API differences were recorded. Equivalent runtime performance/accuracy runs were not completed.",
+      "evidence": ["docs/audit/competitor-comparison.md"],
+      "blockers": ["Only compare same-model, same-output-scope implementations in a reproducible run."]
+    },
+    {
+      "id": "PERF-01",
+      "requirement": "Same-model profiles and evidence-based optimization",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "baseline measured; optimization gate open",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["benchmarks/bench_convenience.py", "docs/benchmarks/v0.5.0.md"],
+      "tests": [".cache/v050/baseline/baseline-v040.json"],
+      "environment": ["Windows 11 x64 / CPython 3.14.7 / v0.4.0 wheel baseline"],
+      "result": "The v0.4.0 batch/iter and readings baseline is recorded; a same-model v0.5 profile and evidence-based optimization comparison is not complete.",
+      "evidence": ["docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/baseline-v040.json"],
+      "blockers": ["Run final-source profiles with matched model, fields, cache and thread conditions."]
+    },
+    {
+      "id": "PERF-02",
+      "requirement": "SIMD reference/dispatch and CPU compatibility",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "source audit only",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["docs/audit/dependency-audit.md"],
+      "tests": [],
+      "environment": ["Fixed Gloop/Subako source review"],
+      "result": "Reference and dispatch concerns were documented, but CPU-specific SIMD measurements and fallback tests are not complete.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Measure supported x86_64 and ARM64 paths before adopting any SIMD optimization."]
+    },
+    {
+      "id": "THREAD-01",
+      "requirement": "GIL/free-threading lifecycle and process coordination",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "Python lifecycle partially verified",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["src/pymecari/analyzer.py", "src/pymecari/_native.py"],
+      "tests": ["tests/unit/test_fork_safety.py"],
+      "environment": ["Windows CPython 3.14.7t Python-only unit run; WSL POSIX fork wrapper test"],
+      "result": "GIL-disabled Python unit tests and shared-Analyzer fork handling passed; native handle fork lifecycle, TSan and full thread/process coordination remain unverified.",
+      "evidence": ["docs/audit/threading.md", "docs/audit/platform-compatibility.md"],
+      "blockers": ["Complete native lifecycle and sanitizer tests on final library."]
+    },
+    {
+      "id": "SAFE-01",
+      "requirement": "FFI malformed models fuzz and sanitizers",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "harness and limited sanitizer evidence",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [
+        "native/fuzz/",
+        "scripts/run_native_fuzz.py"
+      ],
+      "tests": [
+        "tests/unit/test_run_native_fuzz.py"
+      ],
+      "environment": ["WSL2 Linux ASan/UBSan isolated build"],
+      "result": "Harness implemented; sanitizer execution not yet complete",
+      "evidence": ["docs/audit/security-audit.md", "docs/audit/fuzz-testing.md"],
+      "blockers": ["Default ASan RSS gate failed; TSan/fuzz execution and final malformed-model corpus remain open."]
+    },
+    {
+      "id": "SAFE-02",
+      "requirement": "Dependencies vulnerabilities licenses SBOM",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "dependency and license review partial",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json"],
+      "tests": ["scripts/generate_sbom.py"],
+      "environment": ["Windows/WSL source and dependency review"],
+      "result": "OSV and license review plus an incomplete component manifest exist; exact resolved six-wheel/native dependency scan is not available.",
+      "evidence": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/security-audit.md"],
+      "blockers": ["Generate a complete SBOM from the final resolved graph and scan all distribution artifacts."]
+    },
+    {
+      "id": "DATA-01",
+      "requirement": "All input/output and worker combinations",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "major routes verified; full matrix open",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py", "src/pymecari/cli.py"],
+      "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/integration/test_preprocess_staged_inputs.py"],
+      "environment": ["Windows unit suites and Linux actual-model staged-input smoke"],
+      "result": "Text, Parquet/Arrow, multiple-input, ordering and staged-input routes have focused evidence, but every format/worker/compression/error combination is not closed.",
+      "evidence": ["docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Complete the cross-platform input/output and worker matrix."]
+    },
+    {
+      "id": "DATA-02",
+      "requirement": "Compressed/multiple/text-columnar/IPC-stream paths",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "staged routes verified; optional decoder scope partial",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py"],
+      "tests": ["tests/unit/test_parallel_arrow.py", "tests/unit/test_parallel.py"],
+      "environment": ["Windows PyArrow tests; Linux staged-input smoke"],
+      "result": "IPC stream, gzip staging, multiple columnar inputs and text-columnar safety decisions are documented and tested where available; zstd and full fault matrix remain incomplete.",
+      "evidence": ["docs/audit/dataset-matrix.md"],
+      "blockers": ["Verify optional zstd and all output/recovery combinations on supported environments."]
+    },
+    {
+      "id": "DATA-03",
+      "requirement": "Manifest identity atomic resume and faults",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "resume and identity paths partially verified",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/cli.py"],
+      "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py"],
+      "environment": ["Windows/WSL focused resume tests"],
+      "result": "Ordered resume, source identity and staged-input behavior are covered by focused tests; all fault modes and final-source manifest compatibility are not complete.",
+      "evidence": ["docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Finish disk-full, worker-crash, input-replacement and repeated-interrupt recovery tests."]
+    },
+    {
+      "id": "DATA-04",
+      "requirement": "Memory backpressure auto budget and error reruns",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "budget controls reviewed; scale evidence partial",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["src/pymecari/_memory.py", "src/pymecari/_parallel.py", "src/pymecari/_cpu.py"],
+      "tests": ["tests/unit/test_parallel.py", "tests/unit/test_memory.py"],
+      "environment": ["Windows and Linux focused Python tests"],
+      "result": "Memory budget, bounded queues and auto worker controls are present, but long-run RSS/PSS and error-only rerun evidence is not complete.",
+      "evidence": ["docs/audit/dataset-matrix.md", "docs/benchmarks/v0.5.0.md"],
+      "blockers": ["Collect final memory/backpressure and failure-rerun measurements at million-record scale."]
+    },
+    {
+      "id": "DATA-05",
+      "requirement": "Tenji dataset columns and memory plan",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "Tenji conversion verified; dataset column path partial",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["src/pymecari/tenji.py", "src/pymecari/_parallel.py"],
+      "tests": ["tests/integration/test_tenji_conversion.py"],
+      "environment": ["WSL2 Linux actual-model conversion tests"],
+      "result": "Tenji conversion and edit vectors are verified independently; large columnar Tenji output and multi-model memory planning remain open.",
+      "evidence": ["docs/audit/reference-testing.md", "docs/audit/dataset-matrix.md"],
+      "blockers": ["Run Tenji batch/column output and memory tests at scale."]
+    },
+    {
+      "id": "QUAL-01",
+      "requirement": "Four-way independent official compatibility",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "independent Tenji/reference evidence; four-way Mecari matrix open",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["scripts/compare_tenji.py", "scripts/compare_with_cli.py"],
+      "tests": ["tests/compatibility/test_cli_compat.py", "scripts/compare_tenji.py"],
+      "environment": ["WSL2 Linux independent Tenji reference and native build"],
+      "result": "Tenji 29-case and 411-case independent comparisons matched. The required four-way old/new wrapper/official Mecari comparison is not complete.",
+      "evidence": ["docs/audit/reference-testing.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Run all compatible five-model official CLI comparisons with fixed old/new models and pins."]
+    },
+    {
+      "id": "QUAL-02",
+      "requirement": "Independent labels and regression review",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "regression suite evidence; independent labels incomplete",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["tests/compatibility/test_cli_compat.py", "tests/data/test_sentences.tsv"],
+      "tests": [".cache/v050/integration-linux-updated.log", "docs/audit/reference-testing.md"],
+      "environment": ["WSL2 Linux native integration"],
+      "result": "Regression and reference comparisons have no reported mismatch in their recorded scopes; independent reading/accent labels and accuracy metrics are not complete.",
+      "evidence": ["docs/audit/reference-testing.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Add fixed licensed label evaluation and separate wrapper-equality metrics."]
+    },
+    {
+      "id": "SCALE-01",
+      "requirement": "Distinct million records ten-million soak and recovery",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "1M recovery evidence exists; 10M active",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["docs/benchmarks/v0.5.0.md", "benchmarks/"],
+      "tests": [".cache/v050"],
+      "environment": ["Pinned-binary Linux 1M correctness/recovery run"],
+      "result": "The 1M pinned-binary correctness/recovery run achieved full-record equality. The 10M soak, distinct corpus and final memory evidence remain active.",
+      "evidence": ["docs/audit/remaining-scope.md", "docs/benchmarks/v0.5.0.md"],
+      "blockers": ["Collect and review the 10M run and final peak-memory/recovery records."]
+    },
+    {
+      "id": "DIST-01",
+      "requirement": "Six wheels Python/GIL matrix installed verification",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "development wheel smoke only",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [".github/workflows/build-wheels.yml", "scripts/ci/smoke_installed.py"],
+      "tests": ["scripts/ci/smoke_installed.py"],
+      "environment": ["WSL2 Linux CPython 3.12.16 development wheel"],
+      "result": "One corrected Linux development wheel passed isolated offline smoke for five models and auxiliary/Tenji paths. No six-wheel CI matrix pass is claimed.",
+      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/platform-compatibility.md"],
+      "blockers": ["Build and install all six platform wheels across the required Python/GIL matrix."]
+    },
+    {
+      "id": "DIST-02",
+      "requirement": "Clean sdist reproducibility symbols ICU runtime",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "artifact policy and one development wheel audited",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["scripts/audit_artifacts.py", "scripts/generate_sbom.py"],
+      "tests": ["scripts/audit_artifacts.py", "scripts/ci/smoke_installed.py"],
+      "environment": ["Windows v0.4 artifact audit; WSL Linux development wheel"],
+      "result": "The released v0.4 archives and one corrected development wheel were audited and smoke-tested. Final v0.5 sdist reproducibility, ICU/symbol checks and six-wheel closure remain open.",
+      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/security-audit.md"],
+      "blockers": ["Rebuild final sdist/wheels from committed source and complete artifact/SBOM checks."]
+    },
+    {
+      "id": "DOC-01",
+      "requirement": "Bilingual docs CLI examples demos migration",
+      "priority": "P1",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "documentation audit in progress",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["README.md", "README_ja.md", "docs/", "mkdocs.yml"],
+      "tests": ["docs build/checks where available"],
+      "environment": ["Working-tree documentation review"],
+      "result": "Core bilingual guides, audit pages, migration/release notes and examples were reviewed. Final CLI/API examples and notebook/Spaces execution are not fully verified.",
+      "evidence": ["docs/audit/remaining-scope.md", "docs/RELEASING.md", "docs/PLATFORMS.md"],
+      "blockers": ["Finish final docs consistency pass after the source and wheel pins are frozen."]
+    },
+    {
+      "id": "MON-01",
+      "requirement": "Offline drift checks and separate online monitoring",
+      "priority": "P1",
+      "status": "implemented_verified",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "implemented and exercised; report records drift explicitly",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": [],
+      "tests": [
+        "tests/unit/test_check_upstream_updates.py",
+        "tests/unit/test_audit_upstream.py"
+      ],
+      "environment": [
+        "Windows unit checks; WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18 for native checks where applicable"
+      ],
+      "result": "Offline fixture tests pass. The explicit read-only online report recorded expected source drift from the old baseline pin to Mecari e6e47b6 and verified the model assets; the extended Tenji HEAD/latest-release monitor is implemented without auto-update or publication.",
+      "evidence": ["docs/audit/monitoring.md", "tests/unit/test_check_upstream_updates.py", ".cache/v050/online-monitor.json"],
+      "blockers": ["Rerun the extended monitor after final source pins are committed."]
+    },
+    {
+      "id": "FINAL-01",
+      "requirement": "Independent re-audit and frozen RC gates",
+      "priority": "P0",
+      "status": "incomplete",
+      "upstream_revision": null,
+      "upstream_symbols": [],
+      "baseline_support": "final gate audit remains open",
+      "plan": "inspect, implement where missing, test and record evidence",
+      "changed_paths": ["docs/audit/v0.5.0-ledger.json"],
+      "tests": [".cache/v050/integration-linux-updated.log", ".cache/v050/native-retest.log", "docs/audit/reference-testing.md"],
+      "environment": ["WSL2 Linux native/integration; Windows unit and free-threaded Python-only checks"],
+      "result": "Independent re-audit evidence includes Linux 722-test integration, native 60-case tests with three documented skips, Tenji 29/29 and 411/411 comparisons, and a 1M recovery equality run. Windows portability, ASan default RSS gate, 10M soak, six-wheel matrix and final committed-source rebuild remain open.",
+      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md"],
+      "blockers": ["Do not mark the RC ready until the active release gates are complete and the final SHA is frozen."]
+    }
+  ],
+  "candidate_upstream": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+  "candidate_tenji": "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
+  "integration_checks": [
+    {
+      "date": "2026-12-25",
+      "environment": "Windows CPython 3.12",
+      "command": "python -m pytest tests/unit -q --junitxml=.cache/v050/unit-consolidated.xml",
+      "passed": 756,
+      "skipped": 6,
+      "failed": 0,
+      "scope": "consolidated working tree; source fingerprint was not captured during this run",
+      "evidence": ".cache/v050/unit-consolidated.xml"
+    },
+    {
+      "date": "2026-12-25",
+      "environment": "Windows CPython 3.12 development environment",
+      "command": "ruff check . && ruff format --check . && mypy",
+      "passed": true,
+      "scope": "Ruff and mypy checks over the consolidated source set",
+      "evidence": ".cache/v050/unit-consolidated.log"
+    },
+    {
+      "date": "2026-12-24",
+      "environment": "Windows; Python version was not captured in this test log",
+      "command": "python -m pytest tests/unit -q --junitxml=.cache/v050/unit-recovery-windows.xml",
+      "passed": 705,
+      "skipped": 6,
+      "failed": 0,
+      "scope": "working-tree checkpoint; subsequent edits require rerun",
+      "evidence": ".cache/v050/unit-recovery-windows.xml"
+    },
+    {
+      "date": "2026-12-24",
+      "environment": "WSL Ubuntu CPython 3.12",
+      "command": "pytest tests/unit/test_fork_safety.py",
+      "passed": 3,
+      "scope": "Python wrappers with fake native handles; real native lifecycle unverified",
+      "evidence": "docs/audit/threading.md"
+    }
+  ],
+  "verification_checkpoint": {
+    "date": "2026-12-24",
+    "scope": "uncommitted integration worktree; not an RC artifact",
+    "windows_unit": {
+      "python": "CPython 3.12",
+      "passed": 756,
+      "skipped": 6,
+      "source_stable": null,
+      "source_fingerprint": "not captured during this run; native test edits were concurrent"
+    },
+    "windows_free_threaded_unit": {
+      "python": "3.14.7t",
+      "passed": 753,
+      "skipped": 7,
+      "gil_enabled": false,
+      "source_stable": true
+    },
+    "linux_new_api_integration": {
+      "python": "3.12.16",
+      "passed": 28,
+      "skipped": 0,
+      "offline": true
+    },
+    "linux_full_integration_first_run": {
+      "passed": 697,
+      "failed": 16,
+      "skipped": 0,
+      "disposition": "under investigation; not waived"
+    },
+    "native_build": "Linux shared library, CLI and both native test targets succeeded; Windows portability still under repair",
+    "local_evidence": [
+      ".cache/v050/unit-fixed-windows.json",
+      ".cache/v050/unit-freethreaded-final.log",
+      ".cache/v050/native-new-api.log",
+      ".cache/v050/integration-linux.log",
+      ".cache/v050/build-wsl.log",
+      ".cache/v050/integration-linux-updated.log",
+      ".cache/v050/native-retest.log",
+      ".cache/v050/capi_test.xml",
+      ".cache/v050/tenji_test.xml"
+    ],
+    "linux_full_integration_rerun": {
+      "passed": 722,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 177.05
+    },
+    "native_tests": {
+      "passed": 60,
+      "failed": 0,
+      "skipped": 3,
+      "skip_reasons": [
+        "no float-weight fixture for malformed float test",
+        "Tenji has no pitch/markup test capability",
+        "Tenji has no embedded foreign-to-kana model"
+      ],
+      "zero_multiplier_subcase": "recorded as omitted_default_fixture when schema default is absent"
+    }
+  }
+}
