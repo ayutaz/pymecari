@@ -654,8 +654,9 @@ with TenjiConverter() as converter:
 `mecari_tenji.bin` and `ja_tenji_whitespace.bin`; the pronunciation aligner is optional. Results
 contain the converted text, UTF-8 byte-level `icu::Edits` spans, validated Python code-point
 spans, and diagnostics. Reverse conversion recovers hiragana and braille structure only; it does
-not restore the original kanji. This native model-backed path is 🚧 until the candidate build and
-official Tenji vectors pass.
+not restore the original kanji. An independent upstream reference matched all 29 Tenji conversion
+cases and all 411 structured-analysis cases. The final installed RC artifact still requires its
+own native/wheel verification before this feature is marked stable.
 
 ## Command line
 

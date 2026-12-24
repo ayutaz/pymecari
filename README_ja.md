@@ -14,6 +14,10 @@
 > **非公式です。** pymecari はコミュニティが保守するプロジェクトです。Google の公式プロダクトではなく、
 > Google とは提携・承認の関係にありません。Mecari 本体は Copyright Google LLC（Apache License 2.0）です。
 
+> **開発状況:** このブランチは未公開の 0.5 開発版です。以下の配布済み wheel の対応状況は
+> 0.4.0 を対象としています。候補版の検証結果と残る阻害要因は
+> [リリース監査](docs/audit/remaining-scope.md)に記録しています。
+
 ## インストール
 
 ```bash
@@ -64,13 +68,14 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # 中断したところから再開
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
-pymecari preprocess data.parquet -o out.parquet --workers auto  # 開発版。[parquet] が必要
+pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0。[parquet] が必要
 pymecari analyze "今日はいい天気です。"
 ```
 
-v0.4.0 候補版（未公開。[公開状況](docs/RELEASING.md)）では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しています。
-[v0.4.0 の作業・検証状況](docs/design/v0.4.0-status.md)と
-[前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。0.3.0 ではこれらの形式は単一プロセスで処理します。
+v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しました。
+[v0.4.0 のリリース・検証記録](docs/release-notes/v0.4.0-draft.md)、
+[開発・検証状況](docs/design/v0.4.0-status.md)、[前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。
+進行中の v0.5 作業は [残課題の監査](docs/audit/remaining-scope.md) に記録しています。このページは v0.5 のリリースを示すものではありません。
 また、ワーカー数・バッチサイズの目標予算 `--memory-limit 2GiB` を追加しています（OS による強制メモリ上限ではありません）。
 `--max-text-chars N` で長すぎる解析対象テキストを推論前に拒否できます。入力の読み込みや他の列のメモリ量を制限するものではありません。
 データセットと対話的な利用の例は [用途別ガイド](docs/USE_CASES.md)を参照してください。
@@ -169,6 +174,7 @@ GitHub-hosted runner（Linux x86_64、macOS arm64、Windows x64。CPython 3.12�
 | [docs/BUILDING.md](docs/BUILDING.md) | ソースからのビルド（英語） |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | pymecari の構成（英語） |
 | [docs/RELEASING.md](docs/RELEASING.md) | リリースの手順（保守者向け、英語） |
+| [docs/audit/remaining-scope.md](docs/audit/remaining-scope.md) | v0.5 の調査中の項目と未検証範囲 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 貢献の方法（英語） |
 | [CHANGELOG.md](CHANGELOG.md) | 変更履歴（英語） |
 

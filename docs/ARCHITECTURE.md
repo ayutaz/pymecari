@@ -27,7 +27,7 @@ is built *inside* the pinned upstream source tree with Bazel, with the portabili
         |
         |  C++20, no exceptions
         v
- Mecari C++ core     third_party/mecari (git submodule, pinned 00416d6d72baf77b68d848cb88bb68dd93cab6fe)
+ Mecari C++ core     third_party/mecari (git submodule, pinned e6e47b6bf48fe26dff37d8eb224374674626a676)
                      + statically linked deps: abseil, gloop, subako_nlp, flatbuffers,
                        ICU (+ embedded data slice), xz/liblzma, re2, xxhash, marisa-trie,
                        libunibreak, libstdc++/libgcc (Linux), ...
@@ -383,7 +383,7 @@ Model files come from the internet, so the loader treats them as untrusted:
 
 1. **Integrity first.** For named models, the Python layer checks size and
    SHA256 against the values of the official release
-   (`https://github.com/google/mecari/releases/download/models-20261217/SHA256SUMS.txt`)
+   (`https://github.com/google/mecari/releases/download/models-20261223/SHA256SUMS.txt`)
    before the bytes reach the native library. See [MODELS.md](MODELS.md).
    `Analyzer(model_path=...)` skips this check.
 2. **Bounded XZ decompression.** `.bin.xz` input is detected by magic bytes.
@@ -392,7 +392,7 @@ Model files come from the internet, so the loader treats them as untrusted:
    and the XZ decoder memory limit is fixed at 256 MiB, to bound these loader
    allocations; this does not cap the total process memory. XZ integrity-check
    (CRC) failures are rejected.
-3. **Aligned copy.** The FlatBuffer is copied into an 8-byte aligned buffer,
+3. **Aligned copy.** The FlatBuffer is copied into a 16-byte aligned buffer,
    unless the caller passes `MECARI_CREATE_NO_COPY` with an aligned raw `.bin`
    (see [below](#memory-mapped-model-cache)).
 4. **Verification.** `flatbuffers::Verifier` checks the buffer for the model's
@@ -411,25 +411,27 @@ Loading is done from **bytes in memory**. pymecari does **not** use upstream's
 recommended for production use, and reading from bytes lets the checks above
 run before anything else touches the data.
 
-The `tenji` model is not an officially supported target of pymecari
-(experimental at most).
+The `tenji` model and Google Tenji converter are community binding features. The Python and C ABI
+paths are implemented, but candidate native build and official-vector integration remain 🚧 until
+they pass on the pinned toolchain. Model-free kana/Unicode-braille conversion does not require a model.
 
 ### Memory-mapped model cache
 
-pymecari 0.2.0 or later loads named models through an uncompressed cache and a
+pymecari 0.2.0 or later loads named models through a verified raw cache and a
 memory mapping. This needs a library with ABI minor 2 or later and is on by
 default.
 
-1. **Create the `.bin` once.** The first load decompresses the verified
-   `.bin.xz` with Python's `lzma` into `mecari_<name>.bin` next to it in the
-   cache (`pymecari.models.ensure_model_bin()`). Its size and SHA256 must match
-   the values pinned in the code (`ModelSpec.bin_size` / `bin_sha256`). The
-   file is written to a temporary name and then renamed, so a broken file is
-   never left behind.
+1. **Prepare the `.bin`.** Current `models-20261223` releases provide raw
+   `.bin` artifacts and use them directly after verification. For legacy
+   `.bin.xz` artifacts, the first load decompresses the verified file with
+   Python's `lzma` into `mecari_<name>.bin` (`ensure_model_bin()`). Its size and
+   SHA256 must match the values pinned in the code. The file is written to a
+   temporary name and then renamed, so a broken file is never left behind.
 2. **Map and check on every load.** The `.bin` is opened with `mmap`
    (`ACCESS_COPY`, `MAP_PRIVATE` on Linux), and its SHA256 is checked against
    the pinned value **on every load**. A `.bin` that does not match is deleted;
-   that load reads the `.bin.xz` instead, and the next load rebuilds the `.bin`.
+   that load falls back to the source artifact; legacy `.bin.xz` files are
+   rebuilt when possible.
 3. **Use the bytes in place.** `mecari_engine_create_ex(...,
    MECARI_CREATE_NO_COPY)` lets the native side use the mapped bytes without a
    copy. The FlatBuffers Verifier still runs.
@@ -443,7 +445,7 @@ the mapping there is no XZ decompression and no copy, and all processes share
 one copy of the model in the page cache. Most of the remaining start-up time is
 the SHA256 check of the `.bin`. The output does not change:
 `tests/integration/test_model_mmap.py` and the gtest `CreateNoCopyMatchesXz`
-compare the output of all four models with the output after loading from XZ.
+compare the output of the four reading/pronunciation models with the output after loading from XZ.
 Measured start-up time and memory are in [BENCHMARKS.md](BENCHMARKS.md).
 
 **Safety.**
@@ -451,8 +453,8 @@ Measured start-up time and memory are in [BENCHMARKS.md](BENCHMARKS.md).
 - **No check is skipped.** The `.bin.xz` is checked with SHA256 as at download
   time, the `.bin` is checked with SHA256 on every load, and the native
   FlatBuffers Verifier runs as before.
-- **Alignment.** The model's FlatBuffer needs 8-byte alignment
-  (`force_align: 8`). A mapping starts at a page boundary, so it is aligned. If
+- **Alignment.** The native owner buffer is 16-byte aligned. A mapping starts at
+  a page boundary, so it is aligned. If
   a caller passes an unaligned address, the native side copies the bytes instead
   (no error).
 - **No writes.** Upstream's inference code reads the model buffer as views and
@@ -462,19 +464,18 @@ Measured start-up time and memory are in [BENCHMARKS.md](BENCHMARKS.md).
   a process maps it can crash that process (`SIGBUS` on Linux). The cache
   replaces files by rename, so it is not affected. A raw `.bin` passed with
   `model_path=` is mapped too; to replace it, write a new file and rename it.
-- **Fallback.** pymecari reads the `.bin.xz` the old way when the `lzma` module
-  is missing, the cache is not writable, the model has no pinned `.bin` hash
-  (`tenji`) or the library is older than ABI minor 2. `PYMECARI_MMAP=0` forces
-  the old way.
+- **Fallback.** pymecari reads legacy `.bin.xz` the old way when the `lzma`
+  module is missing, the cache is not writable, or the library is older than
+  ABI minor 2. `PYMECARI_MMAP=0` forces the copy-based path.
 
 **Usage notes.**
 
 - **Disk space.** The cache grows by one `.bin` per model; see
   [MODELS.md](MODELS.md#sizes).
-- **Offline copies.** Copying only the `.bin.xz` is enough: the `.bin` is
-  created on first load if the cache is writable. Copy the `.bin` too to skip
-  that step. For read-only shared storage (for example on HPC systems), create
-  the `.bin` elsewhere first, e.g.
+- **Offline copies.** Copying the current `.bin` artifact is enough. For legacy
+  `.bin.xz`, the `.bin` is created on first load if the cache is writable. For
+  read-only shared storage (for example on HPC systems), create the `.bin`
+  elsewhere first, e.g.
   `python -c "import pymecari.models as m; m.ensure_model_bin('prons_pitch')"`,
   and copy both files.
 - **Many processes.** Each process maps the same `.bin`, so the physical memory

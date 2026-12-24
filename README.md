@@ -14,6 +14,10 @@ Python bindings for [Google Mecari](https://github.com/google/mecari), a Japanes
 > **Unofficial.** pymecari is a community-maintained project. It is not an official Google product
 > and is not affiliated with or endorsed by Google. Mecari itself is Copyright Google LLC (Apache License 2.0).
 
+> **Development status:** This branch contains unreleased 0.5 development. The published-wheel
+> support statements below refer to 0.4.0. Candidate validation and remaining blockers are tracked in
+> [the release audit](docs/audit/remaining-scope.md).
+
 ## Installation
 
 ```bash
@@ -64,13 +68,15 @@ From the command line (large files, in order, resumable):
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # continue after an interruption
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 worker processes, same output
-pymecari preprocess data.parquet -o out.parquet --workers auto  # development version; needs [parquet]
+pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0; needs [parquet]
 pymecari analyze "今日はいい天気です。"
 ```
 
-The v0.4.0 candidate (not yet published; see [release status](docs/RELEASING.md)) adds Parquet / Arrow IPC file multiprocessing. See the
-[v0.4.0 work and verification status](docs/design/v0.4.0-status.md) and
-[preprocessing guide](docs/DATASET_PREPROCESSING.md); 0.3.0 handles these formats in one process.
+The v0.4.0 release adds Parquet / Arrow IPC file multiprocessing. See the
+[v0.4.0 release and verification record](docs/release-notes/v0.4.0-draft.md),
+[development status](docs/design/v0.4.0-status.md) and
+[preprocessing guide](docs/DATASET_PREPROCESSING.md). Ongoing v0.5 work is tracked in
+[the remaining-scope audit](docs/audit/remaining-scope.md); that page does not indicate a v0.5 release.
 It also adds `--memory-limit 2GiB`, an advisory worker/batch budget (not an OS memory limit).
 Use `--max-text-chars N` to stop before inference on oversized decoded text; it does not bound input parsing or other columns.
 See [usage patterns](docs/USE_CASES.md) for dataset and interactive examples.
@@ -169,6 +175,7 @@ The documents below, plus a reference generated from the docstrings, are also pu
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How pymecari is put together |
 | [docs/RELEASING.md](docs/RELEASING.md) | Release process (maintainers) |
+| [docs/audit/remaining-scope.md](docs/audit/remaining-scope.md) | Current v0.5 investigation and explicitly unverified scope |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [CHANGELOG.md](CHANGELOG.md) | Changes |
 

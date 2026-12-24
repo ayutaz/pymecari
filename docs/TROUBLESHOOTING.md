@@ -177,8 +177,9 @@ files may produce a raw `.bin` sidecar (17–31 MB, see [MODELS.md](MODELS.md#si
 ### The `tenji` model or converter does not work as expected
 
 **Cause.** The `tenji` analyzer and model-backed Tenji conversion require the v0.5 native adapter,
-`mecari_tenji.bin`, and `ja_tenji_whitespace.bin`. The candidate Python and C ABI paths remain 🚧
-until the native build and official-vector integration tests pass.
+`mecari_tenji.bin`, and `ja_tenji_whitespace.bin`. An independent upstream reference matched all
+29 Tenji conversion cases and all 411 structured-analysis cases. The final installed RC artifact
+still needs its own native/wheel verification before the feature is marked stable.
 
 **Fix.** For model-free conversion use `pymecari.kana_to_tenji()` or
 `pymecari.tenji_to_hiragana()`. For model-backed conversion, download the two models explicitly,

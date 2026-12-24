@@ -10,13 +10,42 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+Development toward 0.5.0. Release validation is still in progress; see
+[remaining scope](docs/audit/remaining-scope.md). No performance improvement
+or additional platform support is claimed before the corresponding tests.
+
+### Added
+
+- Google Tenji conversion APIs: Japanese-to-kana, Japanese-to-braille,
+  model-free kana-to-braille and braille-to-hiragana, with explicit edit spans.
+- Standalone foreign-to-kana conversion, upstream analysis options and bounded
+  diagnostics. New native capabilities use C ABI 1 minor 8; ordinary legacy
+  calls retain capability checks for older native libraries.
+- Structured mora/phoneme mapping with optional pronunciation alignment, and
+  user-dictionary validation, persistence and update helpers.
+- Bounded staging for compressed and multiple preprocessing inputs, Arrow IPC
+  streams and parallel text-to-columnar output. Unsupported combinations are
+  rejected explicitly; see the dataset guide for resume and provenance limits.
+
+### Changed
+
+- Pin Mecari to `e6e47b6bf48fe26dff37d8eb224374674626a676` and select verified
+  `models-20261223` raw artifacts for five analyzer and two auxiliary models.
+  Google Tenji uses its separately pinned whitespace model release.
+- Remove upstream-integrated patches and retain the required portability fixes.
+- Refresh four-model golden outputs after Linux official-CLI comparison.
+  The new readings/prons models read the tested `鉛筆を二本ください` as `にほん`.
+  See the migration guide for model, corpus-format and checkpoint differences.
+
 ### Fixed
 
-- Prepare model caching for raw `.bin` releases: return the verified artifact
-  directly, retain `.bin`/`.bin.xz` aliases, and verify compressed-model mmap
-  sidecar hashes before reuse. The default model release is unchanged.
+- Verify cached model bytes even when a verification marker exists; preserve
+  raw/legacy-XZ and offline paths without overwriting existing user models.
+- Validate static model caches, alignment and C ABI input bounds before use.
+- Preserve quoted CSV records, input ordering and strict columnar schemas in
+  staged parallel preprocessing.
 
-## [0.4.0] - Unreleased candidate
+## [0.4.0] - 2026-12-24
 
 Resumable Parquet / Arrow multiprocessing, advisory memory budgets and input-length
 guards. Same upstream Mecari commit (`00416d6d72baf77b68d848cb88bb68dd93cab6fe`),

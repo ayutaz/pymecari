@@ -75,6 +75,8 @@ nav:
       - Errors: reference/errors.md
   - Performance:
       - Benchmarks (Japanese): BENCHMARKS.md
+      - v0.5.0 measurements (in progress): benchmarks/v0.5.0.md
+      - v0.5.0 official CLI comparison: benchmarks/v0.5.0/official-cli-comparison-20261224.md
       - v0.4.0 measurements:
           - Report: benchmarks/2026-12-22/README.md
           - 10k rows: benchmarks/2026-12-22/columnar-10k.md
@@ -92,3 +94,21 @@ nav:
       - v0.4.0 development status: design/v0.4.0-status.md
       - v0.4.0 integration history: design/v0.4.0-pr-plan.md
       - v0.4.0 release draft: release-notes/v0.4.0-draft.md
+      - 0.4 to 0.5 migration: MIGRATING_0_5.md
+  - v0.5.0 audit (in progress):
+      - Scope and open gates: audit/remaining-scope.md
+      - Upstream parity: audit/upstream-parity.md
+      - Dependencies: audit/dependency-audit.md
+      - Comparators: audit/competitor-comparison.md
+      - Dataset matrix: audit/dataset-matrix.md
+      - Corpus APIs: audit/corpus-api.md
+      - Platforms: audit/platform-compatibility.md
+      - Security: audit/security-audit.md
+      - Threading: audit/threading.md
+      - Python review: audit/python-review.md
+      - Independent references: audit/reference-testing.md
+      - Fuzz testing: audit/fuzz-testing.md
+      - Dependency security: audit/dependency-security.md
+      - Upstream monitoring: audit/monitoring.md
+      - Monitoring: audit/monitoring.md
+      - Artifact verification: audit/artifact-verification.md

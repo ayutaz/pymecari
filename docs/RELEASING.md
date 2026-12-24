@@ -26,13 +26,22 @@ passed in both online (empty model cache initially) and offline phases, and
 `pymecari.reading("東京")` returned `とうきょう` ✅. The Colab quickstart remains unverified
 🚧. <!-- TODO(verify): run examples/colab/pymecari_quickstart.ipynb on Colab with 0.3.0 from PyPI. -->
 
-**2026-12-24 checkpoint:** release 0.4.0 is authorized, but is not published or
-tagged. PRs #75–#82 are merged into develop; [release PR #83](https://github.com/ayutaz/pymecari/pull/83)
-is open. Documentation consistency corrections must land before the final release
-checks. The changelog keeps an unreleased-candidate label until the release date is set. Local code, scale/recovery
-measurements and open release gates are in the [development ledger](design/v0.4.0-status.md)
-and [draft notes](release-notes/v0.4.0-draft.md). The expanded notebook's 15 code cells
-passed locally; this does not change the hosted-Colab verification status above.
+**2026-12-24 release record:** v0.4.0 was published to
+[PyPI](https://pypi.org/project/pymecari/0.4.0/) and as a public
+[GitHub Release](https://github.com/ayutaz/pymecari/releases/tag/v0.4.0).
+The release source is `96d81b5d3769f8b4b081f01579017b19441270f9`, and
+[release run 51548630087](https://github.com/ayutaz/pymecari/actions/runs/51548630087)
+completed successfully. The seven distributions (six wheels and one sdist) match
+the GitHub assets, PyPI SHA256 digests and `SHA256SUMS.txt`. A clean Windows
+CPython 3.14.7 installation from PyPI passed both online and
+`PYMECARI_OFFLINE=1` smoke tests. The expanded notebook's 15 code cells passed
+locally; hosted Colab verification remains separate.
+
+The [development ledger](design/v0.4.0-status.md) and
+[v0.4.0 release notes](release-notes/v0.4.0-draft.md) retain measurements and
+limitations. The separate [main Benchmark run 51545264075](https://github.com/ayutaz/pymecari/actions/runs/51545264075)
+could not acquire a macOS ARM64 hosted runner; its retry is a benchmark concern,
+not a failure of the published release build.
 
 ## Versioning
 

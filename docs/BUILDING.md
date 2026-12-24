@@ -47,7 +47,7 @@ python -c "import pymecari; print(pymecari.__version__)"
 - The first call that needs a model downloads it (about 15–26 MB per model) to
   the cache directory. To stay offline, see [MODELS.md](MODELS.md).
 - `third_party/mecari` is pinned to upstream commit
-  `00416d6d72baf77b68d848cb88bb68dd93cab6fe`. Do not move it as part of an
+  `e6e47b6bf48fe26dff37d8eb224374674626a676`. Do not move it as part of an
   unrelated change.
 
 ## What `build_native.py` does
@@ -170,7 +170,8 @@ MECARI_TEST_MODEL_DIR=/path/to/models \
 python -m pytest tests/compatibility                        # skipped unless both are set
 ```
 
-`MECARI_TEST_MODEL_DIR` is a directory containing `mecari_<name>.bin.xz`. All
+`MECARI_TEST_MODEL_DIR` is a directory containing `mecari_<name>.bin` (legacy
+`.bin.xz` files are accepted). All
 test commands are in [CONTRIBUTING.md](../CONTRIBUTING.md#tests). If something
 fails, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
