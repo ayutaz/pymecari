@@ -1,0 +1,180 @@
+{
+  "source_sha": "e7354d1e5048a1e2f4c0c69832d2aa4ad023f8cf",
+  "lief": "1.0.0-d05b3499b",
+  "scope": "Wheel contents, exported functions and dynamic imports only",
+  "artifacts": [
+    {
+      "platform": "macos-arm64",
+      "name": "pymecari-0.4.1.dev45-py3-none-macosx_11_0_arm64.whl",
+      "sha256": "2694e58eb3f3f4afba31a35b0a0d24fc46febf41febcb23bac432025734293d9",
+      "metadata": {
+        "name": "pymecari",
+        "version": "0.4.1.dev45",
+        "license-expression": "Apache-2.0",
+        "requires-python": ">=3.11"
+      },
+      "tags": [
+        "py3-none-macosx_11_0_arm64"
+      ],
+      "record_files": 49,
+      "license_files_matched": 18,
+      "native_library": "pymecari/_lib/libmecari_capi.dylib",
+      "native_sha256": "349aaba6f63bff5d316180ff71435882463291c0e93e2fab3d89f7d465671935",
+      "architecture": "ARM64",
+      "exported_functions_matched": 37,
+      "dynamic_dependencies": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libobjc.A.dylib"
+      ],
+      "actions_artifact_id": 17822523688,
+      "actions_zip_digest": "sha256:98f7c9f78ef776773b65b5dad1826e7cd5695a882271bc8307435f61e5bd81c0"
+    },
+    {
+      "platform": "macos-x86_64",
+      "name": "pymecari-0.4.1.dev45-py3-none-macosx_11_0_x86_64.whl",
+      "sha256": "e460a62d994ef11e1bd7992a7b20d0230c874cdeba4c66ca4945115bfaaf6eea",
+      "metadata": {
+        "name": "pymecari",
+        "version": "0.4.1.dev45",
+        "license-expression": "Apache-2.0",
+        "requires-python": ">=3.11"
+      },
+      "tags": [
+        "py3-none-macosx_11_0_x86_64"
+      ],
+      "record_files": 49,
+      "license_files_matched": 18,
+      "native_library": "pymecari/_lib/libmecari_capi.dylib",
+      "native_sha256": "44d2a174ad561666628356b5d91b403d056bec884901a4b3a5e7c6ace706295d",
+      "architecture": "X86_64",
+      "exported_functions_matched": 37,
+      "dynamic_dependencies": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libobjc.A.dylib"
+      ],
+      "actions_artifact_id": 17819586389,
+      "actions_zip_digest": "sha256:32615292e1e134b2c25113b3e5735338a0e01895996263f2b0fe7fd32099033a"
+    },
+    {
+      "platform": "linux-aarch64",
+      "name": "pymecari-0.4.1.dev45-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "06fa2817a7e1f57f30809568b4d1e5d5c4b2815cb67fe6bb2a73e10630baac41",
+      "metadata": {
+        "name": "pymecari",
+        "version": "0.4.1.dev45",
+        "license-expression": "Apache-2.0",
+        "requires-python": ">=3.11"
+      },
+      "tags": [
+        "py3-none-manylinux_2_27_aarch64",
+        "py3-none-manylinux_2_28_aarch64"
+      ],
+      "record_files": 49,
+      "license_files_matched": 18,
+      "native_library": "pymecari/_lib/libmecari_capi.so",
+      "native_sha256": "437c7224291b38fb1a3bc8167d3050408370feea50c99bcaab442dcf4b6a4239",
+      "architecture": "ARM64",
+      "exported_functions_matched": 37,
+      "dynamic_dependencies": [
+        "ld-linux-aarch64.so.1",
+        "libc.so.6",
+        "libdl.so.2",
+        "libm.so.6",
+        "libpthread.so.0"
+      ],
+      "actions_artifact_id": 17818048319,
+      "actions_zip_digest": "sha256:f4f452cf3ff50fe821833fcc4f36e5db149dbc1d91bf98ce79e87abe42f83361"
+    },
+    {
+      "platform": "linux-x86_64",
+      "name": "pymecari-0.4.1.dev45-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "2567bc998f6b527ec0c4daeed3d9db4d1942ae815a177a6bd2313277619e2c45",
+      "metadata": {
+        "name": "pymecari",
+        "version": "0.4.1.dev45",
+        "license-expression": "Apache-2.0",
+        "requires-python": ">=3.11"
+      },
+      "tags": [
+        "py3-none-manylinux_2_27_x86_64",
+        "py3-none-manylinux_2_28_x86_64"
+      ],
+      "record_files": 49,
+      "license_files_matched": 18,
+      "native_library": "pymecari/_lib/libmecari_capi.so",
+      "native_sha256": "8734bd4061218789c3d2ba7407c8f87f421b82e5436300605f8809b53949909e",
+      "architecture": "X86_64",
+      "exported_functions_matched": 37,
+      "dynamic_dependencies": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libdl.so.2",
+        "libm.so.6",
+        "libpthread.so.0"
+      ],
+      "actions_artifact_id": 17818940925,
+      "actions_zip_digest": "sha256:b3916a9842b92322e9e61ed6529e609b8a3cf0ef78a9f42e3c3153721e29ace0"
+    },
+    {
+      "platform": "windows-x64",
+      "name": "pymecari-0.4.1.dev45-py3-none-win_amd64.whl",
+      "sha256": "19ca7c8c4f2c2690d93a90eb9591a53a9e48c5347d72bfb8fe12254c109c10ae",
+      "metadata": {
+        "name": "pymecari",
+        "version": "0.4.1.dev45",
+        "license-expression": "Apache-2.0",
+        "requires-python": ">=3.11"
+      },
+      "tags": [
+        "py3-none-win_amd64"
+      ],
+      "record_files": 49,
+      "license_files_matched": 18,
+      "native_library": "pymecari/_lib/mecari_capi.dll",
+      "native_sha256": "8aa0e1becbb1dc1d23f7c2531c9cc6a3970419b9bbe908390fe8973ffbf50830",
+      "architecture": "X86_64",
+      "exported_functions_matched": 37,
+      "dynamic_dependencies": [
+        "ADVAPI32.dll",
+        "KERNEL32.dll",
+        "dbghelp.dll"
+      ],
+      "actions_artifact_id": 17818851220,
+      "actions_zip_digest": "sha256:2213de3b433f86717e02524459839cff4c856ef35e64118fd1d4cba7e51f9d7b"
+    },
+    {
+      "platform": "windows-arm64",
+      "name": "pymecari-0.4.1.dev45-py3-none-win_arm64.whl",
+      "sha256": "f209e31fd27e6aba9fcfacafb513548150cacea4f9a20087fee46bc95cfecb48",
+      "metadata": {
+        "name": "pymecari",
+        "version": "0.4.1.dev45",
+        "license-expression": "Apache-2.0",
+        "requires-python": ">=3.11"
+      },
+      "tags": [
+        "py3-none-win_arm64"
+      ],
+      "record_files": 49,
+      "license_files_matched": 18,
+      "native_library": "pymecari/_lib/mecari_capi.dll",
+      "native_sha256": "fe8ee9c0fb1c91d1d2999a3a65084764b5fb849124dc48e558c2c90413cd225e",
+      "architecture": "ARM64",
+      "exported_functions_matched": 37,
+      "dynamic_dependencies": [
+        "KERNEL32.dll",
+        "dbghelp.dll"
+      ],
+      "actions_artifact_id": 17817429911,
+      "actions_zip_digest": "sha256:c224dc48265c79b2ceca24711d8c42b258906d2f6c1702d00916b797079abd62"
+    }
+  ],
+  "workflow_run": 51709441395,
+  "native_graph_resolved": false
+}

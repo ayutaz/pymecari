@@ -108,7 +108,8 @@ def _wheel(path: Path) -> tuple[list[str], int, dict[str, str], tuple[str, ...]]
             metadata = {
                 key.lower(): value
                 for key, value in message.items()
-                if key.lower() in {"name", "version", "requires-python", "license"}
+                if key.lower()
+                in {"name", "version", "requires-python", "license", "license-expression"}
             }
             wheel_name = f"{dist_info}/WHEEL"
             if wheel_name in names:
@@ -130,7 +131,11 @@ def _sdist(path: Path) -> tuple[list[str], int, dict[str, str], tuple[str, ...]]
             names.append(member.name)
             if member.isfile():
                 total += member.size
-            if member.name.endswith("/PKG-INFO") and member.isfile():
+            if (
+                member.name.count("/") == 1
+                and member.name.endswith("/PKG-INFO")
+                and member.isfile()
+            ):
                 fileobj = archive.extractfile(member)
                 if fileobj is not None:
                     message = Parser().parsestr(
@@ -139,7 +144,8 @@ def _sdist(path: Path) -> tuple[list[str], int, dict[str, str], tuple[str, ...]]
                     metadata = {
                         key.lower(): value
                         for key, value in message.items()
-                        if key.lower() in {"name", "version", "requires-python", "license"}
+                        if key.lower()
+                        in {"name", "version", "requires-python", "license", "license-expression"}
                     }
     return names, total, metadata, ()
 
@@ -181,6 +187,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "path", type=Path, help="one archive or a directory containing wheel/sdist files"
     )
+    parser.add_argument("--source-sha", help="full revision from the build provenance")
     parser.add_argument("--output", type=Path, help="write JSON report")
     parser.add_argument(
         "--allow-forbidden", action="store_true", help="report policy findings but return success"
@@ -205,6 +212,11 @@ def main() -> int:
         "artifacts": [asdict(report) for report in reports],
         "sbom_note": reports[0].sbom_scope,
     }
+    if args.source_sha:
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", args.source_sha):
+            print("invalid source SHA", file=sys.stderr)
+            return 2
+        result["source_sha"] = args.source_sha.lower()
     text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.write_text(text, encoding="utf-8")

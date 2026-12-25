@@ -11,7 +11,7 @@ be inspected separately with `scripts/ci/check_native_deps.py`.
 Run it against a local `dist/` directory after building the artifacts:
 
 ```console
-python scripts/audit_artifacts.py dist --output artifact-audit.json
+python scripts/audit_artifacts.py dist --source-sha "$BUILD_SHA" --output artifact-audit.json
 ```
 
 The command only reads archives. It never extracts them, so a suspicious tar
@@ -49,17 +49,67 @@ size and SHA-256:
 This is packaging evidence for the released 0.4.0 files. It is not evidence
 that the unreleased 0.5.0 candidate is ready to publish.
 
+## Six development wheels at e7354d1
+
+[Build wheels 51709441395](https://github.com/ayutaz/pymecari/actions/runs/51709441395)
+completed successfully after a retry. All six native dependency steps passed.
+The four host jobs and the two Linux installation jobs passed. The wheels
+carry version `0.4.1.dev45`. They are development artifacts for the 0.5 work.
+[Per-wheel evidence](wheels-e7354d1.json) includes the Actions ZIP digest
+and ID, wheel and native SHA-256 values, architecture and dynamic dependencies.
+The downloaded ZIPs matched the digests reported by Actions.
+
+With the source tree at the build revision and the inspection script available,
+run this from the repository root on a directory holding the six wheels.
+Set `BUILD_SHA` from the originating run, independently of the auditor checkout.
+
+```console
+uv run --no-project --with lief --with packaging python -m scripts.audit_wheel_set dist --source-sha "$BUILD_SHA" --output wheels.json
+```
+
+Local inspection on Windows x86-64 with CPython 3.12.13 and LIEF
+`1.0.0-d05b3499b` verified each 49-file inventory against RECORD (the RECORD
+entry itself has no digest), all 18 notice and license texts after line-ending
+normalization, and all 37 exported function names against `native/mecari_capi.def`.
+No extra packaged library or disallowed dynamic import was found. The macOS
+install name is excluded from the import list. No binaries were loaded by this
+inspection. Static dependencies, ICU data isolation and the complete release
+SBOM remain open.
+<!-- TODO(verify): retain configured link inputs per final wheel and resolve their licenses. -->
+
 ## SPDX preparation
 
-`scripts/generate_sbom.py` can create an SPDX-2.3 JSON document from the archive
-report and an explicit component manifest. It records the source SHA, artifact
-checksums, declared licenses, build tools, runtime, and test commands. When the
-component manifest still lists unresolved native dependencies, the SPDX
-creation comment marks the document as incomplete. `--complete` is rejected
-unless the manifest explicitly says that the native graph is resolved and has
-no unresolved entries. This guard prevents a Python-only archive inventory
-from being presented as a complete SBOM. The actual Bazel graph and final
-wheel closure must be supplied after the native candidate build succeeds.
+Use `scripts/generate_sbom.py` with `packaging` installed. The release workflow
+retains the inventory separately as `archive-audit`. The report and component
+manifest must both supply the same full `source_sha` passed to the generator
+before per-archive relationships can be asserted. The source revision is a
+build provenance input. The generator cannot infer it from an archive.
+
+Each `artifact_components` key is the full archive basename. Its value contains
+the archive `sha256`, a `graph_sha256` identifying its reviewed graph, and a
+nonempty `components` list of names from the top-level component inventory.
+Only mapped dependencies appear as SPDX relationships. For example, one entry
+has the following shape (replace the placeholders with measured values).
+
+```json
+{
+  "artifact_components": {
+    "pymecari-0.5.0-py3-none-win_arm64.whl": {
+      "sha256": "<wheel digest>",
+      "graph_sha256": "<resolved graph digest>",
+      "components": ["google/mecari"]
+    }
+  }
+}
+```
+
+`--complete` requires six distinct wheel targets and one sdist for one version,
+no archive findings, complete mappings, known component versions and licenses,
+`native_graph_resolved: true` and an explicit empty `unresolved` list.
+Without the flag, missing evidence leaves the report incomplete. Conflicting
+hashes or revisions fail either mode. Independently verify graph contents and
+digests against the build logs before using this declaration. The generator
+checks the supplied records and does not reconstruct Bazel link inputs.
 
 ## Working wheel smoke snapshot
 

@@ -5,15 +5,21 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 
 ## 残課題と実施順（2026-12-25 JST）
 
-[PR #85](https://github.com/ayutaz/pymecari/pull/85) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
-[台帳](v0.5.0-ledger.json) の35項目中、15項目は定義した範囲で検証済み。残る20項目は P0 が17件、P1 が3件。
+[PR #86](https://github.com/ayutaz/pymecari/pull/86) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
+[台帳](v0.5.0-ledger.json) の35項目中、17項目は定義した範囲で検証済み。残る18項目は P0 が15件、P1 が3件。
 各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
 
 ### 開発ブランチの確認
 
-PR #85 は `4c65e4b` で develop にマージ済み。追加の ABI 1.9 と
-[RC2 の対策と計測](rc2-stability.md) は別の変更として検証する。
-公開の判定にはマージ後の最終 SHA とすべての配布環境の確認が必要。
+[RC2 の対策と計測](rc2-stability.md) を含む PR #86 の `030f66a` で
+[CI](https://github.com/ayutaz/pymecari/actions/runs/51692021212)、
+[Linux 2環境の公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/51692021216)、
+[wheel](https://github.com/ayutaz/pymecari/actions/runs/51692021196)、
+[文書](https://github.com/ayutaz/pymecari/actions/runs/51692021215) が成功。
+同じツリーを持つ develop の `e7354d1` では
+[6環境の wheel とインストール試験](https://github.com/ayutaz/pymecari/actions/runs/51709441395)、
+[文書](https://github.com/ayutaz/pymecari/actions/runs/51709441414) が成功。
+公開の判定には最終 SHA で再検証する。
 
 ### 公開前の残作業
 
@@ -21,7 +27,7 @@ PR #85 は `4c65e4b` で develop にマージ済み。追加の ABI 1.9 と
 
 | 優先度 | 作業 | 台帳 ID | 完了条件と次の確認 |
 |---|---|---|---|
-| P0 | 配布と移植性 | PATCH-01, DIST-01, DIST-02 | Linux・Windows x64 でローカル動作確認済み。6環境の wheel を新規環境へインストールし、Python 3.11〜3.15 と 3.13t〜3.15t の起動・推論・GIL 状態を確認。sdist から再ビルドし、同梱ライセンス・シンボル・ICU・差分の理由を記録する。 |
+| P0 | 配布と移植性 | DIST-02 | 各環境の ICU データの読み込みを隔離環境で確認し、最終版の sdist 再ビルドと各 wheel の比較を繰り返す。 |
 | P0 | 安全性と依存関係 | DEP-01, MODEL-03, THREAD-01, SAFE-01, SAFE-02 | 破損モデル、同時取得、mmap、close と処理中の競合を独立プロセスで検査。ASan の通常試験に加え、不正モデル試験と TSan の結果を残す。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
 | P0 | 前処理と復旧 | DATA-01, DATA-02, DATA-04 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、複数圧縮入力、IPC stream、失敗行の再実行を各OSで確認し、メモリ予算と実測を照合。最終バイナリでの再検証は最終監査に含める。 |
 | P0 | 出力互換性と精度 | QUAL-01 | 旧新の上流コードとモデルを組み替え、読み込める組み合わせを独立した公式ビルドと照合する。 |
@@ -30,6 +36,8 @@ PR #85 は `4c65e4b` で develop にマージ済み。追加の ABI 1.9 と
 | P1 | 同一サイクルの補足 | TOOLS-01, COMP-01, DOC-01 | 公式の検査・評価・学習ツールの範囲と利用条件を確認する。比較対象は同じ機能に限定し、日英ガイド、CLI例、Notebook、Spacesを実行して移行手順を確かめる。外部へのデプロイは別途承認が必要。 |
 
 ### 確認済みの範囲
+
+- `e7354d1` でパッチ適用後のビルド（PATCH-01）と6環境のインストール試験（DIST-01）が成功。Python 3.11〜3.15、3.13t〜3.15t を対象とし、free-threaded では GIL 状態も確認。[各 wheel のハッシュ・動的依存先・同梱文書](wheels-e7354d1.json) と[監査範囲](artifact-verification.md)を参照。全環境の Arrow と静的リンクの検証は別途必要。
 
 - モデル配布と旧形式（MODEL-01、MODEL-02）、5モデルと点字・位置対応（TENJI-01、TENJI-02、TENJI-03）。
 - [コーパス変換とオプション](cli-parity.md)（API-01）、補助モデル（API-02）、診断（API-03）、辞書の保存・更新（API-04）、原文・正規化文との位置対応（MAP-01）。

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import platform
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +35,7 @@ from typing import Any
 
 from setuptools import setup
 from setuptools.command.build_py import build_py as _build_py
+from setuptools.command.sdist import sdist as _sdist
 from setuptools.dist import Distribution
 
 try:  # setuptools >= 70.1
@@ -99,6 +101,13 @@ def _ensure_native_library() -> None:
         )
 
 
+class sdist(_sdist):
+    def make_release_tree(self, base_dir: str, files: list[str]) -> None:
+        super().make_release_tree(base_dir, files)
+        # The isolated backend does not necessarily put the project root on sys.path.
+        runpy.run_path(str(BUILD_SCRIPT))["prepare_sdist_upstream"](Path(base_dir))
+
+
 class build_py(_build_py):  # named like the setuptools command
     def run(self) -> None:
         _ensure_native_library()
@@ -130,6 +139,6 @@ class BinaryDistribution(Distribution):
         return True
 
 
-cmdclass: dict[str, Any] = {"build_py": build_py, "bdist_wheel": bdist_wheel}
+cmdclass: dict[str, Any] = {"sdist": sdist, "build_py": build_py, "bdist_wheel": bdist_wheel}
 
 setup(distclass=BinaryDistribution, cmdclass=cmdclass)
