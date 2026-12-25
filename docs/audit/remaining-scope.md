@@ -5,11 +5,21 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 
 ## 残課題と実施順（2026-12-25 JST）
 
-[PR #87](https://github.com/ayutaz/pymecari/pull/87) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
-[台帳](v0.5.0-ledger.json) の35項目中、24項目は定義した範囲で検証済み。残る11項目は P0 が10件、P1 が1件。
+[PR #88](https://github.com/ayutaz/pymecari/pull/88) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
+[台帳](v0.5.0-ledger.json) の35項目中、27項目は開発版の対象範囲で検証済み。残る8項目はすべて P0。
 各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
 
 ### 開発ブランチの確認
+
+PR #88 の `e0619fb` で [CI](https://github.com/ayutaz/pymecari/actions/runs/51767256710)、
+[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/51767256772)、
+[wheel](https://github.com/ayutaz/pymecari/actions/runs/51767257263)、
+[文書](https://github.com/ayutaz/pymecari/actions/runs/51767256634)が成功。
+同一ツリーを持つ develop の `129ff52` で
+[6環境のビルドとインストール試験](https://github.com/ayutaz/pymecari/actions/runs/51782912708)、
+[文書](https://github.com/ayutaz/pymecari/actions/runs/51782912723)が成功。
+[配布物の記録](distribution-129ff52.json) は開発版 `0.4.1.dev49` のもの。
+[依存関係の一覧](components-129ff52.json) はビルド時の入力に限られ、完全な SBOM は未作成。
 
 PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/runs/51749332930)
 と[文書](https://github.com/ayutaz/pymecari/actions/runs/51749332997)が成功。
@@ -31,20 +41,22 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 
 | 優先度 | 作業 | 台帳 ID | 完了条件と次の確認 |
 |---|---|---|---|
-| P0 | 配布と移植性 | DIST-02 | 各環境の ICU データの読み込みを隔離環境で確認し、最終版の sdist 再ビルドと各 wheel の比較を繰り返す。 |
 | P0 | 安全性と依存関係 | DEP-01, SAFE-01, SAFE-02 | 最終版で ASan・TSan と不正モデルの試験を再実行。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
-| P0 | 前処理と復旧 | DATA-01, DATA-02 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、複数圧縮入力、IPC stream、失敗行の再実行を各OSで確認。最終バイナリでの再検証は最終監査に含める。 |
+| P0 | 前処理と復旧 | DATA-01 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、入出力形式とワーカー数の組み合わせで未検証の経路を確認する。 |
 | P0 | 性能と省メモリ | API-05, PERF-01, PERF-02 | [Linux の同一条件比較](rc2-stability.md)を専用環境で再現し、ARM64 での変化と選択フィールドの生成コストを切り分ける。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
-| P0 | 最終監査 | FINAL-01 | 修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。CIの対象SHAと検証した配布物のハッシュを紐付けて公開可否を再判定する。 |
-| P1 | 同一サイクルの補足 | DOC-01 | 最終配布物で日英ガイド、CLI例、Notebook、ローカルデモと移行手順を再確認する。外部へのデプロイは別途承認が必要。 |
+| P0 | 最終監査 | FINAL-01 | 修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。最終配布物で sdist の再ビルド、各 wheel の比較、日英の手順と移行・復旧の試験を繰り返す。CIの対象SHAと配布物のハッシュを紐付けて公開可否を再判定する。 |
 
 ### 確認済みの範囲
+
+- `129ff52` の[配布物検査](artifact-verification.md)と[ソースからの再ビルド](sdist-verification.md)（DIST-02）。Linux のローカル版と CI 版は50ファイル中46件が一致。バイナリの同一性は確認できていない。
+- [複数圧縮入力と IPC stream](dataset-matrix.md)（DATA-02）は CPython 3.12 の5環境で確認。Windows ARM64 は PyArrow の対象外。
+- [日英 README、CLI、Notebook、ローカルデモと移行手順](artifact-verification.md)（DOC-01）。0.4.0 と開発版で各2,048行の再開結果が各版の一括処理と一致。外部へのデプロイは行っていない。
 
 - `da69a3b` の[公開 API と上流差分](inventory-0.4-to-0.5.md)（INV-01）、[旧新 CLI とモデルの組み合わせ](cli-parity.md)（QUAL-01）、[開発用ターゲット](corpus-api.md)（TOOLS-01）と[カナ出力の比較](competitor-comparison.md)（COMP-01）。比較結果は精度や速度の順位を示さない。
 - [メモリと再試行](dataset-matrix.md)（DATA-04）は1・2・4・8ワーカーで確認。予算は処理計画用であり OS の上限ではない。
 - [モデルの読み込みと並行処理](rc2-stability.md)（MODEL-03、THREAD-01）は記載した範囲で確認。公開前に最終バイナリで再検証する。
 
-- `e7354d1` でパッチ適用後のビルド（PATCH-01）と6環境のインストール試験（DIST-01）が成功。Python 3.11〜3.15、3.13t〜3.15t を対象とし、free-threaded では GIL 状態も確認。[各 wheel のハッシュ・動的依存先・同梱文書](wheels-e7354d1.json) と[監査範囲](artifact-verification.md)を参照。全環境の Arrow と静的リンクの検証は別途必要。
+- `e7354d1` でパッチ適用後のビルド（PATCH-01）と6環境のインストール試験（DIST-01）が成功。Python 3.11〜3.15、3.13t〜3.15t を対象とし、free-threaded では GIL 状態も確認。[各 wheel のハッシュ・動的依存先・同梱文書](wheels-e7354d1.json) と[監査範囲](artifact-verification.md)を参照。追加の Arrow 検証は上記の5環境に限る。静的リンクの確認は継続中。
 
 - モデル配布と旧形式（MODEL-01、MODEL-02）、5モデルと点字・位置対応（TENJI-01、TENJI-02、TENJI-03）。
 - [コーパス変換とオプション](cli-parity.md)（API-01）、補助モデル（API-02）、診断（API-03）、辞書の保存・更新（API-04）、原文・正規化文との位置対応（MAP-01）。

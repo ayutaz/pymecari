@@ -135,3 +135,26 @@ An isolated CPython 3.12 environment passed the offline installed smoke test
 with the populated model cache and the site-packages requirement enabled.
 This cross-check covers the line-ending regression.
 <!-- TODO(verify): repeat from the final release sdist, including ICU isolation. -->
+
+## Development rebuild at `129ff52`
+
+A clean Windows checkout on x86-64 produced the
+[0.4.1.dev49 source archive](distribution-129ff52.json) with
+`uv build --sdist` and the no-local-version setting. The archive
+contained 989 regular files in 1,075 entries, including all ten
+patches. The extraction check rejected links, absolute paths and
+parent traversal. The build used the extracted tree without Git,
+Bazel 9.4.0 with the disk cache and Clang 18.1.3 on WSL2 Linux x86-64,
+Ryzen 9 5900X. The wheel passed the vendored-library check. The
+installed offline smoke passed on CPython 3.12.16 with the model cache
+populated, runfile overrides unset and `ICU_DATA` pointing to a missing
+directory.
+
+The local Linux and CI manylinux x86-64 wheels had the same 50 file
+paths. Of these, 46 matched byte for byte. The generated version module
+lacked the Git commit ID in the archive build. WHEEL had a Linux tag
+instead of the repaired manylinux tags. The native libraries and RECORD
+also differed. The configured repository counts and module and lockfile
+digests matched, while the link action keys differed. This comparison
+establishes rebuildability only. The two build environments differ.
+<!-- TODO(verify): compare release artifacts built in matching environments. -->

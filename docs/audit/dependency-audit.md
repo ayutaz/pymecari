@@ -262,3 +262,30 @@ System link flags, library contents retained after dead-code elimination,
 header-only components and source provenance need separate review. The
 reports do not automatically set the SPDX completeness flag.
 <!-- TODO(verify): reconcile final releases against the configured inputs and toolchain licenses. -->
+
+## Six development wheels at `129ff52`
+
+The [distribution record](distribution-129ff52.json) binds each wheel
+to its native report. The [component inventory](components-129ff52.json)
+records the 17 repository groups across all targets. The patched module
+matched the Windows reports using CRLF and the other reports using LF.
+All lockfile hashes matched. Versions were checked against the upstream
+pin, patched module or resolved lockfile. License identifiers and source
+links use the earlier inventory as a starting point.
+
+| Platform | Configured object and library paths | Repository groups |
+|---|---:|---:|
+| Linux x86-64 | 982 | 17 |
+| Linux aarch64 | 981 | 17 |
+| macOS arm64 and x86-64, each | 273 | 17 |
+| Windows arm64 and x64, each | 271 | 16 |
+
+The Windows reports omit the zlib group. All 100 wheel-to-repository
+mappings had a notice digest matching a checked-in license file.
+The wheel inventory verified the packaged texts separately. The local
+SPDX run generated 100 relationships for six wheels and rejected a
+request for a complete report. Header-only dependencies, toolchain
+inputs, linker retention, the release source archive and an advisory
+scan remain outside this result. The RC1 inventory describes its own
+historical revision.
+<!-- TODO(verify): resolve remaining inputs and scan the final distribution set. -->
