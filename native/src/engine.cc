@@ -770,6 +770,51 @@ std::string SerializeJson(const AnalysisOut& a, bool has_pitch_accent,
   return out;
 }
 
+void AppendCompactPart(std::string& out, const PronPart& p) {
+  const bool special = mecari::IsSpecialPron(p.pron);
+  out.push_back('[');
+  AppendJsonString(&out, p.pron);
+  absl::StrAppend(&out, ",",
+                  (special ? 1 : 0) | (p.is_foreign_script ? 2 : 0) |
+                      (p.has_accent ? 4 : 0) | (p.phrase_start ? 8 : 0),
+                  ",", p.accent_type, ",[");
+  if (!special && !p.pron.empty()) {
+    bool first = true;
+    for (mecari::MoraIterator it(
+             p.pron,
+             mecari::MoraIterator::kYieldNonMoraAsIndividualCodePoints);
+         !it.AtEnd(); ++it) {
+      if (!first) out.push_back(',');
+      first = false;
+      AppendJsonString(&out, *it);
+    }
+  }
+  out.append("]]");
+}
+
+// Projections that only consume pronunciation parts need no character
+// offset tables, surface strings or token metadata.
+std::string SerializePartsJson(const AnalysisOut& a, bool has_pitch_accent) {
+  std::string out;
+  out.reserve(32 + a.normalized_text.size() * 2);
+  out.push_back('[');
+  AppendJsonString(&out, a.normalized_text);
+  absl::StrAppend(&out, ",",
+                  (a.has_normalization_changes ? 1 : 0) |
+                      (has_pitch_accent ? 2 : 0),
+                  ",[");
+  bool first = true;
+  for (const TokenOut& t : a.tokens) {
+    for (const PronPart& p : t.pron_parts) {
+      if (!first) out.push_back(',');
+      first = false;
+      AppendCompactPart(out, p);
+    }
+  }
+  out.append("]]");
+  return out;
+}
+
 // Compact JSON (mecari_capi.h, MECARI_OUTPUT_COMPACT_JSON): arrays instead of
 // objects, code point offsets and moras precomputed.
 std::string SerializeCompactJson(const AnalysisOut& a, bool has_pitch_accent,
@@ -810,26 +855,8 @@ std::string SerializeCompactJson(const AnalysisOut& a, bool has_pitch_accent,
     out.append(",[");
     for (size_t j = 0; j < t.pron_parts.size(); ++j) {
       const PronPart& p = t.pron_parts[j];
-      const bool special = mecari::IsSpecialPron(p.pron);
       if (j > 0) out.push_back(',');
-      out.push_back('[');
-      AppendJsonString(&out, p.pron);
-      absl::StrAppend(&out, ",",
-                      (special ? 1 : 0) | (p.is_foreign_script ? 2 : 0) |
-                          (p.has_accent ? 4 : 0) | (p.phrase_start ? 8 : 0),
-                      ",", p.accent_type, ",[");
-      if (!special && !p.pron.empty()) {
-        bool first = true;
-        for (mecari::MoraIterator it(
-                 p.pron,
-                 mecari::MoraIterator::kYieldNonMoraAsIndividualCodePoints);
-             !it.AtEnd(); ++it) {
-          if (!first) out.push_back(',');
-          first = false;
-          AppendJsonString(&out, *it);
-        }
-      }
-      out.append("]]");
+      AppendCompactPart(out, p);
     }
     out.append("]]");
   }
@@ -1297,7 +1324,7 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
                                             OutputKind kind,
                                             AnalyzeProfile* profile) const {
   if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
-      kind != OutputKind::kPron) {
+      kind != OutputKind::kPartsJson && kind != OutputKind::kPron) {
     return absl::InvalidArgumentError("Unknown output kind.");
   }
   if (profile != nullptr) ++profile->calls;
@@ -1380,6 +1407,8 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
   ScopedStageTimer serialize_timer(
       Slot(profile, &AnalyzeProfile::serialize_ns));
   switch (kind) {
+    case OutputKind::kPartsJson:
+      return SerializePartsJson(a, has_pitch_accent());
     case OutputKind::kCompactJson:
       return SerializeCompactJson(a, has_pitch_accent(), raw_input);
     case OutputKind::kPron:
@@ -1436,7 +1465,8 @@ absl::StatusOr<std::string> Engine::AnalyzeEx(
         "LTSV input supports only mcorpus or ltsv output.");
   }
   if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
-      kind != OutputKind::kPron && kind != OutputKind::kMcorpus &&
+      kind != OutputKind::kPartsJson && kind != OutputKind::kPron &&
+      kind != OutputKind::kMcorpus &&
       kind != OutputKind::kLtsv) {
     return absl::InvalidArgumentError("Unknown output kind.");
   }
@@ -1513,6 +1543,8 @@ absl::StatusOr<std::string> Engine::AnalyzeEx(
     }
     a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
     switch (kind) {
+      case OutputKind::kPartsJson:
+        return SerializePartsJson(a, has_pitch_accent());
       case OutputKind::kCompactJson:
         return SerializeCompactJson(a, has_pitch_accent(), raw);
       case OutputKind::kPron:
@@ -1671,6 +1703,8 @@ absl::StatusOr<std::string> Engine::AnalyzeEx(
           impl_->analyzer));
       a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
       switch (kind) {
+        case OutputKind::kPartsJson:
+          return SerializePartsJson(a, has_pitch_accent());
         case OutputKind::kCompactJson:
           return SerializeCompactJson(a, has_pitch_accent(), raw);
         case OutputKind::kPron:
@@ -1807,7 +1841,7 @@ absl::StatusOr<std::string> Engine::AnalyzeMarkup(
     absl::string_view markup, OutputKind kind,
     bool ignore_markup_accent) const {
   if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
-      kind != OutputKind::kPron) {
+      kind != OutputKind::kPartsJson && kind != OutputKind::kPron) {
     return absl::InvalidArgumentError("Unknown output kind.");
   }
   mecari::AnnotatedSentence input;
@@ -1866,6 +1900,8 @@ absl::StatusOr<std::string> Engine::AnalyzeMarkup(
   }
   a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
   switch (kind) {
+    case OutputKind::kPartsJson:
+      return SerializePartsJson(a, has_pitch_accent());
     case OutputKind::kCompactJson:
       return SerializeCompactJson(a, has_pitch_accent(), raw);
     case OutputKind::kPron:

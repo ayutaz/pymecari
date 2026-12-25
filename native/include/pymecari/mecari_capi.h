@@ -191,7 +191,7 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
  * ------------------------------------------------------------------------ */
 
 /* Minor version of the C ABI: bumped when functions are added compatibly. */
-#define MECARI_CAPI_ABI_MINOR_VERSION 9
+#define MECARI_CAPI_ABI_MINOR_VERSION 10
 
 /* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
 MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
@@ -216,6 +216,10 @@ MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
  *     moras: mecari_split_moras_json(pron), or [] when the part is special or
  *            pron is empty.
  *
+ * MECARI_OUTPUT_PARTS_JSON (minor 10): [normalized_text, flags, [part, ...]].
+ * The flags and parts follow COMPACT_JSON above. Parts follow input order
+ * across all tokens. No surface forms, offsets or token boundaries are sent.
+ *
  * MECARI_OUTPUT_PRON: plain UTF-8 text (not JSON): the concatenation of the
  * `pron` of every non-special part of every token, i.e. the reading
  * (readings models) or pronunciation (prons models) of the whole text.
@@ -225,6 +229,7 @@ MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
 #define MECARI_OUTPUT_PRON 2
 #define MECARI_OUTPUT_MCORPUS 3
 #define MECARI_OUTPUT_LTSV 4
+#define MECARI_OUTPUT_PARTS_JSON 5
 
 #define MECARI_INPUT_PLAIN 0
 #define MECARI_INPUT_CORPUS 1

@@ -50,7 +50,7 @@ Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 
-# Auxiliary models and Tenji conversion (C ABI v1 minors 4--9 candidate)
+# Auxiliary models and Tenji conversion (C ABI v1 minors 4--10 candidate)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
 pymecari.PronAligner(*, model_path=None, offline=None)
 PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
@@ -154,7 +154,7 @@ with Analyzer("prons_pitch") as a:
 | `analyze(text) -> AnalysisResult` | Analyze one text. Any length; newlines are fine. Non-`str` input raises `TypeError`. |
 | `analyze_batch(texts, *, num_threads=None) -> list[AnalysisResult]` | Analyze many texts in parallel. Results are in input order. |
 | `analyze_iter(texts, *, num_threads=None, batch_size=None, output="result", on_error="raise")` | Stream: yields results lazily in input order with bounded memory. `output="pron"` yields only the reading string. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
-| `analyze_fields(text, fields=("pron",), *, prosody_style="piper-plus") -> dict` | Return only selected fields. Supported names are `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`, `tokens`, and `full`. A pron-only request uses the light native output path. All three field selection methods require a pitch-accent model for `prosody`. A mismatch raises `ValueError` before consuming any input, even with `on_error="return"` (on first iteration for streaming). |
+| `analyze_fields(text, fields=("pron",), *, prosody_style="piper-plus") -> dict` | Return only selected fields. Supported names are `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`, `tokens`, and `full`. A pron-only request uses the light native output path. ABI minor 10 allows combinations of `pron`, `moras`, `accent` and `normalized` to skip token metadata. Older libraries keep the compact fallback. All three field selection methods require a pitch-accent model for `prosody`. A mismatch raises `ValueError` before consuming any input, even with `on_error="return"` (on first iteration for streaming). |
 | `analyze_batch_fields(texts, fields=("pron",), *, num_threads=None, prosody_style="piper-plus") -> list[dict]` | Batch form of `analyze_fields`, preserving input order. |
 | `analyze_iter_fields(texts, fields=("pron",), *, num_threads=None, batch_size=None, on_error="raise", prosody_style="piper-plus")` | Bounded streaming form of `analyze_fields`. With `on_error="return"`, an `AnalysisError` is yielded in the failed item's position. |
 | `reading(text) -> str` | `analyze(text).pron`. |
@@ -607,7 +607,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 ## Auxiliary models
 
 Auxiliary Mecari/Tenji models and the explicit analysis/diagnostics entry points are available
-with the candidate C ABI v1 minors 4--9 integration. The final installed-wheel matrix remains
+with the candidate C ABI v1 minors 4--10 integration. The final installed-wheel matrix remains
 open; this page does not claim that 0.5.0 has been published.
 
 ```python

@@ -229,6 +229,7 @@ pymecari 0.2.0 ships minor 4; the 0.5 candidate adds minors 5--9.
 | 7 | `mecari_engine_analyze_diagnostics()` | Explicit, bounded diagnostic JSON; it does not expose unverified probabilities or N-best scores. |
 | 8 | `mecari_cancel_flag_store()` | Atomic update of a caller-owned batch cancellation flag. |
 | 9 | `MECARI_INPUT_LTSV` for `mecari_engine_analyze_ex()` | One LTSV sentence with mcorpus or LTSV output. Check minor 9 before sending this format. |
+| 10 | `MECARI_OUTPUT_PARTS_JSON` | Normalized text, flags and ordered pronunciation parts without token surfaces or offsets. |
 
 The header is the specification (argument order, formats, error cases). A
 `MecariPronAligner*` follows the same rules as a `MecariEngine*`: immutable
@@ -256,7 +257,7 @@ The per-model tables retain their measured version, OS and loading mode.
 incompatible change of the header **or** of the JSON schema, and the Python
 side's `EXPECTED_ABI_VERSION` is bumped in the same change. Compatible additions
 (a new optional JSON field, a new function) do not bump the ABI version; new
-functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `9`). Bindings must
+functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `10`). Bindings must
 ignore unknown JSON fields.
 The same compatibility rule is recorded in [CONTRIBUTING.md](../CONTRIBUTING.md#changing-the-contracts).
 

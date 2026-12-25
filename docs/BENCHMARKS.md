@@ -99,7 +99,7 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 
 ## 性能退行の検知（CI）
 
-`benchmark.yml` の `regression` ジョブ（linux-x86_64）は、測る wheel と基準の wheel（main への直前の push でビルドしたもの。
+`benchmark.yml` の `regression` ジョブ（linux-x86_64、linux-aarch64）は、測る wheel と基準の wheel（main への直前の push でビルドしたもの。
 手動実行では `baseline-run` で実行 ID を指定できる）を同じランナー上の別々の venv に入れる。そのうえで、
 `benchmarks/ab_regress.py` で両者をラウンドごとに交互に測る（既定 6 ラウンド、A→B と B→A を交互）。
 
@@ -109,10 +109,13 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 
 判定には「測る wheel / 基準」の時間の比の中央値を使う。開発版では共有ランナーの時間は
 `--report-only` で参考値として記録し、速度だけを理由にジョブを失敗させない。
-リポジトリ変数 `PYMECARI_PERF_RUNNER` に管理された専用ランナーのラベルを設定した場合にだけ、
+リポジトリ変数 `PYMECARI_PERF_RUNNER`（x86_64）または `PYMECARI_PERF_ARM_RUNNER`（ARM64）に管理された専用ランナーのラベルを設定した場合にだけ、
 既存のしきい値で回帰ゲートを有効にする。計測そのものの失敗・不正な入力は、参考モードでも失敗にする。
 専用ランナーはまだ構築・検証していない。<!-- TODO(verify): 専用環境のばらつきに基づくしきい値と CI 実行。 -->
-それぞれの wheel は、自分が固定しているモデルのリリース（`pymecari.models.MODEL_RELEASE`）で測る。
+CI は検証済みの同一モデルを両方の wheel に `--model-path` で渡し、計測ごとにモデルと一括発音出力の SHA-256 を照合する。
+Linux で取得できる場合は、出力保持中の RSS/PSS も KiB で記録する。メモリは参考値とする。
+基準 wheel が見つからない場合は未計測と明示し、専用ランナーでは失敗とする。
+ローカルで `--model-path` を省略すると、それぞれの wheel は自分が固定しているモデルのリリース（`pymecari.models.MODEL_RELEASE`）で測る。
 計測しない最初の 1 回でだけ、`PYMECARI_OFFLINE=1` でもそのモデルを取得する。両者のリリースが違うとき（モデルの更新）は、
 比にモデルの違いの影響も入るので、結果にそのことを書く。
 （0.2.1 を main に入れたときの実行 50215207940 は、基準の 0.2.0 が使う `models-20261212` を取得していなかったため失敗した。）

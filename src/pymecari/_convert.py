@@ -6,7 +6,7 @@ mora splitter is injected by the caller.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
 from .errors import AnalysisError
@@ -128,16 +128,13 @@ class _PhraseBuilder:
         self.prons.append(part.pron)
         self.moras.extend(part_moras)
 
-    def build(self, text: str, tokens: Sequence[Token]) -> AccentPhrase | None:
-        if self.first < 0:
-            return None
-        accent: int | None
+    def accent(self) -> int | None:
         if not self.any_accent or self.unknown_before_nucleus:
-            accent = None
-        elif self.nucleus is None or self.nucleus <= 0:
-            accent = 0
-        else:
-            accent = self.nucleus
+            return None
+        return max(0, self.nucleus or 0)
+
+    def build(self, text: str, tokens: Sequence[Token]) -> AccentPhrase:
+        accent = self.accent()
         start = tokens[self.first].start
         end = tokens[self.last].end
         return AccentPhrase(
@@ -170,32 +167,73 @@ def build_accent_phrases(text: str, tokens: Sequence[Token]) -> tuple[AccentPhra
       token contributing a part. A token whose parts belong to two phrases is in
       both (their ``start``/``end`` overlap).
     """
-    phrases: list[AccentPhrase] = []
+    parts = ((i, p) for i, token in enumerate(tokens) for p in token.pron_parts)
+    return tuple(group.build(text, tokens) for group in _group_parts(parts))
+
+
+def _group_parts(parts: Iterable[tuple[int, PronPart]]) -> Iterator[_PhraseBuilder]:
+    """Keep phrase boundaries and missing-accent rules identical for both native formats."""
     current: _PhraseBuilder | None = None
+    for index, part in parts:
+        if _is_pause_pron(part.pron):
+            if current is not None:
+                yield current
+                current = None
+            continue
+        if part.is_special or not part.pron or part.pron == "∅":
+            continue
+        if current is None or (part.has_accent and part.phrase_start):
+            if current is not None:
+                yield current
+            current = _PhraseBuilder()
+        current.add(index, part)
+    if current is not None:
+        yield current
 
-    def close() -> None:
-        nonlocal current
-        if current is not None:
-            phrase = current.build(text, tokens)
-            if phrase is not None:
-                phrases.append(phrase)
-        current = None
 
-    for index, token in enumerate(tokens):
-        for part in token.pron_parts:
-            if _is_pause_pron(part.pron):
-                close()
-                continue
-            if part.is_special or not part.pron or part.pron == "∅":
-                continue
-            if part.has_accent and part.phrase_start:
-                close()
-                current = _PhraseBuilder()
-            elif current is None:
-                current = _PhraseBuilder()
-            current.add(index, part)
-    close()
-    return tuple(phrases)
+def _compact_part(p: Sequence[Any]) -> PronPart:
+    flags = p[1]
+    return PronPart(
+        p[0],
+        tuple(p[3]),
+        bool(flags & 1),
+        bool(flags & 2),
+        bool(flags & 4),
+        bool(flags & 8),
+        p[2] if flags & 4 else None,
+    )
+
+
+def select_parts(raw: Sequence[Any], fields: Sequence[str]) -> dict[str, Any]:
+    """Project minor 10 PARTS_JSON without constructing tokens or offsets."""
+    result: dict[str, Any] = {}
+    try:
+        normalized, flags, parts = raw
+        for field in fields:
+            if field == "pron":
+                result["pron"] = "".join(p[0] for p in parts if not p[1] & 1)
+            elif field == "moras":
+                result["moras"] = [m for p in parts if not p[1] & 1 for m in p[3]]
+            elif field == "normalized":
+                result["normalized_text"] = normalized
+            elif field == "accent":
+                result["accent_phrases"] = (
+                    [
+                        {
+                            "pron": "".join(g.prons),
+                            "accent_type": g.accent(),
+                            "mora_count": len(g.moras),
+                        }
+                        for g in _group_parts(enumerate(map(_compact_part, parts)))
+                    ]
+                    if flags & 2
+                    else []
+                )
+            else:
+                raise ValueError(f"unsupported part field {field!r}")
+    except (IndexError, TypeError, ValueError) as exc:
+        raise AnalysisError(f"malformed parts result: {exc}") from exc
+    return result
 
 
 def build_result(
@@ -255,6 +293,33 @@ def build_result(
     )
 
 
+def _compact_token(t: Sequence[Any]) -> Token:
+    return Token(
+        t[0],  # surface
+        t[1],  # normalized_surface
+        t[2],  # leading_whitespace
+        t[7],  # start
+        t[8],  # end
+        t[3],  # byte_start
+        t[4],  # byte_end
+        t[9],  # norm_start
+        t[10],  # norm_end
+        t[5],  # norm_byte_start
+        t[6],  # norm_byte_end
+        bool(t[11]),  # is_semiotic
+        t[12],  # semiotic_type
+        tuple([_compact_part(p) for p in t[13]]),
+    )
+
+
+def select_tokens(raw: Sequence[Any]) -> dict[str, Any]:
+    """Release each token after projection and skip unrelated accent phrase construction."""
+    try:
+        return {"tokens": [_compact_token(t).to_dict() for t in raw[3]]}
+    except (IndexError, TypeError, ValueError) as exc:
+        raise AnalysisError(f"malformed compact tokens: {exc}") from exc
+
+
 def build_result_compact(raw: Sequence[Any], text: str, model: ModelInfo) -> AnalysisResult:
     """Build an :class:`AnalysisResult` from the decoded compact JSON.
 
@@ -268,40 +333,7 @@ def build_result_compact(raw: Sequence[Any], text: str, model: ModelInfo) -> Ana
         # Positional arguments and list comprehensions (inlined since Python 3.12) are
         # measurably cheaper than keyword arguments and generator expressions here;
         # the order is the field order of Token / PronPart.
-        tokens = tuple(
-            [
-                Token(
-                    t[0],  # surface
-                    t[1],  # normalized_surface
-                    t[2],  # leading_whitespace
-                    t[7],  # start
-                    t[8],  # end
-                    t[3],  # byte_start
-                    t[4],  # byte_end
-                    t[9],  # norm_start
-                    t[10],  # norm_end
-                    t[5],  # norm_byte_start
-                    t[6],  # norm_byte_end
-                    bool(t[11]),  # is_semiotic
-                    t[12],  # semiotic_type
-                    tuple(
-                        [
-                            PronPart(
-                                p[0],  # pron
-                                tuple(p[3]),  # moras
-                                bool(p[1] & 1),  # is_special
-                                bool(p[1] & 2),  # is_foreign_script
-                                bool(p[1] & 4),  # has_accent
-                                bool(p[1] & 8),  # phrase_start
-                                p[2] if p[1] & 4 else None,  # accent_type
-                            )
-                            for p in t[13]
-                        ]
-                    ),
-                )
-                for t in raw_tokens
-            ]
-        )
+        tokens = tuple([_compact_token(t) for t in raw_tokens])
     except (IndexError, TypeError, ValueError) as exc:
         raise AnalysisError(
             f"malformed compact analysis result from the native library: {exc}"

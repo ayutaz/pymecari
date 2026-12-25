@@ -71,7 +71,8 @@ void ExerciseTextApi(const MecariEngine* engine, const uint8_t* data,
   for (int input_format : {MECARI_INPUT_PLAIN, MECARI_INPUT_CORPUS,
                            MECARI_INPUT_DETECT}) {
     for (int output_format : {MECARI_OUTPUT_JSON, MECARI_OUTPUT_COMPACT_JSON,
-                              MECARI_OUTPUT_PRON, MECARI_OUTPUT_MCORPUS,
+                              MECARI_OUTPUT_PARTS_JSON, MECARI_OUTPUT_PRON,
+                              MECARI_OUTPUT_MCORPUS,
                               MECARI_OUTPUT_LTSV}) {
       output = nullptr;
       error = nullptr;

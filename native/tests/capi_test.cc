@@ -621,7 +621,7 @@ TEST_P(PerModelTest, AnalyzeFormatsAndBatchMatchJson) {
   const auto& sentences = Sentences();
 
   // MECARI_OUTPUT_JSON is byte-identical to mecari_engine_analyze_json.
-  std::vector<std::string> json, compact, pron;
+  std::vector<std::string> json, compact, pron, parts;
   for (const auto& s : sentences) {
     const CallResult a = Analyze(engine, s);
     const CallResult b = AnalyzeAs(engine, s, MECARI_OUTPUT_JSON);
@@ -637,6 +637,9 @@ TEST_P(PerModelTest, AnalyzeFormatsAndBatchMatchJson) {
     json.push_back(a.out);
     compact.push_back(c.out);
     pron.push_back(d.out);
+    const CallResult e = AnalyzeAs(engine, s, MECARI_OUTPUT_PARTS_JSON);
+    ASSERT_EQ(e.rc, MECARI_OK);
+    parts.push_back(e.out);
   }
   EXPECT_EQ(AnalyzeAs(engine, "x", 99).rc, MECARI_INVALID_ARGUMENT);
 
@@ -652,11 +655,13 @@ TEST_P(PerModelTest, AnalyzeFormatsAndBatchMatchJson) {
   }
   const size_t bad = inputs.size() / 2;
   for (int format : {MECARI_OUTPUT_JSON, MECARI_OUTPUT_COMPACT_JSON,
-                     MECARI_OUTPUT_PRON}) {
+                     MECARI_OUTPUT_PRON, MECARI_OUTPUT_PARTS_JSON}) {
     const std::vector<std::string>& want =
         format == MECARI_OUTPUT_JSON
             ? json
-            : (format == MECARI_OUTPUT_COMPACT_JSON ? compact : pron);
+            : (format == MECARI_OUTPUT_COMPACT_JSON
+                   ? compact
+                   : (format == MECARI_OUTPUT_PRON ? pron : parts));
     for (uint32_t threads : {1u, 3u, 16u}) {
       MecariBatch* batch = nullptr;
       char* err = nullptr;

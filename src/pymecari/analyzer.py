@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
 from . import _cpu, _markup, _native, models
-from ._convert import build_result, build_result_compact
+from ._convert import build_result, build_result_compact, select_parts, select_tokens
 from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
 
@@ -270,6 +270,7 @@ class Analyzer:
         # Native output formats + batch API (ABI v1 minor >= 1). Test fakes and
         # older libraries use the JSON path.
         self._fast = bool(getattr(engine, "has_batch_api", False)) and split_moras is None
+        self._parts = self._fast and bool(getattr(engine, "has_parts_api", False))
         info = engine.info()
         self._model_info = ModelInfo(
             name=name,
@@ -337,6 +338,17 @@ class Analyzer:
             raise ValueError("prosody needs a *_pitch model")
         return selected
 
+    def _projection_format(self, selected: tuple[_SelectedField, ...]) -> int | None:
+        if self._fast and selected == ("tokens",):
+            return _native.OUTPUT_COMPACT_JSON
+        if (
+            self._parts
+            and selected != ("pron",)
+            and set(selected) <= {"pron", "moras", "normalized", "accent"}
+        ):
+            return _native.OUTPUT_PARTS_JSON
+        return None
+
     def analyze_fields(
         self,
         text: str,
@@ -350,12 +362,22 @@ class Analyzer:
         ``pron``, ``moras``, ``accent``, ``phonemes``, ``prosody``,
         ``normalized``, ``tokens`` or ``full``. A pron-only request uses the
         native pronunciation output path and avoids constructing a structured
-        result. Other requests reuse the compact native path and project the
+        result. Minor 10 libraries can omit token metadata for selections
+        of pron, moras, normalized and accent. Other requests project the
         established :class:`AnalysisResult` values without changing them.
         """
         selected = self._validate_selection(fields, prosody_style)
         if selected == ("pron",):
             return {"pron": self.reading(text)}
+        fmt = self._projection_format(selected)
+        if fmt is not None:
+            if not isinstance(text, str):
+                raise TypeError(f"text must be str, not {type(text).__name__}")
+            engine = self._engine
+            if engine is None:
+                raise PymecariError("the analyzer is closed")
+            raw = json.loads(cast(_BatchEngine, engine).analyze_raw(text, fmt))
+            return select_tokens(raw) if selected == ("tokens",) else select_parts(raw, selected)
         return _select_result_fields(self.analyze(text), selected, prosody_style=prosody_style)
 
     def analyze_batch_fields(
@@ -370,6 +392,14 @@ class Analyzer:
         selected = self._validate_selection(fields, prosody_style)
         if selected == ("pron",):
             return [{"pron": value} for value in self.reading_batch(texts, num_threads=num_threads)]
+        if self._projection_format(selected) is not None:
+            items = list(texts)
+            threads = _default_num_threads(len(items)) if num_threads is None else num_threads
+            return list(
+                self._iter_projected(
+                    items, selected, threads, _pipeline_batch_size(len(items)), "raise"
+                )
+            )
         return [
             _select_result_fields(result, selected, prosody_style=prosody_style)
             for result in self.analyze_batch(texts, num_threads=num_threads)
@@ -387,6 +417,9 @@ class Analyzer:
     ) -> Iterator[dict[str, Any] | AnalysisError]:
         """Stream selected fields in input order with bounded native batches."""
         selected = self._validate_selection(fields, prosody_style)
+        if self._projection_format(selected) is not None:
+            yield from self._iter_projected(texts, selected, num_threads, batch_size, on_error)
+            return
         output: _Output = "pron" if selected == ("pron",) else "result"
         for result in self.analyze_iter(
             texts,
@@ -774,6 +807,15 @@ class Analyzer:
         """
         if output not in ("result", "pron"):
             raise ValueError(f"output must be 'result' or 'pron', got {output!r}")
+        num_threads, batch_size = self._stream_options(num_threads, batch_size, on_error)
+        if self._fast:
+            return self._iter_native(iter(texts), num_threads, batch_size, output, on_error)
+        return self._iter_fallback(iter(texts), num_threads, batch_size, output, on_error)
+
+    @staticmethod
+    def _stream_options(
+        num_threads: int | None, batch_size: int | None, on_error: str
+    ) -> tuple[int, int]:
         if on_error not in ("raise", "return"):
             raise ValueError(f"on_error must be 'raise' or 'return', got {on_error!r}")
         if num_threads is None:
@@ -784,9 +826,18 @@ class Analyzer:
             batch_size = DEFAULT_BATCH_SIZE
         elif isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
             raise ValueError(f"batch_size must be a positive int, got {batch_size!r}")
-        if self._fast:
-            return self._iter_native(iter(texts), num_threads, batch_size, output, on_error)
-        return self._iter_fallback(iter(texts), num_threads, batch_size, output, on_error)
+        return num_threads, batch_size
+
+    def _iter_projected(
+        self,
+        texts: Iterable[str],
+        selected: tuple[_SelectedField, ...],
+        num_threads: int | None,
+        batch_size: int | None,
+        on_error: str,
+    ) -> Iterator[Any]:
+        threads, size = self._stream_options(num_threads, batch_size, on_error)
+        return self._iter_native(iter(texts), threads, size, "result", on_error, selected=selected)
 
     def _iter_fallback(
         self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
@@ -808,13 +859,22 @@ class Analyzer:
             for r in results:
                 yield r.pron if output == "pron" and isinstance(r, AnalysisResult) else r
 
-    def _iter_native(
-        self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
+    def _iter_native(  # noqa: PLR0912, PLR0913
+        self,
+        it: Iterator[str],
+        num_threads: int,
+        batch_size: int,
+        output: _Output,
+        on_error: str,
+        *,
+        selected: tuple[_SelectedField, ...] = (),
     ) -> Iterator[Any]:
         engine = self._engine
         if engine is None:
             raise PymecariError("the analyzer is closed")
         fmt = _native.OUTPUT_PRON if output == "pron" else _native.OUTPUT_COMPACT_JSON
+        if selected and selected != ("tokens",):
+            fmt = _native.OUTPUT_PARTS_JSON
         info = self._model_info
         cancel = ctypes.c_int32(0)
         offset = 0  # index of the first text of the next chunk (for messages)
@@ -854,6 +914,10 @@ class Analyzer:
                         yield err
                     elif output == "pron":
                         yield raw.decode("utf-8")
+                    elif selected == ("tokens",):
+                        yield select_tokens(json.loads(raw))
+                    elif selected:
+                        yield select_parts(json.loads(raw), selected)
                     else:
                         yield build_result_compact(json.loads(raw), t, info)
         finally:

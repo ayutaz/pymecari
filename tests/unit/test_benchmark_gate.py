@@ -78,3 +78,25 @@ def test_report_only_keeps_input_and_measurement_failures(
     monkeypatch.setattr(runner, "run_once", failed)
     with pytest.raises(RuntimeError, match="measurement failed"):
         runner.main()
+
+
+@pytest.mark.parametrize("changed", ["model_sha256", "output_sha256"])
+def test_shared_model_and_outputs_must_match_even_on_shared_runners(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    changed: str,
+) -> None:
+    runner = _runner(tmp_path, monkeypatch, True)
+    sys.argv.extend(["--model-path", str(tmp_path / "model.bin")])
+    original = runner.run_once
+
+    def run(py: Path, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        row = original(py, *args, **kwargs)
+        row.update(model_sha256="same", output_sha256="same")
+        if py.name.endswith("candidate"):
+            row[changed] = "other"
+        return row
+
+    monkeypatch.setattr(runner, "run_once", run)
+    with pytest.raises(ValueError, match=changed):
+        runner.main()

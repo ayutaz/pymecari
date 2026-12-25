@@ -46,7 +46,8 @@ or additional platform support is claimed before the corresponding tests.
 - Google Tenji conversion APIs: Japanese-to-kana, Japanese-to-braille,
   model-free kana-to-braille and braille-to-hiragana, with explicit edit spans.
 - Standalone foreign-to-kana conversion, upstream analysis options and bounded
-  diagnostics. New native capabilities use C ABI 1 through minor 9. Ordinary legacy
+  diagnostics. Minor 10 adds an optional parts-only JSON format for
+  selected output fields, with a compact fallback for older libraries. Ordinary legacy
   calls retain capability checks for older native libraries.
 - Structured mora/phoneme mapping with optional pronunciation alignment, and
   user-dictionary validation, persistence and update helpers.

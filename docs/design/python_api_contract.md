@@ -116,7 +116,9 @@ Module-level functions reuse one lazily created, process-wide Analyzer per model
 with another field. Selecting `prosody` requires a pitch-accent model. A model
 mismatch raises `ValueError` before input consumption, even with `on_error="return"`.
 The streaming API performs this check on first iteration. A pron-only request selects the native pronunciation output,
-while other selections use compact native JSON and project the existing result
+while combinations of `pron`, `moras`, `accent` and `normalized` can use
+`MECARI_OUTPUT_PARTS_JSON` with ABI v1 minor 10. The compact fallback and
+token-only projection preserve the existing result
 values. The selected dictionaries are output-oriented and do not alter
 `AnalysisResult` or its `to_dict()` contract.
 
