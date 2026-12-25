@@ -5,6 +5,10 @@ tree on 2026-12-24. It records checked controls, concrete findings, and tests
 that are still required. It is not a claim that the native library is safe for
 untrusted models or arbitrarily large input.
 
+See the [RC2 follow-up](rc2-stability.md) for converter concurrency,
+sanitizer results and the Windows worker mitigation. The tables below
+describe the earlier audit.
+
 ## Open Windows worker crash (2026-12-25)
 
 One Windows x64 installed-wheel run failed in the Arrow IPC file to Arrow

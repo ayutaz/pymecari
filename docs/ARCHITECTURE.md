@@ -323,11 +323,14 @@ different versions of abseil / gloop / subako_nlp than upstream tests against.
    git) the tree is copied instead.
 2. **Apply `patches/*.patch` in lexical (name) order** with `git apply -p1`, or
    with a small built-in unified-diff applier when git is not available. There
-   are eight tracked overlay patches covering portability for macOS, Windows/clang-cl
+   are ten tracked overlay patches covering portability for macOS, Windows/clang-cl
    and old Linux headers (`0001`, `0002`, `0007`--`0010`), plus the retained
-   Android/Bionic overlay (`0004`) and isolated LTSV reader (`0011`). The historical `0003`, `0005` and `0006`
-   fixes are already present in the selected upstream dependency revisions and
-   are not applied. What each one does and why is in
+   Android/Bionic overlay (`0004`) and isolated LTSV reader (`0011`),
+   the XZ callback adapter (`0012`) and per-indexer memoization (`0013`).
+   The older `0003`, `0005` and `0006` patches are no longer applied. The
+   current indexer still consults its model-provided lookup table first.
+   Large decoders cache exact hit and miss results in private, atomically
+   accessed slots shared by the threads of one indexer. What each one does and why is in
    [patches/README.md](../patches/README.md).
 3. **Overlay `native/`** onto `build/ws/pymecari_native/`, so it becomes one
    more package of the upstream workspace, and generate `src/build_info.h`

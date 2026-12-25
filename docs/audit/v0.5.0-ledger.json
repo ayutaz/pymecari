@@ -294,8 +294,8 @@
       "changed_paths": ["benchmarks/bench_convenience.py", "docs/benchmarks/v0.5.0.md", "benchmarks/bench_windows_v040_rc1.py"],
       "tests": [".cache/v050/baseline/baseline-v040.json", "benchmarks/bench_windows_dispatch.py"],
       "environment": ["Windows 11 x64 / CPython 3.14.7 / v0.4.0 wheel baseline", "Windows x64 CPython 3.12.7"],
-      "result": "Matched Windows affinity checks confirmed lower median throughput (-22.1% pron, -13.7% full) on the 863d985 RC1 DLL. CPU time increased too. No speculative ISA change shipped.",
-      "evidence": ["docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md", "docs/benchmarks/v0.5.0/perf_windows_dispatch.json"],
+      "result": "Matched Windows affinity checks confirmed lower median throughput (-22.1% pron, -13.7% full) on the 863d985 RC1 DLL. CPU time increased too. No speculative ISA change shipped. The Windows RC2 memoization experiment recovered most of the warm throughput on a small repeated corpus. See the paired results and limits.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md", "docs/benchmarks/v0.5.0/perf_windows_dispatch.json"],
       "blockers": ["Retest regressions in isolation and profile affected paths with the final binaries."]
     },
     {
@@ -326,8 +326,8 @@
       "changed_paths": ["src/pymecari/analyzer.py", "src/pymecari/_native.py"],
       "tests": ["tests/unit/test_fork_safety.py", "scripts/check_native_concurrency.py"],
       "environment": ["Windows CPython 3.14.7t Python-only unit run; WSL POSIX fork wrapper test", "WSL2 Linux x86_64", "Windows x64 3.14t"],
-      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes.",
-      "evidence": ["docs/audit/threading.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/concurrency.md"],
+      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes. The concurrent first-use warning was reproduced and the converter publication lock retested with TSan.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/threading.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/concurrency.md"],
       "blockers": ["Confirm sanitizer results and remaining hosted free-threaded environments."]
     },
     {
@@ -342,9 +342,9 @@
       "changed_paths": ["native/fuzz/", "scripts/run_native_fuzz.py"],
       "tests": ["tests/unit/test_run_native_fuzz.py"],
       "environment": ["WSL2 Linux ASan/UBSan isolated build"],
-      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine.",
-      "evidence": ["docs/audit/security-audit.md", "docs/audit/fuzz-testing.md"],
-      "blockers": ["TSan/fuzz execution and final malformed-model corpus remain open."]
+      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine. The RC2 follow-up records a clean native TSan rerun and a bounded ASan/UBSan fuzz check after correcting the XZ callback.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/security-audit.md", "docs/audit/fuzz-testing.md"],
+      "blockers": ["Repeat sanitizer and malformed-model coverage on final release sources."]
     },
     {
       "id": "SAFE-02",
@@ -374,8 +374,8 @@
       "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py", "src/pymecari/cli.py"],
       "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/integration/test_preprocess_staged_inputs.py", "scripts/ci/check_installed_preprocess.py"],
       "environment": ["Windows unit suites and Linux actual-model staged-input smoke", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
-      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata.",
-      "evidence": ["docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json"],
+      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json"],
       "blockers": ["Resolve the Windows Arrow worker access violation and complete the cross-platform input/output and worker matrix."]
     },
     {

@@ -9,15 +9,11 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 [台帳](v0.5.0-ledger.json) の35項目中、15項目は定義した範囲で検証済み。残る20項目は P0 が17件、P1 が3件。
 各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
 
-### マージ前の確認
+### 開発ブランチの確認
 
-1. PR が同じリポジトリの `feat/v050-integration` から `develop` 向けで、レビューと競合が解決済みか確認する。
-2. `f0a237a` のLinux CIでスキップ3件を検出し、検査を維持してテストを修正。WSL2 でC API 57件、Tenji 6件が成功し、スキップ0件。
-   `e2833a8` の [CI](https://github.com/ayutaz/pymecari/actions/runs/51633705443)、
-   [公式比較](https://github.com/ayutaz/pymecari/actions/runs/51633705306)、
-   [全環境の配布物](https://github.com/ayutaz/pymecari/actions/runs/51633705815) と[文書](https://github.com/ayutaz/pymecari/actions/runs/51633705537)を確認する。
-   更新後は最新 SHA の run に読み替える。6環境のビルドとインストールの個別結果も確認する。
-3. 全必須試験の成功後に同じ SHA を指定してマージし、`develop` のマージコミットと CI を確認する。
+PR #85 は `4c65e4b` で develop にマージ済み。追加の ABI 1.9 と
+[RC2 の対策と計測](rc2-stability.md) は別の変更として検証する。
+公開の判定にはマージ後の最終 SHA とすべての配布環境の確認が必要。
 
 ### 公開前の残作業
 
