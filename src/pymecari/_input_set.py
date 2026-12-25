@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import glob
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -43,14 +44,22 @@ def expand_inputs(primary: str | Path, extras: list[str] | None = None) -> tuple
 
 
 def identities(paths: tuple[Path, ...]) -> list[dict[str, Any]]:
-    """Capture ordered path/size/mtime identities for a checkpoint manifest."""
+    """Capture ordered path, size, mtime and content identities for a checkpoint manifest."""
     out: list[dict[str, Any]] = []
     for path in paths:
         stat = path.stat()
+        if not path.is_file():
+            raise InputSetError(f"{path} is not a regular file; use - for stdin")
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        after = path.stat()
+        if stat.st_size != after.st_size or stat.st_mtime_ns != after.st_mtime_ns:
+            raise InputSetError(f"{path} changed while computing its digest")
         out.append(
             {
                 "path": str(path.resolve()),
                 "size": stat.st_size,
+                "sha256": digest,
                 "mtime_ns": stat.st_mtime_ns,
             }
         )

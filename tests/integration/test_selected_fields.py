@@ -15,6 +15,11 @@ pytestmark = pytest.mark.native
 def test_selected_fields_match_model_results(model_name: str) -> None:
     texts = ["東京の23区", "東京へ行く。", "平成", "東京へ行く。"]
     with Analyzer(model=model_name) as analyzer:
+        if analyzer.model_info.has_pitch_accent:
+            assert analyzer.analyze_fields(texts[0], "prosody")["prosody"]
+        else:
+            with pytest.raises(ValueError, match="prosody needs"):
+                analyzer.analyze_batch_fields([], "prosody")
         results = [analyzer.analyze(text) for text in texts]
         expected = [result.to_dict() for result in results]
         assert analyzer.analyze_batch_fields(texts, "full", num_threads=2) == expected

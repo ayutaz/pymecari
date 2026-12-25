@@ -78,7 +78,7 @@ pymecari tenji kana-to-tenji "とーきょーの 23く"
 
 For dataset conversion, `preprocess --model tenji --fields tenji_kana,tenji,tenji_kana_edits`
 selects forward Tenji columns. The candidate also defines `tenji_hiragana` and
-`tenji_hiragana_edits` for braille input; reverse-column retry support is still under development.
+`tenji_hiragana_edits` for braille input. Use [the retry procedure](docs/MIGRATING_0_5.md#preprocessing-and-recovery) for failed rows.
 
 The v0.4.0 release adds Parquet / Arrow IPC file multiprocessing. See the
 [v0.4.0 release and verification record](docs/release-notes/v0.4.0-draft.md),

@@ -233,7 +233,7 @@ def main() -> int:
                     "tests/integration/test_preprocess_columnar.py",
                     "tests/integration/test_preprocess_staged_inputs.py",
                 ],
-                env=dict(off_env, PYMECARI_TEST_REQUIRE_ARROW="1"),
+                env=dict(off_env, PYMECARI_TEST_REQUIRE_ARROW="1", PYTHONFAULTHANDLER="1"),
                 cwd=tests_root,
             )
             if assert_no_skips(report) != 0:
@@ -242,10 +242,20 @@ def main() -> int:
             # Repeat the module-loading regression with pandas present.
             sh([py, "-m", "pip", "install", "--only-binary=:all:", "pandas==3.1.2"])
             report = work / "pytest-worker-pandas.xml"
-            target = "tests/integration/test_preprocess_columnar.py::test_native_columnar_workers_match_single[arrow-arrow]"
+            module = "tests/integration/test_preprocess_columnar.py"
+            target = module + "::test_native_columnar_workers_match_single[arrow-arrow]"
             sh(
-                [py, "-X", "faulthandler", "-m", "pytest", f"--junitxml={report}", target],
-                env=off_env,
+                [
+                    py,
+                    "-X",
+                    "faulthandler",
+                    "-m",
+                    "pytest",
+                    f"--junitxml={report}",
+                    target,
+                    module + "::test_ipc_worker_counts",
+                ],
+                env=dict(off_env, PYTHONFAULTHANDLER="1"),
                 cwd=tests_root,
             )
             if assert_no_skips(report) != 0:

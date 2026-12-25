@@ -113,7 +113,9 @@ Module-level functions reuse one lazily created, process-wide Analyzer per model
 
 `*_fields` accepts `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,
 `tokens`, or `full`, as a string or iterable of strings. `full` cannot be combined
-with another field. A pron-only request selects the native pronunciation output,
+with another field. Selecting `prosody` requires a pitch-accent model. A model
+mismatch raises `ValueError` before input consumption, even with `on_error="return"`.
+The streaming API performs this check on first iteration. A pron-only request selects the native pronunciation output,
 while other selections use compact native JSON and project the existing result
 values. The selected dictionaries are output-oriented and do not alter
 `AnalysisResult` or its `to_dict()` contract.

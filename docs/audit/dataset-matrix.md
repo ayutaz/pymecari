@@ -18,7 +18,7 @@ shard order with `ArrowSink`.  It never concatenates Parquet bytes.
 Compressed text is staged once to a temporary uncompressed file before byte
 sharding.  This uses disk space roughly equal to the decompressed input while
 the run is active; it does not load the whole input into RAM.  The manifest
-still fingerprints the original compressed path, size, and mtime.  A resume
+still fingerprints the original compressed path, size, mtime and SHA-256.  A resume
 recreates the staging file and rejects a changed original input.  Staging is
 removed in a `finally` path after success or failure; a disk-full error is
 reported before workers start and leaves no output parts from that attempt.
@@ -89,7 +89,7 @@ The implementation has the following contract:
   shards are reused; unfinished shards resume from their own checkpoint.
 - A worker failure stops peers, retains completed parts, and returns a failure
   that can be retried with `--resume`.
-- Input size and modification time are checked before merge.  A changed input
+- Input size and modification time are checked before merge. Original file digests are checked again before replacement.  A changed input
   is rejected rather than producing a mixed output.
 - Parquet/Arrow final assembly uses PyArrow APIs and preserves the input schema
   metadata through `ArrowSink`; raw Parquet byte concatenation is not used.
