@@ -64,6 +64,8 @@ def test_builds_in_dedicated_workspace_and_runs_same_target(tmp_path, monkeypatc
     assert calls[1][2] is False
     assert "--copt=-fsanitize=address,undefined,fuzzer-no-link" in calls[0][0]
     assert "--linkopt=-fsanitize=address,undefined" in calls[1][0]
+    assert "--linkopt=--driver-mode=g++" in calls[0][0]
+    assert "--linkopt=--driver-mode=g++" in calls[1][0]
     assert str(corpus.resolve()) in calls[1][0]
     assert calls[1][3] is not None
     assert calls[1][3]["PYMECARI_FUZZ_MODEL"] == str(model.resolve())

@@ -22,7 +22,7 @@
       "changed_paths": ["scripts/audit_upstream.py"],
       "tests": ["tests/unit/test_audit_upstream.py"],
       "environment": ["Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
-      "result": "Compared 0.4.0 source 96d81b5 to the candidate using corrected declaration detection. The 373 mechanical changes include metadata. The earlier 413 count used a development baseline.",
+      "result": "Comparing published 96d81b5 to a55d456 with corrected detection yielded 411 mechanical changes. Read-only monitoring on 2026-12-25 JST matched both repositories, tags and all 15 assets.",
       "evidence": ["scripts/audit_upstream.py", "tests/unit/test_audit_upstream.py", "docs/audit/inventory.json", "docs/audit/rc1-verification.json", "docs/audit/inventory-0.4-to-0.5.md"],
       "blockers": ["Repeat the inventory at the merged SHA and review semantic changes."]
     },
@@ -38,7 +38,7 @@
       "changed_paths": [],
       "tests": [],
       "environment": [],
-      "result": "Dependency pins, licenses and a candidate SBOM component manifest were reviewed, but the resolved graph still has an unrelated extension error and is not a complete six-platform SBOM.",
+      "result": "Linux configured target and actual CppLink include google/rpc status and malloc_extension. The failed all-modules extension did not occur in the Linux .so configured dependency set. Other platform closures remain open.",
       "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json"],
       "blockers": ["Reproduce the final resolved Bazel graph and exact wheel dependency closure."]
     },
@@ -102,8 +102,8 @@
       "changed_paths": [],
       "tests": [],
       "environment": [],
-      "result": "FlatBuffer verification, bounded XZ decoding and aligned-buffer fallback are exercised by native tests; semantic malformed-model fuzzing is not complete.",
-      "evidence": ["native/src/engine.cc", "native/tests/capi_test.cc", "docs/audit/security-audit.md"],
+      "result": "Native validation rejects non-finite floats and quantized codebook entries. Mutations against all five real models passed. WSL2 C API 57/57 and Tenji 6/6 with zero skips using native changes in 4580537.",
+      "evidence": ["native/src/engine.cc", "native/tests/capi_test.cc", "docs/audit/security-audit.md", "docs/audit/remaining-scope.md"],
       "blockers": ["Run the remaining malformed-model, mmap and sanitizer coverage on the final build."]
     },
     {
@@ -158,17 +158,17 @@
       "id": "API-01",
       "requirement": "Official normalization/corpus/options parity",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": "e6e47b6bf48fe26dff37d8eb224374674626a676",
-      "upstream_symbols": ["ParseMcorpusSentence"],
+      "upstream_symbols": ["ParseMcorpusSentence", "io::LoadTrainingCorpusFromLTSVString", "ProcessLine", "ProcessLineWithMarkupConstraints"],
       "baseline_support": "partially audited against upstream flags",
       "plan": "Compare input detection, LTSV and mcorpus options against upstream using escaped, empty and constrained examples.",
-      "changed_paths": ["native/include/pymecari/mecari_capi.h", "native/src/engine.cc", "docs/audit/corpus-api.md", "src/pymecari/cli.py"],
+      "changed_paths": ["patches/0011-ltsv-reader.patch", "src/pymecari/_native.py", "src/pymecari/analyzer.py", "native/include/pymecari/mecari_capi.h", "native/src/engine.cc", "docs/audit/corpus-api.md", "src/pymecari/cli.py"],
       "tests": [".cache/v050/integration-linux-updated.log", "tests/compatibility/test_cli_compat.py", "tests/unit/test_cli_corpus.py", "tests/integration/test_analyze_options.py"],
       "environment": ["WSL2 Linux native integration; official options inventory", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL", "WSL2 Linux x86_64"],
-      "result": "Added corpus CLI and checked normalization, detect, empty pronunciations and markup on independent executable cases. The bound parser reads one mcorpus sentence per line.",
+      "result": "Added corpus CLI and checked normalization, detect, empty pronunciations and markup on independent executable cases. The ABI 1.9 LTSV reader matched all 40 reference files across 5 models, 405 nonempty blocks each, 2 output formats and 4 flag combinations on Linux.",
       "evidence": ["docs/audit/corpus-api.md", "docs/audit/remaining-scope.md", "docs/audit/rc1-verification.json", "docs/audit/cli-parity.md"],
-      "blockers": ["LTSV corpus input needs a native file-format parser. Do not treat LTSV output as bidirectional support."]
+      "blockers": []
     },
     {
       "id": "API-02",
@@ -292,10 +292,10 @@
       "baseline_support": "baseline measured; optimization gate open",
       "plan": "Repeat baseline and candidate measurements with fixed model, field set, cache state and workers. Compare latency, throughput and RSS/PSS.",
       "changed_paths": ["benchmarks/bench_convenience.py", "docs/benchmarks/v0.5.0.md", "benchmarks/bench_windows_v040_rc1.py"],
-      "tests": [".cache/v050/baseline/baseline-v040.json"],
+      "tests": [".cache/v050/baseline/baseline-v040.json", "benchmarks/bench_windows_dispatch.py"],
       "environment": ["Windows 11 x64 / CPython 3.14.7 / v0.4.0 wheel baseline", "Windows x64 CPython 3.12.7"],
-      "result": "Matched Windows x64 model and output comparisons show lower RSS and slower cases under contention. No speed increase claimed.",
-      "evidence": ["docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md"],
+      "result": "Matched Windows affinity checks confirmed lower median throughput (-22.1% pron, -13.7% full) on the 863d985 RC1 DLL. CPU time increased too. No speculative ISA change shipped. The Windows RC2 memoization experiment recovered most of the warm throughput on a small repeated corpus. See the paired results and limits.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md", "docs/benchmarks/v0.5.0/perf_windows_dispatch.json"],
       "blockers": ["Retest regressions in isolation and profile affected paths with the final binaries."]
     },
     {
@@ -326,8 +326,8 @@
       "changed_paths": ["src/pymecari/analyzer.py", "src/pymecari/_native.py"],
       "tests": ["tests/unit/test_fork_safety.py", "scripts/check_native_concurrency.py"],
       "environment": ["Windows CPython 3.14.7t Python-only unit run; WSL POSIX fork wrapper test", "WSL2 Linux x86_64", "Windows x64 3.14t"],
-      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes.",
-      "evidence": ["docs/audit/threading.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/concurrency.md"],
+      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes. The concurrent first-use warning was reproduced and the converter publication lock retested with TSan.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/threading.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/concurrency.md"],
       "blockers": ["Confirm sanitizer results and remaining hosted free-threaded environments."]
     },
     {
@@ -342,9 +342,9 @@
       "changed_paths": ["native/fuzz/", "scripts/run_native_fuzz.py"],
       "tests": ["tests/unit/test_run_native_fuzz.py"],
       "environment": ["WSL2 Linux ASan/UBSan isolated build"],
-      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine.",
-      "evidence": ["docs/audit/security-audit.md", "docs/audit/fuzz-testing.md"],
-      "blockers": ["TSan/fuzz execution and final malformed-model corpus remain open."]
+      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine. The RC2 follow-up records a clean native TSan rerun and a bounded ASan/UBSan fuzz check after correcting the XZ callback.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/security-audit.md", "docs/audit/fuzz-testing.md"],
+      "blockers": ["Repeat sanitizer and malformed-model coverage on final release sources."]
     },
     {
       "id": "SAFE-02",
@@ -374,8 +374,8 @@
       "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py", "src/pymecari/cli.py"],
       "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/integration/test_preprocess_staged_inputs.py", "scripts/ci/check_installed_preprocess.py"],
       "environment": ["Windows unit suites and Linux actual-model staged-input smoke", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
-      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata.",
-      "evidence": ["docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json"],
+      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json"],
       "blockers": ["Resolve the Windows Arrow worker access violation and complete the cross-platform input/output and worker matrix."]
     },
     {
@@ -478,7 +478,7 @@
       "id": "SCALE-01",
       "requirement": "Distinct million records ten-million soak and recovery",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": null,
       "upstream_symbols": [],
       "baseline_support": "0.4 has separate historical scale tests",
@@ -486,9 +486,9 @@
       "changed_paths": ["docs/benchmarks/v0.5.0.md", "benchmarks/"],
       "tests": [".cache/v050"],
       "environment": ["Pinned-binary Linux 1M correctness/recovery run"],
-      "result": "The 1M pinned-binary correctness/recovery run achieved full-record equality. A separate 10M repeated ITA soak had zero errors and 589138944 bytes peak total PSS.",
-      "evidence": ["docs/benchmarks/v0.5.0/real-preprocess-1m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m.json"],
-      "blockers": ["Working snapshots used different native binaries. Final RC verification remains open."]
+      "result": "Frozen RC1 863d985: 1M distinct sentences matched in all three complete outputs including checkpoint recovery, verified by recomputing SHA-256. The same native binary completed the repeated 10M run with zero errors and 578752512 bytes sampled peak PSS. A later build requires separate release verification.",
+      "evidence": ["docs/benchmarks/v0.5.0/real-preprocess-1m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m-rc1.json", "docs/benchmarks/v0.5.0/real-preprocess-1m-rc1.json"],
+      "blockers": []
     },
     {
       "id": "DIST-01",
@@ -664,7 +664,7 @@
       "skipped": 3,
       "skip_reasons": [
         "no float-weight fixture for malformed float test",
-        "Tenji has no pitch/markup test capability",
+        "Historical skip assumed no Tenji markup support. Pronunciation constraints now tested.",
         "Tenji has no embedded foreign-to-kana model"
       ],
       "zero_multiplier_subcase": "recorded as omitted_default_fixture when schema default is absent"

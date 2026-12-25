@@ -399,7 +399,7 @@ pymecari info
 
 ### Explicit upstream analysis options (ABI v1 minor 6)
 
-`Analyzer.analyze_options(text, *, input_format="plain", output_format="compact", normalize_input=True, predict_accents=True, apply_markup_constraints=False, ignore_markup_pitch_accent=False)` exposes one in-memory line of the upstream `mecari_analyze_main` pipeline. `input_format="corpus"` accepts one mcorpus sentence; `"detect"` is rejected because this API has no filename. `output_format="json"` and `"compact"` return `AnalysisResult`; `"pron"`, `"mcorpus"`, and `"ltsv"` return UTF-8 `str`.
+`Analyzer.analyze_options(text, *, input_format="plain", output_format="compact", normalize_input=True, predict_accents=True, apply_markup_constraints=False, ignore_markup_pitch_accent=False)` exposes one in-memory line of the upstream `mecari_analyze_main` pipeline. `input_format="corpus"` accepts one mcorpus sentence and `input_format="ltsv"` accepts one complete LTSV sentence block. LTSV input requires ABI v1 minor 9 or later and LTSV or mcorpus output. It is parsed by the pinned upstream LTSV parser and rejects a block containing multiple sentences. `"detect"` is rejected because this API has no filename. `output_format="json"` and `"compact"` return `AnalysisResult`; `"pron"`, `"mcorpus"`, and `"ltsv"` return UTF-8 `str`.
 
 The four boolean options map directly to the upstream flags. Markup options require corpus input. The native method is optional and requires C ABI v1 minor 6; existing `Analyzer.analyze()` and older native libraries retain their previous behavior.
 
@@ -493,7 +493,8 @@ remains a release gate; this contract does not claim that 0.5.0 has been publish
 ### Corpus streaming and failed-record selection (0.5 candidate)
 
 The `corpus` subcommand maps each nonempty line to one `analyze_options` call.
-Filename detection selects mcorpus for `.mcorpus`. LTSV input is rejected.
+Filename detection selects mcorpus for `.mcorpus` and LTSV for `.ltsv`.
+LTSV input requires ABI v1 minor 9 or later and LTSV or mcorpus output.
 Native LTSV output keeps its sentence separator. See [the CLI reference](../API.md#corpus-conversion-05-candidate).
 
 `preprocess --retry-errors --on-error record --replace-fields` filters prior

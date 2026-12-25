@@ -125,12 +125,13 @@ environment; no blanket "all dependencies clean" claim is made here.
 
 The tracked pymecari portability patches were checked against an exported
 clean Mecari `e6e47b6` tree. The retained v0.5 set is 0001, 0002, 0004, 0007,
-0008, 0009 and 0010; 0003, 0005 and 0006 are historical entries whose fixes
+0008, 0009, 0010 and 0011. The overlays 0003, 0005 and 0006 are historical entries whose fixes
 are already present upstream. The current source and patch pins must remain
 fixed while the RC1 artifact evidence is reviewed.
 
 | Patch | Current finding | v0.5 action |
 |---|---|---|
+| 0011 | The native library needs only the in-memory LTSV parser from `mecari/io.cc`. | Compile that subset under a target-local define. Linux cquery includes `//mecari:pymecari_ltsv_reader` and excludes `//mecari:io` and bounded_bundle. Other link paths can still include filesystem and Gloop base utilities. |
 | 0001 portable module overrides | Fails unchanged at `MODULE.bazel`/`ci/BUILD`. Upstream now already carries `gloop_sysinfo_wasm.patch`, `tcmalloc_emscripten.patch`, the ICU data override, and GCC-like flag scoping. The local `cc_configure_extension`, Gloop portable/Windows/old-kernel patches, and TCMalloc portable patch remain candidates. | Rebase against the new module. Do not duplicate upstream's already integrated patch files. The Windows filewrapper hunk needs manual rebase because Gloop replaced `fts` with a recursive `dirent` implementation. |
 | 0002 platform-specific Bazel config | Fails at the old `.bazelrc` context. Upstream already scopes GCC-like options. | Rebase only the still-needed `GLOOP_PORTABLE_BUILD`, TCMalloc warning, clang-cl toolchain and Windows ARM64 settings. |
 | 0003 build tool without `InitGoogle` | Integrated upstream as `02f64fcf96520bde95381440ac887ba54f462e14`; the old patch fails because the source already uses `absl::ParseCommandLine`. | Retire; do not carry a duplicate patch. |
@@ -188,3 +189,52 @@ complete-audit claims:
 The audit does not make an Android, WASM, or full ICU support claim for
 pymecari. It records upstream hooks and the local patch rationale so those
 claims can be tested or explicitly kept out of the v0.5 support matrix.
+
+## Configured Linux dependency closure, 2026-12-25
+
+On WSL2 x86_64 with Bazel 9.4.0 and Clang 18, the RC1 overlay plus the
+native changes from `4580537` built the shared library and both test targets.
+For the concrete Linux target (including implicit dependencies) run in
+`build/ws`:
+
+```sh
+bazelisk cquery 'deps(//pymecari_native:libmecari_capi.so)' --config=opt --output=label
+bazelisk aquery 'mnemonic("CppLink", //pymecari_native:libmecari_capi.so)' --config=opt --output=text
+```
+
+The 4,677 configured labels include Google RPC status protobuf targets.
+The link command uses `google/rpc/_objs/status_proto/status.pb.pic.o`
+and `tcmalloc/_objs/malloc_extension/malloc_extension.pic.o`. Neither
+the configured labels nor the link action reference `envoy_api`,
+`com_google_googleapis_imports`, the TCMalloc allocator implementation
+`tcmalloc.cc`, or an allocator override. In particular, excluding the
+unresolved extension cannot be used to exclude all of googleapis from the
+component list. The full module graph still reports a repository mapping
+error outside this configured dependency set.
+
+The plain opt build (`aabbe6e969029534cf7bacadca2ee1c86d2b97164a0142d58778096e1dfbd80e`)
+uses dynamic libstdc++ and libgcc_s. Check the separate
+`--config=pymecari_static_cxx` build for wheel distribution.
+
+## ABI 1.9 Linux link check
+
+At `47a7ce1` the Linux x86_64 static-C++ build had the same 37
+`mecari_*` exports as the header. `readelf -d` found libm, libc and
+the dynamic loader. The local Ubuntu build requires GLIBC_2.38 and
+cannot establish the manylinux_2_28 release baseline.
+
+Reproduce in the generated workspace with the same Clang 18 toolchain.
+
+```sh
+bazelisk cquery --config=opt --config=pymecari_static_cxx 'deps(//pymecari_native:libmecari_capi.so)' --output=label
+bazelisk aquery --config=opt --config=pymecari_static_cxx 'mnemonic("CppLink", //pymecari_native:libmecari_capi.so)' --output=text
+```
+
+The second command included zlib objects, `status.pb.pic.o` and TCMalloc
+extension and hook objects. The prior notice incorrectly grouped these with
+build-only dependencies. Their license texts were added after this build.
+They came from the resolved `zlib+`, `googleapis+` and `tcmalloc+` repositories.
+The [component manifest](sbom-components-v0.5.0.json) retains the earlier
+artifact fields as historical evidence. It also lists these additional
+components for subsequent inventory generation. Link inputs alone do not
+prove retention of every symbol after dead-code elimination.

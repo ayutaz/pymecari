@@ -64,7 +64,7 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 ### Patch audit (2026-12-25)
 
-The seven tracked overlay patches (`0001`, `0002`, `0004`, `0007`–`0010`)
+The ten tracked overlay patches (`0001`, `0002`, `0004`, `0007`–`0013`)
 apply to a clean Mecari archive at
 `e6e47b6bf48fe26dff37d8eb224374674626a676`. The effective Gloop nested order
 is `gloop_emscripten.patch`, `gloop_sysinfo_wasm.patch`,

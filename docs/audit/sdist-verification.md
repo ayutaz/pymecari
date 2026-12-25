@@ -68,3 +68,53 @@ jobs.
 The two local `whl` archives have identical SHA-256 digests for all 45 extracted files. Container hashes differ.
 
 The two `tar.gz` archives differ in the following extracted files: `pymecari-0.5.0rc1/src/pymecari.egg-info/SOURCES.txt`.
+
+## Recheck at e2833a877de6548e5c20e5b0d713701b916872af
+
+On WSL2 Linux x86_64, Ryzen 9 5900X, CPython 3.12.16, Bazel 9.4.0 and
+Clang 18, a fresh checkout and independent sdist extraction both used
+`PYMECARI_NATIVE_VERSION=0.5.0rc1`,
+`SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PYMECARI=0.5.0rc1` and
+`python scripts/build_native.py --extra-config=pymecari_static_cxx --bazel-arg=--jobs=3`.
+The local wheel tag is `py3-none-linux_x86_64`. No manylinux repair or
+other platform verification is implied.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| sdist | 2249027 | `76d2c731f27bd987ccc261a8e4fd0fb4f6e566d0eaabf3ac66880ce5796e5871` |
+| wheel from checkout | 2916111 | `92a830fa7d32537359479e503459ff6faef6a83eddb92220c2f829911f75a2a1` |
+| wheel from sdist | 2916111 | `58ca0a2d7b56ded91bc74a4a379245f9b556a58d48aeb25c3dbf9bfe9c436173` |
+
+All 46 unpacked members matched. After clearing only DOS timestamp bytes
+in ZIP local and central headers, both hashes were
+`1ea9736bc4b243d40fb0740981ade6c9d79a45ded50d2b98586cb12b5c9e621d`.
+The shared library hash was
+`ea29f3de749d6df4969f54c3ce4c1de38cf955d3bdc5ff33a45d5acd3b246f93`.
+ELF dependencies were libm, libc and the x86-64 dynamic loader. No
+RUNPATH/RPATH, dynamic libgcc_s or dynamic libstdc++ was present.
+
+Both wheels passed `python -I scripts/ci/smoke_installed.py --require-site-packages --phase offline`
+from outside the source tree with freshly created environments. The first
+also passed `scripts/ci/check_installed_preprocess.py` from a directory with
+Japanese characters and spaces. Its 80-row forward output hash matched the
+[Windows check](p0-verification.json), with 80 model-free reverse records
+and exactly 16 requested retries.
+
+## ABI 1.9 local check before the additional license files
+
+The Linux x86_64 checkout at `47a7ce14546b01ea49e1afe0e67c74d863797c57`
+built with Clang 18, static C++ runtime and CPython 3.12.16. The source
+archive was unpacked outside Git and rebuilt. All 46 decompressed wheel
+members matched. Both installed wheels passed the offline smoke test.
+The checkout wheel also passed the staged preprocessing smoke test and
+converted `surface:東京` with an EOS field to mcorpus outside the repository.
+
+| Artifact | SHA-256 |
+|---|---|
+| Linux wheel | `e6aff848811430f50d62c1a4bf56a20172f5bc5b02c1a9b957f885d942a46bff` |
+| sdist | `072513f035e317c2ee1267b3304eab18fa3ccee55211dce067e825ad5f153e60` |
+| Rebuilt wheel | `b13e2d4e18ef550706c25dd2d0fa1ce6c6907023dfde31aae65b027c72192530` |
+| Native library in both wheels | `16b4c0eabe5c74c77f39f3c58c7848f2397028d73991f0186ec22c4ef0bdb31f` |
+
+The subsequent [license review](dependency-audit.md) requires a new build.
+These local artifacts are unsuitable for distribution.

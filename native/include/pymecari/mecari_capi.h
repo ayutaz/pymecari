@@ -191,7 +191,7 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
  * ------------------------------------------------------------------------ */
 
 /* Minor version of the C ABI: bumped when functions are added compatibly. */
-#define MECARI_CAPI_ABI_MINOR_VERSION 8
+#define MECARI_CAPI_ABI_MINOR_VERSION 9
 
 /* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
 MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
@@ -229,6 +229,8 @@ MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
 #define MECARI_INPUT_PLAIN 0
 #define MECARI_INPUT_CORPUS 1
 #define MECARI_INPUT_DETECT 2
+/* Minor 9. One LTSV sentence, with LTSV or mcorpus output. */
+#define MECARI_INPUT_LTSV 3
 #define MECARI_ANALYZE_NORMALIZE_INPUT (1u << 0)
 #define MECARI_ANALYZE_PREDICT_ACCENTS (1u << 1)
 #define MECARI_ANALYZE_APPLY_MARKUP_CONSTRAINTS (1u << 2)
@@ -254,6 +256,10 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_ex(
     const MecariEngine* engine, const char* text, size_t text_len,
     int input_format, int output_format, uint32_t flags, char** out,
     size_t* out_len, char** err_msg);
+
+/* MECARI_INPUT_LTSV was added in ABI v1, minor version 9. It accepts one
+ * complete LTSV sentence block in the bounded in-memory API. The CLI splits
+ * a file at blank lines and EOS records before calling this entry point. */
 
 /*
  * Addition in ABI v1, minor version 7. Run an explicitly requested bounded

@@ -14,6 +14,16 @@ Development toward 0.5.0. Release validation is still in progress; see
 [remaining scope](docs/audit/remaining-scope.md). No performance improvement
 or additional platform support is claimed before the corresponding tests.
 
+### Fixed
+
+- Synchronize first use of the embedded foreign-to-kana converter and
+  correct the XZ decoder callback signature.
+- Initialize Arrow conversion in Windows workers before inference to avoid
+  loading optional pandas extensions while writing the first result batch.
+  The cause of the earlier access violation remains unconfirmed.
+- Reuse feature decoder results across calls on one engine. See the
+  [Windows comparison](docs/audit/rc2-stability.md) for the measured scope.
+
 ### Added
 
 - Select output fields with `Analyzer.analyze_fields`, `analyze_batch_fields`
@@ -21,7 +31,9 @@ or additional platform support is claimed before the corresponding tests.
 
 - The `corpus` command reads plain text or one mcorpus sentence per line,
   preserves native LTSV and mcorpus output separators and accepts explicit
-  normalization, accent and markup options. LTSV input is unsupported.
+  normalization, accent and markup options. ABI v1 minor 9 adds bounded LTSV
+  sentence input with LTSV or mcorpus output. The Tenji model now follows
+  official CLI normalization for these two output formats.
 
 - Model-free Braille input in `preprocess` via `tenji_hiragana` and
   `tenji_hiragana_edits`. Forward conversion includes the auxiliary model
@@ -34,7 +46,7 @@ or additional platform support is claimed before the corresponding tests.
 - Google Tenji conversion APIs: Japanese-to-kana, Japanese-to-braille,
   model-free kana-to-braille and braille-to-hiragana, with explicit edit spans.
 - Standalone foreign-to-kana conversion, upstream analysis options and bounded
-  diagnostics. New native capabilities use C ABI 1 minor 8; ordinary legacy
+  diagnostics. New native capabilities use C ABI 1 through minor 9. Ordinary legacy
   calls retain capability checks for older native libraries.
 - Structured mora/phoneme mapping with optional pronunciation alignment, and
   user-dictionary validation, persistence and update helpers.

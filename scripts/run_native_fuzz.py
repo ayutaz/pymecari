@@ -73,6 +73,12 @@ def main(argv: list[str] | None = None) -> int:
     sanitizer_flags = [
         "--copt=-fsanitize=address,undefined,fuzzer-no-link",
         "--linkopt=-fsanitize=address,undefined",
+        # Bazel invokes clang (rather than clang++) for C++ link actions in
+        # this workspace.  Select the C++ driver mode explicitly so Clang
+        # adds the C++ compiler-rt UBSan runtime as well as ASan.  Without
+        # this, vptr/type-cache instrumentation from ICU and Subako can leave
+        # __ubsan_* symbols unresolved at the final link step.
+        "--linkopt=--driver-mode=g++",
     ]
     common = build_native.bazel_common_args(
         argparse.Namespace(config="opt", extra_config=[], bazel_arg=[], macos_min=None),

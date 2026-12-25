@@ -18,17 +18,30 @@ def test_corpus_input_detection_and_blocks(tmp_path: Path) -> None:
         (2, "b"),
         (4, "c"),
     ]
+
+
+def test_ltsv_units_end_at_blank_or_eos() -> None:
+    stream = io.StringIO(
+        "surface:東京\teos:false\nsurface:です\teos:true\nsurface:京都\teos:true\nsurface:長い\n\n"
+    )
+    assert list(cli._iter_ltsv_units(stream, 40)) == [
+        (1, "surface:東京\teos:false\nsurface:です\teos:true"),
+        (3, "surface:京都\teos:true"),
+        (4, "surface:長い"),
+    ]
     assert list(cli._iter_corpus_units(io.StringIO("long" * 30000 + "\nok\n"), 2)) == [
         (1, None),
         (2, "ok"),
     ]
 
 
-def test_corpus_does_not_overwrite_input_or_accept_ltsv(tmp_path: Path) -> None:
+def test_corpus_detects_ltsv_and_does_not_overwrite_input(tmp_path: Path) -> None:
     source = tmp_path / "x.ltsv"
     source.write_bytes(b"surface:test\n\n")
+    assert cli._corpus_input_format(source, "detect") == "ltsv"
+    assert cli._corpus_input_format(source, "corpus") == "ltsv"
     out = tmp_path / "out"
-    assert cli.main(["corpus", str(source), "-o", str(out)]) == 2
+    assert cli.main(["corpus", str(source), "--output-format", "json", "-o", str(out)]) == 2
     assert not out.exists()
     assert cli.main(["corpus", str(source), "--input-format", "plain", "-o", str(source)]) == 2
     assert source.read_bytes() == b"surface:test\n\n"
@@ -106,3 +119,20 @@ def test_corpus_concurrent_writer_is_not_replaced(tmp_path: Path) -> None:
         publish()
     assert dest.read_bytes() == b"winner"
     assert list(tmp_path.iterdir()) == [dest]
+
+
+@pytest.mark.parametrize("flag", ["TRUE", "Yes", "y", "t", "1"])
+def test_ltsv_bounds_whole_sentence_and_recovers_at_eos(flag: str) -> None:
+    good = f"surface:b\teos:{flag}"
+    long = "surface:" + "a" * 12 + "\teos:true\tother:" + "b" * 100000
+    stream = io.StringIO(f"\nsurface:abc\nsurface:abc\n{good}\n{long}\n{good}\n{good}")
+    assert list(cli._iter_ltsv_units(stream, 22)) == [(2, None), (5, None), (6, good), (7, good)]
+
+
+def test_old_native_rejects_ltsv_before_entering_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pymecari import _native
+
+    monkeypatch.setattr(_native, "abi_minor_version", lambda: 8)
+    engine = object.__new__(_native.NativeEngine)
+    with pytest.raises(_native.NativeLibraryError, match="minor >= 9"):
+        engine.analyze_ex("surface:x", _native.INPUT_LTSV, _native.OUTPUT_LTSV, 0)

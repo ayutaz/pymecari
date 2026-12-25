@@ -50,7 +50,7 @@ Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 
-# Auxiliary models and Tenji conversion (C ABI v1 minors 4--8 candidate)
+# Auxiliary models and Tenji conversion (C ABI v1 minors 4--9 candidate)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
 pymecari.PronAligner(*, model_path=None, offline=None)
 PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
@@ -607,7 +607,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 ## Auxiliary models
 
 Auxiliary Mecari/Tenji models and the explicit analysis/diagnostics entry points are available
-with the candidate C ABI v1 minors 4--8 integration. The final installed-wheel matrix remains
+with the candidate C ABI v1 minors 4--9 integration. The final installed-wheel matrix remains
 open; this page does not claim that 0.5.0 has been published.
 
 ```python
@@ -683,7 +683,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 
 | Command | What it does |
 |---|---|
-| `pymecari corpus INPUT` | Stream one sentence per nonempty line through `Analyzer.analyze_options`. Use `--input-format detect\|plain\|corpus` and `--output-format ltsv\|mcorpus\|json\|compact\|pron`. |
+| `pymecari corpus INPUT` | Stream plain, mcorpus, or LTSV sentence blocks through `Analyzer.analyze_options`. Use `--input-format detect\|plain\|corpus\|ltsv` and `--output-format ltsv\|mcorpus\|json\|compact\|pron`. LTSV input requires `ltsv` or `mcorpus` output. |
 | `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV, TSV (gzip / zstd / XZ compressed too), Parquet or Arrow IPC file (or `-` for stdin) in order, writing JSONL / CSV / TSV / Parquet / Arrow with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
 | `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
 | `pymecari diagnostics [TEXT ...]` | Print bounded upstream diagnostic JSON for the arguments (or stdin lines), including normalized text and available diagnostic sections/messages. It does not claim probabilities or N-best scores. |
@@ -902,10 +902,15 @@ pymecari corpus sentences.mcorpus --apply-markup-constraints --output-format lts
 ```
 
 Each mcorpus line represents one sentence. Empty lines are skipped.
-Detection uses the input suffix. Supply `--input-format corpus` for mcorpus on
-stdin. LTSV is output only. Use `--no-normalize-input` or
+Detection uses the input suffix. Supply `--input-format corpus` for mcorpus or
+`ltsv` for LTSV on stdin. LTSV blocks end at a blank line or `eos:true` record
+or EOF. The limit applies to the whole sentence including internal LF characters.
+LTSV input requires ABI v1 minor 9 or later and LTSV or mcorpus output.
+Use `--no-normalize-input` or
 `--no-predict-accents` to disable the respective default. Markup flags require
-corpus mode. The default line limit is 1,048,576 characters. Use
+corpus mode. As in the official CLI, ignoring markup pitch normalizes
+constrained tokens even with `--no-normalize-input`. LTSV and mcorpus output
+use ordinary normalization for all models, including Tenji. The default sentence limit is 1,048,576 characters. Use
 `--max-text-chars` to adjust it or `--on-error skip` to skip failed records.
 The output path must be new. A file is published only after conversion finishes.
 On POSIX this requires a filesystem supporting hard links. Standard output

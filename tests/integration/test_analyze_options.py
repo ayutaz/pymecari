@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from pymecari import _native
+from pymecari.errors import AnalysisError
 
 
 def _needs_options() -> None:
@@ -55,6 +56,27 @@ def test_corpus_markup_constraints(get_analyzer) -> None:  # type: ignore[no-unt
     assert "とーきょー" in out
 
 
+def test_ltsv_input_uses_upstream_parser_and_requires_one_block(get_analyzer) -> None:
+    _needs_options()
+    analyzer = get_analyzer("prons_pitch")
+    source = "surface:東京\teos:true\n"
+    out = analyzer.analyze_options(source, input_format="ltsv", output_format="ltsv")
+    assert isinstance(out, str)
+    assert out.startswith("surface:東京\t")
+    assert out.endswith("\n\n")
+    with pytest.raises(ValueError, match="LTSV input requires"):
+        analyzer.analyze_options(source, input_format="ltsv")
+    with pytest.raises(AnalysisError, match="Invalid LTSV corpus input") as error:
+        analyzer.analyze_options("token_type:private", input_format="ltsv", output_format="ltsv")
+    assert "private" not in str(error.value).lower()
+    with pytest.raises(AnalysisError, match="exactly one complete sentence"):
+        analyzer.analyze_options(
+            source + "surface:京都\teos:true\n",
+            input_format="ltsv",
+            output_format="mcorpus",
+        )
+
+
 @pytest.mark.parametrize("out_format", ["ltsv", "mcorpus"])
 def test_cli_preserves_sentence_boundaries(get_analyzer, tmp_path, out_format):
     from pymecari import cli
@@ -90,3 +112,33 @@ def test_cli_preserves_sentence_boundaries(get_analyzer, tmp_path, out_format):
     assert output.read_bytes() == expected.encode()
     if out_format == "ltsv":
         assert output.read_bytes().count(b"\n\n") == 2
+
+
+def test_cli_accepts_ltsv_blocks(get_analyzer, tmp_path) -> None:
+    from pymecari import cli
+
+    _needs_options()
+    analyzer = get_analyzer("prons_pitch")
+    source = tmp_path / "in.ltsv"
+    output = tmp_path / "out.ltsv"
+    source.write_text(
+        "surface:東京\teos:true\nsurface:京都\teos:true\n",
+        encoding="utf8",
+    )
+    assert (
+        cli.main(
+            [
+                "corpus",
+                str(source),
+                "-o",
+                str(output),
+                "--output-format",
+                "ltsv",
+                "--model-path",
+                str(analyzer.model_info.path),
+                "--offline",
+            ]
+        )
+        == 0
+    )
+    assert output.read_bytes().count(b"\n\n") == 2

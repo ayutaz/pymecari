@@ -18,8 +18,8 @@ meaning are:
 | `--model` | Model file passed to `LoadJapaneseAnalyzer`. | `Analyzer(model=...)` and `--model/--model-path` cover model selection for the Python binding. |
 | `--input` | One file or stdin. Plain input is one sentence per line; corpus input is read as a training corpus. | `pymecari preprocess` reads text/JSONL/CSV/TSV/Parquet/Arrow; `pymecari analyze` reads arguments or stdin lines. Use `pymecari corpus` for plain or mcorpus files. |
 | `--input_format=plain` | Every non-empty line is analyzed as text by `ProcessLine`. | `pymecari corpus --input-format plain` streams lines through `Analyzer.analyze_options`; empty lines are skipped. |
-| `--input_format=corpus` | `io::LoadTrainingCorpusFromFile` parses mcorpus or LTSV by suffix, then `ProcessCorpus` either detokenizes each sentence or applies markup constraints. | `pymecari corpus --input-format corpus` reads one mcorpus sentence per line. The bound native parser accepts mcorpus only. |
-| `--input_format=detect` | `CorpusFormatFromFlags("input", path, "detect")` selects corpus from the filename; if it cannot, the input is treated as plain. | `pymecari corpus --input-format detect` selects corpus for `.mcorpus`, rejects `.ltsv` input, otherwise plain; stdin defaults to plain. |
+| `--input_format=corpus` | `io::LoadTrainingCorpusFromFile` parses mcorpus or LTSV by suffix, then `ProcessCorpus` either detokenizes each sentence or applies markup constraints. | `pymecari corpus --input-format corpus` selects LTSV for `.ltsv` and otherwise reads mcorpus lines. |
+| `--input_format=detect` | `CorpusFormatFromFlags("input", path, "detect")` selects corpus from the filename; if it cannot, the input is treated as plain. | `pymecari corpus --input-format detect` selects mcorpus for `.mcorpus`, LTSV for `.ltsv`, otherwise plain; stdin defaults to plain. |
 | `--output_format=ltsv` | Writes each token with `ToLTSV(token, kLTSVCorpusSentenceFlags)`, then a blank line per sentence. | `Analyzer.analyze_options(..., output_format="ltsv")` serializes one bounded sentence. |
 | `--output_format=mcorpus` | Writes one sentence with `SerializeMcorpusLine`. | `Analyzer.analyze_options(..., output_format="mcorpus")` serializes one bounded sentence; `Analyzer.to_markup()` remains input markup construction. |
 | `--normalize_input=true` | `ProcessLine` calls `NormalizeAndRewrite(line)` before `Analyze`; corpus constraints use `NormalizeSentence` when needed. | `Analyzer.analyze_options(..., normalize_input=...)` exposes the flag; `Analyzer.analyze()` keeps its existing normalized default. |
@@ -50,7 +50,7 @@ The relevant current files are `src/pymecari/analyzer.py`,
 * `Analyzer.analyze(text)` returns structured JSON-derived results and always
   uses the normalizing engine path. `analyze_batch` and `analyze_iter` preserve
   input order, but accept text strings only.
-* `Analyzer.analyze_options` is the explicit one-line API. It accepts plain or
+* `Analyzer.analyze_options` is the explicit single-sentence API. It accepts plain or
   mcorpus input, all four upstream semantic flags, and JSON, compact JSON,
   pronunciation, mcorpus, or LTSV output. `Analyzer.analyze()` remains the
   backwards-compatible default path.
@@ -61,15 +61,17 @@ The relevant current files are `src/pymecari/analyzer.py`,
   version 6. `input_format=detect` remains rejected at this layer because file
   suffixes are not available.
 * The CLI's `analyze` subcommand emits JSONL only. The `corpus` subcommand
-  streams nonempty plain or `.mcorpus` lines through
+  streams LTSV blocks and nonempty plain or `.mcorpus` lines through
   the explicit options API and supports JSON, pronunciation, mcorpus and LTSV
   output. `preprocess` remains the dataset-oriented command.
 
 The CLI preserves the upstream sentence terminators for LTSV and mcorpus
-output. The native entry point calls `ParseMcorpusSentence` for corpus input.
-LTSV input requires `io::ParseTokenFromLTSV`, which is absent from that ABI.
-A detected LTSV file fails before creating output. Use the official CLI for
-this conversion until the loader has a verified binding. See
+output. LTSV input uses the pinned upstream
+`io::LoadTrainingCorpusFromLTSVString` parser through the ABI's
+`MECARI_INPUT_LTSV` value. The CLI buffers one bounded sentence block at a
+time, ending at a blank line or `eos:true`, and passes each block to the native
+parser. The in-memory API rejects blocks containing more than one sentence so
+output remains unambiguous. See
 [reference results](cli-parity.md) for the independently checked cases.
 
 ## Compatible API direction
@@ -85,10 +87,9 @@ int mecari_engine_analyze_ex(const MecariEngine *engine,
                              char **err_msg);
 ```
 
-The constants are capability-tested and documented as one-line
-operations, not file I/O:
+The following options apply to one sentence in memory.
 
-* input: `PLAIN` and `CORPUS` (the latter parses one mcorpus sentence); a
+* input: `PLAIN`, `CORPUS` (mcorpus) and `LTSV` (minor 9, LTSV or mcorpus output only). A
   separate `DETECT` value is not useful without a path and should stay in the
   Python/CLI layer;
 * output: existing JSON/compact/pron plus `MCORPUS` and `LTSV` serialization;
@@ -100,10 +101,10 @@ The implementation shares the upstream `ProcessLine` and
 for unsupported combinations, and keep offsets explicitly defined in the
 existing UTF-8-byte/code-point contract. A second entry point for a whole file
 would duplicate streaming, error, and ordering policy already owned by the
-Python CLI; the Python API remains a bounded one-line operation.
+Python CLI. The Python API accepts one sentence per call.
 
 The Python layer now exposes these choices as
-`Analyzer.analyze_options(input_format={"plain", "corpus"}, ...)`.
+`Analyzer.analyze_options(input_format={"plain", "corpus", "ltsv"}, ...)`.
 Existing `Analyzer.analyze()` defaults remain unchanged.
 `--input_format=detect` should remain a CLI path/suffix feature and must not
 silently reinterpret arbitrary text. A corpus preprocessor needs bounded
@@ -141,7 +142,7 @@ resource files, and licenses are separate inputs.
 ## Recommended 0.5 classification
 
 * **Existing and verified:** one-line plain analysis, one-line mcorpus markup
-  constraints, one-line LTSV/mcorpus serialization, structured JSON analysis,
+  constraints, LTSV block input and LTSV/mcorpus serialization, structured JSON analysis,
   and the explicit `Analyzer.analyze_options` flags (subject to the model/ABI
   tests already recorded elsewhere).
 * **Remaining P1 implementation candidate:** a bounded Python corpus iterator

@@ -84,6 +84,7 @@ _MINOR_FOREIGN_STANDALONE: Final = 6
 _MINOR_DIAGNOSTICS: Final = 7
 # Minor ABI version that added the atomic batch cancellation setter.
 _MINOR_CANCEL_FLAG: Final = 8
+_MINOR_LTSV: Final = 9
 
 # Output formats (MECARI_OUTPUT_* in mecari_capi.h).
 OUTPUT_JSON: Final = 0
@@ -94,6 +95,7 @@ OUTPUT_LTSV: Final = 4
 INPUT_PLAIN: Final = 0
 INPUT_CORPUS: Final = 1
 INPUT_DETECT: Final = 2
+INPUT_LTSV: Final = 3
 ANALYZE_NORMALIZE_INPUT: Final = 1 << 0
 ANALYZE_PREDICT_ACCENTS: Final = 1 << 1
 ANALYZE_APPLY_MARKUP_CONSTRAINTS: Final = 1 << 2
@@ -945,6 +947,8 @@ class NativeEngine:
             raise NativeLibraryError(
                 "the native library is too old for analyze_ex (needs C ABI v1 minor >= 6)"
             )
+        if input_format == INPUT_LTSV and abi_minor_version() < _MINOR_LTSV:
+            raise NativeLibraryError("LTSV input requires C ABI v1 minor >= 9")
         data = _encode(text)
         handle = self._enter()
         try:

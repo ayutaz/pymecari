@@ -23,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import venv
 from pathlib import Path
 
@@ -182,6 +183,25 @@ def main() -> int:
         env=miss_env,
         cwd=scratch,
     )
+
+    # Keep the core-only install and offline tests intact. Reproduce the
+    # affected Windows worker environment only after those checks finish.
+    if (
+        not args.no_pytest
+        and sys.version_info[:2] == (3, 12)
+        and sysconfig.get_platform() == "win-amd64"
+    ):
+        target = "tests/integration/test_preprocess_columnar.py::test_native_columnar_workers_match_single[arrow-arrow]"
+        for package in ("pyarrow==27.0.0", "pandas==3.1.2"):
+            sh([py, "-m", "pip", "install", "--only-binary=:all:", package])
+            report = work / f"pytest-worker-{package.split('=')[0]}.xml"
+            sh(
+                [py, "-X", "faulthandler", "-m", "pytest", f"--junitxml={report}", target],
+                env=dict(off_env, PYTHONFAULTHANDLER="1"),
+                cwd=tests_root,
+            )
+            if assert_no_skips(report) != 0:
+                return 1
 
     print("install_test: OK")
     return 0
