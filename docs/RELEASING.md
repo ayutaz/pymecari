@@ -197,3 +197,26 @@ model.
 ## See also
 
 [CHANGELOG.md](../CHANGELOG.md) · [BUILDING.md](BUILDING.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
+
+
+## Matching native build evidence before approval
+
+The verify job downloads the per-wheel native reports and isolated build tool
+versions alongside the sdist build record. It compares the seven archives to
+the inventory and the six native libraries and notices to the wheel records.
+The reviewed catalog in `scripts/ci/native_catalog.json` comes from the
+[configured input inventory](audit/components-129ff52.json). Review the actual
+graph and licenses before updating that catalog when a module, lockfile,
+platform repository set or notice changes.
+
+Inspect the `archive-audit` artifact before approval. The configured SPDX
+inventory is partial. Its OSV report contains the responses for exact upstream
+Git commit pins and the three direct isolated Python build requirements, with
+a UTC query time. The API does not give a database snapshot timestamp.
+Check each finding for applicability. A failed request or incomplete response
+fails verification. Findings require manual review. A successful workflow
+alone cannot certify header-only inputs, compiler runtimes, retained static
+code, non-commit dependency versions, the sdist build closure or optional
+runtime dependencies. Keep publication on hold until the final independent
+review and complete SBOM cover these items.
+<!-- TODO(verify): run on the final distribution set and reconcile all remaining components. -->

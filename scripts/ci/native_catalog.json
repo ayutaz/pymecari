@@ -1,0 +1,162 @@
+{
+  "lock": "9b182d0989872397244e36b6b7414a78454b88360d9936a61da46024380697e8",
+  "modules": [
+    "441209921c01bf738f683d8cbf6b476307b87ab25c22b2bafb9a76203b5bcabd",
+    "48633588a8726259de01cef90810e7ce6001a517c1f39b291815a4312ad83624"
+  ],
+  "repositories": {
+    "workspace": {
+      "component": {
+        "name": "Google Mecari",
+        "version": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "license": "Apache-2.0",
+        "source": "https://github.com/google/mecari"
+      },
+      "notice": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "tenji+": {
+      "component": {
+        "name": "Google Tenji",
+        "version": "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
+        "license": "Apache-2.0",
+        "source": "https://github.com/google/tenji"
+      },
+      "notice": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "abseil-cpp+": {
+      "component": {
+        "name": "Abseil C++",
+        "version": "c74b5eef58a62c50fff819c69773e93ef9afd356",
+        "license": "Apache-2.0",
+        "source": "https://github.com/abseil/abseil-cpp"
+      },
+      "notice": "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747"
+    },
+    "gloop+": {
+      "component": {
+        "name": "Gloop",
+        "version": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b",
+        "license": "Apache-2.0",
+        "source": "https://github.com/abseil/gloop"
+      },
+      "notice": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+    },
+    "subako_nlp+": {
+      "component": {
+        "name": "Subako NLP",
+        "version": "56c1f956ba336cbff24255c93a65836b8e9fe93d",
+        "license": "Apache-2.0",
+        "source": "https://github.com/google/subako-nlp"
+      },
+      "notice": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "protobuf+": {
+      "component": {
+        "name": "Protocol Buffers",
+        "version": "37.1",
+        "license": "BSD-3-Clause",
+        "source": "https://github.com/protocolbuffers/protobuf"
+      },
+      "notice": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d"
+    },
+    "flatbuffers+": {
+      "component": {
+        "name": "FlatBuffers",
+        "version": "25.12.19.bcr.1",
+        "license": "Apache-2.0",
+        "source": "https://github.com/google/flatbuffers"
+      },
+      "notice": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "icu+": {
+      "component": {
+        "name": "ICU4C",
+        "version": "78.2.bcr.3",
+        "license": "Unicode-3.0",
+        "source": "https://github.com/unicode-org/icu"
+      },
+      "notice": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
+    },
+    "re2+": {
+      "component": {
+        "name": "RE2",
+        "version": "2025-11-05.bcr.1",
+        "license": "BSD-3-Clause",
+        "source": "https://github.com/google/re2"
+      },
+      "notice": "6040cda75d90b1738292a631d89934c411ef7ffd543c4d6a1b7edfc8edf29449"
+    },
+    "xxhash+": {
+      "component": {
+        "name": "xxHash",
+        "version": "0.8.3.bcr.1",
+        "license": "BSD-2-Clause",
+        "source": "https://github.com/Cyan4973/xxHash"
+      },
+      "notice": "6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a"
+    },
+    "marisa-trie+": {
+      "component": {
+        "name": "marisa-trie",
+        "version": "0.3.1.bcr.2",
+        "license": "BSD-2-Clause OR LGPL-2.1-or-later",
+        "source": "https://github.com/s-yata/marisa-trie"
+      },
+      "notice": "edf58dab34c3dc239ba4ba2d5d3d844d8c5b442aa4dd1149fac81b2d8c6cb8d1"
+    },
+    "xz+": {
+      "component": {
+        "name": "XZ Utils liblzma",
+        "version": "5.4.5.bcr.9",
+        "license": "LicenseRef-liblzma-public-domain",
+        "source": "https://github.com/tukaani-project/xz"
+      },
+      "notice": "72d7ef9c98be319fd34ce88b45203b36d5936f9c49e82bf3198ffee5e0c7d87e"
+    },
+    "libunibreak+": {
+      "component": {
+        "name": "libunibreak",
+        "version": "8.0",
+        "license": "Zlib",
+        "source": "https://github.com/adah1972/libunibreak"
+      },
+      "notice": "0c57e2ec42ece17791a75d2f9b2f8e0663181be008667a507f765b3ef22522db"
+    },
+    "zlib+": {
+      "component": {
+        "name": "zlib",
+        "version": "1.3.2",
+        "license": "Zlib",
+        "source": "https://github.com/madler/zlib"
+      },
+      "notice": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+    },
+    "googleapis+": {
+      "component": {
+        "name": "googleapis",
+        "version": "0.0.0-20260716-3e4ab771",
+        "license": "Apache-2.0",
+        "source": "https://github.com/googleapis/googleapis"
+      },
+      "notice": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "tcmalloc+": {
+      "component": {
+        "name": "TCMalloc",
+        "version": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684",
+        "license": "Apache-2.0",
+        "source": "https://github.com/google/tcmalloc"
+      },
+      "notice": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe"
+    },
+    "rules_cc+": {
+      "component": {
+        "name": "rules_cc",
+        "version": "0.2.31",
+        "license": "Apache-2.0",
+        "source": "https://github.com/bazelbuild/rules_cc"
+      },
+      "notice": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+    }
+  }
+}

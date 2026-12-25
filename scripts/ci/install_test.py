@@ -164,7 +164,22 @@ def main() -> int:
         # by pymecari instead of being skipped (tests/conftest.py).
         test_env = dict(env, PYMECARI_TEST_ALLOW_DOWNLOAD="1")
         sh(
-            [py, "-m", "pytest", "-p", "no:cacheprovider", f"--junitxml={report}", str(integ)],
+            # A stalled free-threaded test can consume the entire wheel job.
+            # Record the running case and thread stacks before the runner kills it.
+            [
+                py,
+                "-m",
+                "pytest",
+                "-v",
+                "-p",
+                "no:cacheprovider",
+                "-o",
+                "faulthandler_timeout=300",
+                "-o",
+                "faulthandler_exit_on_timeout=true",
+                f"--junitxml={report}",
+                str(integ),
+            ],
             env=test_env,
             cwd=tests_root,
         )

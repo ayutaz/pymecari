@@ -25,11 +25,13 @@ wheel does not depend on the Python ABI but does depend on the platform:
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import runpy
 import subprocess
 import sys
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -101,8 +103,17 @@ def _ensure_native_library() -> None:
         )
 
 
+def _record_backend() -> None:
+    """Record only public tool names and versions from the isolated PEP 517 process."""
+    if os.environ.get("PYMECARI_RECORD_BACKEND") == "1":
+        packages = {name: version(name) for name in ("setuptools", "setuptools-scm", "wheel")}
+        record = {"source_sha": os.environ["GITHUB_SHA"], "packages": packages}
+        (ROOT / "backend.json").write_text(json.dumps(record) + "\n", encoding="utf-8")
+
+
 class sdist(_sdist):
     def make_release_tree(self, base_dir: str, files: list[str]) -> None:
+        _record_backend()
         super().make_release_tree(base_dir, files)
         # The isolated backend does not necessarily put the project root on sys.path.
         runpy.run_path(str(BUILD_SCRIPT))["prepare_sdist_upstream"](Path(base_dir))
@@ -110,6 +121,7 @@ class sdist(_sdist):
 
 class build_py(_build_py):  # named like the setuptools command
     def run(self) -> None:
+        _record_backend()
         _ensure_native_library()
         # setuptools caches `data_files` lazily; drop a stale value computed before
         # the library existed so that package_data picks it up.
