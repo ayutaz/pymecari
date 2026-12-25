@@ -190,3 +190,42 @@ def test_auxiliary_model_parser_does_not_match_filename_suffix() -> None:
         "mecari_pron_aligner.bin",
         "mecari_foreign_to_kana.bin",
     ]
+
+
+def test_snapshot_respects_raw_and_legacy_model_specs(monkeypatch: pytest.MonkeyPatch) -> None:
+    sha = "a" * 64
+    source = f"""
+MODEL_RELEASE = "models-example"
+items = [
+    _spec("legacy", "{sha}", 100, "readings", False),
+    _spec("raw", "{sha}", 100, "prons", True, 100, "{sha}", filename="raw.bin"),
+    ModelSpec(name="aux", filename="extra.bin", sha256="{sha}", size=100,
+              kind="tenji_whitespace", project="google/tenji", release="separate"),
+]
+raise RuntimeError("the inventory must never execute source")
+"""
+    monkeypatch.setattr(audit, "_source", lambda *_: source)
+    snapshot = audit._models({}, Path("."), "test")[0]
+    models = {m["name"]: m for m in snapshot["models"]}
+    assert snapshot["release"] == "models-example"
+    assert models["legacy"]["filename"] == "mecari_legacy.bin.xz"
+    assert models["raw"]["filename"] == "raw.bin"
+    assert models["aux"]["filename"] == "extra.bin"
+    assert models["aux"]["release"] == "separate"
+    assert models["aux"]["project"] == "google/tenji"
+
+
+def test_snapshot_tracks_all_runtime_artifacts(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pymecari import models
+
+    source = (SCRIPT.parents[1] / "src/pymecari/models.py").read_text(encoding="utf-8")
+    monkeypatch.setattr(audit, "_source", lambda *_: source)
+    snapshot = audit._models({}, Path("."), "test")[0]
+    actual = {m["name"]: m for m in snapshot["models"]}
+    expected = {**models.MODELS, **models.AUX_MODELS}
+    assert set(actual) == set(expected)
+    for key, spec in expected.items():
+        assert actual[key]["filename"] == spec.filename
+        assert actual[key]["size"] == spec.size
+        assert actual[key]["sha256"] == spec.sha256
+        assert actual[key].get("release", snapshot["release"]) == spec.release

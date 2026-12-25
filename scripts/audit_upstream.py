@@ -280,8 +280,24 @@ def _models(tree: dict[str, str], repo: Path, revision: str) -> list[dict[str, A
     path = "src/pymecari/models.py"
     text = _source(tree, repo, revision, path)
     release = ""
+    overrides: dict[str, dict[str, str]] = {}
     try:
         module = ast.parse(text, filename=path)
+        # Read literal artifact overrides without executing the revision being audited.
+        # Old _spec calls have no filename and use the legacy .bin.xz default.
+        for call in ast.walk(module):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+                continue
+            if call.func.id not in ("_spec", "ModelSpec"):
+                continue
+            keywords = {kw.arg: _literal(kw.value) for kw in call.keywords}
+            name = _literal(call.args[0]) if call.args else keywords.get("name")
+            if isinstance(name, str):
+                overrides[name] = {
+                    key: keywords[key]
+                    for key in ("filename", "project", "release")
+                    if isinstance(keywords.get(key), str) and keywords[key]
+                }
         for node in module.body:
             if isinstance(node, (ast.Assign, ast.AnnAssign)) and any(
                 isinstance(target, ast.Name) and target.id == "MODEL_RELEASE"
@@ -316,6 +332,8 @@ def _models(tree: dict[str, str], repo: Path, revision: str) -> list[dict[str, A
                 "kind": match.group("kind"),
             }
         )
+    for model in models:
+        model.update(overrides.get(model["name"], {}))
     # Keep the inventory stable even if a source file changes declaration order.
     return [{"release": release, "models": sorted(models, key=lambda x: str(x["name"]))}]
 
