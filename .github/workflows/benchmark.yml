@@ -119,7 +119,8 @@ jobs:
             | select(
                 (.path == ".github/workflows/build-wheels.yml" and .conclusion == "success"
                   and (.event == "push" or .event == "workflow_dispatch"))
-                or .path == ".github/workflows/benchmark.yml")
+                or (.path == ".github/workflows/benchmark.yml" and .conclusion == "success"
+                  and (.event == "workflow_dispatch" or .event == "schedule" or .event == "workflow_run")))
             | "\(.id) \(.path) \(.event) \(.conclusion)"')
           printf 'Candidate runs for %s:\n%s\n' "$HEAD_SHA" "${candidates:-(none)}"
           while read -r id _; do
@@ -295,6 +296,14 @@ jobs:
         run: |
           if [[ -n "$REQUESTED" ]]; then
             [[ "$REQUESTED" =~ ^[0-9]+$ ]] || { echo "::error::baseline-run must be a run id"; exit 1; }
+            valid=$(gh api "repos/$REPO/actions/runs/$REQUESTED" --jq '
+              .head_repository.full_name == env.REPO and .head_sha != env.HEAD_SHA
+              and .path == ".github/workflows/build-wheels.yml" and .conclusion == "success"
+              and (.event == "push" or .event == "workflow_dispatch")')
+            if [[ "$valid" != true ]]; then
+              echo "::error::Expected a successful Build wheels push or manual run for another commit"
+              exit 1
+            fi
             echo "run-id=$REQUESTED" >> "$GITHUB_OUTPUT"; exit 0
           fi
           candidates=$(gh api "repos/$REPO/actions/workflows/build-wheels.yml/runs?branch=main&event=push&status=success&per_page=30" --jq '

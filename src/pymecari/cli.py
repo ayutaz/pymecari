@@ -810,8 +810,7 @@ def _model_identity(args: argparse.Namespace) -> dict[str, Any]:
 def _input_identity(input_path: Path) -> dict[str, Any]:
     if str(input_path) == "-":
         return {"path": "-"}
-    st = input_path.stat()
-    return {"path": str(input_path.resolve()), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    return identities((input_path,))[0]
 
 
 def _cache_settings(settings: dict[str, Any]) -> dict[str, Any]:
@@ -941,7 +940,7 @@ def _preprocess_settings(
     settings: dict[str, Any] = {
         "checkpoint_version": CHECKPOINT_VERSION,
         "input": {
-            **_input_identity(Path(args.input)),
+            **(getattr(args, "_parent_input", None) or _input_identity(Path(args.input))),
             "format": in_fmt,
             "compression": compression,
             "text_field": args.text_field,
@@ -1099,14 +1098,18 @@ class _InputChanged(PymecariError):
     """The input file changed while it was processed."""
 
 
-def _check_input_unchanged(input_path: Path, settings: dict[str, Any]) -> None:
+def _check_input_unchanged(
+    input_path: Path, settings: dict[str, Any], *, content: bool = False
+) -> None:
     expected = settings["input"]
     if expected.get("path") == "-":
         return
     st = input_path.stat()
-    if (st.st_size, st.st_mtime_ns) != (expected["size"], expected["mtime_ns"]):
+    if (st.st_size, st.st_mtime_ns) != (expected["size"], expected["mtime_ns"]) or (
+        content and _file_sha256(input_path) != expected["sha256"]
+    ):
         raise _InputChanged(
-            f"{input_path} changed while it was processed (size or modification time); "
+            f"{input_path} changed while it was processed (size, modification time or SHA-256); "
             "the output may mix old and new contents: start over"
         )
 
@@ -1448,16 +1451,19 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     except (OSError, ValueError) as exc:
         _err(str(exc))
         return 2
-    if args.input_file:
+    if args.input_file and worker is None:
         try:
             input_set = expand_inputs(args.input, args.input_file)
-        except InputSetError as exc:
+            first_identity = {
+                k: settings["input"][k] for k in ("path", "size", "mtime_ns", "sha256")
+            }
+            settings["input"]["files"] = [first_identity, *identities(input_set[1:])]
+        except (OSError, InputSetError) as exc:
             _err(f"--input-file: {exc}")
             return 2
         if args.workers is None and worker is None:
             _err("--input-file requires --workers so input order and resume state are durable")
             return 2
-        settings["input"]["files"] = identities(input_set)
     shared_schema = getattr(args, "_worker_arrow_schema", None)
     if shared_schema is not None:
         expected_schema_sha256 = getattr(args, "_worker_arrow_schema_sha256", None)
@@ -1721,7 +1727,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
                 cache.flush()  # before the checkpoint, so resumed runs find these entries
             if not is_file:
                 return True
-            _check_input_unchanged(input_path, settings)
+            _check_input_unchanged(
+                input_path, settings, content=complete and worker is None and sink is None
+            )
             records_done, out_pos, errors, input_errors, input_rows, in_off, in_lines = pos.value
             state: dict[str, Any] = {
                 "checkpoint_version": CHECKPOINT_VERSION,
@@ -1848,7 +1856,14 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         checkpoint(complete=True, input_exhausted=input_exhausted)
         if is_file:
             if sink is not None and worker is None:
-                sink.assemble(output, out_fmt, args.row_group_size)
+                sink.assemble(
+                    output,
+                    out_fmt,
+                    args.row_group_size,
+                    before_replace=lambda: _check_input_unchanged(
+                        input_path, settings, content=True
+                    ),
+                )
                 checkpoint(complete=True, input_exhausted=input_exhausted, assembled=True)
             elif sink is None:
                 out.close()

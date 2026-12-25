@@ -420,7 +420,7 @@
       "baseline_support": "budget controls reviewed; scale evidence partial",
       "plan": "Stress long records under a memory budget, reconcile success and error counts and rerun failed IDs only.",
       "changed_paths": ["src/pymecari/_memory.py", "src/pymecari/_parallel.py", "src/pymecari/_cpu.py", "src/pymecari/cli.py"],
-      "tests": ["tests/unit/test_parallel.py", "tests/unit/test_memory.py", "tests/unit/test_failure_selection.py", "scripts/ci/check_installed_preprocess.py", "benchmarks/bench_retry_budget.py"],
+      "tests": ["tests/unit/test_parallel.py", "tests/unit/test_memory_budget.py", "tests/unit/test_failure_selection.py", "scripts/ci/check_installed_preprocess.py", "benchmarks/bench_retry_budget.py"],
       "environment": ["Windows and Linux focused Python tests", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
       "result": "Added source-aware failures and selective replay. The installed wheel emitted only the 16 expected retry IDs out of 80, replacing stale outputs. At da69a3b 10,000 rows and 40 injected retry markers passed at 1, 2, 4 and 8 workers with sampled parent and descendant RSS/PSS. Budget remains advisory.",
       "evidence": ["docs/audit/dataset-matrix.md", "docs/benchmarks/v0.5.0.md", "docs/audit/rc1-verification.json", "docs/audit/p0-verification.json", "docs/audit/installed-da69a3b.json"],

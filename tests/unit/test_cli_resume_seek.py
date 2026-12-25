@@ -101,7 +101,7 @@ def _scramble(src: Path, start: int, end: int) -> None:
 
 
 @pytest.mark.parametrize("fmt", ["txt", "jsonl", "csv", "tsv"])
-def test_resume_does_not_read_the_processed_input(
+def test_resume_verifies_content_without_reanalyzing_the_prefix(
     tmp_path: Path, fake: Callable[..., list[str]], fmt: str
 ) -> None:
     fake()
@@ -114,9 +114,16 @@ def test_resume_does_not_read_the_processed_input(
     offset, lines = ckpt["input_offset"], ckpt["input_lines"]
     assert 0 < offset < src.stat().st_size
     assert lines >= ckpt["records"] > 0
-    # Only the bytes from the offset on (and the CSV/TSV header) may be read again.
+    st = src.stat()
+    original = src.read_bytes()
+    previous = out.read_bytes() if out.exists() else None
     _scramble(src, _header_end(src), offset)
     seen = fake()
+    assert _run(src, out, "--resume") == 2
+    assert not seen
+    assert (out.read_bytes() if out.exists() else None) == previous
+    src.write_bytes(original)
+    os.utime(src, ns=(st.st_atime_ns, st.st_mtime_ns))
     assert _run(src, out, "--resume") == 0
     assert out.read_bytes() == expected
     assert "文0" not in seen
@@ -166,8 +173,16 @@ def test_limit_then_resume_seeks(tmp_path: Path, fake: Callable[..., list[str]])
     out = tmp_path / "out.jsonl"
     assert _run(src, out, "--limit", "12", "--keep-checkpoint") == 0
     ckpt = json.loads(cli._checkpoint_path(out).read_text(encoding="utf-8"))
+    st = src.stat()
+    original = src.read_bytes()
+    previous = out.read_bytes() if out.exists() else None
     _scramble(src, 0, ckpt["input_offset"])
     seen = fake()
+    assert _run(src, out, "--resume") == 2
+    assert not seen
+    assert (out.read_bytes() if out.exists() else None) == previous
+    src.write_bytes(original)
+    os.utime(src, ns=(st.st_atime_ns, st.st_mtime_ns))
     assert _run(src, out, "--resume") == 0
     assert out.read_bytes() == expected
     assert "文11" not in seen
@@ -223,8 +238,16 @@ def test_worker_resume_seeks_in_its_shard(
     shard = ckpt["settings"]["input"]["shard"]
     skipped = ckpt["input_offset"] - shard["header_end"]
     assert skipped > 0
+    st = src.stat()
+    original = src.read_bytes()
+    previous = out.read_bytes() if out.exists() else None
     _scramble(src, shard["start"], shard["start"] + skipped)
     seen = fake()
+    assert _run(src, out, "--workers", "1", "--resume") == 2
+    assert not seen
+    assert (out.read_bytes() if out.exists() else None) == previous
+    src.write_bytes(original)
+    os.utime(src, ns=(st.st_atime_ns, st.st_mtime_ns))
     assert _run(src, out, "--workers", "1", "--resume") == 0
     assert out.read_bytes() == expected
     assert STOP in seen

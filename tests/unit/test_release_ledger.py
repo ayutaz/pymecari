@@ -33,6 +33,9 @@ def test_release_ledger_matches_remaining_work() -> None:
         assert row["status"] in ledger["allowed_states"]
         assert bool(row["blockers"]) == (row["status"] == "incomplete"), row["id"]
         assert row["evidence"], row["id"]
+        for path in row["tests"]:
+            if path.startswith("tests/"):
+                assert (ROOT / path).is_file(), (row["id"], path)
         for path in row["evidence"]:
             # Some source references are deliberately excluded from the sdist.
             if (ROOT / ".git").exists() or path.startswith("docs/"):
