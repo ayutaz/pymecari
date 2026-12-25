@@ -1222,3 +1222,76 @@ def test_parquet_output_is_supported_by_the_cli(
     out = tmp_path / "out.parquet"
     assert _run(str(src), "-o", str(out), "--workers", "2") == 0
     assert out.exists()
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_resume_checks_extra_input_bytes(
+    tmp_path: Path, fake: Callable[..., list[str]], compressed: bool
+) -> None:
+    import gzip
+
+    paths = [tmp_path / (name + (".txt.gz" if compressed else ".txt")) for name in ("a", "b")]
+
+    def write(path: Path, value: bytes) -> None:
+        path.write_bytes(gzip.compress(value, compresslevel=0, mtime=0) if compressed else value)
+
+    write(paths[0], b"ok\n" * 15)
+    write(paths[1], b"old\n" * 10 + b"stop\n")
+    out = tmp_path / "result.jsonl"
+    args = [str(paths[0]), "--input-file", str(paths[1]), "-o", str(out), "--workers", "2"]
+    fake(interrupt_at="stop")
+    assert _run(*args) == 130
+    before = paths[1].stat()
+    write(paths[1], b"new\n" * 10 + b"stop\n")
+    os.utime(paths[1], ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert paths[1].stat().st_size == before.st_size
+    seen = fake()
+    assert _run(*args, "--resume") == 2
+    assert not seen
+    assert not out.exists()
+
+
+def test_stale_stage_reclaimed_only_under_run_lock(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    import gzip
+
+    src = tmp_path / "source.txt.gz"
+    src.write_bytes(gzip.compress(b"hello\n" * 12))
+    out = tmp_path / "out.jsonl"
+    args = [str(src), "-o", str(out), "--workers", "2"]
+    fake()
+    parts = _parallel.parts_dir(out)
+    parts.mkdir()
+    stale = _parallel._new_stage(parts)
+    marker = parts / ".pymecari-stage-other.tmp"
+    marker.write_bytes(b"keep")
+    with _parallel._lock(parts / _parallel.RUN_LOCK, 0) as locked:
+        assert locked
+        assert _run(*args) == 2
+        assert stale.exists()
+    assert _run(*args) == 2
+    assert marker.read_bytes() == b"keep"
+    assert not stale.exists()
+    marker.unlink()
+    assert _run(*args) == 0
+    assert not parts.exists()
+
+
+def test_source_replaced_before_merge(
+    tmp_path: Path, fake: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake()
+    src = _numbered(tmp_path)
+    out = tmp_path / "out.jsonl"
+    original = _parallel._Run._merge
+
+    def replace(run: _parallel._Run) -> tuple[int, int, int]:
+        before = src.stat()
+        src.write_bytes(src.read_bytes().replace(b"1", b"2"))
+        os.utime(src, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return original(run)
+
+    monkeypatch.setattr(_parallel._Run, "_merge", replace)
+    assert _run(str(src), "-o", str(out), "--workers", "2") == 1
+    assert not out.exists()
