@@ -13,6 +13,7 @@ pymecari preprocess braille.parquet --text-field tenji -o back.parquet --fields 
 ```
 
 - 失敗行だけの再処理では、成功行を出力しない。入力の安定した ID を保持し、再処理結果は ID で元の失敗行と置き換える。全体への単純な追記は重複の原因になる。
+  JSONL → CSV/TSV では本文（`text`）と生成列だけが出力される。ID などの任意キーを残して再試行する場合は JSONL で出力する。
   JSONL の欠落した `error`、null、空文字列は成功扱い。前回と同じ生成列を指定する。
   `--on-input-error skip` で捨てた行や `--on-error skip` の行は元の入力を修正して処理する。
 - 複数入力の解析エラーは、ファイル名や本文を追加せず、メタデータ内の入力順（1始まり）で識別する。
