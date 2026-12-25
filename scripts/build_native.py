@@ -640,6 +640,12 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"could not find {lib_name} in the outputs of {LIB_TARGET}")
     copy_artifact(lib_files[0], args.out_dir.resolve() / lib_name)
 
+    report = os.environ.get("PYMECARI_LINK_REPORT")
+    if report:
+        from ci.native_inputs import capture
+
+        capture(ws, bazel, flags, lib_files[0], Path(report))
+
     if args.with_cli:
         exe = "mecari_analyze_main.exe" if sys.platform == "win32" else "mecari_analyze_main"
         cli_files = [f for f in bazel_output_files(bazel, ws, flags, CLI_TARGET) if f.name == exe]

@@ -73,7 +73,7 @@ with the reusable [install-test action](../../.github/actions/install-test/actio
 | Windows arm64 | Windows 11 Arm runner, special `windows_arm64` config | Required by the build matrix and `check_dist.py`. Passed at `e7354d1` before enforcement. |
 | musllinux/Alpine | no wheel or CI job | ❌ outside 0.5 formal support |
 | Android/iOS/BSD/PyPy/WASM | no wheel or CI job | ❌ outside 0.5 formal support |
-| PyArrow/zstd | optional; Arrow unit tests run only where the dependency installs | 🚧 optional-path matrix required |
+| PyArrow/zstd | Additional installed tests on CPython 3.12 after core-only checks, excluding Windows ARM64 | 🚧 verify results per build |
 
 ### Local free-threaded evidence (2026-12-24)
 
@@ -155,3 +155,13 @@ The following are investigation items rather than formal 0.5 wheel targets:
 
 No 0.5 platform claim is complete until the final pinned source SHA, model
 manifest, wheel assets and all required CI run IDs are recorded together.
+
+## Additional installed coverage
+
+The core smoke tests run with Bazel runfile overrides removed and `ICU_DATA`
+pointing at a missing directory. After core-only checks the CPython 3.12 jobs
+install PyArrow 27.0.0 and zstandard 0.26.0, except on Windows ARM64,
+where the PyArrow wheel was unavailable. Windows x64 additionally reruns
+Arrow-to-Arrow processing after installing pandas 3.1.2. This configuration
+does not extend optional coverage to every interpreter.
+<!-- TODO(verify): record final hosted optional test results by architecture. -->

@@ -169,3 +169,19 @@ model cache, set `PYMECARI_OFFLINE=1` and run `scripts/ci/smoke_installed.py
 --require-site-packages --phase offline` using that environment's interpreter.
 The release smoke check compares package metadata, the imported Python
 version and the version embedded in the loaded library.
+
+## Installed quickstarts at `da69a3b`
+
+On WSL2 Linux x86-64, Ryzen 9 5900X and CPython 3.15.3, each README
+passed seven interactive examples, the analyzer block and seven CLI calls
+against the installed 0.4.1.dev47 wheel with an offline cache. The sequential
+and parallel JSONL files matched and Parquet preserved the 24 fixture rows.
+The resume command only applies to interrupted runs. Running it on a
+completed output correctly refused to overwrite it.
+
+`python scripts/verify_examples.py --notebook --notebook-installed --spaces`
+executed all 16 code cells against the installed wheel and checked the local
+Gradio 6.34.0 request queue, validation and four model choices. The execution
+copy substitutes a version assertion for the installation cell.
+[Local results](installed-da69a3b.json) exclude hosted Colab and Spaces.
+The public notebook remains pinned to the released package.

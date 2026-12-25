@@ -29,8 +29,8 @@ that source commit:
   [development ledger](design/v0.4.0-status.md) and
   [measured environments](benchmarks/2026-12-22/README.md).
 
-Wheel install tests install the base package and test requirements, not PyArrow;
-optional Arrow tests can be deselected. Thus the six-wheel release pass does
+The 0.4.0 wheel install tests used the base package and test requirements.
+Optional Arrow tests could be deselected. Thus the six-wheel release pass does
 **not** establish native columnar or memory-planner coverage on all six platforms.
 Native Arrow coverage remains explicitly limited to the environments recorded in
 the [v0.4.0 benchmark report](benchmarks/2026-12-22/README.md). Hosted demos,

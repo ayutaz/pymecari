@@ -238,3 +238,27 @@ The [component manifest](sbom-components-v0.5.0.json) retains the earlier
 artifact fields as historical evidence. It also lists these additional
 components for subsequent inventory generation. Link inputs alone do not
 prove retention of every symbol after dead-code elimination.
+
+## Configured inputs for individual wheels
+
+The Linux x86-64 configured link at the `da69a3b` checkpoint included
+`rules_cc+/cc/runfiles/_objs/runfiles/runfiles.pic.o`. The resolved
+`rules_cc` module reports 0.2.31 and its runfiles source carries the
+Bazel Authors' Apache-2.0 notice. The [license text](../../licenses/rules_cc-LICENSE)
+was copied from that module. Its SHA-256 is
+`58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd`.
+
+The wheel workflow requests a separate `native-inputs-<platform>` artifact.
+The build script runs `aquery` on the platform-specific CppLink target
+with the build flags. It records configured Bazel object and library paths,
+action key, module and lock digests, before/after repair library digests,
+final wheel SHA-256, build revision and matching bundled license hashes.
+Check the run's checkout revision, including the synthetic merge revision
+on PR runs. A null notice hash requires review. Matching by filename is
+only an inventory aid. No compiler environment, raw query data or local
+absolute paths are uploaded by this report.
+
+System link flags, library contents retained after dead-code elimination,
+header-only components and source provenance need separate review. The
+reports do not automatically set the SPDX completeness flag.
+<!-- TODO(verify): reconcile final releases against the configured inputs and toolchain licenses. -->

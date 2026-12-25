@@ -121,8 +121,8 @@ only builds `//mecari:mecari_analyze_main`.
 | --- | --- | --- |
 | `//mecari:mecari_train_main` | LTSV training/test corpora and dictionary globs -> a trained Mecari model prefix. `--pron_type` supports `prons`, `readings`, `tenji`; can train path and pitch models, lexical accents, foreign-to-kana, and static lookup caches. | Source exists upstream only. No Python wrapper or wheel target; training is outside runtime API. Audit/reproduction instructions are needed if this remains P1 tooling. |
 | `//mecari:japanese_build_base_model_main` | LTSV dictionary plus auxiliary resources -> standalone `JapaneseModelBaseData` FlatBuffer. `--pron_type` selects output type. | Not exposed or shipped. Useful for model-build research, not a runtime API. |
-| `//mecari:quantize_model_main` | Existing Mecari model FlatBuffer -> model with feature indexers quantized to `fixed8` or `fixed16`; both node and pitch scorers are processed when present. | Not exposed. Must not be presented as supported unless the quantized output passes verifier, inference parity, and size/memory tests. |
-| `//mecari:prune_model_weights_main` | Existing model FlatBuffer -> pruned model. `--keep` and `--ja_pitch_accents_keep` are weight retention ratios. | Not exposed. Requires quality/performance evidence; no default model mutation is justified. |
+| `//mecari/tools:quantize_model_main` | Existing Mecari model FlatBuffer -> model with feature indexers quantized to `fixed8` or `fixed16`; both node and pitch scorers are processed when present. | Not exposed. Must not be presented as supported unless the quantized output passes verifier, inference parity, and size/memory tests. |
+| `//mecari/tools:prune_model_weights_main` | Existing model FlatBuffer -> pruned model. `--keep` and `--ja_pitch_accents_keep` are weight retention ratios. | Not exposed. Requires quality/performance evidence; no default model mutation is justified. |
 | `//mecari:mecari_evaluate_main` | Oracle corpus + predicted corpus -> evaluation metrics, optional diff/error corpora. | Not exposed. The Python project has no equivalent independent oracle evaluator. |
 | `//mecari/tools:fixup_corpus_prons_main` | LTSV/mcorpus glob -> fixed LTSV/mcorpus; repairs non-Hiragana and yōon/elongation pron tokenization, optionally inserts spaces or strips summaries. | Not exposed. Could be a developer command only if a reproducible corpus tool is explicitly scoped. |
 | `//mecari/tools:split_ltsv_corpus_train_test_main` | LTSV corpus -> deterministic train/test LTSV split using ratio and random seed. | Not exposed. No effect on installed inference package. |
@@ -167,3 +167,16 @@ git -C third_party/mecari show e6e47b6bf48fe26dff37d8eb224374674626a676:mecari/i
 git -C third_party/mecari show e6e47b6bf48fe26dff37d8eb224374674626a676:mecari/tools/BUILD
 python scripts/build_native.py --with-cli --test
 ```
+
+### Tool boundary check at `da69a3b`
+
+Checked the 15 Bazel labels above against the pinned upstream BUILD files.
+The two model transformation binaries are in `//mecari/tools`. Build developer
+tools in a separate upstream checkout with its Bazel and Clang configuration.
+Use only licensed local dictionary or corpus inputs. Validate transformed
+models separately before using them for inference. No training data, trainer,
+model editor or oracle evaluator is part of a wheel. The installed entry
+points cover inference, diagnostics and corpus conversion. The command
+matrix in [CLI parity](cli-parity.md) exercises the analyzer reference.
+Source inventory alone establishes no runtime test result for the other
+upstream binaries.

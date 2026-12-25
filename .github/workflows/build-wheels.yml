@@ -255,6 +255,8 @@ jobs:
           python-version: "3.12"
 
       - name: Build native library
+        env:
+          PYMECARI_LINK_REPORT: native-inputs.json
         uses: ./.github/actions/build-native
         with:
           cache: ${{ inputs.no-cache && 'false' || (inputs.read-only-cache && 'read-only' || 'true') }}
@@ -314,6 +316,17 @@ jobs:
           args=(--strict-exports)
           if [[ "$RUNNER_OS" == "macOS" ]]; then args+=(--macos-min "$MACOSX_DEPLOYMENT_TARGET"); fi
           python scripts/ci/check_native_deps.py dist/final "${args[@]}"
+
+      - name: Bind configured native inputs to the repaired wheel
+        run: python scripts/ci/native_inputs.py native-inputs.json dist/final "$GITHUB_SHA"
+
+      - name: Upload configured native inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-inputs-${{ matrix.name }}
+          path: native-inputs.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload wheel
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

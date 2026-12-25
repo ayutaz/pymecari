@@ -111,3 +111,44 @@ The CLI-compatible serializers now use ordinary normalization like upstream
 `ProcessLine`. Normal Tenji JSON analysis still uses braille normalization.
 `ProcessLineWithMarkupConstraints` normalizes before stripping accents even
 when explicit normalization is off. Both behaviors are covered by the matrix.
+
+## Independent old and new CLI matrix at `da69a3b`
+
+The old binary missing at RC1 was rebuilt from a separate checkout of
+`00416d6d72baf77b68d848cb88bb68dd93cab6fe`. The new CLI used
+`e6e47b6bf48fe26dff37d8eb224374674626a676`. On WSL2 Linux x86-64,
+Ryzen 9 5900X and CPython 3.15.3, the released 0.4.0 wheel and the
+[development wheel](https://github.com/ayutaz/pymecari/actions/runs/51749332930)
+ran from separate environments. Both loaded the four ordinary raw analyzer
+models from both `models-20261217` and `models-20261223`.
+
+For each combination the wrapper was compared to the corresponding upstream
+CLI on 411 plain input units from `tests/data/test_sentences.tsv`. Both
+mcorpus and LTSV were byte-identical for all 32 comparisons (13,152 unit
+comparisons). The parser uses literal LF boundaries, preserving Unicode line
+separators inside fields. [Input, model, executable and output digests](cli-pair-da69a3b.json).
+
+| Model | Changed units when switching model only | Changed mcorpus units when switching code only | Changed LTSV units when switching code only |
+|---|---:|---:|---:|
+| readings | 19 | 7 | 0 |
+| readings_pitch | 104 | 7 | 0 |
+| prons | 24 | 7 | 0 |
+| prons_pitch | 102 | 7 | 0 |
+
+The model-only counts held under both code versions and both formats.
+Code-only differences were confined to the same seven mcorpus lines under
+both model releases, consistent with the changed explicit-span logic in
+`mecari/japanese_mcorpus_format.cc`. LTSV token output was unchanged.
+These counts measure output changes. They cannot establish an accuracy gain.
+The old cache had no Tenji model. The five-model candidate CLI gate remains
+separate.
+
+Run the following with the candidate wheel installed. Use two local CLI
+builds with runfiles and independent raw model directories. The report
+contains unit IDs for each difference.
+
+```console
+python scripts/compare_cli_revisions.py --old-python "$PY040" \
+  --old-cli "$CLI040" --new-cli "$CLI050" \
+  --old-models "$MODELS040" --new-models "$MODELS050" --output matrix.json
+```

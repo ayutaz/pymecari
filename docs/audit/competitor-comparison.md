@@ -81,3 +81,18 @@ git ls-remote https://github.com/huggingface/tokenizers.git HEAD
 git ls-remote https://github.com/o24s/haqumei.git HEAD
 git ls-remote https://github.com/google/tenji.git HEAD
 ```
+
+## カナ出力の実行比較（`da69a3b`）
+
+WSL2 Linux x86-64、Ryzen 9 5900X で、リポジトリ内の
+`tests/data/test_sentences.tsv` の normal 44文を使用した。
+pymecari 0.4.1.dev47（CPython 3.15.3、prons）のカナモーラを連結し、
+別環境の pyopenjtalk-plus 0.4.1.post11（CPython 3.12.16）の
+`g2p(kana=True)` と比較。完全一致は0件、双方から Unicode の句読点と
+空白だけを除くと28件一致した。[モデルのハッシュと差分 ID](kana-da69a3b.json)
+を参照。表記規則が異なり、正解ラベルもないので、16件の相違から
+どちらの発音が正しいかは判定できない。速度、品詞、アクセント、
+フルコンテキストラベルは比較対象外。
+
+再現時は開発版 wheel の Python で `benchmarks/compare_kana_outputs.py`
+を実行し、第1引数に比較先の Python 実行ファイルを指定する。

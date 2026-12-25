@@ -67,7 +67,7 @@ From the command line (large files, in order, resumable):
 
 ```bash
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
-pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # continue after an interruption
+# pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # only if the previous run was interrupted
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 worker processes, same output
 pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0; needs [parquet]
 pymecari analyze "今日はいい天気です。"

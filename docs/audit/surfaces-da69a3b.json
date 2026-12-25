@@ -1,0 +1,132 @@
+{
+  "change_count": 440,
+  "new_revision": "da69a3b8303652c9f9313aed60594aea48eb87db",
+  "new_upstream_revision": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+  "old_revision": "96d81b5d3769f8b4b081f01579017b19441270f9",
+  "old_upstream_revision": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+  "same": false,
+  "schema_version": 1,
+  "semantic_parity": "not_claimed",
+  "surfaces": {
+    "local_inventory.c_abi.exports.definition_symbols": {
+      "added": [
+        "mecari_cancel_flag_store",
+        "mecari_engine_analyze_diagnostics",
+        "mecari_engine_analyze_ex",
+        "mecari_foreign_to_kana_convert",
+        "mecari_foreign_to_kana_create",
+        "mecari_foreign_to_kana_destroy",
+        "mecari_tenji_create",
+        "mecari_tenji_destroy",
+        "mecari_tenji_japanese_to_kana",
+        "mecari_tenji_japanese_to_tenji",
+        "mecari_tenji_kana_to_tenji",
+        "mecari_tenji_to_hiragana"
+      ],
+      "removed": []
+    },
+    "local_inventory.cli_flags.src/pymecari/cli.py": {
+      "added": [
+        "command:corpus",
+        "command:diagnostics",
+        "command:tenji",
+        "flag:--apply-markup-constraints",
+        "flag:--ignore-markup-pitch-accent",
+        "flag:--input-file",
+        "flag:--input-format",
+        "flag:--max-decompressed-bytes",
+        "flag:--max-output-bytes",
+        "flag:--normalize-input",
+        "flag:--predict-accents",
+        "flag:--pron-aligner-model-path",
+        "flag:--retry-errors",
+        "flag:--use-pron-aligner",
+        "flag:--whitespace-model-path",
+        "flag:operation"
+      ],
+      "removed": []
+    },
+    "local_inventory.public_python_api.src/pymecari/__init__.py": {
+      "added": [
+        "AnalysisMapping",
+        "EditSpan",
+        "ForeignToKanaConverter",
+        "TenjiConverter",
+        "TenjiResult",
+        "kana_to_tenji",
+        "map_analysis",
+        "tenji_to_hiragana"
+      ],
+      "removed": []
+    },
+    "upstream_inventory.build_targets.ci/BUILD": {
+      "added": [
+        "exports_file:gloop_sysinfo_wasm.patch",
+        "exports_file:icu_data_override.patch",
+        "exports_file:tcmalloc_emscripten.patch"
+      ],
+      "removed": []
+    },
+    "upstream_inventory.build_targets.mecari/BUILD": {
+      "added": [
+        "cc_library:xz_decompress_file",
+        "cc_test:xz_decompress_file_test"
+      ],
+      "removed": []
+    },
+    "upstream_inventory.build_targets.mecari/bazel/BUILD": {
+      "added": [
+        "build_icu_stripped_dat:mecari_icu_dat",
+        "cc_binary:icu_data_build_main",
+        "cc_library:icu_data_builder",
+        "cc_test:icu_data_builder_test"
+      ],
+      "removed": [
+        "cc_binary:icu_wasm_data_build_main",
+        "cc_library:icu_wasm_data_builder",
+        "cc_test:icu_wasm_data_builder_test"
+      ]
+    },
+    "upstream_inventory.build_targets.mecari/tools/BUILD": {
+      "added": [
+        "cc_library:fixup_corpus_prons",
+        "cc_library:prune_model_weights",
+        "cc_test:fixup_corpus_prons_test",
+        "cc_test:prune_model_weights_test"
+      ],
+      "removed": []
+    }
+  },
+  "patches": {
+    "patches/0001-portable-module-overrides.patch": {
+      "git_blob": "88de41d0711d7928c2a1bc868e5d8495c5ab944e"
+    },
+    "patches/0002-platform-specific-bazelrc.patch": {
+      "git_blob": "69a719a69fdb27799581b15807b1426c5d56e0ed"
+    },
+    "patches/0004-gloop-android-bionic.patch": {
+      "git_blob": "50794f5a2b30068822d0a4da91cdd19d1cbe8806"
+    },
+    "patches/0007-tenji-dependency.patch": {
+      "git_blob": "84aea6607a8c213380b747515e79d0c4cd00d207"
+    },
+    "patches/0008-tenji-portability.patch": {
+      "git_blob": "8ee8f403e9c892426aded3a2b3c1ee5c68bf255a"
+    },
+    "patches/0009-windows-filesystem.patch": {
+      "git_blob": "77a763fc574e79f6a4bdfed44101946859d0af35"
+    },
+    "patches/0010-windows-dependency-portability.patch": {
+      "git_blob": "daf75ff9fb67ea109efb8ea93eeaaf1f9521cc2c"
+    },
+    "patches/0011-ltsv-reader.patch": {
+      "git_blob": "2d5ec8b6f7ca0fc07b4c043b75f030a919951e9b"
+    },
+    "patches/0012-xz-decoder-callback.patch": {
+      "git_blob": "5e0b3c6c13319581311968b6d823d3e64781cb81"
+    },
+    "patches/0013-subako-lookup-memo.patch": {
+      "git_blob": "e4a05b51f2ea13b88710110951503bb9a9be11eb"
+    }
+  }
+}
