@@ -313,6 +313,21 @@ def test_selected_fields_validate_and_return_errors(
         a.analyze_fields("東京", "prosody", prosody_style="bad")
 
 
+def test_prosody_checks_model_before_inference_or_iteration(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    def unexpected(*_: Any) -> None:
+        pytest.fail("invalid field selection reached the engine or consumed input")
+
+    with make_analyzer("readings", delay=unexpected) as a:
+        with pytest.raises(ValueError, match="prosody needs"):
+            a.analyze_fields("東京", "prosody")
+        with pytest.raises(ValueError, match="prosody needs"):
+            a.analyze_batch_fields(map(unexpected, ["東京"]), "pron,prosody")
+        with pytest.raises(ValueError, match="prosody needs"):
+            list(a.analyze_iter_fields(map(unexpected, ["東京"]), ["prosody"], on_error="return"))
+
+
 def test_analyze_iter_validates_arguments(make_analyzer: Callable[..., Any]) -> None:
     a = make_analyzer()
     for bad in (0, -2, True, "4"):

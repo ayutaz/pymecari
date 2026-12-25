@@ -327,6 +327,16 @@ class Analyzer:
         raw = engine.analyze(text)
         return build_result(raw, text, self._model_info, self._split_moras)
 
+    def _validate_selection(
+        self, fields: str | Iterable[str], prosody_style: str
+    ) -> tuple[_SelectedField, ...]:
+        selected = _normalize_selected_fields(fields)
+        if prosody_style not in {"piper-plus", "espnet"}:
+            raise ValueError("prosody_style must be 'piper-plus' or 'espnet'")
+        if "prosody" in selected and not self.model_info.has_pitch_accent:
+            raise ValueError("prosody needs a *_pitch model")
+        return selected
+
     def analyze_fields(
         self,
         text: str,
@@ -343,9 +353,7 @@ class Analyzer:
         result. Other requests reuse the compact native path and project the
         established :class:`AnalysisResult` values without changing them.
         """
-        selected = _normalize_selected_fields(fields)
-        if prosody_style not in {"piper-plus", "espnet"}:
-            raise ValueError("prosody_style must be 'piper-plus' or 'espnet'")
+        selected = self._validate_selection(fields, prosody_style)
         if selected == ("pron",):
             return {"pron": self.reading(text)}
         return _select_result_fields(self.analyze(text), selected, prosody_style=prosody_style)
@@ -359,9 +367,7 @@ class Analyzer:
         prosody_style: Literal["piper-plus", "espnet"] = "piper-plus",
     ) -> list[dict[str, Any]]:
         """Analyze many texts with :meth:`analyze_fields`, preserving input order."""
-        selected = _normalize_selected_fields(fields)
-        if prosody_style not in {"piper-plus", "espnet"}:
-            raise ValueError("prosody_style must be 'piper-plus' or 'espnet'")
+        selected = self._validate_selection(fields, prosody_style)
         if selected == ("pron",):
             return [{"pron": value} for value in self.reading_batch(texts, num_threads=num_threads)]
         return [
@@ -380,9 +386,7 @@ class Analyzer:
         prosody_style: Literal["piper-plus", "espnet"] = "piper-plus",
     ) -> Iterator[dict[str, Any] | AnalysisError]:
         """Stream selected fields in input order with bounded native batches."""
-        selected = _normalize_selected_fields(fields)
-        if prosody_style not in {"piper-plus", "espnet"}:
-            raise ValueError("prosody_style must be 'piper-plus' or 'espnet'")
+        selected = self._validate_selection(fields, prosody_style)
         output: _Output = "pron" if selected == ("pron",) else "result"
         for result in self.analyze_iter(
             texts,
