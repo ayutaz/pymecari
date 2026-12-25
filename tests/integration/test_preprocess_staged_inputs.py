@@ -208,3 +208,57 @@ def test_compressed_retry_order_and_ipc_stream(tmp_path: Path) -> None:
     assert actual.select(table.column_names).equals(pq.read_table(reference), check_metadata=True)
     assert actual.schema.metadata == table.schema.metadata
     assert actual["pron"].to_pylist() == [r["pron"] for r in retried]
+
+
+@pytest.mark.parametrize("fmt", ["jsonl", "arrow", "parquet"])
+@pytest.mark.parametrize(("field", "text"), [("tenji", "東京"), ("tenji_hiragana", "⠁")])
+def test_tenji_retry_preserves_error_order(tmp_path: Path, fmt: str, field: str, text: str) -> None:
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    rows = [
+        {"id": i, "text": text, field: "stale", "error": error}
+        for i, error in enumerate([None, "failed", "", "again", None, ""])
+    ]
+    src = tmp_path / f"in.{fmt}"
+    if fmt == "jsonl":
+        src.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    else:
+        table = pa.Table.from_pylist(rows)
+        if fmt == "parquet":
+            pq.write_table(table, src, row_group_size=2)
+        else:
+            with pa.OSFile(str(src), "wb") as out, pa.ipc.new_file(out, table.schema) as writer:
+                writer.write_table(table, max_chunksize=2)
+    outputs = []
+    for mode, args in (("serial", []), ("parallel", ["--workers", "2"])):
+        dest = tmp_path / f"{mode}.{fmt}"
+        _ok(
+            str(src),
+            "-o",
+            str(dest),
+            "--output-format",
+            fmt,
+            "--fields",
+            field,
+            "--model",
+            "tenji",
+            "--offline",
+            "--on-error",
+            "record",
+            "--retry-errors",
+            "--replace-fields",
+            "-t",
+            "1",
+            *args,
+        )
+        if fmt == "jsonl":
+            result = [json.loads(line) for line in dest.read_bytes().splitlines()]
+        elif fmt == "parquet":
+            result = pq.read_table(dest).to_pylist()
+        else:
+            with pa.OSFile(str(dest), "rb") as stream:
+                result = pa.ipc.open_file(stream).read_all().to_pylist()
+        assert [r["id"] for r in result] == [1, 3]
+        assert all(r[field] and r[field] != "stale" and not r.get("error") for r in result)
+        outputs.append(result)
+    assert outputs[0] == outputs[1]

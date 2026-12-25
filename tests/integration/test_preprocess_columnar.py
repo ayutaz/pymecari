@@ -50,6 +50,20 @@ def test_native_columnar_workers_match_single(tmp_path: Path, fmt: str, out_fmt:
     assert single.read_bytes() == parallel.read_bytes()
 
 
+def test_ipc_worker_counts(tmp_path: Path) -> None:
+    """Cover the Windows IPC child path with enough batches to start eight workers."""
+    src, reference = tmp_path / "in.arrow", tmp_path / "reference.arrow"
+    _input(src, 801, "arrow")
+    common = ["--fields", "pron,accent,tokens", "-t", "1", "--row-group-size", "71"]
+    result = _preprocess(str(src), "-o", str(reference), *common)
+    assert result.returncode == 0, result.stderr
+    for workers in (1, 2, 4, 8):
+        out = tmp_path / f"workers-{workers}.arrow"
+        result = _preprocess(str(src), "-o", str(out), *common, "--workers", str(workers))
+        assert result.returncode == 0, result.stderr
+        assert out.read_bytes() == reference.read_bytes()
+
+
 def test_native_spawn_text_limit(tmp_path: Path) -> None:
     import pyarrow as pa
     import pyarrow.parquet as pq
