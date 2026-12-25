@@ -106,10 +106,11 @@ def test_close_while_batch_and_iter_run() -> None:
     kinds = ["batch", "iter", "iter-pron", "reading", "analyze", "reading-batch"]
     started = threading.Barrier(len(kinds) + 1)
     unexpected: list[BaseException] = []
-    counts = dict.fromkeys(kinds, 0)
+    ready = {kind: threading.Event() for kind in kinds}
 
     def worker(kind: str) -> None:
         started.wait()
+        progress = ready[kind]
         try:
             while True:
                 if kind == "batch":
@@ -117,21 +118,21 @@ def test_close_while_batch_and_iter_run() -> None:
                 elif kind == "iter":
                     for r in analyzer.analyze_iter(itertools.cycle(TEXTS), batch_size=8):
                         assert r.text in TEXTS
-                        counts[kind] += 1
+                        progress.set()
                 elif kind == "iter-pron":
                     stream = analyzer.analyze_iter(
                         itertools.cycle(TEXTS), num_threads=2, batch_size=8, output="pron"
                     )
                     for p in stream:
                         assert isinstance(p, str)
-                        counts[kind] += 1
+                        progress.set()
                 elif kind == "reading":
                     assert isinstance(analyzer.reading(TEXTS[0]), str)
                 elif kind == "reading-batch":
                     assert len(analyzer.reading_batch(TEXTS, num_threads=3)) == len(TEXTS)
                 else:
                     assert analyzer.analyze(TEXTS[1]).text == TEXTS[1]
-                counts[kind] += 1
+                progress.set()
         except PymecariError:
             return
         except BaseException as exc:
@@ -141,13 +142,21 @@ def test_close_while_batch_and_iter_run() -> None:
     for th in threads:
         th.start()
     started.wait()
+    # A barrier only synchronizes entry. On a loaded runner, the first
+    # successful batch can take longer than the entire stress interval.
+    deadline = time.monotonic() + DEADLINE
+    stalled = [
+        kind
+        for kind, event in ready.items()
+        if not event.wait(max(0.0, deadline - time.monotonic()))
+    ]
     time.sleep(BUSY)
     analyzer.close()
     for th in threads:
         th.join(timeout=DEADLINE)
     assert not [th for th in threads if th.is_alive()], "a call hangs after close()"
     assert not unexpected, unexpected
-    assert all(counts.values()), counts
+    assert not stalled, f"no result before deadline: {stalled}"
     _wait_no_pool_threads(before)
     for call in (
         lambda: analyzer.analyze("今日"),

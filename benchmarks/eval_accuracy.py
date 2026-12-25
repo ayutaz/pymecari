@@ -100,7 +100,8 @@ def score(refs: list[dict[str, Any]], preds: dict[str, dict[str, Any]], with_acc
     errors = sum(1 for r in refs if "error" in preds.get(r["id"], {"error": "missing"}))
     out["n"] = len(refs)
     out["prediction_errors"] = errors
-    mismatched_ids: list[dict[str, str]] = []
+    mismatched_ids: list[str] = []
+    examples: list[dict[str, str]] = []
     for mode in ("strict", "loose"):
         exact = 0
         dist = 0
@@ -114,8 +115,10 @@ def score(refs: list[dict[str, Any]], preds: dict[str, dict[str, Any]], with_acc
             ref_moras += len(ref)
             if d == 0:
                 exact += 1
-            elif mode == "strict" and len(mismatched_ids) < 400:
-                mismatched_ids.append({"id": r["id"], "text": r["text"], "ref": "".join(ref), "hyp": "".join(hyp)})
+            elif mode == "strict":
+                mismatched_ids.append(r["id"])
+                if len(examples) < 400:
+                    examples.append({"id": r["id"], "text": r["text"], "ref": "".join(ref), "hyp": "".join(hyp)})
         out[f"pron_{mode}"] = {
             "sentence_exact": exact / len(refs) if refs else None,
             "exact_count": exact,
@@ -123,7 +126,9 @@ def score(refs: list[dict[str, Any]], preds: dict[str, dict[str, Any]], with_acc
             "mora_edits": dist,
             "ref_moras": ref_moras,
         }
-    out["pron_mismatches"] = mismatched_ids
+    # Set comparisons require every ID even when example text is truncated.
+    out["pron_mismatch_ids"] = mismatched_ids
+    out["pron_mismatches"] = examples
     if not with_accent:
         return out
 

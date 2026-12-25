@@ -78,7 +78,7 @@ pymecari tenji kana-to-tenji "とーきょーの 23く"
 
 データセット変換では、`preprocess --model tenji --fields tenji_kana,tenji,tenji_kana_edits`
 で前向きのTenji列を選択できます。候補版には点字入力用の `tenji_hiragana` と
-`tenji_hiragana_edits` もありますが、逆変換列のエラー再試行対応は開発中です。
+`tenji_hiragana_edits` もあります。失敗行は[再試行手順](docs/MIGRATING_0_5.md#preprocessing-and-recovery)に沿って再処理できます。
 
 v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しました。
 [v0.4.0 のリリース・検証記録](docs/release-notes/v0.4.0-draft.md)、
