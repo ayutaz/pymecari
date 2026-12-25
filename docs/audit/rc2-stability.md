@@ -70,3 +70,61 @@ or performance on diverse text, ARM64 or multiple threads. The table
 allocates 65,536 words per eligible indexer and trades memory for reuse.
 [Timing samples and hashes](rc2-windows.json).
 <!-- TODO(verify): repeat on release artifacts and broader corpora. -->
+
+## Installed pair at `da69a3b`
+
+[Measurements](installed-da69a3b.json) on WSL2 Linux x86-64, Ryzen 9 5900X,
+CPython 3.15.3. The [development wheel](https://github.com/ayutaz/pymecari/actions/runs/51749332930)
+and 0.4.0 used the same raw `models-20261217` prons_pitch model. Each
+batch repeated the 411 CLI units twice. The process affinity was 0,2,4,6.
+Five pairs of fresh processes alternated order. Each ran a warmup and
+five timed batches. The table gives the median of the process medians.
+RSS and PSS were sampled with the result retained, in KiB. Other work
+shared the host. Treat differences as observations on this run only.
+
+| Output | Threads | 0.4.0 s | dev47 s | 0.4.0 RSS / PSS | dev47 RSS / PSS |
+|---|---:|---:|---:|---:|---:|
+| Pronunciation | 1 | 3.2706 | 2.2932 | 71452 / 65213 | 67992 / 61669 |
+| Pronunciation | 4 | 0.5915 | 0.5926 | 74020 / 67430 | 70368 / 64252 |
+| Full result | 1 | 3.6135 | 3.3069 | 83240 / 77106 | 79176 / 72967 |
+| Full result | 4 | 0.8579 | 0.8081 | 85644 / 78533 | 81552 / 75141 |
+
+Output digests matched across versions and thread counts for both modes.
+Full results omit the model descriptor before hashing. The report retains
+import and first-use measurements, affinity, repetitions and binary hashes.
+Run `benchmarks/bench_installed_pair.py` with the development interpreter,
+`--baseline` pointing to the other interpreter, `--model` a shared raw file
+and `--output` a JSON destination.
+
+In a separate `bench_selected_fields.py` probe with the current prons_pitch
+model and 64 synthetic inputs, the raw UTF-8 payload totaled 403,408 bytes
+for verbose JSON, 101,872 for compact JSON and 6,144 for pronunciation.
+The one-thread selected batch peak measured by tracemalloc was 41,370
+bytes for pronunciation, 876,225 for accent and 2,089,496 for full output.
+These peaks exclude native allocations. Accent still projects compact
+results. This measurement cannot isolate the CPU dispatch contribution.
+<!-- TODO(verify): dedicated runs for CPU dispatch and native field construction. -->
+
+## Ownership and concurrency at `da69a3b`
+
+On WSL2 Linux x86-64 with Clang 18 and Bazel 9.4.0, separate AddressSanitizer
+and ThreadSanitizer builds each passed 57 C API and six Tenji tests using
+the model fixtures. ASan used the repository configuration with leak checks
+and halt-on-error. TSan instrumented the native wrapper and test sources,
+Subako feature indexer and upstream `mecari/japanese_*.cc`, with
+halt-on-error. The TSan result is limited to that instrumentation. Neither
+run establishes safety for every dependency or untested input.
+
+The installed Linux wheel passed the two child ownership checks and four
+mmap/legacy model cases. Truncated buffers failed with ModelLoadError.
+A deliberately unaligned valid model produced the expected pronunciation
+with the no-copy flag. Closing the mapping and resizing the owned storage
+checked for outstanding buffer views. Windows x64 also passed both child
+checks. The workflow runs the children with explicit timeouts.
+
+On Linux CPython 3.15.3 the lifecycle probe exercised 32 concurrent calls
+each for Analyzer, PronAligner and TenjiConverter. For 24 close-racing
+calls per resource the counts of completed/rejected calls were 0/24, 3/21
+and 0/24. Fresh spawn and forkserver children succeeded, and an inherited
+engine was rejected after fork. Subinterpreters were unavailable.
+<!-- TODO(verify): repeat final sanitizer and lifecycle gates on the release revision. -->

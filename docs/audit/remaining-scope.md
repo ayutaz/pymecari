@@ -5,11 +5,15 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 
 ## 残課題と実施順（2026-12-25 JST）
 
-[PR #86](https://github.com/ayutaz/pymecari/pull/86) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
-[台帳](v0.5.0-ledger.json) の35項目中、17項目は定義した範囲で検証済み。残る18項目は P0 が15件、P1 が3件。
+[PR #87](https://github.com/ayutaz/pymecari/pull/87) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
+[台帳](v0.5.0-ledger.json) の35項目中、24項目は定義した範囲で検証済み。残る11項目は P0 が10件、P1 が1件。
 各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
 
 ### 開発ブランチの確認
+
+PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/runs/51749332930)
+と[文書](https://github.com/ayutaz/pymecari/actions/runs/51749332997)が成功。
+この開発版 wheel の試験記録と公開版の最終判定を分ける。
 
 [RC2 の対策と計測](rc2-stability.md) を含む PR #86 の `030f66a` で
 [CI](https://github.com/ayutaz/pymecari/actions/runs/51692021212)、
@@ -28,14 +32,17 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 | 優先度 | 作業 | 台帳 ID | 完了条件と次の確認 |
 |---|---|---|---|
 | P0 | 配布と移植性 | DIST-02 | 各環境の ICU データの読み込みを隔離環境で確認し、最終版の sdist 再ビルドと各 wheel の比較を繰り返す。 |
-| P0 | 安全性と依存関係 | DEP-01, MODEL-03, THREAD-01, SAFE-01, SAFE-02 | 破損モデル、同時取得、mmap、close と処理中の競合を独立プロセスで検査。ASan の通常試験に加え、不正モデル試験と TSan の結果を残す。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
-| P0 | 前処理と復旧 | DATA-01, DATA-02, DATA-04 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、複数圧縮入力、IPC stream、失敗行の再実行を各OSで確認し、メモリ予算と実測を照合。最終バイナリでの再検証は最終監査に含める。 |
-| P0 | 出力互換性と精度 | QUAL-01 | 旧新の上流コードとモデルを組み替え、読み込める組み合わせを独立した公式ビルドと照合する。 |
-| P0 | 性能と省メモリ | API-05, PERF-01, PERF-02 | 0.4.0 と同一モデル・入力・出力・並列度で複数回計測し、速度・起動・RSS/PSS と選択フィールドの生成コストを比較する。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
-| P0 | 最終監査 | INV-01, FINAL-01 | 修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。CIの対象SHAと検証した配布物のハッシュを紐付けて公開可否を再判定する。 |
-| P1 | 同一サイクルの補足 | TOOLS-01, COMP-01, DOC-01 | 公式の検査・評価・学習ツールの範囲と利用条件を確認する。比較対象は同じ機能に限定し、日英ガイド、CLI例、Notebook、Spacesを実行して移行手順を確かめる。外部へのデプロイは別途承認が必要。 |
+| P0 | 安全性と依存関係 | DEP-01, SAFE-01, SAFE-02 | 最終版で ASan・TSan と不正モデルの試験を再実行。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
+| P0 | 前処理と復旧 | DATA-01, DATA-02 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、複数圧縮入力、IPC stream、失敗行の再実行を各OSで確認。最終バイナリでの再検証は最終監査に含める。 |
+| P0 | 性能と省メモリ | API-05, PERF-01, PERF-02 | [Linux の同一条件比較](rc2-stability.md)を専用環境で再現し、ARM64 での変化と選択フィールドの生成コストを切り分ける。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
+| P0 | 最終監査 | FINAL-01 | 修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。CIの対象SHAと検証した配布物のハッシュを紐付けて公開可否を再判定する。 |
+| P1 | 同一サイクルの補足 | DOC-01 | 最終配布物で日英ガイド、CLI例、Notebook、ローカルデモと移行手順を再確認する。外部へのデプロイは別途承認が必要。 |
 
 ### 確認済みの範囲
+
+- `da69a3b` の[公開 API と上流差分](inventory-0.4-to-0.5.md)（INV-01）、[旧新 CLI とモデルの組み合わせ](cli-parity.md)（QUAL-01）、[開発用ターゲット](corpus-api.md)（TOOLS-01）と[カナ出力の比較](competitor-comparison.md)（COMP-01）。比較結果は精度や速度の順位を示さない。
+- [メモリと再試行](dataset-matrix.md)（DATA-04）は1・2・4・8ワーカーで確認。予算は処理計画用であり OS の上限ではない。
+- [モデルの読み込みと並行処理](rc2-stability.md)（MODEL-03、THREAD-01）は記載した範囲で確認。公開前に最終バイナリで再検証する。
 
 - `e7354d1` でパッチ適用後のビルド（PATCH-01）と6環境のインストール試験（DIST-01）が成功。Python 3.11〜3.15、3.13t〜3.15t を対象とし、free-threaded では GIL 状態も確認。[各 wheel のハッシュ・動的依存先・同梱文書](wheels-e7354d1.json) と[監査範囲](artifact-verification.md)を参照。全環境の Arrow と静的リンクの検証は別途必要。
 

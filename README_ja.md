@@ -67,7 +67,7 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 
 ```bash
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
-pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # 中断したところから再開
+# pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --resume   # 直前の処理を中断した場合のみ実行
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
 pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0。[parquet] が必要
 pymecari analyze "今日はいい天気です。"

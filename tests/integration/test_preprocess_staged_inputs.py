@@ -137,3 +137,74 @@ def test_real_staged_text_and_columnar_inputs(tmp_path: Path) -> None:
         "2",
     )
     assert pq.read_table(parquet_multi).to_pylist() == pq.read_table(parquet_single).to_pylist()
+
+
+@pytest.mark.zstd
+def test_compressed_retry_order_and_ipc_stream(tmp_path: Path) -> None:
+    """Retain only failed IDs in source order, including with parallel staging."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    try:
+        from compression import zstd
+    except ImportError:
+        import zstandard as zstd
+
+    rows = [
+        {"id": i, "text": "東京へ。", "pron": "stale", "error": "retry" if i % 3 == 0 else ""}
+        for i in range(18)
+    ]
+    sources = []
+    for key, batch in zip(("second", "first"), (rows[:9], rows[9:]), strict=True):
+        path = tmp_path / f"{key}.jsonl.zst"
+        raw = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in batch)
+        path.write_bytes(zstd.compress(raw.encode()))
+        sources.append(path)
+    dest = tmp_path / "retry.jsonl"
+    _ok(
+        str(sources[0]),
+        "--input-file",
+        str(sources[1]),
+        "--format",
+        "jsonl",
+        "--compression",
+        "zstd",
+        "--fields",
+        "pron",
+        "--retry-errors",
+        "--replace-fields",
+        "--on-error",
+        "record",
+        "-o",
+        str(dest),
+        "--workers",
+        "2",
+        "-t",
+        "1",
+    )
+    retried = [json.loads(line) for line in dest.read_bytes().splitlines()]
+    assert [r["id"] for r in retried] == list(range(0, 18, 3))
+    assert all(r["pron"] and r["pron"] != "stale" and not r.get("error") for r in retried)
+
+    table = pa.table(
+        {
+            "id": [r["id"] for r in retried],
+            "text": [r["text"] for r in retried],
+            "tags": [None, ["ja"]] * 3,
+        }
+    ).replace_schema_metadata({b"origin": b"stream"})
+    ipc = tmp_path / "stream.arrow"
+    with pa.OSFile(str(ipc), "wb") as sink, pa.ipc.new_stream(sink, table.schema) as writer:
+        writer.write_table(table, max_chunksize=2)
+    single, parallel = tmp_path / "same.parquet", tmp_path / "workers.parquet"
+    for out, extra in ((single, []), (parallel, ["--workers", "2"])):
+        _ok(str(ipc), "-o", str(out), "--fields", "pron", "-t", "1", *extra)
+    expected, actual = pq.read_table(single), pq.read_table(parallel)
+    assert actual.equals(expected, check_metadata=True)
+    # Parquet standardizes the child name of a list from item to element.
+    # Compare to an independent Parquet round trip, including schema metadata.
+    reference = tmp_path / "reference.parquet"
+    pq.write_table(table, reference)
+    assert actual.select(table.column_names).equals(pq.read_table(reference), check_metadata=True)
+    assert actual.schema.metadata == table.schema.metadata
+    assert actual["pron"].to_pylist() == [r["pron"] for r in retried]

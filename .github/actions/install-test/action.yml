@@ -164,6 +164,6 @@ runs:
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: install-test-reports-${{ inputs.name }}
-        path: ${{ runner.temp }}/install-test-*/pytest-integration.xml
+        path: ${{ runner.temp }}/install-test-*/pytest-*.xml
         if-no-files-found: ignore
         retention-days: 7

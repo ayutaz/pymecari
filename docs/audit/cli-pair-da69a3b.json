@@ -1,0 +1,163 @@
+{
+  "input_sha256": "ad0314bda0834f50f4565501c32cd411212dd227b21542db4c5b1744b89f5ebe",
+  "units": 411,
+  "split_or_empty": 14,
+  "cli_sha256": [
+    "0c61d71b0de17ede76abbc7509ef25c6f339991d694b96bb75aa540691fe5f18",
+    "5ff8a1587aa2641ce0bbb7a8e5fde060ed454c06ce3df61859d8e70ff8f52da0"
+  ],
+  "models": {
+    "readings": {
+      "old_sha256": "047efa62dc1c20090ff11d8ae31cb766e2e43451a1db73ac67c240887491fd27",
+      "old_model_old_code_mcorpus": "aee668e796523ad35cb8e0a3070b4696352bad00e4fd547ecbe5ba4edc0b5079",
+      "old_model_new_code_mcorpus": "796ab0ac1c0cf6de4780756719bee5925981f0a77ac6b1ce4c97b629e44ca3d4",
+      "old_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_model_old_code_ltsv": "59ad567b9562c14b834ef59888289c7e246ea5bcd8d6842ed6f1f5d94e9bd6dc",
+      "old_model_new_code_ltsv": "59ad567b9562c14b834ef59888289c7e246ea5bcd8d6842ed6f1f5d94e9bd6dc",
+      "old_model_code_delta_ltsv": [],
+      "new_sha256": "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3",
+      "new_model_old_code_mcorpus": "93207b24ea240d3adc1c1ef77d40563b9bad585777959ae52530122ce55d31e3",
+      "new_model_new_code_mcorpus": "f3e2d544292b2e16164ff607027a0224d094e06b6de54546b8415b957cbeec2a",
+      "new_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_code_model_delta_mcorpus": 19,
+      "new_code_model_delta_mcorpus": 19,
+      "new_model_old_code_ltsv": "9f187b54a6a3b3fd8492fd1b6c83371c259aa6f5d7c08f43008fa2a7ac242e24",
+      "new_model_new_code_ltsv": "9f187b54a6a3b3fd8492fd1b6c83371c259aa6f5d7c08f43008fa2a7ac242e24",
+      "new_model_code_delta_ltsv": [],
+      "old_code_model_delta_ltsv": 19,
+      "new_code_model_delta_ltsv": 19
+    },
+    "readings_pitch": {
+      "old_sha256": "d2e70b363b6c63934a0f5332bca1491266d1a496ea9a9de616cae61381318c47",
+      "old_model_old_code_mcorpus": "cfc91ef335c665324daa2ef28c0b16142457eef66e58a847f692c5ce65cbc549",
+      "old_model_new_code_mcorpus": "bf877e5ae95e5b92daea06165cb1a9825705b0309fc07d21886b732731ebdc10",
+      "old_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_model_old_code_ltsv": "07c963211dd4e9fa45c11f1ea68599c35348b9bb19530aab3b7919720045a272",
+      "old_model_new_code_ltsv": "07c963211dd4e9fa45c11f1ea68599c35348b9bb19530aab3b7919720045a272",
+      "old_model_code_delta_ltsv": [],
+      "new_sha256": "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea",
+      "new_model_old_code_mcorpus": "9dc9a60b022d8fc1b1571c2ad8e44a684104638ea87300dd995166287201a5e4",
+      "new_model_new_code_mcorpus": "c5a3ca6bb4773dd976b5b4a68203a70001ffc6ea20325cb77caffcea5048c55a",
+      "new_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_code_model_delta_mcorpus": 104,
+      "new_code_model_delta_mcorpus": 104,
+      "new_model_old_code_ltsv": "cd60bb5401f9941edb3fe3a3163a0376fcc807aa515fc224d3b7a14458154f21",
+      "new_model_new_code_ltsv": "cd60bb5401f9941edb3fe3a3163a0376fcc807aa515fc224d3b7a14458154f21",
+      "new_model_code_delta_ltsv": [],
+      "old_code_model_delta_ltsv": 104,
+      "new_code_model_delta_ltsv": 104
+    },
+    "prons": {
+      "old_sha256": "c2593581e9689c17b47ec26eee2016a3fd440689b843eb66187c1b68c5623b71",
+      "old_model_old_code_mcorpus": "87bf0fc5771c3e0c2609a42c8e7ba9b817d69754b998554a5827aaed61a1bc5a",
+      "old_model_new_code_mcorpus": "e1b79ed6326d05afef3f3d0348624b852f69ea7811c47881c5db6d234258e956",
+      "old_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_model_old_code_ltsv": "c7e3b7a4e32bfea358bdb845481352ddd6a529896557d863a3f2aec6626a2823",
+      "old_model_new_code_ltsv": "c7e3b7a4e32bfea358bdb845481352ddd6a529896557d863a3f2aec6626a2823",
+      "old_model_code_delta_ltsv": [],
+      "new_sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+      "new_model_old_code_mcorpus": "e78872b26820d1852ced3ec357bb5fd2476710301edc5ef59c62d66ecebff7dc",
+      "new_model_new_code_mcorpus": "f1cb86a448e0da28ee73e1a71b481a74600bec8b6c3373aa771e300efbfc6b59",
+      "new_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_code_model_delta_mcorpus": 24,
+      "new_code_model_delta_mcorpus": 24,
+      "new_model_old_code_ltsv": "79183ccb3a6df863b60f74927e619327d401c6c9c443b7bd5bb535bc79e8a714",
+      "new_model_new_code_ltsv": "79183ccb3a6df863b60f74927e619327d401c6c9c443b7bd5bb535bc79e8a714",
+      "new_model_code_delta_ltsv": [],
+      "old_code_model_delta_ltsv": 24,
+      "new_code_model_delta_ltsv": 24
+    },
+    "prons_pitch": {
+      "old_sha256": "addba190b3e97e6076aa93fbe03a1b392c6181ea09be5232b57dd441b0ec966a",
+      "old_model_old_code_mcorpus": "fc3b36d90d9696122edfe7eea358dd17b4830d9be1e35911a374d78046d1bc57",
+      "old_model_new_code_mcorpus": "09df3171ad939b82512d8df99267c1901de72ee97b895c18c212ffc6beaa5b9a",
+      "old_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_model_old_code_ltsv": "7c8315fe744d73b3529dd3aff3c6a92f67fa3cc2b1c4a931e4ac2309cfb5f600",
+      "old_model_new_code_ltsv": "7c8315fe744d73b3529dd3aff3c6a92f67fa3cc2b1c4a931e4ac2309cfb5f600",
+      "old_model_code_delta_ltsv": [],
+      "new_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "new_model_old_code_mcorpus": "1dd72b6c77f41fffdd2d9f10de048cdecbc7e32f2557b277cfd556c48b13b2f1",
+      "new_model_new_code_mcorpus": "9fd2ad01e1c9bf179f6619ab7bb4640ddeeff14f1bba6be7fdbd0f01f9e530e8",
+      "new_model_code_delta_mcorpus": [
+        "emoji-011",
+        "emoji-012",
+        "emoji-013",
+        "special_unicode-014",
+        "special_unicode-015",
+        "special_unicode-018",
+        "offset_change-011"
+      ],
+      "old_code_model_delta_mcorpus": 102,
+      "new_code_model_delta_mcorpus": 102,
+      "new_model_old_code_ltsv": "97e5237f72d75992c4e71fa1a1be4152336cc8b00d2491f9d9c15d96f3fc4f4b",
+      "new_model_new_code_ltsv": "97e5237f72d75992c4e71fa1a1be4152336cc8b00d2491f9d9c15d96f3fc4f4b",
+      "new_model_code_delta_ltsv": [],
+      "old_code_model_delta_ltsv": 102,
+      "new_code_model_delta_ltsv": 102
+    }
+  },
+  "source_sha": "da69a3b8303652c9f9313aed60594aea48eb87db",
+  "wheel": "0.4.1.dev47",
+  "baseline": "0.4.0",
+  "python": "3.15.3",
+  "cpu": "AMD Ryzen 9 5900X",
+  "platform": "WSL2 Linux x86_64",
+  "matching_wrapper_comparisons": 32,
+  "comparison_digest": "Identical CLI and wheel UTF-8 output for each model/code/format combination."
+}

@@ -131,6 +131,11 @@ def main() -> int:
     env = compiler_free_env(bindir, cache_dir)
     smoke = HERE / "smoke_installed.py"
 
+    # Exercise embedded ICU data without Bazel runfiles or a system data override.
+    for key in ("RUNFILES_DIR", "RUNFILES_MANIFEST_FILE", "JAVA_RUNFILES"):
+        env.pop(key, None)
+    env["ICU_DATA"] = str(scratch / "missing-icu-data")
+
     # 3. online
     sh(
         [py, "-I", "-X", "utf8", smoke, "--phase", "online", "--require-site-packages"],
@@ -184,20 +189,48 @@ def main() -> int:
         cwd=scratch,
     )
 
-    # Keep the core-only install and offline tests intact. Reproduce the
-    # affected Windows worker environment only after those checks finish.
-    if (
-        not args.no_pytest
-        and sys.version_info[:2] == (3, 12)
-        and sysconfig.get_platform() == "win-amd64"
-    ):
-        target = "tests/integration/test_preprocess_columnar.py::test_native_columnar_workers_match_single[arrow-arrow]"
-        for package in ("pyarrow==27.0.0", "pandas==3.1.2"):
-            sh([py, "-m", "pip", "install", "--only-binary=:all:", package])
-            report = work / f"pytest-worker-{package.split('=')[0]}.xml"
+    # Keep the core-only evidence separate. Exercise installed optional paths
+    # only on 3.12 targets with published PyArrow wheels.
+    if not args.no_pytest and sys.version_info[:2] == (3, 12):
+        if sysconfig.get_platform() == "win-arm64":
+            print("Optional Arrow suite excluded: no PyArrow 27 CPython 3.12 win_arm64 wheel")
+        else:
+            sh(
+                [
+                    py,
+                    "-m",
+                    "pip",
+                    "install",
+                    "--only-binary=:all:",
+                    "pyarrow==27.0.0",
+                    "zstandard==0.26.0",
+                ]
+            )
+            report = work / "pytest-columnar.xml"
+            sh(
+                [
+                    py,
+                    "-X",
+                    "faulthandler",
+                    "-m",
+                    "pytest",
+                    f"--junitxml={report}",
+                    "tests/integration/test_preprocess_columnar.py",
+                    "tests/integration/test_preprocess_staged_inputs.py",
+                ],
+                env=dict(off_env, PYMECARI_TEST_REQUIRE_ARROW="1"),
+                cwd=tests_root,
+            )
+            if assert_no_skips(report) != 0:
+                return 1
+        if sysconfig.get_platform() == "win-amd64":
+            # Repeat the module-loading regression with pandas present.
+            sh([py, "-m", "pip", "install", "--only-binary=:all:", "pandas==3.1.2"])
+            report = work / "pytest-worker-pandas.xml"
+            target = "tests/integration/test_preprocess_columnar.py::test_native_columnar_workers_match_single[arrow-arrow]"
             sh(
                 [py, "-X", "faulthandler", "-m", "pytest", f"--junitxml={report}", target],
-                env=dict(off_env, PYTHONFAULTHANDLER="1"),
+                env=off_env,
                 cwd=tests_root,
             )
             if assert_no_skips(report) != 0:

@@ -62,3 +62,24 @@ python scripts/audit_upstream.py snapshot --repo <scratch-a89> \
 python scripts/audit_upstream.py compare inventory-040.json inventory-a89.json \
   --output inventory-delta-040-to-a89.json
 ```
+
+## Updated inventory at `da69a3b`
+
+Repeating the commands above with the [merged development revision](https://github.com/ayutaz/pymecari/commit/da69a3b8303652c9f9313aed60594aea48eb87db)
+found 440 mechanical changes, including file hashes. The [selected surface
+delta](surfaces-da69a3b.json) records names, additions, removals and patch blob IDs.
+
+- Package exports grew from 37 to 45. The eight additions cover original-text
+  mapping, edit spans, foreign-script conversion and Tenji. No package export
+  or C ABI function was removed. The twelve C additions use the existing ABI
+  major with feature checks on the minor version.
+- The CLI adds corpus conversion, Tenji and diagnostics. New options control
+  constraints, model selection, input limits and multi-file recovery.
+- The upstream tree changed from 578 to 590 files. Three WASM-specific ICU
+  builder targets were superseded by the shared ICU builder, its tests, and
+  stripped data generation. Three platform patch exports are build inputs.
+  The XZ file helper and its tests are upstream-only. The corpus fixup and
+  weight pruning libraries and tests are developer tooling.
+- The local patch set grew from six to ten. Review the [patch register](../../patches/README.md)
+  for their scopes. This inventory compares names in source and exported
+  symbols. Independent review and the release revision remain outstanding.

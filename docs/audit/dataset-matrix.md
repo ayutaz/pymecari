@@ -145,3 +145,37 @@ Further checks remain outside this focused gate:
 The remaining coverage gap is a large native-model run and the full 1/2/4/8
 worker benchmark matrix; the unit tests use the repository fake analyzer and
 do not claim those performance results.
+
+## Installed retry and memory checks at `da69a3b`
+
+The [development wheel](https://github.com/ayutaz/pymecari/actions/runs/51749332930)
+ran on WSL2 Linux x86-64, CPython 3.15.3, Ryzen 9 5900X.
+`benchmarks/bench_retry_budget.py` used 10,000 synthetic JSONL rows,
+including 40 long records, 16 shards, one native thread per worker,
+a batch size of 64 and a 2 GiB advisory budget. All four worker settings
+produced byte-identical output. The probe then marked the 40 successful
+long rows with synthetic errors and stale values. All reruns emitted only
+those IDs in order, with the original pronunciations and matching hashes.
+`--max-text-chars` is a pre-inference limit and stops the job even under
+`--on-error record`.
+
+| Workers | Peak summed RSS / PSS (KiB) | Retry RSS / PSS (KiB) |
+|---:|---:|---:|
+| 1 | 118968 / 90867 | 118884 / 90275 |
+| 2 | 190988 / 116539 | 187796 / 125837 |
+| 4 | 334736 / 167141 | 327656 / 168698 |
+| 8 | 616980 / 278950 | 614576 / 270603 |
+
+[Sample counts and hashes](installed-da69a3b.json) include missed polls.
+The monitor read the parent and descendants' smaps_rollup, sleeping 50 ms
+between polls. It can miss brief peaks. Summed RSS counts shared mappings
+more than once. This is not an OS-enforced bound or a full format benchmark.
+
+The native integration suite adds multi-file zstd retry, Arrow stream to
+Parquet conversion and metadata comparison against an independent Parquet
+round trip. Parquet standardizes a list child's name to `element`.
+The Windows x64 installed run (CPython 3.12.13, PyArrow 27.0.0,
+zstandard 0.26.0) passed all ten model-buffer and columnar/staged tests,
+including parent termination and resume. The Linux installed run passed
+the staged-input tests and the buffer checks. A passing Windows rerun
+does not explain the earlier module loading fault.
