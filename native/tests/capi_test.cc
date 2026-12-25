@@ -1220,13 +1220,19 @@ TEST_P(PerModelTest, ForeignToKana) {
   MecariEngine* fresh = nullptr;
   ASSERT_EQ(Create(*xz, &fresh).rc, MECARI_OK);
   std::vector<std::thread> threads;
-  std::vector<std::string> outs(8);
+  const auto expected = ForeignToKana(engine, "emperor");
+  ASSERT_EQ(expected.rc, MECARI_OK);
+  std::atomic<int> ready{0};
   for (int t = 0; t < 8; ++t) {
-    threads.emplace_back(
-        [&, t] { outs[t] = ForeignToKana(fresh, "emperor").out; });
+    threads.emplace_back([&] {
+      ++ready;
+      while (ready.load() < 8) std::this_thread::yield();
+      const auto result = ForeignToKana(fresh, "emperor");
+      EXPECT_EQ(result.rc, MECARI_OK);
+      EXPECT_EQ(result.out, expected.out);
+    });
   }
   for (auto& th : threads) th.join();
-  for (const auto& o : outs) EXPECT_EQ(o, outs[0]);
   mecari_engine_destroy(fresh);
   mecari_engine_destroy(engine);
 }

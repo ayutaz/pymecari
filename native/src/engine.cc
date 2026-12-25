@@ -29,6 +29,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <optional>
 #include <sstream>
@@ -37,7 +38,6 @@
 #include <variant>
 #include <vector>
 
-#include "absl/base/call_once.h"
 #include "absl/base/log_severity.h"
 #include "absl/functional/overload.h"
 #include "absl/log/globals.h"
@@ -1048,7 +1048,7 @@ struct Engine::Impl {
   std::variant<std::monostate, LinearAnalyzer, PronOnlyAnalyzer> analyzer;
   // foreign_to_kana converter over the embedded model data, built on first use
   // by ForeignToKanaJson().
-  mutable absl::once_flag foreign_to_kana_once;
+  mutable std::mutex foreign_to_kana_mutex;
   mutable std::optional<
       absl::StatusOr<mecari::foreign_to_kana::ForeignToKanaConverter>>
       foreign_to_kana;
@@ -1904,17 +1904,24 @@ const mecari::foreign_to_kana::ForeignToKanaModelData* EmbeddedForeignToKana(
 absl::StatusOr<std::string> Engine::ForeignToKanaJson(
     absl::string_view text) const {
   ABSL_RETURN_IF_ERROR(ValidateUtf8(text));
-  absl::call_once(impl_->foreign_to_kana_once, [this] {
-    const auto* data = EmbeddedForeignToKana(kind_, impl_->buffer->data());
-    if (data == nullptr) {
-      impl_->foreign_to_kana.emplace(absl::NotFoundError(
-          "This model has no embedded foreign_to_kana data."));
-      return;
+  // Publish both success and failure under the same lock. The cached
+  // result is immutable for the rest of the engine lifetime, so Convert
+  // itself can still run concurrently.
+  const auto& converter = [this]() -> const auto& {
+    std::lock_guard<std::mutex> lock(impl_->foreign_to_kana_mutex);
+    auto& cached = impl_->foreign_to_kana;
+    if (!cached) {
+      const auto* data = EmbeddedForeignToKana(kind_, impl_->buffer->data());
+      if (data == nullptr) {
+        cached.emplace(absl::NotFoundError(
+            "This model has no embedded foreign_to_kana data."));
+      } else {
+        cached.emplace(
+            mecari::foreign_to_kana::ForeignToKanaConverter::Create(data));
+      }
     }
-    impl_->foreign_to_kana.emplace(
-        mecari::foreign_to_kana::ForeignToKanaConverter::Create(data));
-  });
-  const auto& converter = *impl_->foreign_to_kana;
+    return *cached;
+  }();
   if (!converter.ok()) return converter.status();
   ABSL_ASSIGN_OR_RETURN(std::vector<mecari::foreign_to_kana::WordResult> words,
                         converter->Convert(text));
