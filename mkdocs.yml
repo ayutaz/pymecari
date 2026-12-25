@@ -99,6 +99,7 @@ nav:
       - 0.4 to 0.5 migration: MIGRATING_0_5.md
   - v0.5.0 audit (in progress):
       - Scope and open gates: audit/remaining-scope.md
+      - RC2 stability checks: audit/rc2-stability.md
       - Upstream parity: audit/upstream-parity.md
       - Dependencies: audit/dependency-audit.md
       - Comparators: audit/competitor-comparison.md

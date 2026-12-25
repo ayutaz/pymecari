@@ -14,7 +14,9 @@ does not establish release readiness.
   reference engine on models with embedded conversion. Five repetitions
   of the five model cases, then 57 C API and six Tenji cases, passed with
   TSan on the wrapper and native tests and `halt_on_error=1`. This initial
-  rerun preceded the lookup memo. It does not cover uninstrumented dependencies.
+  rerun preceded the lookup memo. A second run with the memo enabled and
+  TSan instrumentation extended to Subako's feature indexer also passed
+  all 63 native cases. Neither run covers uninstrumented dependencies.
 - UBSan found a mismatched callback signature in the XZ decoder. Patch
   0012 adds a typed adapter. The Linux Clang 18 raw-model harness then
   completed 378,159 executions with ASan and UBSan set to halt on error.
@@ -31,6 +33,7 @@ An abnormal exit still fails the shard and requires explicit recovery.
 On Windows 11 x64, Ryzen 9 5900X, CPython 3.12.13 and PyArrow 27.0.0, the
 original Arrow IPC worker case passed ten times with pandas 3.1.2 and ten
 times without pandas. Each test checks sequential and parallel byte equality.
+Both setups also passed all 12 columnar, staged input and worker tests.
 These were source tests against the local RC2 DLL. The Windows x64 Python
 3.12 wheel job checks the same case with both dependency sets after its
 core-only tests. The original failure remains open for further diagnosis.
