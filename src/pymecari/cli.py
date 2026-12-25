@@ -1427,7 +1427,10 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
         return 2
     if arrow_in or arrow_out:
         try:
-            _arrow_io.pyarrow()
+            if worker is not None and arrow_out and sys.platform == "win32":
+                _arrow_io.prepare_worker_output()
+            else:
+                _arrow_io.pyarrow()
         except _arrow_io.ArrowError as exc:
             _err(str(exc))
             return 2

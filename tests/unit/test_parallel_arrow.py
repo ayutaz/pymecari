@@ -113,6 +113,29 @@ def _run(src: Path, out: Path, *args: str) -> int:
     )
 
 
+def test_windows_worker_initializes_arrow_before_analysis(
+    tmp_path: Path, fake: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = fake()
+    src = _write(tmp_path / "in.arrow", "arrow")
+    events = []
+    prepare = _arrow_io.prepare_worker_output
+
+    def record() -> None:
+        events.append(len(seen))
+        prepare()
+
+    monkeypatch.setattr(_arrow_io, "prepare_worker_output", record)
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    assert _run(src, tmp_path / "single.arrow") == 0
+    assert not events
+    seen.clear()
+    assert _run(src, tmp_path / "parallel.arrow", "--workers", "2") == 0
+    assert events
+    assert events[0] == 0
+    assert (tmp_path / "single.arrow").read_bytes() == (tmp_path / "parallel.arrow").read_bytes()
+
+
 @pytest.mark.parametrize("in_fmt", ["parquet", "arrow"])
 @pytest.mark.parametrize("out_fmt", ["parquet", "arrow", "jsonl", "csv"])
 @pytest.mark.parametrize("workers", [1, 2, 4, 8, 16])

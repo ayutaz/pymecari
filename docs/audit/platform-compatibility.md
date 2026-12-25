@@ -51,7 +51,7 @@ on free-threaded interpreters. The 0.4 release run passed these checks for the
 Linux wheels and for the host-built macOS/Windows wheels.
 
 The same action deliberately installs the base wheel and test requirements,
-but does not install the optional `pyarrow` extra. Therefore the six-wheel
+and normally omits the optional `pyarrow` extra. The Windows x64 CPython 3.12 job additionally checks Arrow IPC worker output before and after installing pandas, following core-only smoke tests. Therefore the six-wheel
 pass does not prove Parquet/Arrow execution on every target. `pyproject.toml`
 keeps `pyarrow>=15` and `zstandard>=0.22` optional; the source CI installs
 Arrow explicitly for unit tests. The release smoke test also predates the
