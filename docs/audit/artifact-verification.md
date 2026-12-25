@@ -185,3 +185,41 @@ Gradio 6.34.0 request queue, validation and four model choices. The execution
 copy substitutes a version assertion for the installation cell.
 [Local results](installed-da69a3b.json) exclude hosted Colab and Spaces.
 The public notebook remains pinned to the released package.
+
+## Development artifacts at `129ff52`
+
+The [distribution record](distribution-129ff52.json) ties the six wheels
+to [the develop run](https://github.com/ayutaz/pymecari/actions/runs/51782912708).
+For each target the wheel and configured-input ZIPs matched their Actions
+digests. The extracted report identified the merge revision, wheel name,
+wheel SHA-256 and native library SHA-256. Each native library also matched
+its pre-repair digest. On Windows x64, Ryzen 9 5900X, CPython 3.12.13,
+the wheel auditor checked 50 RECORD entries, 19 license and notice texts
+and 37 exported functions per wheel, plus architecture and dynamic imports.
+All six passed.
+
+The six downloaded wheels and one [locally built sdist](sdist-verification.md)
+passed `scripts/ci/check_dist.py` with expected version `0.4.1.dev49` and
+`scripts/audit_artifacts.py` with no findings. This version identifies a
+development build. There is no corresponding release tag.
+
+### Examples and rollback
+
+On WSL2 Linux x86-64, Ryzen 9 5900X, CPython 3.15.3, the installed
+manylinux x86-64 wheel passed the seven interactive cases, analyzer block
+and seven CLI calls in each README. Parallel JSONL matched sequential
+output and Parquet preserved all 24 rows. The installed-package notebook
+check passed all 16 code cells. The local Gradio 6.34.0 queue passed
+request validation and the four model checks. Hosted services were excluded.
+
+The [migration guide](../MIGRATING_0_5.md) Tenji example ran offline.
+For rollback, separate installations of 0.4.0 and 0.4.1.dev49 used their
+own cached `prons_pitch` releases and output files. Each run processed
+2,048 numbered text lines with `--fields pron --batch-size 16 -t 1
+--checkpoint-every 64`. Both processes were killed after a checkpoint
+and partial output appeared. The development job resumed first, then
+the baseline resumed from its own checkpoint. Both outputs matched
+their respective uninterrupted runs byte for byte. See the distribution
+record for model and output hashes. This check does not establish
+cross-version checkpoint compatibility.
+<!-- TODO(verify): repeat the artifact and example checks with the final release files. -->

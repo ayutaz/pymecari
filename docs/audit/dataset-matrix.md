@@ -179,3 +179,15 @@ zstandard 0.26.0) passed all ten model-buffer and columnar/staged tests,
 including parent termination and resume. The Linux installed run passed
 the staged-input tests and the buffer checks. A passing Windows rerun
 does not explain the earlier module loading fault.
+
+## Installed optional paths at `129ff52`
+
+The [hosted runs](platform-compatibility.md) passed the eight tests
+in `test_preprocess_columnar.py` and `test_preprocess_staged_inputs.py`
+on each of five CPython 3.12 targets. This includes file-to-file
+comparisons for Parquet and IPC, interruption and resume, compressed
+multi-file staging and IPC stream conversion. Windows ARM64 ran the
+core suite only. The Windows x64 job repeated Arrow-to-Arrow with
+pandas installed. For the additional local reruns and the unresolved
+access violation see the [incident record](security-audit.md).
+<!-- TODO(verify): complete the worker and input/output matrix and resolve the Windows fault. -->

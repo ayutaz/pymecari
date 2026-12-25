@@ -164,4 +164,24 @@ install PyArrow 27.0.0 and zstandard 0.26.0, except on Windows ARM64,
 where the PyArrow wheel was unavailable. Windows x64 additionally reruns
 Arrow-to-Arrow processing after installing pandas 3.1.2. This configuration
 does not extend optional coverage to every interpreter.
-<!-- TODO(verify): record final hosted optional test results by architecture. -->
+
+## Hosted development results at `129ff52`
+
+[Build wheels](https://github.com/ayutaz/pymecari/actions/runs/51782912708)
+passed all six required targets. For each wheel the job logs reported
+eight successful interpreters (3.11 through 3.15 and 3.13t through 3.15t),
+with online, offline and empty-cache checks for each. Each core run
+reported 738 integration cases with zero disallowed skips. These counts
+exclude the separate optional tests and informational prerelease job.
+See [the per-platform job IDs](distribution-129ff52.json).
+
+| CPython 3.12 target | PyArrow and zstandard cases | Additional pandas case |
+|---|---:|---:|
+| Linux x86-64 and aarch64, each | 8 | None |
+| macOS x86-64 and arm64, each | 8 | None |
+| Windows x64 | 8 | 1 |
+| Windows arm64 | Excluded | None |
+
+The optional cases used installed wheels. The earlier local
+[Windows crash](security-audit.md) remains open.
+<!-- TODO(verify): repeat the full matrix for the release candidate. -->

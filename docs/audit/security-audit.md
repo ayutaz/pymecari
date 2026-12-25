@@ -25,6 +25,19 @@ environment without pandas. These passes do not resolve the crash. Repeat
 with the final Windows build, diagnostics enabled and both dependency sets.
 Keep the full-suite failure visible until the cause or a fix is established.
 
+### Development wheel retest at `129ff52`
+
+On Windows x64, Ryzen 9 5900X and CPython 3.12.13, the installed
+[development wheel](distribution-129ff52.json) passed ten model-buffer,
+columnar and staged-input tests with PyArrow 27.0.0 and zstandard 0.26.0.
+After installing pandas 3.1.2 the eight columnar and staged-input tests
+passed again. With pandas present, 12 more fresh pytest processes ran
+the Arrow-to-Arrow case with `PYTHONMALLOC=debug` and
+`PYTHONFAULTHANDLER=1`. All produced identical single-process and
+two-worker output within each trial. Python allocator checks have limited
+visibility into the native heap. The original crash remains unexplained.
+<!-- TODO(verify): isolate the cause and verify a fix before closing the incident. -->
+
 ## Scope and evidence
 
 The review covered:
@@ -197,7 +210,7 @@ binary scan remains incomplete as described above.
 
 The sanitizer run used the pinned Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676`,
 the `models-20261223` assets, `/usr/bin/clang-18`, and the isolated WSL
-workspace `/root/work/pymecari-v050/build/ws-v050-asan`. The full command was:
+workspace `build/ws-v050-asan`. The full command was:
 
 ```bash
 python scripts/build_native.py --bazel bazelisk \
