@@ -40,3 +40,25 @@ def test_selected_fields_match_model_results(model_name: str) -> None:
                 ],
             }
         assert [result.to_dict() for result in results] == expected
+        for selection in (("accent",), ("tokens",), ("accent", "pron", "moras", "normalized")):
+            projected = [
+                {
+                    key: value
+                    for key, value in (
+                        ("accent_phrases", row["accent_phrases"]),
+                        ("pron", result.pron),
+                        ("moras", list(result.moras)),
+                        ("normalized_text", result.normalized_text),
+                        ("tokens", row["tokens"]),
+                    )
+                    if {"accent_phrases": "accent", "normalized_text": "normalized"}.get(key, key)
+                    in selection
+                }
+                for row, result in zip(rows, results, strict=True)
+            ]
+            assert analyzer.analyze_batch_fields(texts, selection, num_threads=2) == projected
+            assert (
+                list(analyzer.analyze_iter_fields(iter(texts), selection, batch_size=1))
+                == projected
+            )
+            assert [analyzer.analyze_fields(t, selection) for t in texts] == projected

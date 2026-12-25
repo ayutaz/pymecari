@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       baseline-run:
-        description: Run id of a "Build wheels" run whose linux-x86_64 wheel is the regression baseline (default - the latest successful push to main for another commit)
+        description: Run id of a "Build wheels" run whose Linux wheels are the regression baseline (default - the latest successful push to main for another commit)
         required: false
         default: ""
   schedule:
@@ -252,17 +252,29 @@ jobs:
   # dedicated runner label to enable the regression gate (measurement failures
   # always fail; --report-only suppresses only a measured timing regression).
   regression:
-    name: Performance reference (optional dedicated regression gate)
+    name: Performance reference (${{ matrix.wheel }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - wheel: linux-x86_64
+            hosted: ubuntu-24.04
+            variable: PYMECARI_PERF_RUNNER
+          - wheel: linux-aarch64
+            hosted: ubuntu-24.04-arm
+            variable: PYMECARI_PERF_ARM_RUNNER
     needs: [source, wheels]
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
       (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
-    runs-on: ${{ vars.PYMECARI_PERF_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars[matrix.variable] || matrix.hosted }}
     permissions:
       contents: read
       actions: read # find the baseline run and download its artifacts
     timeout-minutes: 45
     env:
+      PERF_RUNNER: ${{ vars[matrix.variable] }}
+      WHEEL: ${{ matrix.wheel }}
       PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -298,26 +310,31 @@ jobs:
             .workflow_runs[] | select(.head_repository.full_name == env.REPO and .head_sha != env.HEAD_SHA) | .id')
           for id in $candidates; do
             if gh api "repos/$REPO/actions/runs/$id/artifacts?per_page=100" \
-                --jq '.artifacts[] | select(.expired | not) | .name' | grep -qx wheel-linux-x86_64; then
+                --jq '.artifacts[] | select(.expired | not) | .name' | grep -qx "wheel-$WHEEL"; then
               echo "run-id=$id" >> "$GITHUB_OUTPUT"
               echo "Baseline: run $id"
               exit 0
             fi
           done
-          echo "::notice::No baseline wheel (an earlier successful push to main with unexpired artifacts); skipping the regression check"
+          echo "### $WHEEL regression comparison was not measured (missing baseline)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$PERF_RUNNER" ]]; then
+            echo "::error::A dedicated performance gate requires a baseline"
+            exit 1
+          fi
+          echo "::warning::No baseline for $WHEEL. Timing comparison was not measured."
 
       - name: Download candidate wheel (built by this run)
         if: steps.baseline.outputs.run-id != '' && needs.source.outputs.run-id == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: wheel-linux-x86_64
+          name: wheel-${{ matrix.wheel }}
           path: _candidate
 
       - name: Download candidate wheel (from run ${{ needs.source.outputs.run-id }})
         if: steps.baseline.outputs.run-id != '' && needs.source.outputs.run-id != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: wheel-linux-x86_64
+          name: wheel-${{ matrix.wheel }}
           path: _candidate
           run-id: ${{ needs.source.outputs.run-id }}
           github-token: ${{ github.token }}
@@ -326,7 +343,7 @@ jobs:
         if: steps.baseline.outputs.run-id != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: wheel-linux-x86_64
+          name: wheel-${{ matrix.wheel }}
           path: _baseline
           run-id: ${{ steps.baseline.outputs.run-id }}
           github-token: ${{ github.token }}
@@ -346,9 +363,9 @@ jobs:
         if: steps.baseline.outputs.run-id != ''
         env:
           PYMECARI_OFFLINE: "1"
-          PERF_RUNNER: ${{ vars.PYMECARI_PERF_RUNNER }}
         run: |
-          flags=()
+          model=$(python scripts/ci/fetch_models.py --cache-dir .model-cache --print-path prons_pitch)
+          flags=(--model-path "$model")
           if [[ -z "$PERF_RUNNER" ]]; then flags+=(--report-only); fi
           python benchmarks/ab_regress.py --baseline _baseline/*.whl --candidate _candidate/*.whl \
             --out benchmarks/results/ab_regress.json "${flags[@]}"
@@ -360,7 +377,7 @@ jobs:
           HEAD_SHA: ${{ needs.source.outputs.head-sha }}
         run: |
           {
-            echo "# Regression check (linux-x86_64)"
+            echo "# Regression check ($WHEEL)"
             echo
             echo "Candidate: commit \`${HEAD_SHA}\`. Baseline: wheel of run ${BASELINE}. Alternating rounds on one runner;"
             echo "shared runners report timing only; a configured dedicated runner enforces the regression threshold."
@@ -372,7 +389,7 @@ jobs:
         if: always() && steps.baseline.outputs.run-id != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: benchmark-regression-linux-x86_64
+          name: benchmark-regression-${{ matrix.wheel }}
           path: benchmarks/results/
           if-no-files-found: warn
           retention-days: 90

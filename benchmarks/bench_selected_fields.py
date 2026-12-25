@@ -51,6 +51,15 @@ def run(a: Analyzer):
     raw = native(_native.OUTPUT_JSON)
     compact = native(_native.OUTPUT_COMPACT_JSON)
     pron = native(_native.OUTPUT_PRON)
+    formats = [
+        ("json", _native.OUTPUT_JSON),
+        ("compact", _native.OUTPUT_COMPACT_JSON),
+        ("pron", _native.OUTPUT_PRON),
+    ]
+    payloads = [("json", raw), ("compact", compact), ("pron", pron)]
+    if _native.abi_minor_version() >= 10:
+        formats.append(("parts", _native.OUTPUT_PARTS_JSON))
+        payloads.append(("parts", native(_native.OUTPUT_PARTS_JSON)))
 
     def decode_full():
         return [
@@ -75,17 +84,26 @@ def run(a: Analyzer):
         {"pron": x.pron} for x in base
     ]:
         raise ValueError("selected output mismatch")
+    for field in ("accent", "tokens", "pron,normalized"):
+        reference = [
+            {
+                "accent_phrases": [
+                    {"pron": p.pron, "accent_type": p.accent_type, "mora_count": p.mora_count}
+                    for p in x.accent_phrases
+                ]
+            }
+            if field == "accent"
+            else {"tokens": [t.to_dict() for t in x.tokens]}
+            if field == "tokens"
+            else {"pron": x.pron, "normalized_text": x.normalized_text}
+            for x in base
+        ]
+        if selected(field) != reference:
+            raise ValueError(f"selected {field} mismatch")
     return {
-        "ffi_payload_bytes": {
-            k: sum(map(len, v)) for k, v in [("json", raw), ("compact", compact), ("pron", pron)]
-        },
+        "ffi_payload_bytes": {k: sum(map(len, v)) for k, v in payloads},
         "native_and_transfer": {
-            name: measure(lambda fmt=fmt: native(fmt))
-            for name, fmt in [
-                ("json", _native.OUTPUT_JSON),
-                ("compact", _native.OUTPUT_COMPACT_JSON),
-                ("pron", _native.OUTPUT_PRON),
-            ]
+            name: measure(lambda fmt=fmt: native(fmt)) for name, fmt in formats
         },
         "decode_only": {"json": measure(decode_full), "compact": measure(decode_compact)},
         "batch_one_thread": {

@@ -139,6 +139,7 @@ class Engine {
     kPron = 2,
     kMcorpus = 3,
     kLtsv = 4,
+    kPartsJson = 5,
   };
 
   enum class InputKind : int { kPlain = 0, kCorpus = 1, kLtsv = 3 };

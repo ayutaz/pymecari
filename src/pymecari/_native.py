@@ -38,6 +38,7 @@ __all__ = [
     "OUTPUT_JSON",
     "OUTPUT_LTSV",
     "OUTPUT_MCORPUS",
+    "OUTPUT_PARTS_JSON",
     "OUTPUT_PRON",
     "NativeEngine",
     "NativeForeignToKanaAdapter",
@@ -85,6 +86,7 @@ _MINOR_DIAGNOSTICS: Final = 7
 # Minor ABI version that added the atomic batch cancellation setter.
 _MINOR_CANCEL_FLAG: Final = 8
 _MINOR_LTSV: Final = 9
+_MINOR_PARTS: Final = 10
 
 # Output formats (MECARI_OUTPUT_* in mecari_capi.h).
 OUTPUT_JSON: Final = 0
@@ -92,6 +94,7 @@ OUTPUT_COMPACT_JSON: Final = 1
 OUTPUT_PRON: Final = 2
 OUTPUT_MCORPUS: Final = 3
 OUTPUT_LTSV: Final = 4
+OUTPUT_PARTS_JSON: Final = 5
 INPUT_PLAIN: Final = 0
 INPUT_CORPUS: Final = 1
 INPUT_DETECT: Final = 2
@@ -919,6 +922,10 @@ class NativeEngine:
     def has_batch_api(self) -> bool:
         """True when the loaded library has the output-format and batch functions."""
         return has_batch_api()
+
+    @property
+    def has_parts_api(self) -> bool:
+        return abi_minor_version() >= _MINOR_PARTS
 
     def analyze_raw(self, text: str, output_format: int) -> bytes:
         """``mecari_engine_analyze``: the analysis of ``text`` in ``output_format`` (raw bytes)."""

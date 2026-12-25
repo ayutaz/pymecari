@@ -139,6 +139,9 @@ bool ParseOutputKind(int output_format, pymecari::Engine::OutputKind* kind) {
     case MECARI_OUTPUT_COMPACT_JSON:
       *kind = pymecari::Engine::OutputKind::kCompactJson;
       return true;
+    case MECARI_OUTPUT_PARTS_JSON:
+      *kind = pymecari::Engine::OutputKind::kPartsJson;
+      return true;
     case MECARI_OUTPUT_PRON:
       *kind = pymecari::Engine::OutputKind::kPron;
       return true;
@@ -324,6 +327,9 @@ int mecari_engine_analyze_ex(const MecariEngine* engine, const char* text,
       break;
     case MECARI_OUTPUT_COMPACT_JSON:
       kind = pymecari::Engine::OutputKind::kCompactJson;
+      break;
+    case MECARI_OUTPUT_PARTS_JSON:
+      kind = pymecari::Engine::OutputKind::kPartsJson;
       break;
     case MECARI_OUTPUT_PRON:
       kind = pymecari::Engine::OutputKind::kPron;
