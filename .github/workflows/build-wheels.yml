@@ -123,8 +123,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx') }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_LINUX_BAZELRC) }},
-               "macos-target": "",
-               "experimental": false},
+               "macos-target": ""},
               {"name": "linux-aarch64",
                "family": "linux",
                "runner": "ubuntu-24.04-arm",
@@ -140,8 +139,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx') }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_LINUX_BAZELRC) }},
-               "macos-target": "",
-               "experimental": false},
+               "macos-target": ""},
               {"name": "macos-arm64",
                "family": "macos",
                "runner": "macos-15",
@@ -157,8 +155,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_CONFIG) }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_MACOS_BAZELRC) }},
-               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }},
-               "experimental": false},
+               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }}},
               {"name": "macos-x86_64",
                "family": "macos",
                "runner": "macos-15-intel",
@@ -174,8 +171,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_CONFIG) }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_MACOS_BAZELRC) }},
-               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }},
-               "experimental": false},
+               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }}},
               {"name": "windows-x64",
                "family": "windows",
                "runner": "windows-2025",
@@ -191,8 +187,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_WINDOWS_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_WINDOWS_EXTRA_CONFIG) }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl') }},
-               "macos-target": "",
-               "experimental": false},
+               "macos-target": ""},
               {"name": "windows-arm64",
                "family": "windows",
                "runner": "windows-11-arm",
@@ -208,8 +203,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_WINDOWS_EXTRA_ENV) }},
                "extra-config": "windows_arm64",
                "bazelrc": ${{ toJSON(vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl') }},
-               "macos-target": "",
-               "experimental": true}
+               "macos-target": ""}
             ]
         run: |
           if [[ -z "$WHEELS" ]]; then
@@ -240,7 +234,6 @@ jobs:
     # Linux: manylinux container by default (pinned by digest; overrides through
     # PYMECARI_LINUX_*_IMAGE must be pinned by digest too); '' runs on the host runner.
     container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
-    continue-on-error: ${{ matrix.experimental }}
     timeout-minutes: 150
     strategy:
       fail-fast: false

@@ -104,6 +104,13 @@ jobs:
       - run: python -m pip install -r scripts/ci/requirements-release.txt
       - name: twine check --strict
         run: python -m twine check --strict dist/*
+      - name: Audit archive contents
+        run: python scripts/audit_artifacts.py dist --source-sha "$GITHUB_SHA" --output audit.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-audit
+          path: audit.json
+          if-no-files-found: error
       - name: Check metadata, platform set and version; write SHA256SUMS.txt
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}

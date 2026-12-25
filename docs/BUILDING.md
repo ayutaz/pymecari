@@ -138,7 +138,7 @@ then install-tested on Python 3.11–3.15 and 3.13t–3.15t.
 | Linux x86_64 / aarch64 | `ubuntu-24.04` / `ubuntu-24.04-arm` | `manylinux_2_28` container, clang from `dnf`, `--extra-config pymecari_static_cxx` | `auditwheel repair --plat manylinux_2_28_*` |
 | macOS arm64 / x86_64 | `macos-15` / `macos-15-intel` (both native) | Xcode clang, `MACOSX_DEPLOYMENT_TARGET=11.0` | `delocate-wheel` |
 | Windows x64 | `windows-2025` | clang-cl bundled with Visual Studio | none (wheel copied as is) |
-| Windows arm64 | `windows-11-arm` (job marked experimental) | clang-cl bundled with Visual Studio, `--extra-config windows_arm64` | none |
+| Windows arm64 | `windows-11-arm` | clang-cl bundled with Visual Studio, `--extra-config windows_arm64` | none |
 
 Repository variables (`PYMECARI_LINUX_*`, `PYMECARI_MACOS_*`, `PYMECARI_WINDOWS_*`)
 can override these defaults; see the comments in `build-wheels.yml`.

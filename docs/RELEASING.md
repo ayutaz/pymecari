@@ -112,8 +112,8 @@ Before tagging:
    free-threaded 3.13t–3.15t (the 3.16 pre-release job is informational), and the
    compatibility tests against the official `mecari_analyze_main` CLI. Check the
    expected workflow run IDs, their exact `headSha`, `status=completed` and
-   `conclusion=success`, including all six wheel jobs (Windows ARM64 is otherwise
-   informational). A transient empty/partial PR-check list after a rerun, or
+   `conclusion=success`, including all six required wheel jobs and their
+   installation tests (including Windows ARM64). A transient empty/partial PR-check list after a rerun, or
    `mergeStateStatus=CLEAN`, is not proof that CI passed. Repeat these checks for
    the resulting main merge commit before tagging; manually dispatch compatibility
    if needed. A source change invalidates the previous release gate.

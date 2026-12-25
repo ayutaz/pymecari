@@ -15,6 +15,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .ci.check_dist import release_set_errors
+else:
+    from ci.check_dist import release_set_errors
+
 LOCAL_PATH = re.compile(
     r"(?:[A-Za-z]:)?[/\\](?:Users|home|private|\.cache)(?:[/\\][^\s,;]*)*", re.I
 )
@@ -31,7 +36,7 @@ def _spdx_id(prefix: str, value: str) -> str:
 
 
 def _sha256_checksum(value: str) -> list[dict[str, str]]:
-    if not re.fullmatch(r"[0-9a-fA-F]{64}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", value):
         raise ValueError(f"expected a SHA-256 digest, got {value!r}")
     return [{"algorithm": "SHA256", "checksumValue": value.lower()}]
 
@@ -57,9 +62,13 @@ def _package(  # noqa: PLR0913
         "copyrightText": "NOASSERTION",
         "supplier": _public_text(supplier),
     }
-    if checksum:
+    if checksum is not None:
         package["checksums"] = _sha256_checksum(checksum)
     return package
+
+
+def _known(value: Any) -> bool:
+    return isinstance(value, str) and value.strip().lower() not in {"", "unknown", "noassertion"}
 
 
 def generate_sbom(  # noqa: PLR0913
@@ -78,56 +87,118 @@ def generate_sbom(  # noqa: PLR0913
     if not isinstance(unresolved, list) or not all(isinstance(item, str) for item in unresolved):
         raise ValueError("component manifest unresolved must be a list of strings")
     graph_resolved = component_manifest.get("native_graph_resolved", False) is True
-    if complete_requested and (unresolved or not graph_resolved):
-        raise ValueError(
-            "complete SBOM requested without a resolved native graph and empty unresolved list"
-        )
+    source_sha = source_sha.lower()
+    for data in (component_manifest, artifact_report):
+        if "source_sha" in data and data["source_sha"] != source_sha:
+            raise ValueError("source_sha mismatch between build inputs")
 
+    components = component_manifest.get("components", [])
+    if not isinstance(components, list):
+        raise ValueError("components must be a list")
+    by_name: dict[str, str] = {}
+    evidence = component_manifest.get("artifact_components", {})
+    if not isinstance(evidence, dict):
+        raise ValueError("artifact_components must be an object keyed by archive name")
+    if evidence and any("source_sha" not in data for data in (component_manifest, artifact_report)):
+        raise ValueError("source_sha required for artifact dependency mappings")
+    packages: list[dict[str, Any]] = []
+    for component in components:
+        if not isinstance(component, dict) or not isinstance(component.get("name"), str):
+            raise ValueError("each component must be an object with a name")
+        name = component["name"]
+        component_id = _spdx_id("Component", name)
+        if not name.strip() or component_id in by_name.values():
+            raise ValueError("missing or ambiguous component identifier")
+        by_name[name] = component_id
+        packages.append(
+            _package(
+                spdx_id=component_id,
+                name=name,
+                version=str(component.get("version", "unknown")),
+                license_name=str(component.get("license", "NOASSERTION")),
+                checksum=component.get("sha256"),
+                source=component.get("source"),
+                supplier=str(component.get("supplier", "NOASSERTION")),
+            )
+        )
     artifacts = artifact_report.get("artifacts", [])
     if not isinstance(artifacts, list) or not artifacts:
         raise ValueError("artifact report must contain at least one artifact")
-    packages: list[dict[str, Any]] = []
     relationships: list[dict[str, str]] = []
     document_refs: list[str] = []
+    names: list[str] = []
+    referenced: set[str] = set()
     for artifact in artifacts:
-        name = str(artifact.get("name", ""))
-        if not name or Path(name).name != name:
+        name = artifact.get("name")
+        if not isinstance(name, str) or not name or "/" in name or "\\" in name:
             raise ValueError("artifact names must be archive basenames")
         artifact_id = _spdx_id("Artifact", name)
+        if artifact_id in document_refs:
+            raise ValueError("ambiguous artifact identifier")
+        names.append(name)
         document_refs.append(artifact_id)
+        metadata = artifact.get("metadata", {})
+        digest = str(artifact.get("sha256", ""))
         packages.append(
             _package(
                 spdx_id=artifact_id,
                 name=name,
-                version=str(artifact.get("metadata", {}).get("version", "unknown")),
-                license_name=str(artifact.get("metadata", {}).get("license", "NOASSERTION")),
-                checksum=str(artifact.get("sha256", "")),
-                source=None,
+                version=str(metadata.get("version", "unknown")),
+                license_name=metadata.get("license-expression")
+                or metadata.get("license", "NOASSERTION"),
+                checksum=digest,
             )
         )
-        for component in component_manifest.get("components", []):
-            if not isinstance(component, dict) or not component.get("name"):
-                raise ValueError("each component must be an object with a name")
-            component_id = _spdx_id("Component", str(component["name"]))
-            if not any(package["SPDXID"] == component_id for package in packages):
-                packages.append(
-                    _package(
-                        spdx_id=component_id,
-                        name=str(component["name"]),
-                        version=str(component.get("version", "unknown")),
-                        license_name=str(component.get("license", "NOASSERTION")),
-                        checksum=component.get("sha256"),
-                        source=component.get("source"),
-                        supplier=str(component.get("supplier", "NOASSERTION")),
-                    )
-                )
+        if name not in evidence:
+            continue
+        entry = evidence[name]
+        if not isinstance(entry, dict) or entry.get("sha256") != digest:
+            raise ValueError(f"artifact checksum mismatch: {name}")
+        graph_digest = str(entry.get("graph_sha256", ""))
+        _sha256_checksum(graph_digest)
+        packages[-1]["comment"] = f"Dependency graph SHA-256: {graph_digest}"
+        dependencies = entry.get("components")
+        if not isinstance(dependencies, list) or not dependencies:
+            raise ValueError(f"missing component list: {name}")
+        for dependency in dependencies:
+            if not isinstance(dependency, str) or dependency not in by_name:
+                raise ValueError(f"unknown component for {name}")
+            referenced.add(dependency)
             relationships.append(
                 {
                     "spdxElementId": artifact_id,
                     "relationshipType": "DEPENDS_ON",
-                    "relatedSpdxElement": component_id,
+                    "relatedSpdxElement": by_name[dependency],
                 }
             )
+
+    complete = (
+        graph_resolved
+        and component_manifest.get("unresolved") == []
+        and component_manifest.get("source_sha") == artifact_report.get("source_sha") == source_sha
+        and bool(by_name)
+        and referenced == set(by_name)
+        and set(names) == set(evidence)
+        and all(
+            item.get("forbidden") == []
+            and item.get("warnings") == []
+            and item.get("metadata", {}).get("name") == "pymecari"
+            and _known(item["metadata"].get("version"))
+            and item["name"].removeprefix("pymecari-").removesuffix(".tar.gz").split("-")[0]
+            == item["metadata"]["version"]
+            and _known(
+                item["metadata"].get("license-expression") or item["metadata"].get("license")
+            )
+            for item in artifacts
+        )
+        and all(_known(item.get(field)) for item in components for field in ("version", "license"))
+        and not release_set_errors(names)
+    )
+    if complete_requested and not complete:
+        raise ValueError(
+            "complete SBOM requires matching source revisions, all release archives, "
+            "resolved per-archive graphs, versions, licenses and no outstanding findings"
+        )
 
     for index, tool in enumerate(build_tools):
         tool_id = _spdx_id(f"BuildTool{index}", tool)
@@ -145,10 +216,7 @@ def generate_sbom(  # noqa: PLR0913
                 }
             )
 
-    complete = not unresolved and graph_resolved
-    completeness = (
-        "complete" if complete else "incomplete; unresolved components or native graph remain"
-    )
+    completeness = "complete" if complete else "incomplete; release evidence missing or unresolved"
     now = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     namespace = f"https://github.com/ayutaz/pymecari/spdx/{source_sha.lower()}"
     comment = " ".join(

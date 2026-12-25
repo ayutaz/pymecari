@@ -7,7 +7,7 @@ work. The initial snapshot at `0c0592e86e0f60f841790991fd89cb92f7d3a538`
 was an unbuilt historical checkpoint; it must not be read as the current build
 state. One local checkpoint is `2d8f223`, where the Linux native library,
 CLI, native tests, and actual-model integration subsets have run successfully.
-The full six-platform installation gate is still open. See [the current verification record](remaining-scope.md) for subsequent
+The [e7354d1 run](https://github.com/ayutaz/pymecari/actions/runs/51709441395) passed all six development wheel targets. See [the current verification record](remaining-scope.md) for subsequent
 Windows, sanitizer and scale tests.
 Source changes must still be rechecked after the Mecari/Tenji submodules and
 model manifest are frozen.
@@ -40,7 +40,7 @@ plus one sdist:
 | macOS arm64 | `macosx_11_0_arm64` | ✅ build and install test on macOS 15 arm64 |
 | macOS x86_64 | `macosx_11_0_x86_64` | ✅ build and install test on macOS 15 Intel |
 | Windows x86_64 | `win_amd64` | ✅ build and install test on Windows Server 2025 |
-| Windows arm64 | `win_arm64` | 🚧 build job is experimental (`continue-on-error`) |
+| Windows arm64 | `win_arm64` | 🚧 build job was experimental (`continue-on-error`) |
 
 The release assets are publicly listed at the [v0.4.0 release](https://github.com/ayutaz/pymecari/releases/tag/v0.4.0),
 published at `2026-12-24T12:23:29Z`. The install-test composite action creates
@@ -70,7 +70,7 @@ with the reusable [install-test action](../../.github/actions/install-test/actio
 | Linux x86_64/aarch64 | pinned manylinux 2.28 containers; auditwheel repair | ✅ existing |
 | macOS arm64/x86_64 | macOS 15 runners, deployment target defaults to 11.0, delocate repair | ✅ build/install on runner; older macOS runtime not exercised in CI |
 | Windows x86_64 | Windows Server 2025, clang-cl, no repair tool | ✅ existing |
-| Windows arm64 | Windows 11 Arm runner, special `windows_arm64` config | 🚧 experimental and not a required distribution in `check_dist.py` |
+| Windows arm64 | Windows 11 Arm runner, special `windows_arm64` config | Required by the build matrix and `check_dist.py`. Passed at `e7354d1` before enforcement. |
 | musllinux/Alpine | no wheel or CI job | ❌ outside 0.5 formal support |
 | Android/iOS/BSD/PyPy/WASM | no wheel or CI job | ❌ outside 0.5 formal support |
 | PyArrow/zstd | optional; Arrow unit tests run only where the dependency installs | 🚧 optional-path matrix required |
@@ -95,8 +95,7 @@ The install-test workflow is configured to run eight interpreters per wheel:
 CPython 3.11, 3.12, 3.13, 3.14, 3.15 and free-threaded 3.13t, 3.14t, 3.15t.
 Its smoke sequence is online model acquisition, integration tests, offline
 smoke using the populated cache, and an empty-cache `ModelNotFoundError` check.
-The configuration itself is verified by YAML review; no v0.5 hosted run has
-completed all eight rows. The local free-threaded result above covers unit
+The hosted matrix at `e7354d1` completed the eight-interpreter sequence. The local free-threaded result above covers unit
 tests only and must not be promoted to native or wheel-level GIL evidence.
 
 The native build is driven by `scripts/build_native.py` and the local
@@ -107,16 +106,16 @@ which are checked by `check_wheel.py` and `check_native_deps.py`. Linux uses
 static C++ runtime configuration by default, macOS checks the deployment target,
 and Windows exports are checked against the C header.
 
-## 0.5 changes required before a matrix can pass
+## 0.5 checks to repeat on the final candidate
 
 1. Freeze the new Mecari commit, Tenji commit, model release, and auxiliary
    model filenames first. The current worktree has consolidated
    `scripts/ci/fetch_models.py` onto the source manifest and requests
    `models-20261223`; CI cache keys and native test setup now use this release,
-   but this is still unvalidated by CI. The final run must verify
+   as tested at `e7354d1`. The final run must verify
    every raw `.bin`/legacy `.bin.xz` asset with size and SHA-256 and include the
    separate `google-tenji` cache namespace.
-2. Extend the installed-wheel smoke test to exercise all five analyzer models,
+2. Run the installed-wheel smoke test with all five analyzer models,
    `foreign_to_kana`, `PronAligner`, and the Tenji converter. Each phase must be
    run online once, then offline from the exact verified cache. A missing model
    must fail before inference with the documented exception. The smoke test must
@@ -131,10 +130,8 @@ and Windows exports are checked against the C header.
    must run with `--predict_accents=false` and compare plain `mcorpus`/`ltsv`
    output; it must not require or invent pitch-accent metrics. Markup tests stay
    limited to pitch-capable models.
-5. Keep Windows ARM marked experimental until a non-`continue-on-error` build,
-   clean install test, native dependency check and Tenji/Arrow decision are
-   recorded. Do not advertise it as a required supported platform based only on
-   the existence of the 0.4.0 asset.
+5. Require the Windows ARM64 build, clean install and native dependency checks.
+   Record optional Arrow coverage separately from the core and Tenji tests.
 6. Build and install the 0.5 sdist in a clean directory with no checkout on
    `sys.path`, then repeat the six wheel checks. Compare wheel contents, native
    exports, ICU loading, model cache layout, license files and SHA-256 manifests.

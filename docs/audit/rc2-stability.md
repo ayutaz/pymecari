@@ -37,7 +37,10 @@ Both setups also passed all 12 columnar, staged input and worker tests.
 These were source tests against the local RC2 DLL. The Windows x64 Python
 3.12 wheel job checks the same case with both dependency sets after its
 core-only tests. The original failure remains open for further diagnosis.
-<!-- TODO(verify): confirm hosted wheel runs and investigate any recurrence. -->
+The [hosted Windows x64 wheel job](https://github.com/ayutaz/pymecari/actions/runs/51692021196/job/159797772220)
+and [develop matrix](https://github.com/ayutaz/pymecari/actions/runs/51709441395)
+passed with those checks enabled.
+<!-- TODO(verify): investigate the original failure and any recurrence. -->
 
 ## Throughput and limits
 

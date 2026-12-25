@@ -45,6 +45,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from pathlib import Path
 
@@ -112,7 +113,7 @@ def _upstream_git_head(git: str | None) -> str | None:
                          check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
     if res.returncode != 0:
         return None
-    toplevel, head = res.stdout.decode().split()
+    toplevel, head = res.stdout.decode().splitlines()
     if Path(toplevel).resolve() != UPSTREAM_DIR.resolve():
         return None
     return head
@@ -146,7 +147,7 @@ def export_upstream(ws: Path, commit: str) -> None:
     if _upstream_git_head(git) is not None:
         log(f"exporting upstream {commit} -> {ws} (git archive)")
         archive = subprocess.run(
-            [git, "-C", str(UPSTREAM_DIR), "archive", "--format=tar", commit],
+            [git, "-c", "core.autocrlf=false", "-C", str(UPSTREAM_DIR), "archive", "--format=tar", commit],
             check=True,
             stdout=subprocess.PIPE,
         ).stdout
@@ -166,6 +167,25 @@ def export_upstream(ws: Path, commit: str) -> None:
             shutil.copytree(child, ws / child.name, ignore=ignore, symlinks=True)
         else:
             shutil.copy2(child, ws / child.name)
+
+
+def prepare_sdist_upstream(release: Path) -> None:
+    """Use the same pinned bytes as native builds, within the sdist file list."""
+    target = release / "third_party" / "mecari"
+    if not (target / "MODULE.bazel").is_file():
+        raise RuntimeError("missing Mecari sources; run git submodule update --init")
+    if not (UPSTREAM_DIR / ".git").exists():
+        return  # Repacking an unpacked sdist.
+    if _upstream_git_head(_git()) is None:
+        raise RuntimeError("git is required to package the Mecari submodule")
+    with tempfile.TemporaryDirectory() as tmp:
+        export_upstream(Path(tmp), upstream_commit())
+        for member in target.rglob("*"):
+            if member.is_file():
+                source = Path(tmp) / member.relative_to(target)
+                # setuptools may hard-link release files to the checkout.
+                member.unlink()
+                shutil.copy2(source, member)
 
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")

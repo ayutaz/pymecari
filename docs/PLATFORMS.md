@@ -59,8 +59,9 @@ Local evidence is narrower and is recorded separately in
 Before v0.5 can claim platform support, rerun the hosted six-wheel matrix at a
 single final commit, record each interpreter result separately, and distinguish
 wheel build, online model fetch, offline inference, GIL-state, and optional
-Arrow coverage. Windows ARM64 remains experimental until its non-optional
-build and install result is recorded.
+Arrow coverage. Windows ARM64 is required in both the build matrix and the
+release artifact set. The [development matrix at e7354d1](https://github.com/ayutaz/pymecari/actions/runs/51709441395)
+passed all six targets before the requirement changed.
 
 ## Historical platform evidence
 
@@ -135,7 +136,7 @@ wheel jobs.
   Python 3.11 / 3.12 / 3.13 / 3.14 (arm64 CPython, runner image `windows-11-vs2026-arm64`)
   with the same `install_test.py` steps.
 - 504 passed in each version, including the golden-output test.
-- The job is still marked experimental in the workflow (a failure there does not fail the run).
+- The job was experimental at that checkpoint.
 
 ### Python versions
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the full set of release artifacts (wheels + sdist) before publishing.
 
-  * one sdist and one wheel per required platform (win_arm64 is optional)
+  * one sdist and one wheel per required platform
   * every artifact has the same version; with --tag vX.Y.Z it must equal X.Y.Z
   * wheel METADATA: Name=pymecari, Requires-Python allows 3.11 .. 3.15, a license
     field, a summary; wheel tags py3-none-<platform>, Root-Is-Purelib false
@@ -34,8 +34,8 @@ REQUIRED_PLATFORMS = {
     "macos-arm64": r"macosx_\d+_\d+_arm64",
     "macos-x86_64": r"macosx_\d+_\d+_x86_64",
     "windows-x64": r"win_amd64",
+    "windows-arm64": r"win_arm64",
 }
-OPTIONAL_PLATFORMS = {"windows-arm64": r"win_arm64"}
 SUPPORTED_PYTHONS = ("3.11", "3.12", "3.13", "3.14", "3.15")
 
 
@@ -70,6 +70,48 @@ def check_metadata(label: str, meta: dict[str, list[str]], errors: list[str]) ->
         errors.append(f"{label}: Metadata-Version {mv} is older than 2.1")
 
 
+def release_set_errors(names: list[str]) -> list[str]:
+    """Require a single version and one archive for each release target."""
+    errors = []
+    seen: set[str] = set()
+    versions = set()
+    for name in names:
+        if name.endswith(".whl"):
+            project, version, _, tags = parse_wheel_filename(name)
+            labels = [
+                label
+                for label, pattern in REQUIRED_PLATFORMS.items()
+                if tags
+                and all(
+                    re.fullmatch(pattern, tag.platform)
+                    and (tag.interpreter, tag.abi) == ("py3", "none")
+                    for tag in tags
+                )
+            ]
+            if len(labels) != 1:
+                errors.append(f"unexpected or mixed wheel tags: {name}")
+                continue
+            label = labels[0]
+        elif name.endswith(".tar.gz"):
+            project, version = parse_sdist_filename(name)
+            label = "sdist"
+        else:
+            errors.append(f"unexpected archive: {name}")
+            continue
+        versions.add(version)
+        if project != "pymecari":
+            errors.append(f"unexpected distribution: {name}")
+        if label in seen:
+            errors.append(f"duplicate archive for {label}")
+        seen.add(label)
+    for label in [*REQUIRED_PLATFORMS, "sdist"]:
+        if label not in seen:
+            errors.append(f"missing archive for {label}")
+    if len(versions) != 1:
+        errors.append("expected exactly one distribution version")
+    return errors
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -87,18 +129,12 @@ def main() -> int:
     )
     if others:
         errors.append(f"unexpected files in {args.dist}: {[p.name for p in others]}")
-    if len(sdists) != 1:
-        errors.append(f"expected one sdist, found {[p.name for p in sdists]}")
 
     versions: set[Version] = set()
-    platforms: dict[str, list[str]] = {}
+    errors.extend(release_set_errors([p.name for p in wheels + sdists]))
     for w in wheels:
-        _name, ver, _build, tags = parse_wheel_filename(w.name)
+        _name, ver, _build, _tags = parse_wheel_filename(w.name)
         versions.add(ver)
-        for t in tags:
-            if (t.interpreter, t.abi) != ("py3", "none"):
-                errors.append(f"{w.name}: tag {t} is not py3-none-<platform>")
-            platforms.setdefault(t.platform, []).append(w.name)
         with zipfile.ZipFile(w) as zf:
             meta_name = next(
                 (n for n in zf.namelist() if re.match(r"^[^/]+\.dist-info/METADATA$", n)), None
@@ -111,10 +147,8 @@ def main() -> int:
                 continue
             meta = read_metadata(zf.read(meta_name).decode("utf-8"))
             check_metadata(w.name, meta, errors)
-            if Version(meta["Version"][0]) != ver:
-                errors.append(
-                    f"{w.name}: METADATA Version {meta['Version'][0]} != filename version {ver}"
-                )
+            if not meta.get("Version") or Version(meta["Version"][0]) != ver:
+                errors.append(f"{w.name}: METADATA version does not match filename")
             wheel_meta = read_metadata(zf.read(wheel_name).decode("utf-8"))
             if (wheel_meta.get("Root-Is-Purelib") or [""])[0].strip().lower() != "false":
                 errors.append(f"{w.name}: Root-Is-Purelib is not false")
@@ -132,32 +166,13 @@ def main() -> int:
             else:
                 f = tf.extractfile(pkg_info)
                 assert f is not None
-                check_metadata(s.name, read_metadata(f.read().decode("utf-8")), errors)
+                meta = read_metadata(f.read().decode("utf-8"))
+                check_metadata(s.name, meta, errors)
+                if not meta.get("Version") or Version(meta["Version"][0]) != ver:
+                    errors.append(f"{s.name}: PKG-INFO version does not match filename")
             binaries = [m for m in members if re.search(r"mecari_capi\.(so|dylib|dll)$", m)]
             if binaries:
                 errors.append(f"{s.name}: contains prebuilt native libraries {binaries}")
-
-    # Each wheel has one platform tag (no multi-platform wheels are built).
-    by_label: dict[str, list[str]] = {}
-    for plat, names in platforms.items():
-        labels = [
-            label
-            for label, rx in {**REQUIRED_PLATFORMS, **OPTIONAL_PLATFORMS}.items()
-            if re.fullmatch(rx, plat)
-        ]
-        if not labels:
-            errors.append(f"wheels for an unexpected platform {plat}: {names}")
-        for label in labels:
-            by_label.setdefault(label, []).extend(names)
-    for label in REQUIRED_PLATFORMS:
-        if label not in by_label:
-            errors.append(f"missing wheel for required platform {label}")
-    for label, names in by_label.items():
-        if len(set(names)) > 1:
-            errors.append(f"more than one wheel for {label}: {sorted(set(names))}")
-    for label in OPTIONAL_PLATFORMS:
-        if label not in by_label:
-            print(f"::warning title=check_dist::optional platform {label} has no wheel")
 
     if len(versions) != 1:
         errors.append(f"artifacts disagree on the version: {sorted(map(str, versions))}")

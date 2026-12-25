@@ -38,25 +38,25 @@
       "changed_paths": [],
       "tests": [],
       "environment": [],
-      "result": "Linux configured target and actual CppLink include google/rpc status and malloc_extension. The failed all-modules extension did not occur in the Linux .so configured dependency set. Other platform closures remain open.",
-      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json"],
+      "result": "Linux configured target and actual CppLink include google/rpc status and malloc_extension. The failed all-modules extension did not occur in the Linux .so configured dependency set. Other platform closures remain open. Dynamic dependencies and bundled notices checked on all e7354d1 wheels.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/wheels-e7354d1.json"],
       "blockers": ["Reproduce the final resolved Bazel graph and exact wheel dependency closure."]
     },
     {
       "id": "PATCH-01",
       "requirement": "Portable patch migration and regression tests",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": null,
       "upstream_symbols": [],
       "baseline_support": "partially verified on Linux",
       "plan": "Run patch application from clean archives and the compiler-specific regression suite on each target.",
       "changed_paths": ["patches/README.md"],
       "tests": [".cache/v050/native-retest.log", ".cache/v050/capi_test.xml", ".cache/v050/tenji_test.xml"],
-      "environment": ["WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18; native targets", "WSL2 Linux x86_64"],
-      "result": "Reproduced the macOS build failure in CI and guarded Linux-only CPU affinity code in the TCMalloc overlay at f0a237a. Nested patch application checked. Linux sdist rebuild succeeded.",
-      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md", "docs/audit/rc1-verification.json", "docs/audit/sdist-verification.md"],
-      "blockers": ["Verify the changed overlay on the six hosted platforms."]
+      "environment": ["WSL2 Linux x86_64 / CPython 3.12.16 / Clang 18; native targets", "WSL2 Linux x86_64", "GitHub Actions 51709441395, six targets at e7354d1"],
+      "result": "Reproduced the macOS build failure in CI and guarded Linux-only CPU affinity code in the TCMalloc overlay at f0a237a. Nested patch application checked. Linux sdist rebuild succeeded. The patched overlay compiled and passed installed checks on all six hosted targets at e7354d1.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md", "docs/audit/rc1-verification.json", "docs/audit/sdist-verification.md", "docs/audit/wheels-e7354d1.json"],
+      "blockers": []
     },
     {
       "id": "MODEL-01",
@@ -326,9 +326,9 @@
       "changed_paths": ["src/pymecari/analyzer.py", "src/pymecari/_native.py"],
       "tests": ["tests/unit/test_fork_safety.py", "scripts/check_native_concurrency.py"],
       "environment": ["Windows CPython 3.14.7t Python-only unit run; WSL POSIX fork wrapper test", "WSL2 Linux x86_64", "Windows x64 3.14t"],
-      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes. The concurrent first-use warning was reproduced and the converter publication lock retested with TSan.",
+      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes. The concurrent first-use warning was reproduced and the converter publication lock retested with TSan. All six e7354d1 hosted install tests passed including free-threaded interpreters.",
       "evidence": ["docs/audit/rc2-stability.md", "docs/audit/threading.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/concurrency.md"],
-      "blockers": ["Confirm sanitizer results and remaining hosted free-threaded environments."]
+      "blockers": ["Repeat concurrency checks with broader dependency instrumentation on the final build."]
     },
     {
       "id": "SAFE-01",
@@ -358,8 +358,8 @@
       "changed_paths": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json"],
       "tests": ["scripts/generate_sbom.py"],
       "environment": ["Windows/WSL source and dependency review"],
-      "result": "OSV and license review plus an incomplete component manifest exist; exact resolved six-wheel/native dependency scan is not available.",
-      "evidence": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/security-audit.md"],
+      "result": "OSV and license review plus an incomplete component manifest exist; exact resolved six-wheel/native dependency scan is not available. The six e7354d1 archives passed inventory checks. The manifest from 863d985 cannot attest to their static link inputs.",
+      "evidence": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/security-audit.md", "docs/audit/wheels-e7354d1.json"],
       "blockers": ["Generate a complete SBOM from the final resolved graph and scan all distribution artifacts."]
     },
     {
@@ -374,7 +374,7 @@
       "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py", "src/pymecari/cli.py"],
       "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/integration/test_preprocess_staged_inputs.py", "scripts/ci/check_installed_preprocess.py"],
       "environment": ["Windows unit suites and Linux actual-model staged-input smoke", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
-      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed.",
+      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed. The Windows x64 hosted install test passed both dependency variants at e7354d1.",
       "evidence": ["docs/audit/rc2-stability.md", "docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json"],
       "blockers": ["Resolve the Windows Arrow worker access violation and complete the cross-platform input/output and worker matrix."]
     },
@@ -494,17 +494,17 @@
       "id": "DIST-01",
       "requirement": "Six wheels Python/GIL matrix installed verification",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": null,
       "upstream_symbols": [],
       "baseline_support": "development wheel smoke only",
       "plan": "Track build and installed smoke jobs by platform and Python version, including GIL state and individual ARM64 outcomes.",
       "changed_paths": [".github/workflows/build-wheels.yml", "scripts/ci/smoke_installed.py"],
       "tests": ["scripts/ci/smoke_installed.py"],
-      "environment": ["WSL2 Linux CPython 3.12.16 development wheel"],
-      "result": "Local RC1 wheels passed installed offline checks on Linux x86_64 CPython 3.12 and Windows x64 3.12 and 3.14t.",
-      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json"],
-      "blockers": ["Verify the six hosted builds and installation jobs for the final head, including the experimental Windows ARM64 job."]
+      "environment": ["WSL2 Linux CPython 3.12.16 development wheel", "GitHub Actions 51709441395, six targets at e7354d1"],
+      "result": "Local RC1 wheels passed installed offline checks on Linux x86_64 CPython 3.12 and Windows x64 3.12 and 3.14t. At e7354d1 all six wheel builds and installed tests passed for 3.11-3.15 and 3.13t-3.15t, including Windows ARM64. Recheck the release SHA under FINAL-01.",
+      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json"],
+      "blockers": []
     },
     {
       "id": "DIST-02",
@@ -515,12 +515,12 @@
       "upstream_symbols": [],
       "baseline_support": "artifact policy and one development wheel audited",
       "plan": "Rebuild from sdist in isolation, compare hashes and inspect symbols, runtime dependencies and ICU outside the source tree.",
-      "changed_paths": ["scripts/audit_artifacts.py", "scripts/generate_sbom.py"],
+      "changed_paths": ["scripts/audit_artifacts.py", "scripts/generate_sbom.py", "setup.py", "scripts/build_native.py", "scripts/audit_wheel_set.py"],
       "tests": ["scripts/audit_artifacts.py", "scripts/ci/smoke_installed.py"],
       "environment": ["Windows v0.4 artifact audit; WSL Linux development wheel", "WSL2 Linux x86_64"],
-      "result": "A clean Linux rebuild from the source archive passed offline tests. All 45 unpacked wheel members matched. The only sdist member difference was SOURCES.txt.",
-      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/security-audit.md", "docs/audit/rc1-verification.json", "docs/audit/sdist-verification.md"],
-      "blockers": ["Inspect ICU, runtime linkage and symbols for the remaining target architectures."]
+      "result": "A clean Linux rebuild from the source archive passed offline tests. All 45 unpacked wheel members matched. The only sdist member difference was SOURCES.txt. The e7354d1 wheels matched the export list, architecture, license texts and dynamic library policy. A Windows CRLF checkout with the packaging fix produced a Linux-rebuildable sdist.",
+      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/security-audit.md", "docs/audit/rc1-verification.json", "docs/audit/sdist-verification.md", "docs/audit/wheels-e7354d1.json"],
+      "blockers": ["Verify ICU data isolation on all targets and repeat artifact comparisons on the final build."]
     },
     {
       "id": "DOC-01",
@@ -566,8 +566,8 @@
       "changed_paths": ["docs/audit/v0.5.0-ledger.json"],
       "tests": [".cache/v050/integration-linux-updated.log", ".cache/v050/native-retest.log", "docs/audit/reference-testing.md"],
       "environment": ["WSL2 Linux native/integration; Windows unit and free-threaded Python-only checks"],
-      "result": "The clean Linux Python suite passed 1482 tests with 3 skips. Both x64 native targets passed on Linux and Windows. Version-corrected local wheels passed isolated checks.",
-      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md", "docs/audit/rc1-verification.json"],
+      "result": "The clean Linux Python suite passed 1482 tests with 3 skips. Both x64 native targets passed on Linux and Windows. Version-corrected local wheels passed isolated checks. PR 86 passed CI and Linux CLI comparison at 030f66a. The identical develop tree at e7354d1 passed Docs and Build wheels.",
+      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json"],
       "blockers": ["Check the final merged source, independent audit, platform matrix and distribution digests before assessing release readiness."]
     }
   ],

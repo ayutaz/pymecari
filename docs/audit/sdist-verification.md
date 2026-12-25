@@ -118,3 +118,20 @@ converted `surface:東京` with an EOS field to mcorpus outside the repository.
 
 The subsequent [license review](dependency-audit.md) requires a new build.
 These local artifacts are unsuitable for distribution.
+
+## Windows checkout to Linux rebuild
+
+With the packaging fix based on `e7354d1`, a Windows x86-64 checkout had
+LF in the index and CRLF on disk for the submodule's `MODULE.bazel`.
+The sdist hook copies the selected files from the pinned Git archive into the
+release tree, detaching hard links first. It leaves the checkout unchanged.
+An unpacked source distribution requires no submodule checkout.
+
+A local `uv build --sdist` used a version override of `0.5.0rc2` for testing.
+The archive passed the policy check. In a fresh WSL2 Linux x86-64 directory,
+all ten patches applied, Bazel 9.4.0 with Clang 18 and the local disk cache
+built the library, and the wheel passed `check_wheel.py --forbid-vendored-libs`.
+An isolated CPython 3.12 environment passed the offline installed smoke test
+with the populated model cache and the site-packages requirement enabled.
+This cross-check covers the line-ending regression.
+<!-- TODO(verify): repeat from the final release sdist, including ICU isolation. -->
