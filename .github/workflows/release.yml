@@ -71,6 +71,13 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -r scripts/ci/requirements-release.txt
       - run: python -m build --sdist --outdir dist .
+        env:
+          PYMECARI_RECORD_BACKEND: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdist-inputs
+          path: backend.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdist
@@ -96,6 +103,11 @@ jobs:
           pattern: wheel-*
           merge-multiple: true
           path: dist
+      - name: Download dependency and isolated build records
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-inputs*"
+          path: inputs
       - name: Download sdist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -106,10 +118,16 @@ jobs:
         run: python -m twine check --strict dist/*
       - name: Audit archive contents
         run: python scripts/audit_artifacts.py dist --source-sha "$GITHUB_SHA" --output audit.json
+      - name: Match configured native inputs and scan pinned commits and build tools
+        run: python -m scripts.ci.release_evidence --source-sha "$GITHUB_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: archive-audit
-          path: audit.json
+          path: |
+            audit.json
+            evidence/
+            inputs/
           if-no-files-found: error
       - name: Check metadata, platform set and version; write SHA256SUMS.txt
         env:
