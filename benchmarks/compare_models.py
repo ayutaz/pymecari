@@ -260,6 +260,7 @@ def main() -> int:  # noqa: PLR0912
                 for name in systems:
                     sc = E.score(items, preds[ds][name], with_accent)
                     sc.pop("pron_mismatches", None)
+                    sc.pop("pron_mismatch_ids", None)
                     sc["phonemes"] = phoneme_error_rate(items, preds[ds][name])
                     cats: dict[str, list[dict[str, Any]]] = defaultdict(list)
                     for it in items:

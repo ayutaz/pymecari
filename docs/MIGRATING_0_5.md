@@ -53,7 +53,7 @@ an explicit model when standalone foreign-to-kana conversion is required.
 The 0.4 preprocessing API remains source-compatible. Parquet/Arrow processing
 retains row order, nulls, schema and metadata, and checkpoints include input
 identity, model digest, selected fields and output schema. Text input may be
-gzip or zstd compressed; parallel processing stages the compressed stream to a
+gzip, xz or zstd compressed; parallel processing stages the compressed stream to a
 bounded temporary file before assigning byte ranges. This consumes temporary
 disk space approximately equal to the decompressed input, so check free space
 before starting and keep the staging directory on the intended volume.
@@ -64,6 +64,27 @@ rejected. Standard input and a stream that cannot be replayed cannot promise
 mid-stream resume; use a named file for recoverable jobs. Error records retain
 their file, row or batch identifier and failure reason so failed records can
 be rerun without duplicating successful output.
+
+Keep the original input files unchanged, including their order for
+`--input-file`. A resume checks the digest of each file even if its size
+and modification time match. For checkpoints without a digest, start a new
+output and retain the old files until the new output has been verified.
+
+The following examples use cached models and UTF-8 input. Use one sentence
+per line for `sentences.txt`. The last command requires PyArrow and a previous
+Parquet result with unique `id`, Unicode braille in `text`, and the generated
+`tenji_hiragana` and `error` columns.
+
+```bash
+pymecari corpus sentences.txt --input-format plain --output-format mcorpus --model prons_pitch --offline -o sentences.mcorpus
+pymecari tenji japanese-to-tenji "東京" --offline
+pymecari preprocess first.parquet -o retry.parquet --output-format parquet --fields tenji_hiragana --model tenji --offline --retry-errors --replace-fields --on-error record
+```
+
+Only rows with a nonempty error string appear in the retry output. Replace
+the matching failed rows by ID and check for remaining errors. Appending this
+file to the original would duplicate records. Rows skipped during initial
+processing must be recovered from the original input.
 
 ## Compatibility checklist
 

@@ -673,8 +673,8 @@ own native/wheel verification before this feature is marked stable.
 For `preprocess`, Tenji-only output fields are selected explicitly and cannot be mixed with normal
 analysis fields: `tenji_kana`, `tenji`, `tenji_kana_edits`, `tenji_edits`, `tenji_hiragana`, and
 `tenji_hiragana_edits`. The reverse fields consume braille input and return hiragana plus the
-validated edit records; they do not reconstruct the original kanji. Columnar Tenji output and
-retrying only recorded errors remain under development.
+validated edit records; they do not reconstruct the original kanji. JSONL, Parquet and Arrow support
+[retrying failed rows](MIGRATING_0_5.md#preprocessing-and-recovery) for both directions.
 
 ## Command line
 
