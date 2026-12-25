@@ -709,7 +709,7 @@ is part of the checkpoint settings).
 | `--fields LIST` | Comma-separated: `pron`, `moras`, `accent`, `phonemes`, `prosody` (pitch models), `normalized`, `tokens`, or the Tenji-only family `tenji_kana`, `tenji`, `tenji_kana_edits`, `tenji_edits`, `tenji_hiragana`, `tenji_hiragana_edits`. Default `pron`. `pron` alone uses the light `reading_batch` path. (`analyze` takes the normal names, or `full` for the whole `to_dict()`; its default is `full`.) |
 | `--prosody-style piper-plus\|espnet` | Style of the `prosody` field (`to_prosody_symbols(style=...)`). Default `piper-plus`. `analyze` always uses `piper-plus`. |
 | `--checkpoint-every N` | Every N records, fsync the output and write `<output>.ckpt.json` (records done, output bytes, and the run's settings: see below). Default 10,000. |
-| `--resume` | Continue from the checkpoint. Refused (status 2, listing what differs) if anything the output depends on changed: the input file (path, size, mtime), the model (its SHA-256: a newer model release or another file at the same `--model-path` is refused), the pymecari version, the native library build, the user dictionary (SHA-256) or an output option. Output written after the checkpoint is truncated. |
+| `--resume` | Continue from the checkpoint. Refused (status 2, listing what differs) if anything the output depends on changed: the input file (path, size, mtime, SHA-256), the model (its SHA-256: a newer model release or another file at the same `--model-path` is refused), the pymecari version, the native library build, the user dictionary (SHA-256) or an output option. Output written after the checkpoint is truncated. |
 | `--overwrite` / `--keep-checkpoint` | Replace an existing output (and discard its old checkpoint) / keep the checkpoint when done. |
 | `--no-meta` | Do not write `<output>.meta.json` when the run completes (record count, error count and the same settings as the checkpoint). |
 | `--retry-errors` | Process only rows with non-empty string errors from a prior run. Requires structured input, `--replace-fields` and `--on-error record`. Use the original field selection, keep a stable ID and write a separate file. Merge replacements by ID. Missing, empty or null errors are successes. Skipped input cannot be recovered from output. |
@@ -734,6 +734,12 @@ is part of the checkpoint settings).
 - The run refuses (status 2, before writing anything) an output, checkpoint, metadata file or `--cache`
   that is the same file as the input, `--user-dict`, `--model-path` or another of them, symbolic and
   hard links included. `--overwrite` therefore never overwrites the input.
+- Each regular input is read in full for SHA-256 at startup (including resume) and
+  checked again before successful file output. Workers share the parent's identity.
+  Keep sources immutable throughout a run. A mismatch on resume refuses the run before
+  output truncation. Restart from scratch for checkpoints without a digest.
+  Parallel staging uses space under the output's `.parts` directory. The next run
+  reclaims abandoned staging files there while holding the output lock.
 - At every checkpoint the input's size and modification time are compared with those at the start; a
   change stops the run with status 1 (the output may mix old and new contents; start over).
 - Exit status: 0 success, 1 analysis, model or I/O error (or the input changed), 2 usage or input
@@ -758,7 +764,7 @@ one-column CSV / TSV, a blank line is an empty text. Invalid UTF-8 inside a JSON
 original bytes are written back to the output.
 
 Checkpoints and the metadata file (checkpoint format 2, pymecari 0.3.0 and later): the `settings` object
-records the input (`path`, `size`, `mtime_ns`, `format`, `compression`, `text_field`), the output (`format`,
+records the input (`path`, `size`, `mtime_ns`, `sha256`, `format`, `compression`, `text_field`), the output (`format`,
 `fields`, `prosody_style`, `on_error`, and `row_group_size` for Parquet / Arrow), the model (`name`, `file` for `--model-path`, `release`, `sha256`), the user
 dictionary's `user_dict_sha256`, the `pymecari` version and the `native` library (`build`: the
 `build_info()` JSON with its version and upstream commit; `abi_minor_version`). `--resume` compares it with
