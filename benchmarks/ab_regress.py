@@ -84,7 +84,7 @@ print(json.dumps({"single": single, "batch": batch, "version": pymecari.__versio
 
 
 def load_sentences(path: Path) -> list[str]:
-    """Texts of tests/data/test_sentences.tsv (escapes not decoded: any text will do)."""
+    """Texts of tests/data/test_sentences.tsv (omit empty texts as in the timed worker)."""
     out: list[str] = []
     header = False
     for line in path.read_text(encoding="utf-8").split("\n"):
@@ -94,7 +94,7 @@ def load_sentences(path: Path) -> list[str]:
             header = True
             continue
         cols = line.split("\t")
-        if len(cols) >= 3 and "\\" not in cols[2]:  # noqa: PLR2004
+        if len(cols) >= 3 and cols[2] and "\\" not in cols[2]:  # noqa: PLR2004
             out.append(cols[2])
     return out
 
