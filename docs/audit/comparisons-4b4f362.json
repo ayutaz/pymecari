@@ -1,0 +1,362 @@
+{
+  "source_sha": "4b4f362ec88b4c383dd36757019170aa8fbf5dc0",
+  "run": 51902065282,
+  "worker_checks": {
+    "worker-comparisons-linux-aarch64-core": {
+      "platform": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+      "python": "3.12.16",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "worker-comparisons-linux-x86_64-core": {
+      "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+      "python": "3.12.16",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "worker-comparisons-macos-arm64-core": {
+      "platform": "macOS-15.8.3-arm64-64bit",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "worker-comparisons-macos-x86_64-core": {
+      "platform": "macOS-15.8.3-x86_64-64bit",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "worker-comparisons-windows-x64-core": {
+      "platform": "Windows-2025Server-10.0.26100-SP0",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 10,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "worker-comparisons-windows-x64-pandas": {
+      "platform": "Windows-2025Server-10.0.26100-SP0",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow"
+      ],
+      "outputs": [
+        "arrow"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 0,
+      "matrix_cases": 5,
+      "ipc_repetitions": 10,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "skipped",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    }
+  },
+  "linux_lookup": {
+    "lookup-linux-aarch64-default": {
+      "iterations": 1000000,
+      "rounds": 6,
+      "compiled_fast_path": true,
+      "runtime_fast_path": true,
+      "checksum": 7,
+      "nthbit_ns_rounds": [
+        1807360.0,
+        1797320.0,
+        1796880.0,
+        1795000.0,
+        1800560.0,
+        1802800.0
+      ],
+      "nthbit_slow_ns_rounds": [
+        4771200.0,
+        4770500.0,
+        4770870.0,
+        4765440.0,
+        4766310.0,
+        4813530.0
+      ],
+      "seed": 88258663297074,
+      "nthbit_ns": 1798940.0,
+      "nthbit_slow_ns": 4770685.0,
+      "slow_over_nthbit": 2.6519422548834313,
+      "cpu": {
+        "machine": "aarch64",
+        "processor": "aarch64",
+        "model": "",
+        "bmi2_advertised": false
+      },
+      "architecture": "aarch64",
+      "compiler": "clang++",
+      "enable_bmi2_flag": false
+    },
+    "lookup-linux-x86_64-bmi2": {
+      "iterations": 1000000,
+      "rounds": 6,
+      "compiled_fast_path": false,
+      "runtime_fast_path": false,
+      "checksum": 7,
+      "nthbit_ns_rounds": [
+        5706700.0,
+        5693100.0,
+        5725790.0,
+        5677550.0,
+        5693140.0,
+        5702960.0
+      ],
+      "nthbit_slow_ns_rounds": [
+        5710250.0,
+        5703330.0,
+        5705130.0,
+        5729170.0,
+        5710170.0,
+        5735660.0
+      ],
+      "explicit_pdep": {
+        "pdep_ns_rounds": [
+          1624760.0,
+          1624340.0,
+          1653530.0,
+          1628770.0,
+          1655470.0,
+          1636120.0
+        ],
+        "slow_ns_rounds": [
+          5720820.0,
+          5740640.0,
+          5721410.0,
+          5715320.0,
+          5691980.0,
+          5729840.0
+        ],
+        "slow_over_pdep": 3.5046295587293907
+      },
+      "seed": 88258663297074,
+      "nthbit_ns": 5698050.0,
+      "nthbit_slow_ns": 5710210.0,
+      "slow_over_nthbit": 1.002134063407657,
+      "cpu": {
+        "machine": "x86_64",
+        "processor": "x86_64",
+        "model": "Intel(R) Xeon(R) 6975P-C",
+        "bmi2_advertised": true
+      },
+      "architecture": "x86_64",
+      "compiler": "clang++",
+      "enable_bmi2_flag": true
+    },
+    "lookup-linux-x86_64-default": {
+      "iterations": 1000000,
+      "rounds": 6,
+      "compiled_fast_path": false,
+      "runtime_fast_path": false,
+      "checksum": 7,
+      "nthbit_ns_rounds": [
+        5841460.0,
+        5822680.0,
+        5755200.0,
+        5816220.0,
+        5817520.0,
+        5810300.0
+      ],
+      "nthbit_slow_ns_rounds": [
+        5794590.0,
+        5804980.0,
+        5808070.0,
+        5807840.0,
+        5779020.0,
+        5790970.0
+      ],
+      "seed": 88258663297074,
+      "nthbit_ns": 5816870.0,
+      "nthbit_slow_ns": 5799785.0,
+      "slow_over_nthbit": 0.9970628533902254,
+      "cpu": {
+        "machine": "x86_64",
+        "processor": "x86_64",
+        "model": "Intel(R) Xeon(R) 6975P-C",
+        "bmi2_advertised": true
+      },
+      "architecture": "x86_64",
+      "compiler": "clang++",
+      "enable_bmi2_flag": false
+    }
+  }
+}

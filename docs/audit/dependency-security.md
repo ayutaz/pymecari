@@ -10,6 +10,27 @@ the final wheels or of the Bazel-resolved native graph. The subsequent Linux con
 verification remains open.
 
 
+## Development artifacts at `4b4f362`
+
+The [six wheels](distribution-4b4f362.json) have matching RECORD entries
+and hashes, expected architectures and 37 exported C functions each.
+The audit compared 100 configured repository-to-wheel mappings with
+bundled notices across 17 repository groups. The two Windows builds
+each omit zlib. The [component list](components-4b4f362.json) and
+[SPDX file](configured-spdx-4b4f362.json) cover configured inputs.
+The [OSV report](osv-4b4f362.json) recorded no matches for six direct
+native commits, eleven upstream revisions associated with registry inputs
+and three isolated build tools. This leaves registry and local patches,
+compiler/runtime inputs and exact retained code to review.
+
+The [Linux x86-64 link map summary](local-link-4b4f362.json) applies
+only to the local sdist rebuild (Ubuntu WSL2, Ryzen 9 5900X, Clang 18,
+CPython 3.12.16). Relinking with an LLD map produced an identical local
+library hash. Of 982 configured objects, 477 had nonempty sections in the
+map. None of the 15 zlib objects had such entries. Header contributions,
+merged sections and other binaries require separate analysis. The summary
+also lists additional startup and libgcc objects.
+
 ## Native advisory follow-up (2026-12-26)
 
 The extended OSV check on the development inputs at `b5bf693` flagged

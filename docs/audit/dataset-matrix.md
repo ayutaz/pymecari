@@ -6,6 +6,26 @@ an entry marked `not run` is not a support claim.  The matrix is deliberately
 separate from benchmark results because a format combination can be correct
 without being fast.
 
+## Installed wheels at `4b4f362`
+
+The [worker reports](comparisons-4b4f362.json) cover CPython 3.12 with
+PyArrow 27 on Linux x86-64 and ARM64, macOS x86-64 and ARM64, and Windows
+x64. Windows ARM64 did not have the required PyArrow wheel.
+
+Each platform ran 250 cases on 81 rows with the `prons` model. The ten
+inputs were TXT, CSV, TSV, JSONL, gzip/XZ/zstd JSONL, Parquet, Arrow
+IPC file and Arrow IPC stream. Each was written as JSONL, CSV, TSV,
+Parquet and Arrow IPC file. The single-process result for each pair was
+compared byte for byte with 1, 2, 4 and 8 workers.
+
+A separate 100,000-row JSONL test stopped a two-worker run after a
+checkpoint appeared, checked that there was no final output and resumed
+with four workers. All five results matched the single-process output.
+Windows x64 also ran ten Arrow file round trips with two workers in
+each dependency environment, plus the Arrow worker matrix with pandas.
+See the [Windows diagnostic record](security-audit.md) for the unresolved
+earlier crash. Recovery here was tested on JSONL only.
+
 ## Current implementation
 
 `pymecari preprocess --workers` uses `_parallel._Run` and the same

@@ -35,12 +35,12 @@
       "upstream_symbols": [],
       "baseline_support": "partially audited; graph evidence retained",
       "plan": "Export the resolved Bazel graph, trace runtime links and match libraries and licenses to each wheel.",
-      "changed_paths": ["scripts/ci/native_inputs.py", "licenses/rules_cc-LICENSE"],
-      "tests": [],
+      "changed_paths": ["scripts/ci/native_inputs.py", "licenses/rules_cc-LICENSE", "patches/0014-zlib-version.patch", "scripts/ci/native_catalog.json"],
+      "tests": ["tests/unit/test_native_inputs.py"],
       "environment": [],
-      "result": "Linux configured target and actual CppLink include google/rpc status and malloc_extension. The failed all-modules extension did not occur in the Linux .so configured dependency set. Other platform closures remain open. Dynamic dependencies and bundled notices checked on all e7354d1 wheels. Found rules_cc runfiles in the Linux configured link. Added the resolved license and per-wheel configured input collection. At 129ff52 the six reports shared the lock digest. All 100 configured mappings across 17 repository groups had matching notices. Toolchain, header and retention analysis remains open. At b5bf693 all six wheel digests, packaged binaries, configured inputs and corresponding notice hashes reconciled across 100 wheel-to-repository mappings. Recorded isolated build tools for source and wheels.",
-      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json"],
-      "blockers": ["Header-only code, toolchain inputs, archive build closure and final linker retention still need review on release artifacts."]
+      "result": "Linux configured target and actual CppLink include google/rpc status and malloc_extension. The failed all-modules extension did not occur in the Linux .so configured dependency set. Other platform closures remain open. Dynamic dependencies and bundled notices checked on all e7354d1 wheels. Found rules_cc runfiles in the Linux configured link. Added the resolved license and per-wheel configured input collection. At 129ff52 the six reports shared the lock digest. All 100 configured mappings across 17 repository groups had matching notices. Toolchain, header and retention analysis remains open. At b5bf693 all six wheel digests, packaged binaries, configured inputs and corresponding notice hashes reconciled across 100 wheel-to-repository mappings. Recorded isolated build tools for source and wheels. At 4b4f362 the six wheels matched all 37 public C exports and their RECORD hashes. Checked compile, archive and link reports and 100 configured component-to-notice mappings. A local Linux rebuild with a link map produced byte-identical library bytes to that local build without the map.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json", "docs/audit/distribution-4b4f362.json", "docs/audit/local-link-4b4f362.json", "docs/audit/components-4b4f362.json"],
+      "blockers": ["Trace toolchain, headers and retained archive members in the exact target binaries across the release platforms. The local Linux map applies only to its own build."]
     },
     {
       "id": "PATCH-01",
@@ -291,28 +291,28 @@
       "upstream_symbols": [],
       "baseline_support": "baseline measured; optimization gate open",
       "plan": "Repeat baseline and candidate measurements with fixed model, field set, cache state and workers. Compare latency, throughput and RSS/PSS.",
-      "changed_paths": ["benchmarks/bench_convenience.py", "docs/benchmarks/v0.5.0.md", "benchmarks/bench_windows_v040_rc1.py"],
-      "tests": [".cache/v050/baseline/baseline-v040.json", "benchmarks/bench_windows_dispatch.py", "benchmarks/bench_installed_pair.py"],
-      "environment": ["Windows 11 x64 / CPython 3.14.7 / v0.4.0 wheel baseline", "Windows x64 CPython 3.12.7"],
-      "result": "Matched Windows affinity checks confirmed lower median throughput (-22.1% pron, -13.7% full) on the 863d985 RC1 DLL. CPU time increased too. No speculative ISA change shipped. The Windows RC2 memoization experiment recovered most of the warm throughput on a small repeated corpus. See the paired results and limits. At da69a3b both Linux wheels produced matching digests at 1 and 4 threads with measured import, first call, batch times and RSS/PSS. Shared-host results cannot settle hardware-specific regressions. Measured the same prons_pitch artifact with eight alternating runs on a shared host. Single and batch median time ratios were 1.004 and 0.986. Added matched model and output digests to the benchmark. For installed Linux wheels, local paired batch time ratios were 1.263 then 0.932 on different CPU sets. Hosted same-source-baseline ratios were 1.030 on x86-64 and 1.037 on ARM64. Timing remains unresolved.",
-      "evidence": ["docs/audit/rc2-stability.md", "docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md", "docs/benchmarks/v0.5.0/perf_windows_dispatch.json", "docs/audit/installed-da69a3b.json", "docs/audit/remaining-scope.md", "docs/audit/paired-b5bf693.json"],
-      "blockers": ["Confirm stability in dedicated runs. Shared-host single-call ratios were noisy."]
+      "changed_paths": ["benchmarks/bench_convenience.py", "docs/benchmarks/v0.5.0.md", "benchmarks/bench_windows_v040_rc1.py", "benchmarks/ab_regress.py"],
+      "tests": [".cache/v050/baseline/baseline-v040.json", "benchmarks/bench_windows_dispatch.py", "benchmarks/bench_installed_pair.py", "tests/unit/test_benchmark_gate.py"],
+      "environment": ["Windows 11 x64 / CPython 3.14.7 / v0.4.0 wheel baseline", "Windows x64 CPython 3.12.7", "Ubuntu WSL2 x86_64, Ryzen 9 5900X, CPython 3.12.16"],
+      "result": "Matched Windows affinity checks confirmed lower median throughput (-22.1% pron, -13.7% full) on the 863d985 RC1 DLL. CPU time increased too. No speculative ISA change shipped. The Windows RC2 memoization experiment recovered most of the warm throughput on a small repeated corpus. See the paired results and limits. At da69a3b both Linux wheels produced matching digests at 1 and 4 threads with measured import, first call, batch times and RSS/PSS. Shared-host results cannot settle hardware-specific regressions. Measured the same prons_pitch artifact with eight alternating runs on a shared host. Single and batch median time ratios were 1.004 and 0.986. Added matched model and output digests to the benchmark. For installed Linux wheels, local paired batch time ratios were 1.263 then 0.932 on different CPU sets. Hosted same-source-baseline ratios were 1.030 on x86-64 and 1.037 on ARM64. Timing remains unresolved. At 4b4f362 ten alternating pairs per thread count against the published 0.4.0 wheel matched batch outputs. Linux x86-64 shared-host median batch time ratios at 1, 2, 4 and 8 threads were 1.001, 0.955, 1.006 and 1.009. Recorded CPU time and post-run RSS/PSS.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md", "docs/benchmarks/v0.5.0/perf_windows_dispatch.json", "docs/audit/installed-da69a3b.json", "docs/audit/remaining-scope.md", "docs/audit/paired-b5bf693.json", "docs/audit/paired-4b4f362.json"],
+      "blockers": ["Repeat controlled measurements on dedicated x86-64 and ARM64 hosts before deciding on regressions or tuning."]
     },
     {
       "id": "PERF-02",
       "requirement": "SIMD reference/dispatch and CPU compatibility",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": null,
       "upstream_symbols": [],
       "baseline_support": "source audit only",
       "plan": "Check reference and dispatched outputs on available hardware. Retain the portable path unless repeated measurements justify a change.",
-      "changed_paths": ["docs/audit/dependency-audit.md"],
-      "tests": [],
-      "environment": ["Fixed Gloop/Subako source review", "Windows x64"],
-      "result": "Inspected guarded implementations and x64 disassembly. RC1 Windows x64 shows no PDEP instruction. Generic fallback retained. Added ARM64 and x86-64 paired measurements and separate dedicated runner options. Kept the generic path. The two hosted Linux jobs compared the same model and matching batch output hashes on their own architecture. No isolated ISA comparison is claimed.",
-      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md", "docs/audit/simd.md", "docs/audit/paired-b5bf693.json"],
-      "blockers": ["Separate the effect of CPU dispatch from other code changes on comparable x86_64 and ARM64 hardware."]
+      "changed_paths": ["docs/audit/dependency-audit.md", "benchmarks/bench_nthbit.py", ".github/workflows/build-wheels.yml"],
+      "tests": ["tests/unit/test_nthbit_benchmark.py"],
+      "environment": ["Fixed Gloop/Subako source review", "Windows x64", "Hosted Linux x86_64 and aarch64, clang++"],
+      "result": "Inspected guarded implementations and x64 disassembly. RC1 Windows x64 shows no PDEP instruction. Generic fallback retained. Added ARM64 and x86-64 paired measurements and separate dedicated runner options. Kept the generic path. The two hosted Linux jobs compared the same model and matching batch output hashes on their own architecture. No isolated ISA comparison is claimed. At 4b4f362 compared Nthbit against NthbitSlow on one million inputs per configuration and timed six alternating rounds. The hosted ARM64 build used the fast path. Both x86-64 Gloop builds used the portable path. A separate explicit PDEP probe was confined to the benchmark. Kept production CPU flags unchanged.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md", "docs/audit/simd.md", "docs/audit/paired-b5bf693.json", "docs/audit/comparisons-4b4f362.json"],
+      "blockers": []
     },
     {
       "id": "THREAD-01",
@@ -334,17 +334,17 @@
       "id": "SAFE-01",
       "requirement": "FFI malformed models fuzz and sanitizers",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": null,
       "upstream_symbols": [],
       "baseline_support": "harness and limited sanitizer evidence",
       "plan": "Run bounded invalid input fixtures and fuzz cases under separate sanitizer builds. Triage crashes and timeouts.",
       "changed_paths": ["native/fuzz/", "scripts/run_native_fuzz.py"],
       "tests": ["tests/unit/test_run_native_fuzz.py"],
-      "environment": ["WSL2 Linux ASan/UBSan isolated build"],
-      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine. The RC2 follow-up records a clean native TSan rerun and a bounded ASan/UBSan fuzz check after correcting the XZ callback. ASan and TSan passed 57 C API and 6 Tenji cases at da69a3b. Re-run the separate bounded fuzz gate on release inputs. The development native sources passed 57 C API and six Tenji cases each under optimized, ASan with leak checks, and selected TSan instrumentation. Two bounded ASan/UBSan fuzz modes completed. The release build must repeat these checks.",
-      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/security-audit.md", "docs/audit/fuzz-testing.md", "docs/audit/remaining-scope.md"],
-      "blockers": ["Repeat malformed-model, sanitizer and bounded fuzz checks on the frozen release sources. TSan coverage of the development tree was selective."]
+      "environment": ["WSL2 Linux ASan/UBSan isolated build", "Ubuntu WSL2 x86_64, Ryzen 9 5900X, Clang 18, CPython 3.12.16"],
+      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine. The RC2 follow-up records a clean native TSan rerun and a bounded ASan/UBSan fuzz check after correcting the XZ callback. ASan and TSan passed 57 C API and 6 Tenji cases at da69a3b. Re-run the separate bounded fuzz gate on release inputs. The development native sources passed 57 C API and six Tenji cases each under optimized, ASan with leak checks, and selected TSan instrumentation. Two bounded ASan/UBSan fuzz modes completed. The release build must repeat these checks. At 4b4f362 both the pinned checkout and its SHA-256-identified development sdist passed all 63 cases in each of opt, ASan with leak checking and target-wide TSan. Both bounded ASan/UBSan modes passed in both trees. This closes development test coverage for those inputs only. Repeat on the final release inputs under FINAL-01.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/security-audit.md", "docs/audit/fuzz-testing.md", "docs/audit/remaining-scope.md", "docs/audit/native-4b4f362.json"],
+      "blockers": []
     },
     {
       "id": "SAFE-02",
@@ -355,12 +355,12 @@
       "upstream_symbols": [],
       "baseline_support": "dependency and license review partial",
       "plan": "Generate per-artifact SBOMs and reconcile vulnerability findings, notices and statically linked components.",
-      "changed_paths": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json"],
-      "tests": ["scripts/generate_sbom.py"],
+      "changed_paths": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "scripts/ci/release_evidence.py", "scripts/ci/native_catalog.json"],
+      "tests": ["scripts/generate_sbom.py", "tests/unit/test_release_evidence.py"],
       "environment": ["Windows/WSL source and dependency review"],
-      "result": "OSV and license review plus an incomplete component manifest exist; exact resolved six-wheel/native dependency scan is not available. The six e7354d1 archives passed inventory checks. The manifest from 863d985 cannot attest to their static link inputs. A separate incomplete 129ff52 manifest binds six more wheels to their configured input reports. The generator rejected complete mode. No release scan is claimed. Generated partial SPDX and checked six configured Git commits and three isolated build tools with OSV on the development build. No findings for these queries.",
-      "evidence": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/security-audit.md", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json", "docs/audit/configured-spdx-b5bf693.json", "docs/audit/osv-b5bf693.json"],
-      "blockers": ["Complete the native dependency graph and scan the remaining versions and actual release artifacts."]
+      "result": "OSV and license review plus an incomplete component manifest exist; exact resolved six-wheel/native dependency scan is not available. The six e7354d1 archives passed inventory checks. The manifest from 863d985 cannot attest to their static link inputs. A separate incomplete 129ff52 manifest binds six more wheels to their configured input reports. The generator rejected complete mode. No release scan is claimed. Generated partial SPDX and checked six configured Git commits and three isolated build tools with OSV on the development build. No findings for these queries. At 4b4f362 the zlib 1.4 update and lock-bound registry metadata expanded OSV checks to 17 native revisions and three build tools, with no matches in those queries. The configured SPDX inventory remains partial.",
+      "evidence": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/security-audit.md", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json", "docs/audit/configured-spdx-b5bf693.json", "docs/audit/osv-b5bf693.json", "docs/audit/components-4b4f362.json", "docs/audit/configured-spdx-4b4f362.json", "docs/audit/osv-4b4f362.json", "docs/audit/distribution-4b4f362.json"],
+      "blockers": ["Finish per-artifact SBOMs and review patches, toolchain, runtime and retained code for advisories and notices on the final distributions."]
     },
     {
       "id": "DATA-01",
@@ -371,12 +371,12 @@
       "upstream_symbols": [],
       "baseline_support": "major routes verified; full matrix open",
       "plan": "Exercise the documented format matrix and verify unsupported combinations fail before writes.",
-      "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py", "src/pymecari/cli.py"],
-      "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/integration/test_preprocess_staged_inputs.py", "scripts/ci/check_installed_preprocess.py"],
+      "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py", "src/pymecari/cli.py", "scripts/ci/install_test.py", "scripts/ci/check_worker_matrix.py"],
+      "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/integration/test_preprocess_staged_inputs.py", "scripts/ci/check_installed_preprocess.py", "tests/unit/test_worker_matrix.py", "scripts/ci/check_worker_matrix.py"],
       "environment": ["Windows unit suites and Linux actual-model staged-input smoke", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
-      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed. The Windows x64 hosted install test passed both dependency variants at e7354d1. Windows x64 dev47 passed native buffer and columnar/staging tests including parent termination and restart. The 129ff52 installed Windows x64 wheel passed the optional tests with and without pandas and 12 additional Arrow-to-Arrow trials with the Python debug allocator. The original fault remains unexplained. The 10-input by 5-output matrix matched sequential bytes at 1, 2, 4 and 8 workers in the Linux source and Windows PR wheel tests. Windows IPC repetitions passed with and without pandas. The b5bf693 Windows x64 wheel passed 80 selected tests on CPython 3.12 and all 200 additional format comparisons. The original failure was not reproduced.",
-      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json", "docs/audit/distribution-129ff52.json", "docs/audit/security-audit.md"],
-      "blockers": ["The original Windows access violation has no confirmed cause. Repeat the full format and recovery matrix across release platforms with available dependencies."]
+      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed. The Windows x64 hosted install test passed both dependency variants at e7354d1. Windows x64 dev47 passed native buffer and columnar/staging tests including parent termination and restart. The 129ff52 installed Windows x64 wheel passed the optional tests with and without pandas and 12 additional Arrow-to-Arrow trials with the Python debug allocator. The original fault remains unexplained. The 10-input by 5-output matrix matched sequential bytes at 1, 2, 4 and 8 workers in the Linux source and Windows PR wheel tests. Windows IPC repetitions passed with and without pandas. The b5bf693 Windows x64 wheel passed 80 selected tests on CPython 3.12 and all 200 additional format comparisons. The original failure was not reproduced. At 4b4f362 five installed platforms each passed 250 format and worker cases and a 100,000-row interrupted recovery. The Windows x64 wheel also passed 40 local IPC cases with debug allocation across two dependency sets. The access violation was not reproduced.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json", "docs/audit/distribution-129ff52.json", "docs/audit/security-audit.md", "docs/audit/comparisons-4b4f362.json", "docs/audit/native-4b4f362.json", "docs/audit/distribution-4b4f362.json"],
+      "blockers": ["Identify or demonstrate a fix for the Windows access violation. Repeat on final supported wheels. Windows ARM64 lacks the required PyArrow wheel for this matrix."]
     },
     {
       "id": "DATA-02",
@@ -563,12 +563,12 @@
       "upstream_symbols": [],
       "baseline_support": "final gate audit remains open",
       "plan": "Recheck upstream pins, obtain independent review and tie CI, artifact hashes and unresolved items to the final source revision.",
-      "changed_paths": ["docs/audit/v0.5.0-ledger.json"],
+      "changed_paths": ["docs/audit/v0.5.0-ledger.json", "scripts/ci/install_test.py"],
       "tests": [".cache/v050/integration-linux-updated.log", ".cache/v050/native-retest.log", "docs/audit/reference-testing.md"],
       "environment": ["WSL2 Linux native/integration; Windows unit and free-threaded Python-only checks"],
-      "result": "The clean Linux Python suite passed 1482 tests with 3 skips. Both x64 native targets passed on Linux and Windows. Version-corrected local wheels passed isolated checks. PR 86 passed CI and Linux CLI comparison at 030f66a. The identical develop tree at e7354d1 passed Docs and Build wheels. PR 87 and develop da69a3b passed hosted checks. This development validation does not authorize publication. PR 88 passed all four workflows at e0619fb. The identical develop tree at 129ff52 passed the six-wheel install matrix and Docs. Local sdist, examples and rollback evidence apply to this development checkpoint only. Independently reviewed the changes and refreshed release surfaces, patch and model hashes, development wheel audits, installed examples and rebuild evidence for b5bf693.",
-      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json", "docs/audit/surfaces-b5bf693.json"],
-      "blockers": ["Resolve remaining platform, dependency and performance questions, then repeat the checks and obtain independent approval on the frozen release source and its own artifacts.", "Investigate the macOS 3.13t installation-test timeout. The earlier log ended after Tenji conversion without a stack trace."]
+      "result": "The clean Linux Python suite passed 1482 tests with 3 skips. Both x64 native targets passed on Linux and Windows. Version-corrected local wheels passed isolated checks. PR 86 passed CI and Linux CLI comparison at 030f66a. The identical develop tree at e7354d1 passed Docs and Build wheels. PR 87 and develop da69a3b passed hosted checks. This development validation does not authorize publication. PR 88 passed all four workflows at e0619fb. The identical develop tree at 129ff52 passed the six-wheel install matrix and Docs. Local sdist, examples and rollback evidence apply to this development checkpoint only. Independently reviewed the changes and refreshed release surfaces, patch and model hashes, development wheel audits, installed examples and rebuild evidence for b5bf693. At 4b4f362 recorded the development artifacts, API and model inventory, local sdist rebuild and bilingual examples. Five extra sets of 41 Tenji and concurrency cases on macOS ARM64 CPython 3.13t completed without reproducing the previous stall.",
+      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json", "docs/audit/surfaces-b5bf693.json", "docs/audit/distribution-4b4f362.json", "docs/audit/surfaces-4b4f362.json", "docs/audit/native-4b4f362.json", "docs/audit/comparisons-4b4f362.json"],
+      "blockers": ["Explain the earlier macOS ARM64 3.13t timeout and resolve the Windows, dependency and performance questions.", "On frozen release sources and artifacts repeat the native sanitizer and fuzz checks, CI, model, example, recovery, package and license audits. Obtain independent review and explicit release approval."]
     }
   ],
   "candidate_upstream": "e6e47b6bf48fe26dff37d8eb224374674626a676",

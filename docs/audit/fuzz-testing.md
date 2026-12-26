@@ -49,6 +49,6 @@ compile action and links the libFuzzer runtime into the final binary.
 The target is built with AddressSanitizer, UndefinedBehaviorSanitizer, and
 libFuzzer. A build or runtime failure is a failed security check; a missing
 compiler, native target, model, or corpus is reported as unverified and is not
-silently converted into a passing result. No sanitizer run has been claimed
-for the v0.5.0 candidate until the pinned native tree is built and this target
-has completed on the recorded host.
+silently converted into a passing result. See the [development sanitizer and fuzz results](security-audit.md)
+for the pinned `4b4f362` checkout and its local sdist. The release
+candidate requires a new run on its own sources.

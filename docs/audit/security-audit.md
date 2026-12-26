@@ -9,6 +9,37 @@ See the [RC2 follow-up](rc2-stability.md) for converter concurrency,
 sanitizer results and the Windows worker mitigation. The tables below
 describe the earlier audit.
 
+## Native checks at `4b4f362` (2026-12-26)
+
+The [test record](native-4b4f362.json) identifies the local development
+sdist by SHA-256. Its 38 native, patch and build/fuzz driver files matched the
+checkout. On Ubuntu WSL2 x86-64 (Ryzen 9 5900X, Clang 18, CPython 3.12.16)
+we built and tested both source trees with the pinned upstream revision.
+Each row includes malformed weights, malformed static lookup data and the
+per-model cases. Counts are completed tests with no skips or failures.
+
+| Build | Git C API | Git Tenji | sdist C API | sdist Tenji |
+|---|---:|---:|---:|---:|
+| Optimized | 57 | 6 | 57 | 6 |
+| ASan with leak detection | 57 | 6 | 57 | 6 |
+| TSan | 57 | 6 | 57 | 6 |
+
+The optimized and ASan tests disabled Bazel test-result caching. For TSan
+we passed `--copt=-fsanitize=thread` and `--linkopt=-fsanitize=thread` to
+both targets, checked for TSan symbols and ran each executable with
+`TSAN_OPTIONS=halt_on_error=1`. The flags apply to target compilation,
+including dependencies. System libraries and build tools are outside
+this check.
+
+The [bounded harness](fuzz-testing.md) ran separately with ASan and UBSan.
+Each invocation used a 90-second budget. The default mode completed
+1,991,183 executions from Git and 2,318,767 from the sdist. The fixed
+`prons_pitch` text mode used `-max_len=128` and completed 10,730 and
+11,904 respectively. Neither mode reported sanitizer errors. These counts
+measure executions. Exhaustive coverage of malformed data for every model
+and the aligner remains unverified. Repeat the checks on
+the release snapshot and its own sdist before publication.
+
 ## Open Windows worker crash (2026-12-25)
 
 One Windows x64 installed-wheel run failed in the Arrow IPC file to Arrow
@@ -24,6 +55,19 @@ Eight isolated reruns passed, as did 12 native dataset tests in a separate
 environment without pandas. These passes do not resolve the crash. Repeat
 with the final Windows build, diagnostics enabled and both dependency sets.
 Keep the full-suite failure visible until the cause or a fix is established.
+
+### Windows diagnostics at `4b4f362`
+
+On Windows x64 (Ryzen 9 5900X, CPython 3.12.13), we installed the
+[PR wheel](https://github.com/ayutaz/pymecari/actions/runs/51885438317)
+and the [develop wheel](https://github.com/ayutaz/pymecari/actions/runs/51902065282)
+in separate environments. Each used PyArrow 27.0.0 and zstandard 0.26.0,
+with `PYTHONMALLOC=debug`, `PYTHONFAULTHANDLER=1` and cached models.
+We ran ten fresh pytest processes without pandas and ten with pandas
+3.1.2 per wheel. Each ran the Arrow file round trip and the IPC worker
+count test in `test_preprocess_columnar.py`. All [40 cases per wheel](native-4b4f362.json)
+passed. The earlier failure remains unexplained. Preserve the failing
+shard, exit code and diagnostic trace on recurrence.
 
 ### Development wheel retest at `129ff52`
 
