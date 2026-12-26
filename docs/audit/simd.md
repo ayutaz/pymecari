@@ -1,7 +1,32 @@
 # SIMD and feature-lookup audit
 
-Status: evidence review completed 2026-12-25. No optimization is adopted by
-this audit.
+## Linux measurements at `4b4f362` (2026-12-26)
+
+The [installed-wheel workflow](https://github.com/ayutaz/pymecari/actions/runs/51902065282)
+ran `benchmarks/bench_nthbit.py` in the Linux build containers
+(manylinux 2.28, CPython 3.12 driver, Clang 22.1.8). The C++ probe used
+the configured Gloop and Abseil sources. It ran separately from the
+packaged library. The workflow run and the lookup artifact digests in
+the [distribution record](distribution-4b4f362.json) identify the inputs
+to this summary. Each configuration checked one
+million deterministic inputs against `NthbitSlow`, then timed six rounds
+with alternating order. The [raw measurements](comparisons-4b4f362.json)
+give the times and dispatch flags. The ratio divides the median reference
+time by the median `Nthbit` time on the same host.
+
+| Hosted CPU | Build | Fast path compiled / active | Ratio |
+|---|---|---|---:|
+| AArch64 with SVE2 bit permutation (model unreported) | default | yes / yes | 2.652 |
+| Intel Xeon 6975P-C | default | no / no | 0.997 |
+| Intel Xeon 6975P-C | `-mbmi2` | no / no | 1.002 |
+
+All comparisons agreed. An additional benchmark-only `_pdep_u64` probe
+on that Xeon matched the reference with a reference-to-probe ratio of
+3.505. Gloop did not select this instruction in either x86-64 build.
+These ratios apply to the lookup primitive alone. We kept the production
+compiler flags and portable fallback unchanged.
+
+## Windows source review (2026-12-25)
 
 ## Scope
 

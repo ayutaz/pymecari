@@ -1,0 +1,140 @@
+{
+  "checked_at": "2026-12-26T07:33:22.337768+00:00",
+  "endpoint": "https://api.osv.dev/v1/querybatch",
+  "pages": [
+    {
+      "query": {
+        "commit": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "c74b5eef58a62c50fff819c69773e93ef9afd356"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "56c1f956ba336cbff24255c93a65836b8e9fe93d"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "7e163021e59cca4f8e1e35a7c828b5c6b7915953"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "f1b3db8ecd39d5b3a6eff4d5641b176c7f914dfb"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "927f5d53caf8111721e734cf24724686bb745f55"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "3e87d53b78e15f2f43783d5e376561a8c9722051"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "49053c0a649f4c8bd2b8d97ce915f401fbc0f3d9"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "28a2756b864c343f438cd22537d49d394d4666a5"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "99623ef7097352da7993ba614161fd6a311e046e"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "3e4ab771a856b7fd2a837321f5ba484487e831f9"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "2a851bfb270f50ecae709b33de5de95ea1b46eb3"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "setuptools"
+        },
+        "version": "84.2.1"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "setuptools-scm"
+        },
+        "version": "10.3.4"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "wheel"
+        },
+        "version": "0.48.0"
+      },
+      "result": {}
+    }
+  ],
+  "scope": "Python build tools, Git pins and upstream BCR references. Excludes patches and toolchains.",
+  "source_sha": "4b4f362ec88b4c383dd36757019170aa8fbf5dc0"
+}

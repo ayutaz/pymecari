@@ -5,11 +5,18 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 
 ## 残課題と実施順（2026-12-26 JST）
 
-[開発版の検証記録](#development-checks-at-b5bf693) は `develop` の `b5bf693` までを対象とする。0.5.0 の公開は別途判定する。
-[台帳](v0.5.0-ledger.json) の35項目中、28項目は開発版の対象範囲で検証済み。残る7項目はすべて P0。
-各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
+[台帳](v0.5.0-ledger.json) の35項目中、**30項目を開発版の範囲で検証済み**。残る5項目はすべて P0。
+対象は [PR #98](https://github.com/ayutaz/pymecari/pull/98) を統合した `develop` の `4b4f362`（`0.4.1.dev77`）。
+0.5.0 の公開可否は公開用のソースと配布物で別途判定する。
 
 ### 開発ブランチの確認
+
+- 同じコミットで [CI](https://github.com/ayutaz/pymecari/actions/runs/51902083125)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/51902085973)、[6環境の wheel](https://github.com/ayutaz/pymecari/actions/runs/51902065282)、[文書](https://github.com/ayutaz/pymecari/actions/runs/51902065205) が成功。CI の macOS 単体試験は実行枠不足で中止された後、再実行で成功した。
+- [配布物](distribution-4b4f362.json)の6つの wheel で RECORD、対象 CPU、C API 37件、動的依存先を確認。CI の成果物19件はダウンロード時のハッシュを照合した。sdist は同じコミットからローカルで作成した。
+- [公開 API・モデル・パッチ](surfaces-4b4f362.json)を再列挙。固定した上流は `e6e47b6`。モデル8件でサイズとハッシュが一致した。Linux x86_64 の CI 版 wheel と sdist から再ビルドした wheel で、日英 README それぞれの Python 例7件、CLI 例7件、移行ガイドの再試行例を確認した。
+- [依存関係の監査](dependency-security.md)を受けて zlib を 1.4 に更新し、[OSV の照会](osv-4b4f362.json)を9件から20件に拡大。[部分的な SPDX 一覧](configured-spdx-4b4f362.json)には未確認の範囲が残る。
+
+### 以前の開発版
 
 PR #90〜#96 を統合した `b5bf693` で [CI](https://github.com/ayutaz/pymecari/actions/runs/51862900561)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/51862903735)、[6環境の wheel 検証](https://github.com/ayutaz/pymecari/actions/runs/51862891723) が成功。[配布物](distribution-b5bf693.json)と[公開 API・モデル・パッチ](surfaces-b5bf693.json)を再確認した。
 [依存関係の記録](components-b5bf693.json)はリンク時の入力までを扱う。
@@ -41,16 +48,18 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 
 ### 公開前の残作業
 
-最初に配布・安全性とデータ欠損につながる問題を確認する。修正後の版を固定し、精度と性能の再測定を経て最終監査を行う。
-
-| 優先度 | 作業 | 台帳 ID | 完了条件と次の確認 |
+| 優先度 | 作業 | 台帳 ID | 次の確認 |
 |---|---|---|---|
-| P0 | 安全性と依存関係 | DEP-01, SAFE-01, SAFE-02 | 最終版で ASan・TSan と不正モデルの試験を再実行。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
-| P0 | 前処理と復旧 | DATA-01 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、入出力形式とワーカー数の組み合わせで未検証の経路を確認する。 |
-| P0 | 性能と省メモリ | PERF-01, PERF-02 | [Linux の同一モデル比較](#paired-checks-of-the-ci-wheels)を専用環境で再現し、ARM64 での変化と選択フィールドの生成コストを切り分ける。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
-| P0 | 最終監査 | FINAL-01 | macOS ARM64 で発生した Python 3.13t の停止原因を調査する。修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。最終配布物で sdist の再ビルド、各 wheel の比較、日英の手順と移行・復旧の試験を繰り返す。CIの対象SHAと配布物のハッシュを紐付けて公開可否を再判定する。 |
+| P0 | 実リンクとライセンス | DEP-01 | [Linux のローカル調査](local-link-4b4f362.json)を各配布先に広げ、実際のバイナリに残る静的ライブラリ、ヘッダ由来のコード、ツールチェーンの寄与を確定する。 |
+| P0 | SBOM と脆弱性 | SAFE-02 | [依存関係一覧](components-4b4f362.json)にパッチと実行時依存を反映し、最終配布物ごとにライセンスと脆弱性を再照合する。 |
+| P0 | 前処理と復旧 | DATA-01 | [5環境の組み合わせ試験](dataset-matrix.md)は成功。[Windows のアクセス違反](security-audit.md)の原因を特定し、最終版で修正を確認する。 |
+| P0 | 性能と省メモリ | PERF-01 | [同一モデルの実測](paired-4b4f362.json)を専用の x86_64 と ARM64 で繰り返し、速度とメモリの変化を判定する。 |
+| P0 | 最終監査 | FINAL-01 | macOS ARM64 の Python 3.13t で過去に発生した停止の原因を調査する。公開用のソースと配布物を固定し、サニタイザー・ファズ試験、CI、API・上流・モデルの差分、再ビルド、利用・復旧手順とハッシュを再確認し、独立レビューを受ける。 |
 
 ### 確認済みの範囲
+
+- [ネイティブの安全性試験](security-audit.md)（SAFE-01）。`4b4f362` とその [sdist](native-4b4f362.json) のそれぞれで通常・ASan・TSan の各63件と、2種類の時間制限付きファズ試験が成功。
+- [CPU 別の探索処理](simd.md)（PERF-02）。Linux の x86_64 と ARM64 で参照実装と比較。各構成100万入力が一致し、製品の CPU 指定は維持した。
 
 - [開発版の選択フィールド](#development-checks-at-b5bf693)（API-05）。5モデルの結果を照合し、転送量・シリアライズ時間・Pythonの割り当てを計測。旧ライブラリでの代替経路も確認した。
 
@@ -83,6 +92,37 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 - [0.4.0 からの変更](inventory-0.4-to-0.5.md)、[実モデルと CLI の比較](cli-parity.md)、[点字数詞と補助モデル](auxiliary-reference.md)
 - [ソース配布物からの再ビルド](sdist-verification.md)、[同時実行](concurrency.md)、[CPU 命令](simd.md)
 - [点字1万件の復旧](../benchmarks/v0.5.0/tenji-preprocess-resume-10k-rc1.json)、[精度](../benchmarks/v0.5.0/quality-ita-jsut-20261225.md)、[Windows 実測](../benchmarks/v0.5.0/perf_windows_v040_rc1.md)
+
+## Development checks at 4b4f362
+
+### Paired Linux runs
+
+The [paired record](paired-4b4f362.json) separates PR run `51885438317`
+from develop run `51902065282`. Both used the public 0.4.0 Linux x86-64
+wheel and the same offline `prons_pitch` model. The table shows develop
+wall time divided by baseline wall time, taking the median of ten pairs
+with alternating order per thread setting. Each fresh process warmed up
+before measuring 343 sentences repeated three times for single calls and
+twenty times in one batch. Model and batch output hashes matched throughout.
+
+| Batch threads | Single-call loop | Batch |
+|---:|---:|---:|
+| 1 | 1.024 | 1.001 |
+| 2 | 1.023 | 0.955 |
+| 4 | 0.959 | 1.006 |
+| 8 | 1.006 | 1.009 |
+
+This was a shared Ubuntu WSL2 host (Ryzen 9 5900X, CPython 3.12.16)
+with affinity fixed to logical CPUs 0, 2, 4, 6, 8, 10, 12 and 14.
+RSS and PSS are snapshots after the batch. The dispersion between
+rounds precludes a dedicated hardware verdict.
+
+### macOS thread checks
+
+On the develop wheel, CPython 3.13t on macOS ARM64 completed five fresh
+processes with 41 cases each covering Tenji conversion, thread safety
+and threading. The earlier stall remains unexplained. The separate
+runner allocation cancellation in unit CI happened before tests started.
 
 ## Development checks at b5bf693
 
