@@ -40,3 +40,11 @@ def test_missing_comparisons_are_not_successful(
         "recovery": "skipped",
         "ipc_arrow_arrow": "skipped",
     }
+
+
+def test_existing_output_is_preserved(tmp_path: Path) -> None:
+    original = tmp_path / "recovery-input.jsonl"
+    original.write_text("keep", encoding="utf-8")
+    with pytest.raises(SystemExit, match="must be empty"):
+        probe.main(["--output-dir", str(tmp_path)])
+    assert original.read_text(encoding="utf-8") == "keep"

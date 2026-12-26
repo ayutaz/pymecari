@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+from pathlib import Path
+
 import pytest
-from scripts.ci.native_inputs import license_inventory, registry_sources, summarize
+from scripts.ci.native_inputs import capture, license_inventory, registry_sources, summarize
 
 
 def _graph() -> dict:
@@ -161,3 +165,23 @@ def test_registry_sources_rejects_invalid_bcr_source_hash() -> None:
         registry_sources(
             {"registryFileHashes": {"https://bcr.bazel.build/modules/icu/78.2/source.json": "bad"}}
         )
+
+
+def test_query_works_through_windows_bazelisk_shim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def run(command: list[str], *, cwd: Path) -> bytes:
+        assert cwd == tmp_path
+        assert command[0] == "bazelisk.cmd"
+        query = command[-1]
+        assert "deps(//pymecari_native:libmecari_capi.so)" in query
+        assert not set("|&<>").intersection(query)
+        return json.dumps(_graph()).encode()
+
+    monkeypatch.setattr(subprocess, "check_output", run)
+    (tmp_path / "MODULE.bazel").touch()
+    lib = tmp_path / "libmecari_capi.so"
+    lib.touch()
+    output = tmp_path / "report.json"
+    capture(tmp_path, "bazelisk.cmd", [], lib, output)
+    assert json.loads(output.read_bytes())["repositories"] == {"icu+": 1}

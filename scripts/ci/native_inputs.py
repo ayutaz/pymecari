@@ -186,7 +186,10 @@ def summarize(graph: dict, library: str) -> dict:
 
 
 def capture(ws: Path, bazel: str, flags: list[str], native: Path, output: Path) -> None:
-    query = f'mnemonic("Cpp(Compile|Archive|Link)", deps(//pymecari_native:{native.name}))'
+    # Windows npm installs bazelisk as a .cmd shim. A regex alternation
+    # can become a shell pipe there. Select C++ actions by prefix and keep
+    # the exact mnemonic filter in the producer traversal above.
+    query = f'mnemonic("Cpp.*", deps(//pymecari_native:{native.name}))'
     raw = subprocess.check_output(
         [bazel, "aquery", *flags, "--output=jsonproto", "--include_commandline=false", query],
         cwd=ws,

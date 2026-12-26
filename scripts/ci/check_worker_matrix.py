@@ -66,7 +66,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--ipc-repetitions", type=int, default=None)
     parser.add_argument("--quick", action="store_true", help="use a small matrix and skip recovery")
     parser.add_argument("--no-recovery", action="store_true")
-    parser.add_argument("--output-dir", type=Path, help="retain generated inputs and report")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        help="retain generated inputs and report in a new or empty directory",
+    )
     parser.add_argument("--report", type=Path, help="JSON report path")
     return parser.parse_args(argv)
 
@@ -430,6 +434,8 @@ def main(argv: list[str] | None = None) -> int:
     context = tempfile.TemporaryDirectory(prefix="pymecari-worker-matrix-") if temporary else None
     root = Path(context.name) if context is not None else args.output_dir.resolve()
     root.mkdir(parents=True, exist_ok=True)
+    if not temporary and any(root.iterdir()):
+        raise SystemExit("--output-dir must be empty")
     env = os.environ.copy()
     env["PYMECARI_OFFLINE"] = "1"
     if args.cache_dir:
