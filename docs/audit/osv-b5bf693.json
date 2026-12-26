@@ -1,0 +1,74 @@
+{
+  "checked_at": "2026-12-25T23:39:47.173132+00:00",
+  "endpoint": "https://api.osv.dev/v1/querybatch",
+  "pages": [
+    {
+      "query": {
+        "commit": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "c74b5eef58a62c50fff819c69773e93ef9afd356"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "56c1f956ba336cbff24255c93a65836b8e9fe93d"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "commit": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "setuptools"
+        },
+        "version": "84.2.1"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "setuptools-scm"
+        },
+        "version": "10.3.4"
+      },
+      "result": {}
+    },
+    {
+      "query": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "wheel"
+        },
+        "version": "0.48.0"
+      },
+      "result": {}
+    }
+  ],
+  "scope": "Isolated Python build tools and configured native Git commit pins only",
+  "source_sha": "b5bf693a9148a4967729d6a755d00f935b8c6a6f"
+}

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-25",
+  "last_updated": "2026-12-26",
   "baseline": "96d81b5d3769f8b4b081f01579017b19441270f9",
   "release_ready": false,
   "allowed_states": [
@@ -22,8 +22,8 @@
       "changed_paths": ["scripts/audit_upstream.py"],
       "tests": ["tests/unit/test_audit_upstream.py"],
       "environment": ["Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
-      "result": "Comparing published 96d81b5 to a55d456 with corrected detection yielded 411 mechanical changes. Read-only monitoring on 2026-12-25 JST matched both repositories, tags and all 15 assets. Compared the 96d81b5 and da69a3b Git trees. Reviewed C exports, package names, CLI, model pins, patch blobs and upstream target changes.",
-      "evidence": ["scripts/audit_upstream.py", "tests/unit/test_audit_upstream.py", "docs/audit/inventory.json", "docs/audit/rc1-verification.json", "docs/audit/inventory-0.4-to-0.5.md", "docs/audit/surfaces-da69a3b.json"],
+      "result": "Comparing published 96d81b5 to a55d456 with corrected detection yielded 411 mechanical changes. Read-only monitoring on 2026-12-25 JST matched both repositories, tags and all 15 assets. Compared the 96d81b5 and da69a3b Git trees. Reviewed C exports, package names, CLI, model pins, patch blobs and upstream target changes. At b5bf693 the inventory honors explicit filenames and the separate Tenji release. All eight raw artifact hashes and sizes matched.",
+      "evidence": ["scripts/audit_upstream.py", "tests/unit/test_audit_upstream.py", "docs/audit/inventory.json", "docs/audit/rc1-verification.json", "docs/audit/inventory-0.4-to-0.5.md", "docs/audit/surfaces-da69a3b.json", "docs/audit/remaining-scope.md", "docs/audit/surfaces-b5bf693.json"],
       "blockers": []
     },
     {
@@ -38,9 +38,9 @@
       "changed_paths": ["scripts/ci/native_inputs.py", "licenses/rules_cc-LICENSE"],
       "tests": [],
       "environment": [],
-      "result": "Linux configured target and actual CppLink include google/rpc status and malloc_extension. The failed all-modules extension did not occur in the Linux .so configured dependency set. Other platform closures remain open. Dynamic dependencies and bundled notices checked on all e7354d1 wheels. Found rules_cc runfiles in the Linux configured link. Added the resolved license and per-wheel configured input collection. At 129ff52 the six reports shared the lock digest. All 100 configured mappings across 17 repository groups had matching notices. Toolchain, header and retention analysis remains open.",
-      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json"],
-      "blockers": ["Reproduce the final resolved Bazel graph and exact wheel dependency closure."]
+      "result": "Linux configured target and actual CppLink include google/rpc status and malloc_extension. The failed all-modules extension did not occur in the Linux .so configured dependency set. Other platform closures remain open. Dynamic dependencies and bundled notices checked on all e7354d1 wheels. Found rules_cc runfiles in the Linux configured link. Added the resolved license and per-wheel configured input collection. At 129ff52 the six reports shared the lock digest. All 100 configured mappings across 17 repository groups had matching notices. Toolchain, header and retention analysis remains open. At b5bf693 all six wheel digests, packaged binaries, configured inputs and corresponding notice hashes reconciled across 100 wheel-to-repository mappings. Recorded isolated build tools for source and wheels.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json"],
+      "blockers": ["Header-only code, toolchain inputs, archive build closure and final linker retention still need review on release artifacts."]
     },
     {
       "id": "PATCH-01",
@@ -222,7 +222,7 @@
       "id": "API-05",
       "requirement": "Native selected fields and low-memory output",
       "priority": "P0",
-      "status": "incomplete",
+      "status": "implemented_verified",
       "upstream_revision": null,
       "upstream_symbols": [],
       "baseline_support": "partially implemented; output selection remains open",
@@ -230,9 +230,9 @@
       "changed_paths": ["native/include/pymecari/mecari_capi.h", "src/pymecari/_native.py", "src/pymecari/analyzer.py"],
       "tests": [".cache/v050/integration-linux-updated.log", "benchmarks/bench_selected_fields.py", "tests/integration/test_selected_fields.py"],
       "environment": ["WSL2 Linux native integration", "Windows x64 CPython 3.12.13"],
-      "result": "Added selection for single, batch and streaming calls. Pron-only avoids JSON and structured objects. Other selections project the compact result. Measured FFI payload, warm runs and Python allocations. Checked all five models. Recorded native/transfer and decoding times, payload bytes and Python allocation peaks at da69a3b. Accent and tokens still use the compact projection.",
+      "result": "Added selection for single, batch and streaming calls. Pron-only avoids JSON and structured objects. Other selections project the compact result. Measured FFI payload, warm runs and Python allocations. Checked all five models. Recorded native/transfer and decoding times, payload bytes and Python allocation peaks at da69a3b. Accent and tokens still use the compact projection. At b5bf693 ABI minor 10 provides flat parts for accent, moras and normalized projections and avoids unrelated aggregates for token output. Measured extraction, serialization, transferred bytes and Python allocations. Checked projection parity for five models and retained the old ABI fallback.",
       "evidence": ["docs/audit/corpus-api.md", "docs/audit/remaining-scope.md", "docs/benchmarks/v0.5.0/selected-fields-windows.json", "docs/audit/installed-da69a3b.json", "docs/audit/rc2-stability.md"],
-      "blockers": ["Measure any further native specialization on the final build. Accent and token projections still build compact results."]
+      "blockers": []
     },
     {
       "id": "MAP-01",
@@ -294,9 +294,9 @@
       "changed_paths": ["benchmarks/bench_convenience.py", "docs/benchmarks/v0.5.0.md", "benchmarks/bench_windows_v040_rc1.py"],
       "tests": [".cache/v050/baseline/baseline-v040.json", "benchmarks/bench_windows_dispatch.py", "benchmarks/bench_installed_pair.py"],
       "environment": ["Windows 11 x64 / CPython 3.14.7 / v0.4.0 wheel baseline", "Windows x64 CPython 3.12.7"],
-      "result": "Matched Windows affinity checks confirmed lower median throughput (-22.1% pron, -13.7% full) on the 863d985 RC1 DLL. CPU time increased too. No speculative ISA change shipped. The Windows RC2 memoization experiment recovered most of the warm throughput on a small repeated corpus. See the paired results and limits. At da69a3b both Linux wheels produced matching digests at 1 and 4 threads with measured import, first call, batch times and RSS/PSS. Shared-host results cannot settle hardware-specific regressions.",
-      "evidence": ["docs/audit/rc2-stability.md", "docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md", "docs/benchmarks/v0.5.0/perf_windows_dispatch.json", "docs/audit/installed-da69a3b.json"],
-      "blockers": ["Retest regressions in isolation and profile affected paths with the final binaries."]
+      "result": "Matched Windows affinity checks confirmed lower median throughput (-22.1% pron, -13.7% full) on the 863d985 RC1 DLL. CPU time increased too. No speculative ISA change shipped. The Windows RC2 memoization experiment recovered most of the warm throughput on a small repeated corpus. See the paired results and limits. At da69a3b both Linux wheels produced matching digests at 1 and 4 threads with measured import, first call, batch times and RSS/PSS. Shared-host results cannot settle hardware-specific regressions. Measured the same prons_pitch artifact with eight alternating runs on a shared host. Single and batch median time ratios were 1.004 and 0.986. Added matched model and output digests to the benchmark. For installed Linux wheels, local paired batch time ratios were 1.263 then 0.932 on different CPU sets. Hosted same-source-baseline ratios were 1.030 on x86-64 and 1.037 on ARM64. Timing remains unresolved.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/benchmarks/v0.5.0.md", "docs/benchmarks/v0.5.0/perf_windows_v040_rc1.md", "docs/benchmarks/v0.5.0/perf_windows_dispatch.json", "docs/audit/installed-da69a3b.json", "docs/audit/remaining-scope.md", "docs/audit/paired-b5bf693.json"],
+      "blockers": ["Confirm stability in dedicated runs. Shared-host single-call ratios were noisy."]
     },
     {
       "id": "PERF-02",
@@ -310,8 +310,8 @@
       "changed_paths": ["docs/audit/dependency-audit.md"],
       "tests": [],
       "environment": ["Fixed Gloop/Subako source review", "Windows x64"],
-      "result": "Inspected guarded implementations and x64 disassembly. RC1 Windows x64 shows no PDEP instruction. Generic fallback retained.",
-      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md", "docs/audit/simd.md"],
+      "result": "Inspected guarded implementations and x64 disassembly. RC1 Windows x64 shows no PDEP instruction. Generic fallback retained. Added ARM64 and x86-64 paired measurements and separate dedicated runner options. Kept the generic path. The two hosted Linux jobs compared the same model and matching batch output hashes on their own architecture. No isolated ISA comparison is claimed.",
+      "evidence": ["docs/audit/dependency-audit.md", "docs/audit/remaining-scope.md", "docs/audit/simd.md", "docs/audit/paired-b5bf693.json"],
       "blockers": ["Separate the effect of CPU dispatch from other code changes on comparable x86_64 and ARM64 hardware."]
     },
     {
@@ -326,8 +326,8 @@
       "changed_paths": ["src/pymecari/analyzer.py", "src/pymecari/_native.py"],
       "tests": ["tests/unit/test_fork_safety.py", "scripts/check_native_concurrency.py"],
       "environment": ["Windows CPython 3.14.7t Python-only unit run; WSL POSIX fork wrapper test", "WSL2 Linux x86_64", "Windows x64 3.14t"],
-      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes. The concurrent first-use warning was reproduced and the converter publication lock retested with TSan. All six e7354d1 hosted install tests passed including free-threaded interpreters. The da69a3b installed lifecycle probes and extended TSan run including Japanese analyzer sources passed. Uninstrumented dependencies and subinterpreters are excluded.",
-      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/threading.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/concurrency.md"],
+      "result": "Timed checks covered 32 concurrent calls per resource, close races on Analyzer, PronAligner and Tenji, fresh process initialization, inherited handles, spawn and forkserver. Windows 3.14t retained GIL-disabled execution. Subinterpreters are limited by ctypes. The concurrent first-use warning was reproduced and the converter publication lock retested with TSan. All six e7354d1 hosted install tests passed including free-threaded interpreters. The da69a3b installed lifecycle probes and extended TSan run including Japanese analyzer sources passed. Uninstrumented dependencies and subinterpreters are excluded. The close stress test requires progress from every API before concurrent close. Installed integration jobs now emit a stack dump and fail on an individual 300-second timeout. Verification covers only the named development probes. The cause of a macOS 3.13t installation-test stall remains open in the final audit.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/threading.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/concurrency.md", "docs/audit/remaining-scope.md"],
       "blockers": []
     },
     {
@@ -342,9 +342,9 @@
       "changed_paths": ["native/fuzz/", "scripts/run_native_fuzz.py"],
       "tests": ["tests/unit/test_run_native_fuzz.py"],
       "environment": ["WSL2 Linux ASan/UBSan isolated build"],
-      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine. The RC2 follow-up records a clean native TSan rerun and a bounded ASan/UBSan fuzz check after correcting the XZ callback. ASan and TSan passed 57 C API and 6 Tenji cases at da69a3b. Re-run the separate bounded fuzz gate on release inputs.",
-      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/security-audit.md", "docs/audit/fuzz-testing.md"],
-      "blockers": ["Repeat sanitizer and malformed-model coverage on final release sources."]
+      "result": "Both Linux native targets passed under ASan with detect_leaks=1 after measuring RSS outside allocator quarantine. The RC2 follow-up records a clean native TSan rerun and a bounded ASan/UBSan fuzz check after correcting the XZ callback. ASan and TSan passed 57 C API and 6 Tenji cases at da69a3b. Re-run the separate bounded fuzz gate on release inputs. The development native sources passed 57 C API and six Tenji cases each under optimized, ASan with leak checks, and selected TSan instrumentation. Two bounded ASan/UBSan fuzz modes completed. The release build must repeat these checks.",
+      "evidence": ["docs/audit/rc2-stability.md", "docs/audit/security-audit.md", "docs/audit/fuzz-testing.md", "docs/audit/remaining-scope.md"],
+      "blockers": ["Repeat malformed-model, sanitizer and bounded fuzz checks on the frozen release sources. TSan coverage of the development tree was selective."]
     },
     {
       "id": "SAFE-02",
@@ -358,9 +358,9 @@
       "changed_paths": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json"],
       "tests": ["scripts/generate_sbom.py"],
       "environment": ["Windows/WSL source and dependency review"],
-      "result": "OSV and license review plus an incomplete component manifest exist; exact resolved six-wheel/native dependency scan is not available. The six e7354d1 archives passed inventory checks. The manifest from 863d985 cannot attest to their static link inputs. A separate incomplete 129ff52 manifest binds six more wheels to their configured input reports. The generator rejected complete mode. No release scan is claimed.",
-      "evidence": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/security-audit.md", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json"],
-      "blockers": ["Generate a complete SBOM from the final resolved graph and scan all distribution artifacts."]
+      "result": "OSV and license review plus an incomplete component manifest exist; exact resolved six-wheel/native dependency scan is not available. The six e7354d1 archives passed inventory checks. The manifest from 863d985 cannot attest to their static link inputs. A separate incomplete 129ff52 manifest binds six more wheels to their configured input reports. The generator rejected complete mode. No release scan is claimed. Generated partial SPDX and checked six configured Git commits and three isolated build tools with OSV on the development build. No findings for these queries.",
+      "evidence": ["docs/audit/dependency-security.md", "docs/audit/sbom-components-v0.5.0.json", "docs/audit/security-audit.md", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/components-129ff52.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json", "docs/audit/configured-spdx-b5bf693.json", "docs/audit/osv-b5bf693.json"],
+      "blockers": ["Complete the native dependency graph and scan the remaining versions and actual release artifacts."]
     },
     {
       "id": "DATA-01",
@@ -374,9 +374,9 @@
       "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/_arrow_io.py", "src/pymecari/cli.py"],
       "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/integration/test_preprocess_staged_inputs.py", "scripts/ci/check_installed_preprocess.py"],
       "environment": ["Windows unit suites and Linux actual-model staged-input smoke", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL"],
-      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed. The Windows x64 hosted install test passed both dependency variants at e7354d1. Windows x64 dev47 passed native buffer and columnar/staging tests including parent termination and restart. The 129ff52 installed Windows x64 wheel passed the optional tests with and without pandas and 12 additional Arrow-to-Arrow trials with the Python debug allocator. The original fault remains unexplained.",
+      "result": "Text, CSV, JSONL, Arrow and Parquet paths have focused coverage. Installed wheel round trip preserved nested and null columns, order, IDs and metadata. Windows now primes Arrow conversion before native inference. Repeated tests passed with and without pandas. The original fault is not conclusively attributed. The Windows x64 hosted install test passed both dependency variants at e7354d1. Windows x64 dev47 passed native buffer and columnar/staging tests including parent termination and restart. The 129ff52 installed Windows x64 wheel passed the optional tests with and without pandas and 12 additional Arrow-to-Arrow trials with the Python debug allocator. The original fault remains unexplained. The 10-input by 5-output matrix matched sequential bytes at 1, 2, 4 and 8 workers in the Linux source and Windows PR wheel tests. Windows IPC repetitions passed with and without pandas. The b5bf693 Windows x64 wheel passed 80 selected tests on CPython 3.12 and all 200 additional format comparisons. The original failure was not reproduced.",
       "evidence": ["docs/audit/rc2-stability.md", "docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/audit/p0-verification.json", "docs/audit/distribution-129ff52.json", "docs/audit/security-audit.md"],
-      "blockers": ["Resolve the Windows Arrow worker access violation and complete the cross-platform input/output and worker matrix."]
+      "blockers": ["The original Windows access violation has no confirmed cause. Repeat the full format and recovery matrix across release platforms with available dependencies."]
     },
     {
       "id": "DATA-02",
@@ -406,7 +406,7 @@
       "changed_paths": ["src/pymecari/_parallel.py", "src/pymecari/cli.py"],
       "tests": ["tests/unit/test_parallel.py", "tests/unit/test_parallel_arrow.py", "tests/unit/test_fault_recovery.py"],
       "environment": ["Windows/WSL focused resume tests", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL", "WSL2 Linux x86_64"],
-      "result": "Tests inject disk-full on assembly, kill a worker, replace a secondary source and repeatedly interrupt. Ordered recovery and checkpoint identity were checked with deterministic fixtures and an interrupted native Tenji job.",
+      "result": "Tests inject disk-full on assembly, kill a worker, replace a secondary source and repeatedly interrupt. Ordered recovery and checkpoint identity were checked with deterministic fixtures and an interrupted native Tenji job. Added original input digests for resume, checked content before completion, and tested staging cleanup and refusal after equal-size, equal-mtime replacement.",
       "evidence": ["docs/audit/dataset-matrix.md", "docs/audit/remaining-scope.md", "docs/benchmarks/v0.5.0/tenji-preprocess-resume-10k-rc1.json"],
       "blockers": []
     },
@@ -470,7 +470,7 @@
       "changed_paths": ["tests/compatibility/test_cli_compat.py", "tests/data/test_sentences.tsv"],
       "tests": [".cache/v050/integration-linux-updated.log", "docs/audit/reference-testing.md", "benchmarks/eval_accuracy.py"],
       "environment": ["WSL2 Linux native integration", "Windows x64 3.12.13 and 3.14.7"],
-      "result": "Independent label review separated the model change from the same-model wrapper comparison. ITA strict lost two of 424 and JSUT lost a net three of 5000. See accuracy record for both gains and regressions.",
+      "result": "Independent label review separated the model change from the same-model wrapper comparison. ITA strict lost two of 424 and JSUT lost a net three of 5000. See accuracy record for both gains and regressions. The JSUT strict mismatch comparison now uses all IDs, with 404 common errors, nine regressions and six improvements. Examples remain capped at 400.",
       "evidence": ["docs/audit/reference-testing.md", "docs/audit/remaining-scope.md", "docs/benchmarks/v0.5.0/quality-ita-jsut-20261225.md", "docs/benchmarks/v0.5.0/quality-crosscheck-20261225.json"],
       "blockers": []
     },
@@ -486,8 +486,8 @@
       "changed_paths": ["docs/benchmarks/v0.5.0.md", "benchmarks/"],
       "tests": [".cache/v050"],
       "environment": ["Pinned-binary Linux 1M correctness/recovery run"],
-      "result": "Frozen RC1 863d985: 1M distinct sentences matched in all three complete outputs including checkpoint recovery, verified by recomputing SHA-256. The same native binary completed the repeated 10M run with zero errors and 578752512 bytes sampled peak PSS. A later build requires separate release verification.",
-      "evidence": ["docs/benchmarks/v0.5.0/real-preprocess-1m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m-rc1.json", "docs/benchmarks/v0.5.0/real-preprocess-1m-rc1.json"],
+      "result": "Frozen RC1 863d985: 1M distinct sentences matched in all three complete outputs including checkpoint recovery, verified by recomputing SHA-256. The same native binary completed the repeated 10M run with zero errors and 578752512 bytes sampled peak PSS. A later build requires separate release verification. Repeated one million real records through sequential, parallel and interrupted processing with the same output digest. Ten million generated rows passed order and column checks.",
+      "evidence": ["docs/benchmarks/v0.5.0/real-preprocess-1m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m.json", "docs/benchmarks/v0.5.0/preprocess-stability-10m-rc1.json", "docs/benchmarks/v0.5.0/real-preprocess-1m-rc1.json", "docs/audit/remaining-scope.md"],
       "blockers": []
     },
     {
@@ -502,8 +502,8 @@
       "changed_paths": [".github/workflows/build-wheels.yml", "scripts/ci/smoke_installed.py"],
       "tests": ["scripts/ci/smoke_installed.py"],
       "environment": ["WSL2 Linux CPython 3.12.16 development wheel", "GitHub Actions 51709441395, six targets at e7354d1"],
-      "result": "Local RC1 wheels passed installed offline checks on Linux x86_64 CPython 3.12 and Windows x64 3.12 and 3.14t. At e7354d1 all six wheel builds and installed tests passed for 3.11-3.15 and 3.13t-3.15t, including Windows ARM64. Recheck the release SHA under FINAL-01.",
-      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json"],
+      "result": "Local RC1 wheels passed installed offline checks on Linux x86_64 CPython 3.12 and Windows x64 3.12 and 3.14t. At e7354d1 all six wheel builds and installed tests passed for 3.11-3.15 and 3.13t-3.15t, including Windows ARM64. Recheck the release SHA under FINAL-01. Rechecked the six development wheels at b5bf693. See the run and file hashes in the linked record.",
+      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/platform-compatibility.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json"],
       "blockers": []
     },
     {
@@ -518,8 +518,8 @@
       "changed_paths": ["scripts/audit_artifacts.py", "scripts/generate_sbom.py", "setup.py", "scripts/build_native.py", "scripts/audit_wheel_set.py"],
       "tests": ["scripts/audit_artifacts.py", "scripts/ci/smoke_installed.py"],
       "environment": ["Windows v0.4 artifact audit; WSL Linux development wheel", "WSL2 Linux x86_64"],
-      "result": "A clean Linux rebuild from the source archive passed offline tests. All 45 unpacked wheel members matched. The only sdist member difference was SOURCES.txt. The e7354d1 wheels matched the export list, architecture, license texts and dynamic library policy. A Windows CRLF checkout with the packaging fix produced a Linux-rebuildable sdist. Installed smoke now removes runfile overrides and points ICU_DATA to a missing directory. At 129ff52 all six development wheels passed export, dynamic import and installed smoke checks with missing ICU_DATA and cleared runfile overrides. The matching sdist rebuilt and ran offline. Of 50 local Linux versus CI manylinux wheel files, 46 matched. See the four differences in the rebuild record. Repeat with release files under FINAL-01.",
-      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/security-audit.md", "docs/audit/rc1-verification.json", "docs/audit/sdist-verification.md", "docs/audit/wheels-e7354d1.json", "docs/audit/platform-compatibility.md", "docs/audit/distribution-129ff52.json"],
+      "result": "A clean Linux rebuild from the source archive passed offline tests. All 45 unpacked wheel members matched. The only sdist member difference was SOURCES.txt. The e7354d1 wheels matched the export list, architecture, license texts and dynamic library policy. A Windows CRLF checkout with the packaging fix produced a Linux-rebuildable sdist. Installed smoke now removes runfile overrides and points ICU_DATA to a missing directory. At 129ff52 all six development wheels passed export, dynamic import and installed smoke checks with missing ICU_DATA and cleared runfile overrides. The matching sdist rebuilt and ran offline. Of 50 local Linux versus CI manylinux wheel files, 46 matched. See the four differences in the rebuild record. Repeat with release files under FINAL-01. Built an offline-tested Linux wheel from the clean b5bf693 sdist. Matched 46 of 50 files with the manylinux wheel. No binary reproducibility claim.",
+      "evidence": ["docs/audit/artifact-verification.md", "docs/audit/security-audit.md", "docs/audit/rc1-verification.json", "docs/audit/sdist-verification.md", "docs/audit/wheels-e7354d1.json", "docs/audit/platform-compatibility.md", "docs/audit/distribution-129ff52.json", "docs/audit/remaining-scope.md", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json"],
       "blockers": []
     },
     {
@@ -534,7 +534,7 @@
       "changed_paths": ["README.md", "README_ja.md", "docs/", "mkdocs.yml", "docs/API.md"],
       "tests": ["docs build/checks where available", "scripts/verify_examples.py"],
       "environment": ["Working-tree documentation review", "Windows x64 CPython 3.12.13, installed a091549 Python + 863d985 RC1 DLL", "WSL2 Linux x86_64, CPython 3.15.3, installed 0.4.0 and 0.4.1.dev49"],
-      "result": "Bilingual guides, migration notes, internal instructions, CLI examples, notebook and local Spaces checks updated. Historical releases retained. Ran both README quickstarts, CLI calls, 16 notebook code cells and local Gradio requests using installed dev47. Hosted demos excluded. Repeated both quickstarts, CLI examples, local Gradio checks, all notebook cells and the migration example with installed dev49. Resumed 2,048 rows per version in isolated baseline and development environments, matching each uninterrupted output. Check release-specific pins and examples again under FINAL-01.",
+      "result": "Bilingual guides, migration notes, internal instructions, CLI examples, notebook and local Spaces checks updated. Historical releases retained. Ran both README quickstarts, CLI calls, 16 notebook code cells and local Gradio requests using installed dev47. Hosted demos excluded. Repeated both quickstarts, CLI examples, local Gradio checks, all notebook cells and the migration example with installed dev49. Resumed 2,048 rows per version in isolated baseline and development environments, matching each uninterrupted output. Check release-specific pins and examples again under FINAL-01. The b5bf693 sdist rebuild passed the bilingual readmes and migration examples with a separate offline install.",
       "evidence": ["docs/audit/remaining-scope.md", "docs/RELEASING.md", "docs/PLATFORMS.md", "docs/audit/p0-verification.json", "docs/audit/installed-da69a3b.json", "docs/audit/artifact-verification.md", "docs/audit/distribution-129ff52.json"],
       "blockers": []
     },
@@ -566,9 +566,9 @@
       "changed_paths": ["docs/audit/v0.5.0-ledger.json"],
       "tests": [".cache/v050/integration-linux-updated.log", ".cache/v050/native-retest.log", "docs/audit/reference-testing.md"],
       "environment": ["WSL2 Linux native/integration; Windows unit and free-threaded Python-only checks"],
-      "result": "The clean Linux Python suite passed 1482 tests with 3 skips. Both x64 native targets passed on Linux and Windows. Version-corrected local wheels passed isolated checks. PR 86 passed CI and Linux CLI comparison at 030f66a. The identical develop tree at e7354d1 passed Docs and Build wheels. PR 87 and develop da69a3b passed hosted checks. This development validation does not authorize publication. PR 88 passed all four workflows at e0619fb. The identical develop tree at 129ff52 passed the six-wheel install matrix and Docs. Local sdist, examples and rollback evidence apply to this development checkpoint only.",
-      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json"],
-      "blockers": ["Check the final merged source, independent audit, platform matrix and distribution digests before assessing release readiness.", "Repeat clean archive rebuild, binary comparisons, installed examples and migration checks against the release files."]
+      "result": "The clean Linux Python suite passed 1482 tests with 3 skips. Both x64 native targets passed on Linux and Windows. Version-corrected local wheels passed isolated checks. PR 86 passed CI and Linux CLI comparison at 030f66a. The identical develop tree at e7354d1 passed Docs and Build wheels. PR 87 and develop da69a3b passed hosted checks. This development validation does not authorize publication. PR 88 passed all four workflows at e0619fb. The identical develop tree at 129ff52 passed the six-wheel install matrix and Docs. Local sdist, examples and rollback evidence apply to this development checkpoint only. Independently reviewed the changes and refreshed release surfaces, patch and model hashes, development wheel audits, installed examples and rebuild evidence for b5bf693.",
+      "evidence": ["docs/audit/remaining-scope.md", "docs/audit/platform-compatibility.md", "docs/audit/security-audit.md", "docs/audit/artifact-verification.md", "docs/audit/rc1-verification.json", "docs/audit/wheels-e7354d1.json", "docs/audit/distribution-129ff52.json", "docs/audit/distribution-b5bf693.json", "docs/audit/components-b5bf693.json", "docs/audit/surfaces-b5bf693.json"],
+      "blockers": ["Resolve remaining platform, dependency and performance questions, then repeat the checks and obtain independent approval on the frozen release source and its own artifacts.", "Investigate the macOS 3.13t installation-test timeout. The earlier log ended after Tenji conversion without a stack trace."]
     }
   ],
   "candidate_upstream": "e6e47b6bf48fe26dff37d8eb224374674626a676",
