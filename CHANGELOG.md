@@ -16,6 +16,11 @@ or additional platform support is claimed before the corresponding tests.
 
 ### Fixed
 
+- Require zlib 1.4 in the native build to supersede the transitive 1.3.2
+  dependency flagged by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091).
+  This changes the Bazel graph. The Python standard library and optional
+  dependencies use their own compression libraries.
+
 - Synchronize first use of the embedded foreign-to-kana converter and
   correct the XZ decoder callback signature.
 - Initialize Arrow conversion in Windows workers before inference to avoid

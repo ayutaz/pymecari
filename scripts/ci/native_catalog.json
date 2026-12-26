@@ -1,8 +1,8 @@
 {
-  "lock": "9b182d0989872397244e36b6b7414a78454b88360d9936a61da46024380697e8",
+  "lock": "38c3ec985ba2dd109bf4c2b975172a6b91b7ba6f3d25cc971a6f746e6b146b20",
   "modules": [
-    "441209921c01bf738f683d8cbf6b476307b87ab25c22b2bafb9a76203b5bcabd",
-    "48633588a8726259de01cef90810e7ce6001a517c1f39b291815a4312ad83624"
+    "adf0a8789a137028c233dc02a2b53f97e70f4ad8176d9184ede3dbdadbffba79",
+    "fae594d76bc12f3e873961adcc668dc6162f09c779c0e082844daddea3aae5d5"
   ],
   "repositories": {
     "workspace": {
@@ -55,7 +55,13 @@
         "name": "Protocol Buffers",
         "version": "37.1",
         "license": "BSD-3-Clause",
-        "source": "https://github.com/protocolbuffers/protobuf"
+        "source": "https://github.com/protocolbuffers/protobuf",
+        "upstream": {
+          "revision": "cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183",
+          "ref": "v37.1",
+          "registry_sha256": "2aca7790dabc6c8a8337362c4eb40357ca3de62baf6a97abb277a6903c146dae",
+          "archive": "https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protobuf-37.1.bazel.tar.gz"
+        }
       },
       "notice": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d"
     },
@@ -64,7 +70,13 @@
         "name": "FlatBuffers",
         "version": "25.12.19.bcr.1",
         "license": "Apache-2.0",
-        "source": "https://github.com/google/flatbuffers"
+        "source": "https://github.com/google/flatbuffers",
+        "upstream": {
+          "revision": "7e163021e59cca4f8e1e35a7c828b5c6b7915953",
+          "ref": "v25.12.19",
+          "registry_sha256": "4a507d687de21eb596ad2709671eb4684d94f1604f8f3760b4c079bb0a12224e",
+          "archive": "https://github.com/google/flatbuffers/archive/refs/tags/v25.12.19.tar.gz"
+        }
       },
       "notice": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     },
@@ -73,7 +85,13 @@
         "name": "ICU4C",
         "version": "78.2.bcr.3",
         "license": "Unicode-3.0",
-        "source": "https://github.com/unicode-org/icu"
+        "source": "https://github.com/unicode-org/icu",
+        "upstream": {
+          "revision": "f1b3db8ecd39d5b3a6eff4d5641b176c7f914dfb",
+          "ref": "release-78.2",
+          "registry_sha256": "e93230e9641605914a8b5a4cba970ac01ceb44c7cdcacc33d413f57e47fd453d",
+          "archive": "https://github.com/unicode-org/icu/archive/refs/tags/release-78.2.tar.gz"
+        }
       },
       "notice": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
     },
@@ -82,7 +100,13 @@
         "name": "RE2",
         "version": "2025-11-05.bcr.1",
         "license": "BSD-3-Clause",
-        "source": "https://github.com/google/re2"
+        "source": "https://github.com/google/re2",
+        "upstream": {
+          "revision": "927f5d53caf8111721e734cf24724686bb745f55",
+          "ref": "2025-11-05",
+          "registry_sha256": "7df1394aabda1c9bc188a302f5d54b1c657924edd04ebc57d2be29dbd7efd141",
+          "archive": "https://github.com/google/re2/releases/download/2025-11-05/re2-2025-11-05.zip"
+        }
       },
       "notice": "6040cda75d90b1738292a631d89934c411ef7ffd543c4d6a1b7edfc8edf29449"
     },
@@ -91,7 +115,13 @@
         "name": "xxHash",
         "version": "0.8.3.bcr.1",
         "license": "BSD-2-Clause",
-        "source": "https://github.com/Cyan4973/xxHash"
+        "source": "https://github.com/Cyan4973/xxHash",
+        "upstream": {
+          "revision": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+          "ref": "v0.8.3",
+          "registry_sha256": "2b432c0271c0420fbf84af72e27496bb2ea57b4fb68b33a1a40be13565678024",
+          "archive": "https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.3.tar.gz"
+        }
       },
       "notice": "6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a"
     },
@@ -100,7 +130,13 @@
         "name": "marisa-trie",
         "version": "0.3.1.bcr.2",
         "license": "BSD-2-Clause OR LGPL-2.1-or-later",
-        "source": "https://github.com/s-yata/marisa-trie"
+        "source": "https://github.com/s-yata/marisa-trie",
+        "upstream": {
+          "revision": "3e87d53b78e15f2f43783d5e376561a8c9722051",
+          "ref": "v0.3.1",
+          "registry_sha256": "72d4c66d20ab99c7ec3659683b57011fa2caa57230d3ba3c9a918d82cdab6109",
+          "archive": "https://github.com/s-yata/marisa-trie/archive/refs/tags/v0.3.1.tar.gz"
+        }
       },
       "notice": "edf58dab34c3dc239ba4ba2d5d3d844d8c5b442aa4dd1149fac81b2d8c6cb8d1"
     },
@@ -109,7 +145,13 @@
         "name": "XZ Utils liblzma",
         "version": "5.4.5.bcr.9",
         "license": "LicenseRef-liblzma-public-domain",
-        "source": "https://github.com/tukaani-project/xz"
+        "source": "https://github.com/tukaani-project/xz",
+        "upstream": {
+          "revision": "49053c0a649f4c8bd2b8d97ce915f401fbc0f3d9",
+          "ref": "v5.4.5",
+          "registry_sha256": "abf61f3c1630eab7b81722f710060b6f31e7c160511bcbfaad74bb4385883051",
+          "archive": "https://github.com/tukaani-project/xz/releases/download/v5.4.5/xz-5.4.5.tar.gz"
+        }
       },
       "notice": "72d7ef9c98be319fd34ce88b45203b36d5936f9c49e82bf3198ffee5e0c7d87e"
     },
@@ -118,16 +160,28 @@
         "name": "libunibreak",
         "version": "8.0",
         "license": "Zlib",
-        "source": "https://github.com/adah1972/libunibreak"
+        "source": "https://github.com/adah1972/libunibreak",
+        "upstream": {
+          "revision": "28a2756b864c343f438cd22537d49d394d4666a5",
+          "ref": "libunibreak_8_0",
+          "registry_sha256": "7700a40a289dd117ebadd43c115e9ccfb0e4467d07cb907728b1227a9f5580d1",
+          "archive": "https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0/libunibreak-8.0.tar.gz"
+        }
       },
       "notice": "0c57e2ec42ece17791a75d2f9b2f8e0663181be008667a507f765b3ef22522db"
     },
     "zlib+": {
       "component": {
         "name": "zlib",
-        "version": "1.3.2",
+        "version": "1.4",
         "license": "Zlib",
-        "source": "https://github.com/madler/zlib"
+        "source": "https://github.com/madler/zlib",
+        "upstream": {
+          "revision": "99623ef7097352da7993ba614161fd6a311e046e",
+          "ref": "v1.4",
+          "registry_sha256": "3a869205fbe8067cc5f9cea1b5510d8c3576cf741ea3434af6cf03b5e1d7142e",
+          "archive": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz"
+        }
       },
       "notice": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
     },
@@ -136,7 +190,13 @@
         "name": "googleapis",
         "version": "0.0.0-20260716-3e4ab771",
         "license": "Apache-2.0",
-        "source": "https://github.com/googleapis/googleapis"
+        "source": "https://github.com/googleapis/googleapis",
+        "upstream": {
+          "revision": "3e4ab771a856b7fd2a837321f5ba484487e831f9",
+          "ref": "3e4ab771a856b7fd2a837321f5ba484487e831f9",
+          "registry_sha256": "25ac527d2b9f4431d971e6ba2484b6c52b8f5f3d547f3577ff0aab146c30465e",
+          "archive": "https://github.com/googleapis/googleapis/archive/3e4ab771a856b7fd2a837321f5ba484487e831f9.zip"
+        }
       },
       "notice": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
     },
@@ -154,7 +214,13 @@
         "name": "rules_cc",
         "version": "0.2.31",
         "license": "Apache-2.0",
-        "source": "https://github.com/bazelbuild/rules_cc"
+        "source": "https://github.com/bazelbuild/rules_cc",
+        "upstream": {
+          "revision": "2a851bfb270f50ecae709b33de5de95ea1b46eb3",
+          "ref": "0.2.31",
+          "registry_sha256": "366c10422a849234fc0ed4e45f1a9797a63c94108664a7e0a3a78a4919007a17",
+          "archive": "https://github.com/bazelbuild/rules_cc/releases/download/0.2.31/rules_cc-0.2.31.tar.gz"
+        }
       },
       "notice": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
     }

@@ -25,6 +25,29 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def check_registry_sources(report: dict, catalog: dict) -> None:
+    """Verify BCR source metadata before using release tags as OSV references.
+
+    A tag is an advisory lookup aid. BCR patches and generated archives can
+    differ from that commit, which is why the original versions stay in SPDX.
+    """
+    sources = report.get("registry_sources", {})
+    for repo in report["repositories"]:
+        component = catalog["repositories"][repo]["component"]
+        if re.fullmatch("[0-9a-f]{40}", component["version"]):
+            continue
+        reference = component.get("upstream", {})
+        key = f"{repo.removesuffix('+')}@{component['version']}"
+        sha = sources.get(key, "")
+        if (
+            not re.fullmatch("[0-9a-f]{64}", sha)
+            or reference.get("registry_sha256") != sha
+            or not reference.get("archive", "").startswith(component["source"] + "/")
+            or not re.fullmatch("[0-9a-f]{40}", reference.get("revision", ""))
+        ):
+            raise ValueError(f"review registry source mapping for {key}")
+
+
 def check_wheel(path: Path, report: dict, catalog: dict, revision: str) -> list[str]:
     """Reject drift in source, links, license contents or packaged native library."""
     if (
@@ -85,10 +108,12 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
         name = report["name"]
         if name not in archives or not name.endswith(".whl") or name in mappings:
             raise ValueError("duplicate or unknown wheel report")
+        components = check_wheel(dist / name, report, catalog, revision)
+        check_registry_sources(report, catalog)
         mappings[name] = {
             "sha256": archives[name],
             "graph_sha256": digest(evidence),
-            "components": check_wheel(dist / name, report, catalog, revision),
+            "components": components,
         }
     if set(mappings) != {n for n in names if n.endswith(".whl")}:
         raise ValueError("missing wheel report")
@@ -99,17 +124,18 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
         "native_graph_resolved": False,
         "unresolved": [
             "Configured inputs only: review header-only code, toolchain and linker retention",
-            "Source archive build closure and non-commit Bazel versions require separate review",
+            "Review source builds and BCR changes relative to upstream releases",
         ],
     }
 
 
 def queries(manifest: dict, builds: dict) -> list[dict]:
-    result = [
-        {"commit": c["version"]}
-        for c in manifest["components"]
-        if re.fullmatch("[0-9a-f]{40}", c["version"])
-    ]
+    result = []
+    for component in manifest["components"]:
+        commit = component.get("upstream", {}).get("revision", component["version"])
+        if not re.fullmatch("[0-9a-f]{40}", commit):
+            raise ValueError(f"missing advisory revision for {component['name']}")
+        result.append({"commit": commit})
     pairs = {(k, v) for versions in builds.values() for k, v in versions.items()}
     for name, version in sorted(pairs):
         result.append({"package": {"name": name, "ecosystem": "PyPI"}, "version": version})
@@ -192,9 +218,7 @@ def main() -> None:
         runtime=[],
     )
     write(args.output / "configured.spdx.json", document)
-    print(
-        "::warning::Configured inputs only. Complete native SBOM and advisory review remain required before approval."
-    )
+    print("::warning::Review the partial native SBOM and advisories before approval.")
     pages = scan(queries(manifest, builds))
     write(
         args.output / "osv.json",
@@ -203,14 +227,13 @@ def main() -> None:
             "source_sha": args.source_sha,
             "checked_at": datetime.now(UTC).isoformat(),
             "pages": pages,
-            "scope": "Isolated Python build tools and configured native Git commit pins only",
+            "scope": "Python build tools, Git pins and upstream BCR references. "
+            "Excludes patches and toolchains.",
         },
     )
     findings = sorted({v["id"] for p in pages for v in p["result"].get("vulns", [])})
     if findings:
-        print(
-            f"::warning::{len(findings)} unique advisory IDs require review before approval. See osv.json."
-        )
+        print(f"::warning::{len(findings)} advisory IDs require review. See osv.json.")
 
 
 if __name__ == "__main__":

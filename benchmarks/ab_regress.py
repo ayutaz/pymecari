@@ -33,6 +33,7 @@ Standard library only. Exit status: 0 ok, 1 regression, 2 usage / setup error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import statistics
@@ -70,15 +71,19 @@ else:  # builds before reading_batch: the closest equivalent
 for t in texts[:50]:
     a.analyze(t)
 readings(texts)
+cpu_start = time.process_time()
 t0 = time.perf_counter()
 for _ in range(single_repeat):
     for t in texts:
         a.analyze(t)
 single = time.perf_counter() - t0
+single_cpu = time.process_time() - cpu_start
 many = texts * repeat
+cpu_start = time.process_time()
 t0 = time.perf_counter()
 out = readings(many)
 batch = time.perf_counter() - t0
+batch_cpu = time.process_time() - cpu_start
 if not many or len(out) != len(many):
     raise ValueError("missing batch output")
 memory = {}
@@ -93,7 +98,8 @@ model_digest = None
 if shared:
     with open(shared, "rb") as stream:
         model_digest = hashlib.file_digest(stream, "sha256").hexdigest()
-print(json.dumps({"single": single, "model_sha256": model_digest,
+print(json.dumps({"single_cpu_s": single_cpu, "batch_cpu_s": batch_cpu,
+                  "single": single, "model_sha256": model_digest,
                   "output_sha256": output_digest, **memory, "batch": batch, "version": pymecari.__version__,
                   "model_release": models.MODEL_RELEASE,
                   "texts": len(texts), "batch_texts": len(many), "batch_api": batch_api}))
@@ -166,6 +172,11 @@ def run_once(
         raise SystemExit(f"ab_regress: the benchmark failed in {py} (exit {out.returncode})")
     result: dict[str, Any] = json.loads(out.stdout.strip().splitlines()[-1])
     return result
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def main() -> int:
@@ -263,6 +274,12 @@ def main() -> int:
             "threshold": args.threshold,
             "report_only": args.report_only,
             "shared_model": bool(args.model_path),
+            "baseline_sha256": file_sha256(args.baseline),
+            "candidate_sha256": file_sha256(args.candidate),
+            "input_sha256": file_sha256(texts_file),
+            "affinity": sorted(os.sched_getaffinity(0))
+            if hasattr(os, "sched_getaffinity")
+            else None,
             "baseline_wheel": args.baseline.name,
             "candidate_wheel": args.candidate.name,
             "baseline_model_release": releases["baseline"],
@@ -293,6 +310,19 @@ def main() -> int:
         ]
     if args.model_path:
         lines.extend(["", "Model and batch output digests match across all measured runs."])
+    for metric in METRICS:
+        cpu = metric + "_cpu_s"
+        if all(cpu in r[name] for r in rounds for name in builds):
+            times = [
+                statistics.median(r[name][cpu] for r in rounds)
+                for name in ("baseline", "candidate")
+            ]
+            lines.extend(
+                [
+                    "",
+                    f"Median {metric} process CPU seconds (baseline / candidate) {times[0]:.4f} / {times[1]:.4f}",
+                ]
+            )
     for key in ("rss_kib", "pss_kib"):
         if all(r[side].get(key) for r in rounds for side in builds):
             values = [statistics.median(r[side][key] for r in rounds) for side in builds]

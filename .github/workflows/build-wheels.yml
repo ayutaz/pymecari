@@ -59,6 +59,9 @@ env:
   PYTHONUTF8: "1"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   FORCE_COLOR: "1"
+  # Exercise all formats in the full distribution matrix. Keep routine
+  # two-wheel PR checks focused on the installed integration suite.
+  PYMECARI_TEST_WORKER_MATRIX: ${{ (github.event_name != 'pull_request' || github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'full-ci')) && '1' || '0' }}
   # setuptools-scm: drop the "+g<sha>" local part so that dev builds can be uploaded
   # to TestPyPI (local versions are rejected there). Tag builds are unaffected.
   SETUPTOOLS_SCM_OVERRIDES_FOR_PYMECARI: '{ local_scheme = "no-local-version" }'
@@ -234,7 +237,7 @@ jobs:
     # Linux: manylinux container by default (pinned by digest; overrides through
     # PYMECARI_LINUX_*_IMAGE must be pinned by digest too); '' runs on the host runner.
     container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
-    timeout-minutes: 150
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -322,6 +325,27 @@ jobs:
       - name: Bind configured native inputs to the repaired wheel
         run: python scripts/ci/native_inputs.py native-inputs.json dist/final "$GITHUB_SHA"
 
+      - name: Compare lookup dispatch with the portable implementation
+        if: matrix.family == 'linux' && !inputs.skip-install-tests
+        run: |
+          ext=build/ws/bazel-ws/external
+          args=(--gloop-root "$ext/gloop+" --abseil-root "$ext/abseil-cpp+" --architecture "$(uname -m)")
+          python benchmarks/bench_nthbit.py "${args[@]}" --output lookup/default.json
+          # An instruction-specific flag is safe for this host-only probe
+          # after checking the runner. Never pass it to the wheel build.
+          if [[ "$(uname -m)" == x86_64 ]] && grep -qw bmi2 /proc/cpuinfo; then
+            python benchmarks/bench_nthbit.py "${args[@]}" --enable-bmi2 --output lookup/bmi2.json
+          fi
+
+      - name: Upload lookup comparison
+        if: matrix.family == 'linux' && !inputs.skip-install-tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lookup-${{ matrix.name }}
+          path: lookup/*.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload configured native inputs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -362,7 +386,7 @@ jobs:
     # wheel makes its own download step fail).
     if: ${{ !cancelled() && !inputs.skip-install-tests }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

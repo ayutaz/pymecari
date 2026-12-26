@@ -211,12 +211,18 @@ platform repository set or notice changes.
 
 Inspect the `archive-audit` artifact before approval. The configured SPDX
 inventory is partial. Its OSV report contains the responses for exact upstream
-Git commit pins and the three direct isolated Python build requirements, with
-a UTC query time. The API does not give a database snapshot timestamp.
+Git commit pins, upstream revisions for BCR archives and the three direct
+isolated Python build requirements, with a UTC query time. For each BCR
+entry, compare the catalog's source metadata digest with the matching
+`module@version` entry from the wheel build's Bazel lock. Check the archive
+URL, upstream tag resolution and downstream patches separately. Inspect
+`configured_input_summary` for the compile and archive inputs reachable
+from the native link. Counts are distinct artifacts per action category,
+with one overall count per artifact kind. The API does not give a database snapshot timestamp.
 Check each finding for applicability. A failed request or incomplete response
 fails verification. Findings require manual review. A successful workflow
 alone cannot certify header-only inputs, compiler runtimes, retained static
-code, non-commit dependency versions, the sdist build closure or optional
+code, patched sources, the sdist build closure or optional
 runtime dependencies. Keep publication on hold until the final independent
 review and complete SBOM cover these items.
 <!-- TODO(verify): run on the final distribution set and reconcile all remaining components. -->

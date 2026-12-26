@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import sys
@@ -60,6 +61,12 @@ def test_report_counts_only_sentences_used_by_worker(
     assert runner.main() == 0
     result = json.loads((tmp_path / "result.json").read_text("utf-8"))
     assert result["settings"]["texts"] == 2
+    assert (
+        result["settings"]["input_sha256"]
+        == hashlib.sha256((tmp_path / "work/texts.txt").read_bytes()).hexdigest()
+    )
+    for label in ("baseline", "candidate"):
+        assert result["settings"][f"{label}_sha256"] == hashlib.sha256(b"").hexdigest()
     assert (tmp_path / "work/texts.txt").read_text("utf-8").splitlines() == ["東京", "大阪"]
 
 
