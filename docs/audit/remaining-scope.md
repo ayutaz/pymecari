@@ -3,13 +3,17 @@
 Status: **not release-ready**. This is an active development record, not a
 release announcement. No 0.5 tag or publication is authorized by this work.
 
-## 残課題と実施順（2026-12-25 JST）
+## 残課題と実施順（2026-12-26 JST）
 
-[PR #88](https://github.com/ayutaz/pymecari/pull/88) の開発ブランチへのマージと、0.5.0 の公開は別々に判定する。
-[台帳](v0.5.0-ledger.json) の35項目中、27項目は開発版の対象範囲で検証済み。残る8項目はすべて P0。
+[開発版の検証記録](develop-b5bf693.md) は `develop` の `b5bf693` までを対象とする。0.5.0 の公開は別途判定する。
+[台帳](v0.5.0-ledger.json) の35項目中、28項目は開発版の対象範囲で検証済み。残る7項目はすべて P0。
 各項目には実装と受入試験の両方が含まれ、件数は進捗率を表さない。
 
 ### 開発ブランチの確認
+
+PR #90〜#96 を統合した `b5bf693` で [CI](https://github.com/ayutaz/pymecari/actions/runs/51862900561)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/51862903735)、[6環境の wheel 検証](https://github.com/ayutaz/pymecari/actions/runs/51862891723) が成功。[配布物](distribution-b5bf693.json)と[公開 API・モデル・パッチ](surfaces-b5bf693.json)を再確認した。
+[依存関係の記録](components-b5bf693.json)はリンク時の入力までを扱う。
+[SPDX](configured-spdx-b5bf693.json)は部分的な一覧であり、[OSV 照会](osv-b5bf693.json)の対象は9件に限る。
 
 PR #88 の `e0619fb` で [CI](https://github.com/ayutaz/pymecari/actions/runs/51767256710)、
 [公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/51767256772)、
@@ -43,10 +47,12 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 |---|---|---|---|
 | P0 | 安全性と依存関係 | DEP-01, SAFE-01, SAFE-02 | 最終版で ASan・TSan と不正モデルの試験を再実行。各配布物の実リンク・ライセンス・SBOM・脆弱性を照合する。 |
 | P0 | 前処理と復旧 | DATA-01 | [Windows のアクセス違反](security-audit.md)の原因を切り分け、入出力形式とワーカー数の組み合わせで未検証の経路を確認する。 |
-| P0 | 性能と省メモリ | API-05, PERF-01, PERF-02 | [Linux の同一条件比較](rc2-stability.md)を専用環境で再現し、ARM64 での変化と選択フィールドの生成コストを切り分ける。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
-| P0 | 最終監査 | FINAL-01 | 修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。最終配布物で sdist の再ビルド、各 wheel の比較、日英の手順と移行・復旧の試験を繰り返す。CIの対象SHAと配布物のハッシュを紐付けて公開可否を再判定する。 |
+| P0 | 性能と省メモリ | PERF-01, PERF-02 | [Linux の同一モデル比較](develop-b5bf693.md#paired-checks-of-the-ci-wheels)を専用環境で再現し、ARM64 での変化と選択フィールドの生成コストを切り分ける。汎用CPU経路を維持し、SIMD 変更は出力一致と実機での効果を確認できた場合に限る。 |
+| P0 | 最終監査 | FINAL-01 | macOS ARM64 で発生した Python 3.13t の停止原因を調査する。修正を取り込んだ最終SHAで公開API、上流、パッチ、モデル、wheel内容を再列挙し、差分を独立レビュー。最終配布物で sdist の再ビルド、各 wheel の比較、日英の手順と移行・復旧の試験を繰り返す。CIの対象SHAと配布物のハッシュを紐付けて公開可否を再判定する。 |
 
 ### 確認済みの範囲
+
+- [開発版の選択フィールド](develop-b5bf693.md)（API-05）。5モデルの結果を照合し、転送量・シリアライズ時間・Pythonの割り当てを計測。旧ライブラリでの代替経路も確認した。
 
 - `129ff52` の[配布物検査](artifact-verification.md)と[ソースからの再ビルド](sdist-verification.md)（DIST-02）。Linux のローカル版と CI 版は50ファイル中46件が一致。バイナリの同一性は確認できていない。
 - [複数圧縮入力と IPC stream](dataset-matrix.md)（DATA-02）は CPython 3.12 の5環境で確認。Windows ARM64 は PyArrow の対象外。
@@ -54,7 +60,7 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 
 - `da69a3b` の[公開 API と上流差分](inventory-0.4-to-0.5.md)（INV-01）、[旧新 CLI とモデルの組み合わせ](cli-parity.md)（QUAL-01）、[開発用ターゲット](corpus-api.md)（TOOLS-01）と[カナ出力の比較](competitor-comparison.md)（COMP-01）。比較結果は精度や速度の順位を示さない。
 - [メモリと再試行](dataset-matrix.md)（DATA-04）は1・2・4・8ワーカーで確認。予算は処理計画用であり OS の上限ではない。
-- [モデルの読み込みと並行処理](rc2-stability.md)（MODEL-03、THREAD-01）は記載した範囲で確認。公開前に最終バイナリで再検証する。
+- [モデルの読み込みと並行処理](rc2-stability.md)（MODEL-03、THREAD-01）は開発版で記載した検査の範囲に限る。macOS 3.13t の停止原因は未特定。公開前に最終バイナリで再検証する。
 
 - `e7354d1` でパッチ適用後のビルド（PATCH-01）と6環境のインストール試験（DIST-01）が成功。Python 3.11〜3.15、3.13t〜3.15t を対象とし、free-threaded では GIL 状態も確認。[各 wheel のハッシュ・動的依存先・同梱文書](wheels-e7354d1.json) と[監査範囲](artifact-verification.md)を参照。追加の Arrow 検証は上記の5環境に限る。静的リンクの確認は継続中。
 
