@@ -159,6 +159,15 @@ runs:
           exit 1
         fi
 
+    - name: Upload worker comparisons
+      if: always() && env.PYMECARI_TEST_WORKER_MATRIX == '1' && inputs.name != 'windows-arm64'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: worker-comparisons-${{ inputs.name }}
+        path: ${{ runner.temp }}/install-test-3.12/worker-matrix-*.json
+        if-no-files-found: error
+        retention-days: 14
+
     - name: Upload pytest reports
       if: failure()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -69,7 +70,130 @@ def compiler_free_env(bindir: Path, cache_dir: Path) -> dict[str, str]:
     return env
 
 
-def main() -> int:
+def worker_matrix(py: Path, work: Path, env: dict[str, str], *, pandas: bool = False) -> None:
+    """Run the installed wheel in isolated subprocesses, using only cached models."""
+    windows = sys.platform == "win32"
+    mode = "pandas" if pandas else "core"
+    options = ["--formats", "arrow", "--outputs", "arrow", "--no-recovery"] if pandas else []
+    sh(
+        [
+            py,
+            "-X",
+            "faulthandler",
+            HERE / "check_worker_matrix.py",
+            "--ipc-repetitions",
+            "10" if windows else "1",
+            "--report",
+            work / f"worker-matrix-{mode}.json",
+            *options,
+        ],
+        env=dict(env, PYTHONFAULTHANDLER="1"),
+        cwd=work,
+    )
+
+
+def repeat_mac_thread_tests(py: Path, work: Path, env: dict[str, str], tests_root: Path) -> None:
+    integ = tests_root / "tests" / "integration"
+    # A previous macOS 3.13t run stopped between Tenji and the
+    # concurrency suite. Repeat that boundary in fresh processes.
+    if (
+        sys.platform == "darwin"
+        and platform.machine() == "arm64"
+        and sys.version_info[:2] == (3, 13)
+        and sysconfig.get_config_var("Py_GIL_DISABLED")
+    ):
+        for trial in range(1, 6):
+            report = work / f"pytest-tenji-threading-{trial}.xml"
+            sh(
+                [
+                    py,
+                    "-X",
+                    "faulthandler",
+                    "-m",
+                    "pytest",
+                    "-vv",
+                    "-s",
+                    "-p",
+                    "no:cacheprovider",
+                    "-o",
+                    "faulthandler_timeout=180",
+                    "-o",
+                    "faulthandler_exit_on_timeout=true",
+                    f"--junitxml={report}",
+                    str(integ / "test_tenji_conversion.py"),
+                    str(integ / "test_thread_safety.py"),
+                    str(integ / "test_threading.py"),
+                ],
+                env=dict(env, PYMECARI_OFFLINE="1"),
+                cwd=tests_root,
+            )
+            if assert_no_skips(report) != 0:
+                raise SystemExit(f"unexpected skipped tests in {report.name}")
+
+
+def check_columnar(py: Path, work: Path, off_env: dict[str, str], tests_root: Path) -> None:
+    """Run after core-only checks on 3.12 targets with published PyArrow wheels."""
+    if sysconfig.get_platform() == "win-arm64":
+        print("Optional Arrow suite excluded: no PyArrow 27 CPython 3.12 win_arm64 wheel")
+    else:
+        sh(
+            [
+                py,
+                "-m",
+                "pip",
+                "install",
+                "--only-binary=:all:",
+                "pyarrow==27.0.0",
+                "zstandard==0.26.0",
+            ]
+        )
+        report = work / "pytest-columnar.xml"
+        sh(
+            [
+                py,
+                "-X",
+                "faulthandler",
+                "-m",
+                "pytest",
+                f"--junitxml={report}",
+                "tests/integration/test_preprocess_columnar.py",
+                "tests/integration/test_preprocess_staged_inputs.py",
+            ],
+            env=dict(off_env, PYMECARI_TEST_REQUIRE_ARROW="1", PYTHONFAULTHANDLER="1"),
+            cwd=tests_root,
+        )
+        if assert_no_skips(report) != 0:
+            raise SystemExit(f"unexpected skipped tests in {report.name}")
+        if os.environ.get("PYMECARI_TEST_WORKER_MATRIX") == "1":
+            worker_matrix(py, work, off_env)
+    if sysconfig.get_platform() == "win-amd64":
+        # Repeat the module-loading regression with pandas present.
+        sh([py, "-m", "pip", "install", "--only-binary=:all:", "pandas==3.1.2"])
+        report = work / "pytest-worker-pandas.xml"
+        module = "tests/integration/test_preprocess_columnar.py"
+        target = module + "::test_native_columnar_workers_match_single[arrow-arrow]"
+        sh(
+            [
+                py,
+                "-X",
+                "faulthandler",
+                "-m",
+                "pytest",
+                f"--junitxml={report}",
+                target,
+                module + "::test_ipc_worker_counts",
+            ],
+            env=dict(off_env, PYTHONFAULTHANDLER="1"),
+            cwd=tests_root,
+        )
+        if assert_no_skips(report) != 0:
+            raise SystemExit(f"unexpected skipped tests in {report.name}")
+
+        if os.environ.get("PYMECARI_TEST_WORKER_MATRIX") == "1":
+            worker_matrix(py, work, off_env, pandas=True)
+
+
+def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -88,7 +212,11 @@ def main() -> int:
     )
     ap.add_argument("--work-dir", type=Path, required=True)
     ap.add_argument("--no-pytest", action="store_true")
-    args = ap.parse_args()
+    return ap.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
 
     wheels = sorted(args.wheel_dir.resolve().glob("*.whl"))
     if len(wheels) != 1:
@@ -186,6 +314,8 @@ def main() -> int:
         if assert_no_skips(report) != 0:
             return 1
 
+        repeat_mac_thread_tests(py, work, env, tests_root)
+
     # 5. offline with the populated cache
     off_env = dict(env, PYMECARI_OFFLINE="1")
     sh(
@@ -204,62 +334,8 @@ def main() -> int:
         cwd=scratch,
     )
 
-    # Keep the core-only evidence separate. Exercise installed optional paths
-    # only on 3.12 targets with published PyArrow wheels.
     if not args.no_pytest and sys.version_info[:2] == (3, 12):
-        if sysconfig.get_platform() == "win-arm64":
-            print("Optional Arrow suite excluded: no PyArrow 27 CPython 3.12 win_arm64 wheel")
-        else:
-            sh(
-                [
-                    py,
-                    "-m",
-                    "pip",
-                    "install",
-                    "--only-binary=:all:",
-                    "pyarrow==27.0.0",
-                    "zstandard==0.26.0",
-                ]
-            )
-            report = work / "pytest-columnar.xml"
-            sh(
-                [
-                    py,
-                    "-X",
-                    "faulthandler",
-                    "-m",
-                    "pytest",
-                    f"--junitxml={report}",
-                    "tests/integration/test_preprocess_columnar.py",
-                    "tests/integration/test_preprocess_staged_inputs.py",
-                ],
-                env=dict(off_env, PYMECARI_TEST_REQUIRE_ARROW="1", PYTHONFAULTHANDLER="1"),
-                cwd=tests_root,
-            )
-            if assert_no_skips(report) != 0:
-                return 1
-        if sysconfig.get_platform() == "win-amd64":
-            # Repeat the module-loading regression with pandas present.
-            sh([py, "-m", "pip", "install", "--only-binary=:all:", "pandas==3.1.2"])
-            report = work / "pytest-worker-pandas.xml"
-            module = "tests/integration/test_preprocess_columnar.py"
-            target = module + "::test_native_columnar_workers_match_single[arrow-arrow]"
-            sh(
-                [
-                    py,
-                    "-X",
-                    "faulthandler",
-                    "-m",
-                    "pytest",
-                    f"--junitxml={report}",
-                    target,
-                    module + "::test_ipc_worker_counts",
-                ],
-                env=dict(off_env, PYTHONFAULTHANDLER="1"),
-                cwd=tests_root,
-            )
-            if assert_no_skips(report) != 0:
-                return 1
+        check_columnar(py, work, off_env, tests_root)
 
     print("install_test: OK")
     return 0

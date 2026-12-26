@@ -9,6 +9,22 @@ the final wheels or of the Bazel-resolved native graph. The subsequent Linux con
 [the dependency audit](dependency-audit.md); final multi-platform artifact
 verification remains open.
 
+
+## Native advisory follow-up (2026-12-26)
+
+The extended OSV check on the development inputs at `b5bf693` flagged
+[zlib 1.3.2](https://osv.dev/vulnerability/CVE-2026-85091). Both Linux
+link reports list the gzwrite object. The macOS reports list the archive.
+This evidence cannot establish retention or reachability in a shipped binary.
+
+The overlay now requires [zlib 1.4](https://github.com/madler/zlib/releases/tag/v1.4).
+Its [revision](https://github.com/madler/zlib/commit/99623ef7097352da7993ba614161fd6a311e046e)
+includes the [upstream correction](https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148).
+The catalog binds the registry metadata to the lock, and retains the
+registry version for the component inventory. OSV lookups by upstream
+commit do not cover registry patches, downstream changes or the host runtime.
+Review the [release checks](../RELEASING.md) on each final distribution.
+
 ## Current declared and locked versions
 
 The base package has no mandatory Python dependencies. `pyarrow` and

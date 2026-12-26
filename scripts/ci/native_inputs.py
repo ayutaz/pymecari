@@ -12,6 +12,122 @@ from collections import Counter
 from pathlib import Path
 
 LIBRARIES = {"libmecari_capi.so", "libmecari_capi.dylib", "mecari_capi.dll"}
+INPUT_MNEMONICS = ("CppCompile", "CppArchive", "CppLink")
+_BCR_SOURCE_URL = re.compile(r"^https://bcr\.bazel\.build/modules/([^/]+)/([^/]+)/source\.json$")
+
+
+def registry_sources(lock: dict) -> dict[str, str]:
+    """Return only BCR source.json hashes from a Bazel module lock file."""
+    entries = lock.get("registryFileHashes", {})
+    if not isinstance(entries, dict):
+        raise ValueError("MODULE.bazel.lock registryFileHashes must be an object")
+    result: dict[str, str] = {}
+    for url, digest in entries.items():
+        match = _BCR_SOURCE_URL.fullmatch(str(url))
+        if match is None:
+            continue
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+            raise ValueError(f"invalid BCR source hash for {url}")
+        result[f"{match.group(1)}@{match.group(2)}"] = digest.lower()
+    return dict(sorted(result.items()))
+
+
+def _path_for_artifact(files: dict, fragments: dict, artifact_id: int) -> str:
+    fragment = files[artifact_id]
+    parts: list[str] = []
+    while fragment:
+        part = fragments[fragment]
+        parts.append(part["label"])
+        fragment = part.get("parentId")
+    return "/".join(reversed(parts))
+
+
+def _repository(path: str) -> str:
+    """Extract only a repository identifier, never an absolute or source path."""
+    normalized = path.replace("\\", "/")
+    marker = "/external/"
+    if marker in normalized:
+        return normalized.split(marker, 1)[1].split("/", 1)[0]
+    if normalized.startswith("external/"):
+        return normalized.split("/", 2)[1]
+    return "workspace"
+
+
+def _input_kind(path: str) -> str:
+    normalized = path.replace("\\", "/").lower()
+    parts = set(normalized.split("/"))
+    if "toolchain" in parts or any(part.startswith("local_config_") for part in parts):
+        return "toolchain"
+    if normalized.endswith((".h", ".hh", ".hpp", ".inc", ".ipp")):
+        return "header"
+    if normalized.endswith((".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".proto")):
+        return "source"
+    return "other"
+
+
+def _configured_input_summary(
+    graph: dict, link: dict, files: dict, fragments: dict, sets: dict
+) -> dict:
+    """Walk back from the packaged target, excluding unrelated host tools.
+
+    Count distinct artifacts per action type and once overall per kind.
+    Bazel shares large header dep sets across many compilation actions.
+    """
+    actions = graph["actions"]
+    producers = {
+        output: index
+        for index, action in enumerate(actions)
+        if action["mnemonic"] in INPUT_MNEMONICS
+        for output in action.get("outputIds", [])
+    }
+    by_kind: dict[str, Counter[str]] = {
+        kind: Counter() for kind in ("source", "header", "toolchain", "other")
+    }
+    seen_actions = set()
+    seen_sets = set()
+    by_action = {m: set() for m in INPUT_MNEMONICS}
+    counts = dict.fromkeys(INPUT_MNEMONICS, 0)
+    pending = [actions.index(link)]
+    while pending:
+        index = pending.pop()
+        if index in seen_actions:
+            continue
+        seen_actions.add(index)
+        action = actions[index]
+        name = action["mnemonic"]
+        counts[name] += 1
+        deps = list(action.get("inputDepSetIds", []))
+        while deps:
+            key = deps.pop()
+            if (name, key) in seen_sets:
+                continue
+            seen_sets.add((name, key))
+            dep = sets[key]
+            deps.extend(dep.get("transitiveDepSetIds", []))
+            for artifact in dep.get("directArtifactIds", []):
+                if artifact not in by_action[name]:
+                    by_action[name].add(artifact)
+                    if artifact in producers:
+                        pending.append(producers[artifact])
+
+    repositories = {}
+    for number in set().union(*by_action.values()):
+        path = _path_for_artifact(files, fragments, number)
+        repo = _repository(path)
+        if not re.fullmatch(r"[A-Za-z0-9+._@~=,-]+", repo) or repo in {".", ".."}:
+            raise ValueError("unexpected repository name")
+        repositories[number] = repo
+        by_kind[_input_kind(path)][repo] += 1
+    return {
+        "action_counts": counts,
+        "repositories_by_action": {
+            name: dict(sorted(Counter(repositories[n] for n in ids).items()))
+            for name, ids in by_action.items()
+        },
+        "repositories_by_kind": {
+            kind: dict(sorted(values.items())) for kind, values in by_kind.items()
+        },
+    }
 
 
 def summarize(graph: dict, library: str) -> dict:
@@ -44,13 +160,7 @@ def summarize(graph: dict, library: str) -> dict:
 
     paths = set()
     for number in inputs:
-        parts = []
-        fragment = files[number]
-        while fragment:
-            part = fragments[fragment]
-            parts.append(part["label"])
-            fragment = part.get("parentId")
-        path = "/".join(reversed(parts))
+        path = _path_for_artifact(files, fragments, number)
         if not path.startswith("bazel-out/") or not path.endswith(
             (".a", ".lo", ".lib", ".o", ".obj", ".dylib", ".so", ".dll")
         ):
@@ -69,11 +179,17 @@ def summarize(graph: dict, library: str) -> dict:
         "action_key": action["actionKey"],
         "repositories": dict(sorted(repos.items())),
         "configured_inputs": sorted(paths),
+        "configured_input_summary": _configured_input_summary(
+            graph, action, files, fragments, sets
+        ),
     }
 
 
 def capture(ws: Path, bazel: str, flags: list[str], native: Path, output: Path) -> None:
-    query = f'mnemonic("CppLink", //pymecari_native:{native.name})'
+    # Windows npm installs bazelisk as a .cmd shim. A regex alternation
+    # can become a shell pipe there. Select C++ actions by prefix and keep
+    # the exact mnemonic filter in the producer traversal above.
+    query = f'mnemonic("Cpp.*", deps(//pymecari_native:{native.name}))'
     raw = subprocess.check_output(
         [bazel, "aquery", *flags, "--output=jsonproto", "--include_commandline=false", query],
         cwd=ws,
@@ -84,6 +200,9 @@ def capture(ws: Path, bazel: str, flags: list[str], native: Path, output: Path) 
     lock = ws / "MODULE.bazel.lock"
     report["lock_sha256"] = (
         hashlib.sha256(lock.read_bytes()).hexdigest() if lock.is_file() else None
+    )
+    report["registry_sources"] = registry_sources(
+        json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else {}
     )
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

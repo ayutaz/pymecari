@@ -124,7 +124,7 @@ license files come from the resolved Bazel repositories.
 |---|---|---|
 | TCMalloc (`google/tcmalloc`, override commit `5cdc16a61ceb97d4e06a4fa6f8957f8aca353684`) | `malloc_extension`, hook helpers | [Apache-2.0](licenses/tcmalloc-LICENSE) |
 | Bazel rules_cc 0.2.31 (Copyright 2018 The Bazel Authors) | `cc/runfiles/runfiles.cc` | [Apache-2.0](licenses/rules_cc-LICENSE) |
-| zlib 1.3.2 | `@zlib//:z` | [Zlib](licenses/zlib-LICENSE) |
+| zlib 1.4 | `@zlib//:z` | [Zlib](licenses/zlib-LICENSE) |
 | googleapis 0.0.0-20260716-3e4ab771 | `google/rpc/status.proto` | [Apache-2.0](licenses/googleapis-LICENSE) |
 | BoringSSL, gRPC | Gloop dependencies outside the inspected link action | Apache-2.0 & others / Apache-2.0 |
 | googletest, Google Benchmark, protobuf-matchers, fuzztest | test / benchmark only (dev dependencies) | BSD-3-Clause / Apache-2.0 / Apache-2.0 / Apache-2.0 |

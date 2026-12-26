@@ -34,6 +34,7 @@ already exists) instead of patching gloop twice.
 | `0011-ltsv-reader.patch` | Build the in-memory upstream LTSV reader as a separate target. | A target-local define excludes file, corpus writer and parallel loader code from this translation unit. The upstream CLI still builds the full reader. |
 | `0012-xz-decoder-callback.patch` | Adapt XZ's decoder lookup to the exact common callback signature. | Avoid calling through an incompatible function pointer during XZ decoding. |
 | `0013-subako-lookup-memo.patch` | Memoize decoder lookups on large, immutable feature indexers after embedded-cache misses. | Each slot publishes a complete fingerprint and ID with one relaxed atomic operation. A zero fingerprint or failed allocation uses the original decoder. |
+| `0014-zlib-version.patch` | Require zlib 1.4 in the Bazel graph. | Supersedes the transitive 1.3.2 pin affected by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091). |
 
 The portability patches are rebased against the v0.5 Mecari candidate
 (`e6e47b6bf48fe26dff37d8eb224374674626a676`).  The tracked files are generated

@@ -55,7 +55,8 @@ def test_scan_requests_only_public_pins_and_deduplicates_builds() -> None:
     packages = {"wheel": "1.0"}
     batch = audit.queries({"components": components}, {"wheel": packages, "sdist": packages})
     assert batch[-1] == {"package": {"name": "wheel", "ecosystem": "PyPI"}, "version": "1.0"}
-    assert batch[:-1]
+    assert len(batch[:-1]) == len(components) == 17
+    assert len({q["commit"] for q in batch[:-1]}) == 17
     assert all(set(q) == {"commit"} for q in batch[:-1])
 
 
@@ -81,3 +82,27 @@ def test_scan_refuses_missing_results(monkeypatch: pytest.MonkeyPatch, bad: list
     monkeypatch.setattr(audit, "query_osv", lambda _: bad)
     with pytest.raises(ValueError, match="OSV"):
         audit.scan([{"commit": "a" * 40}])
+
+
+def test_registry_sources_require_matching_locked_metadata() -> None:
+    catalog = json.loads(audit.CATALOG.read_bytes())
+    components = catalog["repositories"]
+    sources = {
+        key.removesuffix("+") + "@" + item["component"]["version"]: item["component"]["upstream"][
+            "registry_sha256"
+        ]
+        for key, item in components.items()
+        if "upstream" in item["component"]
+    }
+    assert len(sources) == 11
+    report = {"repositories": dict.fromkeys(components, 1), "registry_sources": sources}
+    audit.check_registry_sources(report, catalog)
+    key = next(iter(sources))
+    sources[key] = "a" * 64
+    with pytest.raises(ValueError, match="registry source"):
+        audit.check_registry_sources(report, catalog)
+    del sources[key]
+    with pytest.raises(ValueError, match="registry source"):
+        audit.check_registry_sources(report, catalog)
+    with pytest.raises(ValueError, match="advisory revision"):
+        audit.queries({"components": [{"name": "example", "version": "1.0"}]}, {})
