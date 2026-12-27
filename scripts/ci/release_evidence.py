@@ -358,9 +358,18 @@ def _build_dependencies(document: dict, entry: dict, name: str, versions: dict) 
             }
         )
     if "source_inputs" in entry:
+        source = entry["source_inputs"]
+        by_id = {p["SPDXID"]: p for p in document["packages"]}
+        # A file-map digest is not the checksum of a downloadable archive.
+        by_id[artifact_id]["sourceInfo"] = (
+            f"Bundled patches manifest SHA-256: {tree_hash(source['patches'])}"
+        )
         for rel in document["relationships"]:
             if rel["spdxElementId"] == artifact_id and rel["relationshipType"] == "DEPENDS_ON":
                 rel["relationshipType"] = "CONTAINS"
+                by_id[rel["relatedSpdxElement"]]["sourceInfo"] = (
+                    f"Vendored file manifest SHA-256: {source['upstream_sha256']}"
+                )
 
 
 def archive_documents(inventory: dict, manifest: dict) -> dict:
@@ -380,7 +389,7 @@ def archive_documents(inventory: dict, manifest: dict) -> dict:
             source_sha=manifest["source_sha"],
             build_tools=[],
             test_commands=[],
-            runtime=entry.get("dynamic_imports", ["source distribution"]),
+            runtime=entry.get("dynamic_imports", ["not applicable to the unbuilt source archive"]),
         )
         document["name"] = name
         document["documentNamespace"] += "/" + entry["sha256"]

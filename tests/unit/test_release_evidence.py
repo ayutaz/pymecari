@@ -210,7 +210,10 @@ def test_build_and_runtime_edges_are_scoped_to_the_archive() -> None:
     revision = "a" * 40
     source, wheel = "test.tar.gz", "test.whl"
     entries = {
-        source: {"source_inputs": {}, "backend": "sdist-inputs"},
+        source: {
+            "source_inputs": {"patches": {"a.patch": "a" * 64}, "upstream_sha256": "b" * 64},
+            "backend": "sdist-inputs",
+        },
         wheel: {
             "dynamic_imports": ["os.dll"],
             "backend": "win",
@@ -248,3 +251,7 @@ def test_build_and_runtime_edges_are_scoped_to_the_archive() -> None:
             version
         ]
     assert "os.dll" in docs[wheel]["creationInfo"]["comment"]
+    assert "not applicable" in docs[source]["creationInfo"]["comment"]
+    core = next(p for p in docs[source]["packages"] if p["name"] == "core")
+    assert "b" * 64 in core["sourceInfo"]
+    assert all("sourceInfo" not in p for p in docs[wheel]["packages"])
