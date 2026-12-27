@@ -201,6 +201,15 @@ cc_library(
     ],
 )
 
+# Only the wheel audit requests a map. Use a fresh link action key because
+# the linker side file is local and not restored by Bazel's disk cache.
+config_setting(
+    name = "audit_link",
+    define_values = {"pymecari_audit": "1"},
+)
+
+LINK_MAP = "$(BINDIR)/pymecari_native/link-$(pymecari_map).map"
+
 cc_binary(
     name = "libmecari_capi.so",
     additional_linker_inputs = [":mecari_capi.lds"],
@@ -213,6 +222,9 @@ cc_binary(
         # control. Hide them so the export table is exactly the C ABI.
         "-Wl,-z,start-stop-visibility=hidden",
     ] + select({
+        ":audit_link": ["-Wl,-Map," + LINK_MAP],
+        "//conditions:default": [],
+    }) + select({
         # Static C++ runtime (--config=pymecari_static_cxx, Linux wheels).
         # Bazel links with the C driver (CC=clang), which never adds -lstdc++
         # itself, so `-static-libstdc++` would be ignored ("argument unused
@@ -251,7 +263,10 @@ cc_binary(
         "-Wl,-exported_symbols_list,$(location :exported_symbols_macos.txt)",
         "-Wl,-dead_strip",
         "-Wl,-install_name,@rpath/libmecari_capi.dylib",
-    ],
+    ] + select({
+        ":audit_link": ["-Wl,-map," + LINK_MAP],
+        "//conditions:default": [],
+    }),
     linkshared = True,
     target_compatible_with = ["@platforms//os:macos"],
     deps = [":capi_impl"],
@@ -266,6 +281,10 @@ cc_binary(
 cc_binary(
     name = "mecari_capi.dll",
     features = ["-windows_export_all_symbols"],
+    linkopts = select({
+        ":audit_link": ["/MAP:" + LINK_MAP],
+        "//conditions:default": [],
+    }),
     linkshared = True,
     win_def_file = ":mecari_capi.def",
     target_compatible_with = ["@platforms//os:windows"],

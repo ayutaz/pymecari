@@ -365,7 +365,7 @@ jobs:
           PYMECARI_OFFLINE: "1"
         run: |
           model=$(python scripts/ci/fetch_models.py --cache-dir .model-cache --print-path prons_pitch)
-          flags=(--model-path "$model")
+          flags=(--model-path "$model" --rounds 12)
           if [[ -z "$PERF_RUNNER" ]]; then flags+=(--report-only); fi
           python benchmarks/ab_regress.py --baseline _baseline/*.whl --candidate _candidate/*.whl \
             --out benchmarks/results/ab_regress.json "${flags[@]}"

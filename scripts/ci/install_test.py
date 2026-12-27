@@ -35,10 +35,14 @@ HERE = Path(__file__).resolve().parent
 
 
 def sh(
-    cmd: list[str | os.PathLike[str]], *, env: dict[str, str] | None = None, cwd: Path | None = None
+    cmd: list[str | os.PathLike[str]],
+    *,
+    env: dict[str, str] | None = None,
+    cwd: Path | None = None,
+    timeout: int | None = None,
 ) -> None:
     print("+ " + " ".join(map(str, cmd)), flush=True)
-    subprocess.run([str(c) for c in cmd], env=env, cwd=cwd, check=True)
+    subprocess.run([str(c) for c in cmd], env=env, cwd=cwd, check=True, timeout=timeout)
 
 
 def venv_paths(root: Path) -> tuple[Path, Path]:
@@ -87,7 +91,7 @@ def worker_matrix(py: Path, work: Path, env: dict[str, str], *, pandas: bool = F
             work / f"worker-matrix-{mode}.json",
             *options,
         ],
-        env=dict(env, PYTHONFAULTHANDLER="1"),
+        env=dict(env, PYTHONFAULTHANDLER="1", **({"PYTHONMALLOC": "debug"} if windows else {})),
         cwd=work,
     )
 
@@ -124,6 +128,8 @@ def repeat_mac_thread_tests(py: Path, work: Path, env: dict[str, str], tests_roo
                     str(integ / "test_thread_safety.py"),
                     str(integ / "test_threading.py"),
                 ],
+                # Also bound collection and interpreter shutdown outside pytest's timer.
+                timeout=420,
                 env=dict(env, PYMECARI_OFFLINE="1"),
                 cwd=tests_root,
             )
@@ -308,6 +314,9 @@ def main() -> int:
                 f"--junitxml={report}",
                 str(integ),
             ],
+            timeout=1200
+            if sys.platform == "darwin" and sysconfig.get_config_var("Py_GIL_DISABLED")
+            else None,
             env=test_env,
             cwd=tests_root,
         )

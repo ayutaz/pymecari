@@ -106,3 +106,57 @@ def test_registry_sources_require_matching_locked_metadata() -> None:
         audit.check_registry_sources(report, catalog)
     with pytest.raises(ValueError, match="advisory revision"):
         audit.queries({"components": [{"name": "example", "version": "1.0"}]}, {})
+
+
+def test_map_is_bound_to_the_final_binary_and_unique_inputs() -> None:
+    report = {
+        "link_map": {
+            "sha256": "c" * 64,
+            "inputs": [{"index": 0}],
+            "observation": "nonempty_sections",
+            "ambiguous": [],
+            "unattributed": ["crti.o"],
+        },
+        "configured_inputs": ["bazel-out/bin/external/icu+/x.o"],
+        "repositories": {"icu+": 1},
+        "configured_input_summary": {"repositories_by_kind": {"header": {"icu+": 3}}},
+        "build_library_sha256": "a" * 64,
+        "wheel_library_sha256": "a" * 64,
+    }
+    assert audit.mapped_inputs(report)["observed_inputs"] == {"icu+": 1}
+    with pytest.raises(ValueError, match="mismatch"):
+        audit.mapped_inputs({**report, "wheel_library_sha256": "b" * 64})
+    for indices in ([], [1], [0, 0], [-1]):
+        data = {**report["link_map"], "inputs": [{"index": i} for i in indices]}
+        with pytest.raises(ValueError, match="map"):
+            audit.mapped_inputs({**report, "link_map": data})
+
+
+def test_wheel_sbom_excludes_components_from_other_targets() -> None:
+    revision = "f" * 40
+    inventory = {
+        "source_sha": revision,
+        "artifacts": [
+            {"name": name, "sha256": sha * 64}
+            for name, sha in (("linux.whl", "a"), ("win.whl", "b"), ("source.tar.gz", "c"))
+        ],
+    }
+    manifest = {
+        "source_sha": revision,
+        "components": [{"name": "common"}, {"name": "unix"}],
+        "artifact_components": {
+            "linux.whl": {
+                "sha256": "a" * 64,
+                "graph_sha256": "c" * 64,
+                "components": ["common", "unix"],
+            },
+            "win.whl": {"sha256": "b" * 64, "graph_sha256": "d" * 64, "components": ["common"]},
+        },
+        "native_graph_resolved": False,
+        "unresolved": ["incomplete"],
+    }
+    docs = audit.wheel_documents(inventory, manifest)
+    assert set(docs) == {"linux.whl", "win.whl"}
+    assert {item["name"] for item in docs["win.whl"]["packages"]} == {"win.whl", "common"}
+    assert len({doc["documentNamespace"] for doc in docs.values()}) == 2
+    assert len(docs["linux.whl"]["relationships"]) == 2

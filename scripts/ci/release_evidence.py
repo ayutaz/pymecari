@@ -15,6 +15,7 @@ from pathlib import Path
 from ..generate_sbom import generate_sbom
 from .check_dist import release_set_errors
 from .native_inputs import LIBRARIES, license_inventory
+from .registry_files import verify_registry
 
 CATALOG = Path(__file__).with_name("native_catalog.json")
 OSV = "https://api.osv.dev/v1/querybatch"
@@ -93,6 +94,41 @@ def check_wheel(path: Path, report: dict, catalog: dict, revision: str) -> list[
     return sorted(known[repo]["component"]["name"] for repo in counts)
 
 
+def mapped_inputs(report: dict) -> dict:
+    """Bind positive map observations to reviewed configured inputs and wheel bytes."""
+    data = report["link_map"]
+    objects = report["configured_inputs"]
+    if (
+        not re.fullmatch("[a-f0-9]{64}", data["sha256"])
+        or report["build_library_sha256"] != report["wheel_library_sha256"]
+        or not data["inputs"]
+    ):
+        raise ValueError("invalid map or mapped library mismatch")
+    seen = set()
+    counts = Counter()
+    for item in data["inputs"]:
+        index = item["index"]
+        if type(index) is not int or not 0 <= index < len(objects) or index in seen:
+            raise ValueError("invalid or duplicate map input")
+        seen.add(index)
+        path = objects[index]
+        counts[
+            path.split("/external/", 1)[1].split("/")[0] if "/external/" in path else "workspace"
+        ] += 1
+    headers = report["configured_input_summary"]["repositories_by_kind"]["header"]
+    if not headers or headers.keys() - report["repositories"].keys():
+        raise ValueError("review header repository coverage")
+    return {
+        "observation": data["observation"],
+        "map_sha256": data["sha256"],
+        "library_sha256": report["wheel_library_sha256"],
+        "observed_inputs": dict(sorted(counts.items())),
+        "configured_headers": headers,
+        "ambiguous": len(data["ambiguous"]),
+        "unattributed": len(data["unattributed"]),
+    }
+
+
 def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
     catalog = json.loads(CATALOG.read_bytes())
     names = [entry["name"] for entry in inventory["artifacts"]]
@@ -114,6 +150,7 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
             "sha256": archives[name],
             "graph_sha256": digest(evidence),
             "components": components,
+            "link": mapped_inputs(report),
         }
     if set(mappings) != {n for n in names if n.endswith(".whl")}:
         raise ValueError("missing wheel report")
@@ -123,7 +160,7 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
         "artifact_components": mappings,
         "native_graph_resolved": False,
         "unresolved": [
-            "Configured inputs only: review header-only code, toolchain and linker retention",
+            "Review inline code, toolchain and unresolved or ambiguous linker map origins",
             "Review source builds and BCR changes relative to upstream releases",
         ],
     }
@@ -186,6 +223,33 @@ def write(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf8")
 
 
+def wheel_documents(inventory: dict, manifest: dict) -> dict:
+    """Each wheel has a separate namespace and its own configured dependency set."""
+    documents = {}
+    for artifact in inventory["artifacts"]:
+        name = artifact["name"]
+        if not name.endswith(".whl"):
+            continue
+        entry = manifest["artifact_components"][name]
+        components = [c for c in manifest["components"] if c["name"] in entry["components"]]
+        document = generate_sbom(
+            artifact_report={**inventory, "artifacts": [artifact]},
+            component_manifest={
+                **manifest,
+                "components": components,
+                "artifact_components": {name: entry},
+            },
+            source_sha=manifest["source_sha"],
+            build_tools=[],
+            test_commands=[],
+            runtime=[],
+        )
+        document["name"] = name
+        document["documentNamespace"] += "/" + entry["sha256"]
+        documents[name] = document
+    return documents
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-sha", required=True)
@@ -198,6 +262,8 @@ def main() -> None:
     manifest = reconcile(args.dist, inventory, args.inputs, args.source_sha)
     args.output.mkdir(parents=True, exist_ok=True)
     write(args.output / "components.json", manifest)
+    registry = verify_registry(json.loads(CATALOG.read_bytes()))
+    write(args.output / "registry-files.json", {"source_sha": args.source_sha, "modules": registry})
     builds = {}
     for directory in [*sorted(args.inputs.glob("native-inputs-*")), args.inputs / "sdist-inputs"]:
         record = json.loads((directory / "backend.json").read_bytes())
@@ -218,6 +284,8 @@ def main() -> None:
         runtime=[],
     )
     write(args.output / "configured.spdx.json", document)
+    for name, per_wheel in wheel_documents(inventory, manifest).items():
+        write(args.output / (name + ".spdx.json"), per_wheel)
     print("::warning::Review the partial native SBOM and advisories before approval.")
     pages = scan(queries(manifest, builds))
     write(

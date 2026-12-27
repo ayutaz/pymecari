@@ -149,6 +149,7 @@ def _command(  # noqa: PLR0913
     workers: int | None,
     output_format: str,
     *,
+    fields: str = "pron",
     extra: list[str] | None = None,
 ) -> list[str]:
     command = [
@@ -164,7 +165,7 @@ def _command(  # noqa: PLR0913
         "--output-format",
         output_format,
         "--fields",
-        "pron",
+        fields,
         "--model",
         model,
         "--offline",
@@ -375,6 +376,9 @@ def _recovery(  # noqa: PLR0911
         return "failed"
 
 
+IPC_WORKERS = (1, 2, 4, 8)
+
+
 def _ipc_repetitions(
     args: argparse.Namespace, root: Path, env: dict[str, str], failures: list[dict[str, Any]]
 ) -> tuple[int, str]:
@@ -384,9 +388,21 @@ def _ipc_repetitions(
     if repetitions <= 0:
         return 0, "skipped"
     source = root / "ipc-repeat" / "input.arrow"
-    _write_inputs(source.parent, _rows(max(args.rows, 301)), {"arrow"})
+    _write_inputs(source.parent, _rows(max(args.rows, 801)), {"arrow"})
     baseline = root / "ipc-repeat" / "baseline.arrow"
-    result = _run(_command(source, baseline, args.model, None, "arrow"), env)
+
+    def ipc_command(output: Path, count: int | None) -> list[str]:
+        return _command(
+            source,
+            output,
+            args.model,
+            count,
+            "arrow",
+            fields="pron,accent,tokens",
+            extra=["--row-group-size", "71"],
+        )
+
+    result = _run(ipc_command(baseline, None), env)
     if result.returncode != 0:
         _record_failure(failures, "ipc-baseline", result)
         return repetitions, "failed"
@@ -394,7 +410,9 @@ def _ipc_repetitions(
     for trial in range(1, repetitions + 1):
         output = root / "ipc-repeat" / f"trial-{trial}.arrow"
         try:
-            result = _run(_command(source, output, args.model, 2, "arrow"), env, timeout=300)
+            result = _run(
+                ipc_command(output, IPC_WORKERS[(trial - 1) % len(IPC_WORKERS)]), env, timeout=300
+            )
         except Exception as exc:
             _record_failure(failures, f"ipc-arrow-arrow-{trial}", exc)
             continue
@@ -459,6 +477,9 @@ def main(argv: list[str] | None = None) -> int:
             "recovery_rows": args.recovery_rows if recovery_status != "skipped" else 0,
             "matrix_cases": cases,
             "ipc_repetitions": ipc_repetitions,
+            "ipc_rows": max(args.rows, 801) if ipc_repetitions else 0,
+            "ipc_workers": [IPC_WORKERS[i % len(IPC_WORKERS)] for i in range(ipc_repetitions)],
+            "debug_allocator": env.get("PYTHONMALLOC") == "debug",
             "checks": {
                 "matrix": "passed" if matrix_ok else "failed",
                 "recovery": recovery_status,
