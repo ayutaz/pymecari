@@ -55,15 +55,85 @@ def _basename(value: str) -> str:
     return value.replace("\\", "/").rsplit("/", 1)[-1]
 
 
-def summarize_map(path: Path, library: str, inputs: list[str]) -> dict:
+def _coff_symbols(path: Path) -> set[bytes]:
+    """Read the first linker member of a COFF archive, without running its contents."""
+    with path.open("rb") as stream:
+        if stream.read(8) != b"!<arch>\n":
+            raise ValueError("expected COFF archive")
+        header = stream.read(60)
+        if header[:16].rstrip() != b"/" or header[58:] != b"\x60\n":
+            raise ValueError("missing COFF symbol index")
+        size = int(header[48:58])
+        if not 4 <= size <= path.stat().st_size - 68:
+            raise ValueError("invalid COFF index size")
+        index = stream.read(size)
+    count = int.from_bytes(index[:4], "big")
+    names = index[4 + 4 * count :].split(b"\0")
+    if len(names) <= count or any(names[count:]) or not all(names[:count]):
+        raise ValueError("invalid COFF symbol count")
+    return set(names[:count])
+
+
+def _windows_owners(
+    root: Path, inputs: list[str], by_name: dict[str, list[int]], lines: list[str]
+) -> dict[str, set[int]]:
+    """One short lib:object spelling can appear for more than one archive.
+
+    A public symbol unique to an archive is a positive witness. Never choose
+    among shared definitions or assume that a single witness owns every row.
+    """
+    tables = {
+        name: {i: _coff_symbols(root / inputs[i]) for i in indices}
+        for name, indices in by_name.items()
+        if len(indices) > 1 and name.endswith(".lib")
+    }
+    owners = defaultdict(set)
+    for line in lines:
+        match = _PUBLIC.match(line)
+        if not match:
+            continue
+        archive, sep, _ = match[1].rpartition(":")
+        key = _basename(archive).lower().removesuffix(".lib") + ".lib"
+        if not sep or key not in tables:
+            continue
+        symbol = line.split()[1].encode()
+        found = [i for i, names in tables[key].items() if symbol in names]
+        if len(found) == 1:
+            owners[match[1]].add(found[0])
+    return owners
+
+
+def _darwin_origin(source: str, member: str) -> str:
+    """Classify Apple SDK and linker entries without emitting arbitrary paths."""
+    leaf = _basename(source)
+    if leaf in {"linker synthesized", "linker-synthesized", "ld: synthesized"}:
+        return "linker-synthesized"
+    if re.fullmatch(r"libclang_rt\.[\w.-]+\.a", leaf):
+        return f"{leaf}({member})" if member else leaf
+    if ("/usr/lib/" in source or "/System/Library/Frameworks/" in source) and re.fullmatch(
+        r"[\w.+-]+\.(?:tbd|dylib)", leaf, re.ASCII
+    ):
+        return leaf
+    if re.fullmatch(r"[\w.+-]+\.(?:a|o|dylib|tbd)", leaf, re.ASCII):
+        return "other-" + leaf.rsplit(".", 1)[-1]
+    return "unknown"
+
+
+def summarize_map(path: Path, library: str, inputs: list[str], *, root: Path | None = None) -> dict:
     """Attribute only unambiguous origins. MSVC maps may omit archive paths."""
     suffix = Path(library).suffix
     raw = path.read_bytes()
-    origins = _observed(raw.decode("utf-8", errors="replace").splitlines(), suffix)
+    lines = raw.decode("utf-8", errors="replace").splitlines()
+    origins = _observed(lines, suffix)
     by_name = defaultdict(list)
     exact = {name: index for index, name in enumerate(inputs)}
     for index, name in enumerate(inputs):
         by_name[_basename(name).lower()].append(index)
+    owners = _windows_owners(root, inputs, by_name, lines) if suffix == ".dll" and root else {}
+    matches_by_symbol = 0
+    darwin = defaultdict(int)
+    runtime_hashes = {}
+    checked = set()
     matched = defaultdict(set)
     other = set()
     ambiguous = set()
@@ -86,9 +156,16 @@ def summarize_map(path: Path, library: str, inputs: list[str]) -> dict:
             candidates = [exact[source]]
         if not re.fullmatch(r"[\w+.,~-]*", member, re.ASCII):
             member = "sha256-" + hashlib.sha256(member.encode()).hexdigest()
+        if len(candidates) > 1 and origin in owners:
+            for index in owners[origin]:
+                matched[index].add(member)
+            matches_by_symbol += 1
+            continue
         if len(candidates) == 1:
             matched[candidates[0]].add(member)
         else:
+            if suffix == ".dylib":
+                darwin[_darwin_origin(source, member)] += 1
             # Only standard runtime filenames are safe to show outside Bazel.
             if not re.fullmatch(
                 r"(?:crt\w*\.o|lib(?:stdc\+\+|gcc(?:_eh)?|clang_rt[\w.-]*)\.a|"
@@ -97,6 +174,18 @@ def summarize_map(path: Path, library: str, inputs: list[str]) -> dict:
             ):
                 name = "sha256-" + hashlib.sha256(origin.encode()).hexdigest()
                 member = ""
+            elif (
+                suffix == ".so"
+                and root is not None
+                and Path(source).is_absolute()
+                and source not in checked
+            ):
+                # Linux maps name the selected runtime files, including startup objects.
+                checked.add(source)
+                with Path(source).open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                if runtime_hashes.setdefault(name, digest) != digest:
+                    raise ValueError("conflicting runtime library digests")
             group = ambiguous if candidates else other
             group.add(f"{name}({member})" if member else name)
     if not matched:
@@ -108,6 +197,9 @@ def summarize_map(path: Path, library: str, inputs: list[str]) -> dict:
             {"index": index, "members": sorted(members - {""})}
             for index, members in sorted(matched.items())
         ],
+        "coff_origins_with_unique_symbols": matches_by_symbol,
+        "darwin_external_origins": dict(sorted(darwin.items())),
+        "linux_runtime_sha256": dict(sorted(runtime_hashes.items())),
         "unattributed": sorted(other),
         "ambiguous": sorted(ambiguous),
     }

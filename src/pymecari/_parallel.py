@@ -1042,8 +1042,6 @@ class _Run:
         state.handle = None
         counts = ckpt = None
         try:
-            # A complete part is done whatever the exit status (e.g. a stop request that
-            # arrived after the last record).
             counts = self._complete_counts(state.shard)
             ckpt = self._part_checkpoint(state.shard)
         except _PartsError as exc:
@@ -1055,9 +1053,12 @@ class _Run:
                 errors=int(ckpt["errors"]),
                 input_errors=int(ckpt["input_errors"]),
             )
-        if counts is not None:
+        # A cooperative stop may race with the last record. A crash after the
+        # final checkpoint still fails this run; an explicit resume can reuse it.
+        stopped = rc in (_STOPPED_BY_SIGINT, _STOPPED_BY_SIGTERM)
+        if counts is not None and (rc == 0 or stopped):
             entry.update(status="done", error=None)
-        elif rc in (_STOPPED_BY_SIGINT, _STOPPED_BY_SIGTERM):
+        elif stopped:
             entry["status"] = "stopped"
             if stop.signum is None and not failures:  # signalled directly (e.g. by Slurm)
                 stop.signum = signal.SIGTERM if rc == _STOPPED_BY_SIGTERM else signal.SIGINT
@@ -1311,7 +1312,8 @@ class _Run:
             return rc
         for s in self.states:  # a shard may have completed after its last manifest update
             if s.entry["status"] != "done" and self._complete_counts(s.shard) is not None:
-                s.entry["status"] = "done"
+                s.entry.update(status="done", error=None)
+                s.entry.pop("exit_status", None)
         todo = sum(1 for s in self.states if s.entry["status"] != "done")
         if todo:
             cli._info(

@@ -173,6 +173,8 @@ def test_query_works_through_windows_bazelisk_shim(
     def run(command: list[str], *, cwd: Path) -> bytes:
         assert cwd == tmp_path
         assert command[0] == "bazelisk.cmd"
+        if command[1:] == ["info", "repository_cache"]:
+            return str(tmp_path).encode()
         query = command[-1]
         assert "deps(//pymecari_native:libmecari_capi.so)" in query
         assert not set("|&<>").intersection(query)
@@ -180,6 +182,13 @@ def test_query_works_through_windows_bazelisk_shim(
 
     monkeypatch.setattr(subprocess, "check_output", run)
     (tmp_path / "MODULE.bazel").touch()
+    catalog = json.loads(
+        (Path(__file__).parents[2] / "scripts/ci/native_catalog.json").read_bytes()
+    )
+    icu = catalog["repositories"]["icu+"]["component"]
+    url = f"https://bcr.bazel.build/modules/icu/{icu['version']}/source.json"
+    lock = {"registryFileHashes": {url: icu["upstream"]["registry_sha256"]}}
+    (tmp_path / "MODULE.bazel.lock").write_text(json.dumps(lock))
     lib = tmp_path / "libmecari_capi.so"
     lib.touch()
     output = tmp_path / "report.json"
@@ -187,3 +196,35 @@ def test_query_works_through_windows_bazelisk_shim(
     linker_map.write_text("1 1 a 4 bazel-out/external/icu+/example.pic.o:(.text)")
     capture(tmp_path, "bazelisk.cmd", [], lib, output, linker_map)
     assert json.loads(output.read_bytes())["repositories"] == {"icu+": 1}
+
+
+def test_cached_archive_bytes_and_missing_record(tmp_path: Path) -> None:
+    import base64
+    import hashlib
+
+    from scripts.ci.native_inputs import cached_archives
+
+    cache = tmp_path / "content_addressable/sha256"
+
+    def store(data: bytes) -> str:
+        sha = hashlib.sha256(data).hexdigest()
+        (cache / sha).mkdir(parents=True)
+        (cache / sha / "file").write_bytes(data)
+        return sha
+
+    digest = hashlib.sha256(b"archive")
+    source = store(
+        json.dumps({"integrity": "sha256-" + base64.b64encode(digest.digest()).decode()}).encode()
+    )
+    catalog = {
+        "repositories": {
+            "a+": {"component": {"version": "1", "upstream": {"registry_sha256": source}}}
+        }
+    }
+    report = {"registry_sources": {"a@1": source}, "repositories": {"a+": 1}}
+    assert cached_archives(tmp_path, report, catalog) == {"a@1": None}
+    key = store(b"archive")
+    assert cached_archives(tmp_path, report, catalog) == {"a@1": key}
+    (cache / key / "file").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="archive mismatch"):
+        cached_archives(tmp_path, report, catalog)

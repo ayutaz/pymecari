@@ -49,6 +49,19 @@ def test_repair_and_license_digests_are_bound_to_the_wheel(tmp_path: Path) -> No
             audit.check_wheel(wheel, {**report, key: bad}, catalog, "a" * 40)
 
 
+def test_archive_cache_hits_must_match_verified_registry_metadata() -> None:
+    registry = {"x+": {"version": "1", "declared_archive_integrity": "sha256-" + "A" * 43 + "="}}
+    archives = {"x@1": "00" * 32}
+    manifest = {"artifact_components": {"wheel": {"registry_archives": archives}}}
+    audit.check_archives(manifest, registry)
+    archives["x@1"] = "01" * 32
+    with pytest.raises(ValueError, match="checksum"):
+        audit.check_archives(manifest, registry)
+    archives["y@1"] = archives.pop("x@1")
+    with pytest.raises(ValueError, match="unknown"):
+        audit.check_archives(manifest, registry)
+
+
 def test_scan_requests_only_public_pins_and_deduplicates_builds() -> None:
     catalog = json.loads(audit.CATALOG.read_bytes())
     components = [v["component"] for v in catalog["repositories"].values()]
@@ -160,3 +173,20 @@ def test_wheel_sbom_excludes_components_from_other_targets() -> None:
     assert {item["name"] for item in docs["win.whl"]["packages"]} == {"win.whl", "common"}
     assert len({doc["documentNamespace"] for doc in docs.values()}) == 2
     assert len(docs["linux.whl"]["relationships"]) == 2
+
+
+def test_runtime_links_do_not_invent_system_versions() -> None:
+    document = {"packages": [{"name": "test.whl", "SPDXID": "SPDXRef-Binary"}], "relationships": []}
+    entry = {
+        "dynamic_imports": ["libc.so.6"],
+        "link": {"linux_runtime_sha256": {"libgcc.a": "a" * 64}},
+    }
+    audit._runtime_dependencies(document, entry, "test.whl")
+    dynamic, archive = document["packages"][1:]
+    assert "checksums" not in dynamic
+    assert "versionInfo" not in dynamic
+    assert archive["checksums"][0]["checksumValue"] == "a" * 64
+    assert [r["relationshipType"] for r in document["relationships"]] == [
+        "DYNAMIC_LINK",
+        "STATIC_LINK",
+    ]

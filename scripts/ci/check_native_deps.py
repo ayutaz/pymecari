@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -121,7 +123,7 @@ def find_dumpbin() -> str:
     return pool[-1]
 
 
-def check_linux(lib: Path, allow_dynamic_cxx: bool) -> tuple[list[str], list[str]]:
+def check_linux(lib: Path, allow_dynamic_cxx: bool) -> tuple[list[str], list[str], list[str]]:
     out = run(["readelf", "-d", "-W", str(lib)])
     deps = re.findall(r"\(NEEDED\)\s+Shared library: \[([^\]]+)\]", out)
     syms_out = run(["nm", "-D", "--defined-only", str(lib)])
@@ -144,10 +146,10 @@ def check_linux(lib: Path, allow_dynamic_cxx: bool) -> tuple[list[str], list[str
         print(f"C++ runtime symbol versions: {vers}")
         if not allow_dynamic_cxx:
             bad.append(f"<references {', '.join(vers)}: the C++ runtime is not linked statically>")
-    return bad, exports
+    return bad, exports, deps
 
 
-def check_macos(lib: Path, macos_min: str | None) -> tuple[list[str], list[str]]:
+def check_macos(lib: Path, macos_min: str | None) -> tuple[list[str], list[str], list[str]]:
     out = run(["otool", "-L", str(lib)])
     lines = [ln.strip() for ln in out.splitlines()[1:] if ln.strip()]
     deps = [ln.split(" (")[0] for ln in lines]
@@ -172,10 +174,10 @@ def check_macos(lib: Path, macos_min: str | None) -> tuple[list[str], list[str]]
                 bad.append(f"<minos {v} is newer than the deployment target {macos_min}>")
     syms_out = run(["nm", "-gU", str(lib)])
     exports = [line.split()[-1].removeprefix("_") for line in syms_out.splitlines() if line.strip()]
-    return bad, exports
+    return bad, exports, deps
 
 
-def check_windows(lib: Path) -> tuple[list[str], list[str]]:
+def check_windows(lib: Path) -> tuple[list[str], list[str], list[str]]:
     dumpbin = find_dumpbin()
     out = run([dumpbin, "/nologo", "/dependents", str(lib)])
     m = re.search(r"Image has the following dependencies:\s*\n(.*?)\n\s*\n", out, re.S)
@@ -192,7 +194,7 @@ def check_windows(lib: Path) -> tuple[list[str], list[str]]:
     bad = [d for d in deps if not WINDOWS_ALLOWED.match(d)]
     exp_out = run([dumpbin, "/nologo", "/exports", str(lib)])
     exports = re.findall(r"^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(\S+)", exp_out, re.M)
-    return bad, exports
+    return bad, exports, deps
 
 
 def main() -> int:
@@ -211,6 +213,7 @@ def main() -> int:
         action="store_true",
         help="Linux: accept libstdc++.so.6 / libgcc_s.so.1 (a build without pymecari_static_cxx)",
     )
+    ap.add_argument("--native-report", type=Path, help="bind direct imports to an audited binary")
     args = ap.parse_args()
 
     wheel = args.wheel
@@ -223,12 +226,13 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         lib = extract_lib(wheel, Path(tmp))
         print(f"checking {lib.name} from {wheel.name}")
+        library_hash = hashlib.sha256(lib.read_bytes()).hexdigest()
         if sys.platform.startswith("linux"):
-            bad, exports = check_linux(lib, args.allow_dynamic_cxx)
+            bad, exports, deps = check_linux(lib, args.allow_dynamic_cxx)
         elif sys.platform == "darwin":
-            bad, exports = check_macos(lib, args.macos_min)
+            bad, exports, deps = check_macos(lib, args.macos_min)
         elif sys.platform == "win32":
-            bad, exports = check_windows(lib)
+            bad, exports, deps = check_windows(lib)
         else:
             raise SystemExit(f"unsupported platform {sys.platform}")
 
@@ -253,6 +257,14 @@ def main() -> int:
             print(f"::error title=check_native_deps::non-system dependency: {b}")
         rc = 1
     if rc == 0:
+        if args.native_report:
+            report = json.loads(args.native_report.read_bytes())
+            if report["build_library_sha256"] != library_hash:
+                raise ValueError("dependency scan and audited native library differ")
+            if not deps:
+                raise ValueError("no system imports detected")
+            report["dynamic_imports"] = sorted(set(deps))
+            args.native_report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
         print("check_native_deps: OK")
     return rc
 

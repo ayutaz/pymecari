@@ -65,7 +65,7 @@ def test_concurrent_batch_calls(
     accents = [list(analyzer.analyze(t).accent_phrases) for t in TEXTS]
     g2p = [analyzer.g2p(t) for t in TEXTS]
     jobs = ["batch", "iter", "iter-pron", "reading", "accent", "g2p", "analyze", "reading-1"]
-    barrier = threading.Barrier(len(jobs))
+    barrier = threading.Barrier(len(jobs), timeout=DEADLINE)
 
     def job(kind: str) -> None:
         barrier.wait()
@@ -104,7 +104,7 @@ def test_close_while_batch_and_iter_run() -> None:
     before = set(_pool_threads())
     analyzer = Analyzer("prons")
     kinds = ["batch", "iter", "iter-pron", "reading", "analyze", "reading-batch"]
-    started = threading.Barrier(len(kinds) + 1)
+    started = threading.Barrier(len(kinds) + 1, timeout=DEADLINE)
     unexpected: list[BaseException] = []
     ready = {kind: threading.Event() for kind in kinds}
 
@@ -184,7 +184,7 @@ def test_analyze_iter_break_cancels(get_analyzer: Callable[[str], Analyzer]) -> 
         stream.close()
         _wait_no_pool_threads(before)
     # Several streams abandoned at the same time from different threads.
-    barrier = threading.Barrier(4)
+    barrier = threading.Barrier(4, timeout=DEADLINE)
 
     def abandon(n: int) -> int:
         barrier.wait()
@@ -248,7 +248,7 @@ def test_shared_analyzers_across_threads() -> None:
 
     close_shared_analyzers()
     n = 8
-    barrier = threading.Barrier(n)
+    barrier = threading.Barrier(n, timeout=DEADLINE)
 
     def first(_: int) -> int:
         barrier.wait()
