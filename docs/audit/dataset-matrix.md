@@ -6,6 +6,34 @@ an entry marked `not run` is not a support claim.  The matrix is deliberately
 separate from benchmark results because a format combination can be correct
 without being fast.
 
+## Installed wheels at `795ad4d`
+
+The [worker reports](wheel-audit-795ad4d.json) cover five targets. Each
+ran the 250 comparisons described below and recovered a 100,000-row job.
+Windows x64 repeated both tests after installing pandas 3.1.2. With the
+debug allocator enabled, both Windows configurations also passed 12 IPC
+runs on 801 rows, cycling through 1, 2, 4 and 8 workers three times.
+Windows ARM64 remains outside this PyArrow test.
+
+The hosted Windows x64 job used CPython 3.12.10. A local check on
+Windows 11 x64 (Ryzen 9 5900X, CPython 3.12.13, PyArrow 27.0.0) used
+the same wheel and debug allocator. With and without pandas 3.1.2,
+the five Arrow-to-Arrow comparisons and 12 IPC repetitions passed.
+The local check did not repeat the 100,000-row recovery test.
+
+The new regression test simulates an unexpected worker exit **after**
+the final checkpoint. It failed before the fix because the parent returned
+success. The parent now records the failure and leaves the parts for
+explicit resume. A local Windows x64 check with CPython 3.12.13 used two
+spawned processes and a stand-in analyzer. One process deliberately exited
+with code `0xc0000005` after finishing its part. The parent returned 1 and
+left no merged output. Resuming produced the same 100 JSONL records as
+the control and restored all 100 rows in a separate Arrow IPC run.
+
+This exercise tested exit handling. The [earlier Windows access violation](security-audit.md)
+during module loading remains unexplained.
+<!-- TODO(verify): Identify the original fault and retest the final Windows wheel. -->
+
 ## Installed wheels at `4b4f362`
 
 The [worker reports](comparisons-4b4f362.json) cover CPython 3.12 with

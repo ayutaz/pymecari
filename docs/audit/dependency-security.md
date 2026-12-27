@@ -10,6 +10,42 @@ the final wheels or of the Bazel-resolved native graph. The subsequent Linux con
 verification remains open.
 
 
+## Development artifacts at `795ad4d`
+
+The [wheel audit](wheel-audit-795ad4d.json) covers six wheels from the
+[same build](https://github.com/ayutaz/pymecari/actions/runs/52159938648).
+The packaged library matched the mapped binary byte for byte in each
+archive. An independent binary inspection agreed with the direct imports
+in every wheel's SPDX document. The recorded sdist and its build backend
+versions came from a local build of the same revision.
+
+| Target | Configured inputs with map evidence | Attributed archive members | Verified registry archives | Direct imports |
+|---|---:|---:|---:|---:|
+| Linux x86_64 | 477 | direct objects | 11 | 5 |
+| Linux aarch64 | 477 | direct objects | 11 | 5 |
+| macOS x86_64 | 192 | 500 | 11 | 5 |
+| macOS arm64 | 191 | 495 | 11 | 5 |
+| Windows x64 | 190 | 463 | 10 | 3 |
+| Windows arm64 | 189 | 462 | 10 | 2 |
+
+- On each Windows target, 14 short names had multiple candidate libraries.
+  Public symbols unique to individual COFF archives confirmed contributions
+  from those archives. This does not assign every shared definition.
+- The 10 additional macOS x86_64 origins and 9 arm64 origins were SDK
+  text stubs. The loader resolves actual library versions on the host.
+- On each Linux target, the audit hashed four startup objects and the
+  selected libgcc, libgcc_eh and libstdc++ archives. SPDX records these as
+  static inputs and records the OS imports separately as dynamic links.
+- The 64 archive checks count the same dependencies across targets.
+  All cache hits matched independently verified registry metadata.
+  The 20 OSV queries returned no matches for the recorded revisions and
+  Python build packages. They do not cover arbitrary patched sources,
+  the complete toolchain or the end user's runtime.
+
+The SPDX documents remain partial. Final review must cover inline code,
+shared definitions, runtime and toolchain versions, patches and notices.
+<!-- TODO(verify): Reconcile the frozen release artifacts and review residual risks. -->
+
 ## Development artifacts at `2b7c65d`
 
 The [wheel audit](wheel-audit-2b7c65d.json) binds each map digest to its
