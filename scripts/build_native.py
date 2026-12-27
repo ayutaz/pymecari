@@ -40,6 +40,7 @@ import io
 import os
 import platform
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -626,6 +627,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     flags = bazel_common_args(args, ws)
+    report = os.environ.get("PYMECARI_LINK_REPORT")
+    if report:
+        token = secrets.token_hex(12)
+        flags.extend(
+            [
+                "--strategy=CppLink=local",
+                "--define=pymecari_audit=1",
+                f"--define=pymecari_map={token}",
+            ]
+        )
     targets = [LIB_TARGET]
     if args.with_cli:
         targets.append(CLI_TARGET)
@@ -640,11 +651,14 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"could not find {lib_name} in the outputs of {LIB_TARGET}")
     copy_artifact(lib_files[0], args.out_dir.resolve() / lib_name)
 
-    report = os.environ.get("PYMECARI_LINK_REPORT")
     if report:
         from ci.native_inputs import capture
 
-        capture(ws, bazel, flags, lib_files[0], Path(report))
+        map_file = lib_files[0].with_name(f"link-{token}.map")
+        try:
+            capture(ws, bazel, flags, lib_files[0], Path(report), map_file)
+        finally:
+            map_file.unlink(missing_ok=True)
 
     if args.with_cli:
         exe = "mecari_analyze_main.exe" if sys.platform == "win32" else "mecari_analyze_main"

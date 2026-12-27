@@ -183,5 +183,7 @@ def test_query_works_through_windows_bazelisk_shim(
     lib = tmp_path / "libmecari_capi.so"
     lib.touch()
     output = tmp_path / "report.json"
-    capture(tmp_path, "bazelisk.cmd", [], lib, output)
+    linker_map = tmp_path / "link.map"
+    linker_map.write_text("1 1 a 4 bazel-out/external/icu+/example.pic.o:(.text)")
+    capture(tmp_path, "bazelisk.cmd", [], lib, output, linker_map)
     assert json.loads(output.read_bytes())["repositories"] == {"icu+": 1}

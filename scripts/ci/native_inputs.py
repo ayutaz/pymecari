@@ -185,7 +185,11 @@ def summarize(graph: dict, library: str) -> dict:
     }
 
 
-def capture(ws: Path, bazel: str, flags: list[str], native: Path, output: Path) -> None:
+def capture(
+    ws: Path, bazel: str, flags: list[str], native: Path, output: Path, map_file: Path
+) -> None:
+    from .link_map import summarize_map
+
     # Windows npm installs bazelisk as a .cmd shim. A regex alternation
     # can become a shell pipe there. Select C++ actions by prefix and keep
     # the exact mnemonic filter in the producer traversal above.
@@ -195,6 +199,7 @@ def capture(ws: Path, bazel: str, flags: list[str], native: Path, output: Path) 
         cwd=ws,
     )
     report = summarize(json.loads(raw), native.name)
+    report["link_map"] = summarize_map(map_file, native.name, report["configured_inputs"])
     report["build_library_sha256"] = hashlib.sha256(native.read_bytes()).hexdigest()
     report["module_sha256"] = hashlib.sha256((ws / "MODULE.bazel").read_bytes()).hexdigest()
     lock = ws / "MODULE.bazel.lock"
@@ -240,7 +245,8 @@ def main() -> None:
         sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(),
         wheel_library_sha256=hashlib.sha256(data).hexdigest(),
     )
-    # Repair tools may rewrite the binary, so preserve both digests.
+    if report["build_library_sha256"] != report["wheel_library_sha256"]:
+        raise ValueError("wheel repair changed the mapped library; review the new binary")
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 

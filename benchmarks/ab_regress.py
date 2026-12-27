@@ -253,6 +253,7 @@ def main() -> int:
         bad = med > 1 + args.threshold
         verdict[m] = {
             "median_ratio": med,
+            "mad_ratio": statistics.median(abs(ratio - med) for ratio in ratios),
             "min_ratio": min(ratios),
             "max_ratio": max(ratios),
             "baseline_median_s": statistics.median(r["baseline"][m] for r in rounds),
