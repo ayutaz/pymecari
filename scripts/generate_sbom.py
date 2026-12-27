@@ -102,6 +102,7 @@ def generate_sbom(  # noqa: PLR0913
     if evidence and any("source_sha" not in data for data in (component_manifest, artifact_report)):
         raise ValueError("source_sha required for artifact dependency mappings")
     packages: list[dict[str, Any]] = []
+    extracted: dict[str, str] = {}
     for component in components:
         if not isinstance(component, dict) or not isinstance(component.get("name"), str):
             raise ValueError("each component must be an object with a name")
@@ -110,6 +111,15 @@ def generate_sbom(  # noqa: PLR0913
         if not name.strip() or component_id in by_name.values():
             raise ValueError("missing or ambiguous component identifier")
         by_name[name] = component_id
+        license_id = component.get("license", "")
+        if str(license_id).startswith("LicenseRef-"):
+            text = component.get("license_text")
+            if (
+                not isinstance(text, str)
+                or not text.strip()
+                or extracted.setdefault(license_id, text) != text
+            ):
+                raise ValueError("missing or conflicting extracted license text")
         packages.append(
             _package(
                 spdx_id=component_id,
@@ -244,6 +254,9 @@ def generate_sbom(  # noqa: PLR0913
         "packages": packages,
         "relationships": relationships,
         "documentDescribes": document_refs,
+        "hasExtractedLicensingInfos": [
+            {"licenseId": key, "extractedText": text} for key, text in sorted(extracted.items())
+        ],
     }
 
 

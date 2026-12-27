@@ -158,6 +158,11 @@ def test_wheel_sbom_excludes_components_from_other_targets() -> None:
         "source_sha": revision,
         "components": [{"name": "common"}, {"name": "unix"}],
         "artifact_components": {
+            "source.tar.gz": {
+                "sha256": "c" * 64,
+                "graph_sha256": "d" * 64,
+                "components": ["common"],
+            },
             "linux.whl": {
                 "sha256": "a" * 64,
                 "graph_sha256": "c" * 64,
@@ -168,10 +173,10 @@ def test_wheel_sbom_excludes_components_from_other_targets() -> None:
         "native_graph_resolved": False,
         "unresolved": ["incomplete"],
     }
-    docs = audit.wheel_documents(inventory, manifest)
-    assert set(docs) == {"linux.whl", "win.whl"}
+    docs = audit.archive_documents(inventory, manifest)
+    assert set(docs) == {"linux.whl", "win.whl", "source.tar.gz"}
     assert {item["name"] for item in docs["win.whl"]["packages"]} == {"win.whl", "common"}
-    assert len({doc["documentNamespace"] for doc in docs.values()}) == 2
+    assert len({doc["documentNamespace"] for doc in docs.values()}) == 3
     assert len(docs["linux.whl"]["relationships"]) == 2
 
 
@@ -190,3 +195,56 @@ def test_runtime_links_do_not_invent_system_versions() -> None:
         "DYNAMIC_LINK",
         "STATIC_LINK",
     ]
+
+
+@pytest.mark.parametrize("archives", [{}, {"x@1": None}])
+def test_missing_registry_cache_evidence_blocks_release(archives: dict) -> None:
+    registry = {"x+": {"version": "1", "declared_archive_integrity": "sha256-" + "A" * 43 + "="}}
+    with pytest.raises(ValueError, match="missing registry archive"):
+        audit.check_archives(
+            {"artifact_components": {"a.whl": {"registry_archives": archives}}}, registry
+        )
+
+
+def test_build_and_runtime_edges_are_scoped_to_the_archive() -> None:
+    revision = "a" * 40
+    source, wheel = "test.tar.gz", "test.whl"
+    entries = {
+        source: {"source_inputs": {}, "backend": "sdist-inputs"},
+        wheel: {
+            "dynamic_imports": ["os.dll"],
+            "backend": "win",
+            "link": {"windows_runtime_archives": ["libucrt.lib"]},
+        },
+    }
+    inventory = {
+        "source_sha": revision,
+        "artifacts": [{"name": name, "sha256": "b" * 64} for name in entries],
+    }
+    manifest = {
+        "source_sha": revision,
+        "components": [{"name": "core"}],
+        "artifact_components": {
+            name: {**value, "components": ["core"], "sha256": "b" * 64, "graph_sha256": "c" * 64}
+            for name, value in entries.items()
+        },
+    }
+    builds = {"sdist-inputs": {"wheel": "1.0"}, "win": {"wheel": "2.0"}}
+    docs = audit.archive_documents(inventory, manifest)
+    for document in docs.values():
+        audit.attach_evidence(document, manifest, builds)
+    assert {r["relationshipType"] for r in docs[source]["relationships"]} == {
+        "CONTAINS",
+        "BUILD_DEPENDENCY_OF",
+    }
+    assert {r["relationshipType"] for r in docs[wheel]["relationships"]} == {
+        "DEPENDS_ON",
+        "BUILD_DEPENDENCY_OF",
+        "STATIC_LINK",
+        "DYNAMIC_LINK",
+    }
+    for name, version in ((source, "1.0"), (wheel, "2.0")):
+        assert [p["versionInfo"] for p in docs[name]["packages"] if p["name"] == "wheel"] == [
+            version
+        ]
+    assert "os.dll" in docs[wheel]["creationInfo"]["comment"]

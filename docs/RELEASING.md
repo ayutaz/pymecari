@@ -209,7 +209,18 @@ The reviewed catalog in `scripts/ci/native_catalog.json` comes from the
 graph and licenses before updating that catalog when a module, lockfile,
 platform repository set or notice changes.
 
-Inspect the `archive-audit` artifact before approval. The configured SPDX
+The sdist check binds the vendored files to the pinned Mecari export.
+To review a pin update, export that exact commit using `git -c core.autocrlf=false archive`
+in the submodule and compare regular files against the packaged
+`third_party/mecari/` tree. Compute the upstream and patch digests with
+`scripts.ci.source_inputs.tree_hash` over maps from POSIX paths to lowercase
+SHA-256 strings. Use paths relative to the upstream root for the export and
+include the `patches/` prefix for patch files. Review changes before replacing
+the catalog hashes. Missing registry archive digests now fail verification.
+
+Inspect the `archive-audit` artifact before approval. Check the seven individual
+SPDX documents alongside the aggregate, including the archive-specific build
+tools, system imports and the sdist's included Mecari source. The configured SPDX
 inventory is partial. Its OSV report contains the responses for exact upstream
 Git commit pins, upstream revisions for BCR archives and the three direct
 isolated Python build requirements, with a UTC query time. For each BCR

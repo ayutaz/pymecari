@@ -168,3 +168,15 @@ def test_invalid_binding(case: str) -> None:
         first["sha256"] = ""
     with pytest.raises(ValueError, match=r"mismatch|SHA-256|unknown|ambiguous"):
         _generate(report, manifest, strict=False)
+
+
+def test_spdx_custom_license_requires_a_definition() -> None:
+    report, manifest = _inputs()
+    component = manifest["components"][0]
+    component["license"] = "LicenseRef-local"
+    with pytest.raises(ValueError, match="extracted license"):
+        _generate(report, manifest, strict=False)
+    component["license_text"] = "Example terms"
+    assert _generate(report, manifest, strict=False)["hasExtractedLicensingInfos"] == [
+        {"licenseId": "LicenseRef-local", "extractedText": "Example terms"}
+    ]

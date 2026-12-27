@@ -104,6 +104,35 @@ def repeat_mac_thread_tests(py: Path, work: Path, env: dict[str, str], tests_roo
         and sys.version_info[:2] == (3, 13)
         and sysconfig.get_config_var("Py_GIL_DISABLED")
     ):
+        # A timed-out Future still waits in ThreadPoolExecutor.__exit__.
+        # Isolate the first stress case so even a stuck shutdown has a hard limit.
+        module = integ / "test_thread_safety.py"
+        for threads in (1, 4):
+            report = work / f"pytest-isolated-batch-{threads}.xml"
+            sh(
+                [
+                    py,
+                    "-X",
+                    "faulthandler",
+                    "-m",
+                    "pytest",
+                    "-vv",
+                    "-s",
+                    "-p",
+                    "no:cacheprovider",
+                    "-o",
+                    "faulthandler_timeout=60",
+                    "-o",
+                    "faulthandler_exit_on_timeout=true",
+                    f"--junitxml={report}",
+                    f"{module}::test_concurrent_batch_calls",
+                ],
+                timeout=120,
+                env=dict(env, PYMECARI_OFFLINE="1", PYMECARI_NUM_THREADS=str(threads)),
+                cwd=tests_root,
+            )
+            if assert_no_skips(report) != 0:
+                raise SystemExit(f"unexpected skipped tests in {report.name}")
         for trial in range(1, 6):
             report = work / f"pytest-tenji-threading-{trial}.xml"
             sh(

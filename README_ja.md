@@ -14,10 +14,9 @@
 > **非公式です。** pymecari はコミュニティが保守するプロジェクトです。Google の公式プロダクトではなく、
 > Google とは提携・承認の関係にありません。Mecari 本体は Copyright Google LLC（Apache License 2.0）です。
 
-> **開発状況:** このブランチは未公開の 0.5 候補版です。以下の配布済み wheel の対応状況は
-> 0.4.0 を対象としています。候補版では Linux ネイティブ、Tenji 参照、規模処理、sanitizer、
-> Windows 回帰のローカル検証が進んでいますが、6環境の最終wheelマトリクスは未完了です。
-> [リリース監査](docs/audit/remaining-scope.md)に記録しています。
+> **開発状況** — 以下のインストール手順と配布済み wheel は 0.4.0 が対象です。
+> 0.5 開発版の `795ad4d` は[6環境の wheel 試験](https://github.com/ayutaz/pymecari/actions/runs/52159938648)
+> に合格しました。0.5.0 正式版では別途[リリース監査](docs/audit/remaining-scope.md)が必要です。
 
 ## インストール
 

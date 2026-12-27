@@ -1,5 +1,9 @@
 {
   "lock": "38c3ec985ba2dd109bf4c2b975172a6b91b7ba6f3d25cc971a6f746e6b146b20",
+  "sdist": {
+    "upstream": "5233a74706840ce4786d900ace38792eea63139f8be1eb4f3be1fdb7f06806e2",
+    "patches": "0c068953fd388eb0395a5648525a4aa4ef05e3fedb873c383ac6faf36a582ed1"
+  },
   "modules": [
     "adf0a8789a137028c233dc02a2b53f97e70f4ad8176d9184ede3dbdadbffba79",
     "fae594d76bc12f3e873961adcc668dc6162f09c779c0e082844daddea3aae5d5"
@@ -145,6 +149,7 @@
         "name": "XZ Utils liblzma",
         "version": "5.4.5.bcr.9",
         "license": "LicenseRef-liblzma-public-domain",
+        "license_text": "liblzma is in the public domain.",
         "source": "https://github.com/tukaani-project/xz",
         "upstream": {
           "revision": "49053c0a649f4c8bd2b8d97ce915f401fbc0f3d9",

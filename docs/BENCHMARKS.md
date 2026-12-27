@@ -13,6 +13,15 @@ RSS/PSS/USS と生の JSON/CSV を分けて記録している。キャッシュ�
 pymecari（Google Mecari の非公式 Python バインディング）の速度・メモリ・精度の実測値と、その測り方です。
 導入を検討している人は「要約」と「要点」を、計測を再現・更新する人は「測定条件」以降を読んでください。
 
+## 0.5 開発版と公開版の比較
+
+対象コミットの Build wheels が成功してから、同じブランチで
+`gh workflow run benchmark.yml --ref develop -f baseline-run=v0.4.0` を実行する。
+この指定では Linux x86_64 と aarch64 の公開版 wheel を各 SHA-256 で照合する。
+実行 ID を指定すると従来どおりそのビルドを使う。開発版と公開版は同じソースでも
+wheel のバージョンが異なることがある。比較前に両ファイルのバージョンとハッシュを確認する。
+共有ランナーの結果は参考値とし、専用機での合否判定は分ける。
+
 ## 要約
 
 測った場所は 2 か所です。GitHub Actions の 3 環境（[Benchmark run 49734974940](https://github.com/ayutaz/pymecari/actions/runs/49734974940)、2026-12-16、commit `353bfc5`、wheel `0.0.1.dev58`）と、開発機 1 台（2026-12-15、`src/` から `0.0.1.dev3`）。
