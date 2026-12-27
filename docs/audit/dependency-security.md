@@ -10,6 +10,48 @@ the final wheels or of the Bazel-resolved native graph. The subsequent Linux con
 verification remains open.
 
 
+## Development artifacts at `2b7c65d`
+
+The [wheel audit](wheel-audit-2b7c65d.json) binds each map digest to its
+build report and to the library bytes in the repaired wheel. The build
+records only normalized references. It discards raw paths and symbols.
+The following counts refer to the [six development wheels](https://github.com/ayutaz/pymecari/actions/runs/52087600233).
+
+| Target | Configured inputs | Inputs with map evidence | Archive members attributed to those inputs |
+|---|---:|---:|---:|
+| Linux x86_64 | 982 objects | 477 | direct objects |
+| Linux aarch64 | 981 objects | 477 | direct objects |
+| macOS x86_64 | 273 archives | 192 | 500 |
+| macOS arm64 | 273 archives | 191 | 495 |
+| Windows x64 | 271 libraries | 175 | 444 |
+| Windows arm64 | 271 libraries | 174 | 443 |
+
+Linux counts nonempty input sections. Darwin counts origins of live symbols.
+Windows counts origins of mapped symbols and leaves 14 ambiguous origins per
+target out of the totals. Windows also lists runtime members from libcmt,
+libcpmt, libucrt and libvcruntime. Linux lists startup objects and libgcc,
+libgcc_eh and libstdc++ members. The macOS maps have 10 and 9 additional
+unattributed origins on x86_64 and arm64 respectively. An absent entry
+cannot exclude inlined code, merged sections or header contributions.
+Keep the reviewed notices for all configured components.
+
+A separate Linux x86_64 replay used the patched workspace from the earlier
+`4b4f362` sdist with the new native BUILD file. All 11 registry source
+digests and all 51 patch and overlay digests matched the new reports.
+The replay checked archive bytes against the declared SHA-256 values
+and applied 39 overlays, 12 registry patches and four workspace patches
+for ICU and XZ. The re2 and googleapis module files matched the locked
+registry versions. All 31,248 expected ordinary files matched the local
+Bazel trees. The manifest digest covers a compact sorted JSON object of
+relative filenames and SHA-256 values. This comparison excludes symlinks,
+extra generated files, Git overrides and hosted runner workspaces.
+
+The six configured SPDX documents contain 17 native components per Unix
+wheel and 16 per Windows wheel, plus the wheel itself. OSV returned no
+matches for the 17 upstream revisions and three build-tool versions
+queried. Patch integrity does not establish advisory coverage.
+<!-- TODO(verify): resolve remaining origins, runtime versions and header contributions, then repeat the full distribution review on frozen release artifacts. -->
+
 ## Development artifacts at `4b4f362`
 
 The [six wheels](distribution-4b4f362.json) have matching RECORD entries

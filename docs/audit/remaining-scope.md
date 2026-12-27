@@ -3,13 +3,34 @@
 Status: **not release-ready**. This is an active development record, not a
 release announcement. No 0.5 tag or publication is authorized by this work.
 
-## 残課題と実施順（2026-12-26 JST）
+## 残課題と実施順（2026-12-27 JST）
 
 [台帳](v0.5.0-ledger.json) の35項目中、**30項目を開発版の範囲で検証済み**。残る5項目はすべて P0。
-対象は [PR #98](https://github.com/ayutaz/pymecari/pull/98) を統合した `develop` の `4b4f362`（`0.4.1.dev77`）。
+最新の検証対象は [PR #100](https://github.com/ayutaz/pymecari/pull/100) を統合した `develop` の `2b7c65d`（`0.4.1.dev81`）。
 0.5.0 の公開可否は公開用のソースと配布物で別途判定する。
 
 ### 開発ブランチの確認
+
+- `2b7c65d` で [CI](https://github.com/ayutaz/pymecari/actions/runs/52087675364)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/52087679526)、[6環境の wheel ビルドとインストール](https://github.com/ayutaz/pymecari/actions/runs/52087600233) が成功。
+- [配布物の監査](wheel-audit-2b7c65d.json)では、6環境ともリンク時と梱包後のライブラリがバイト単位で一致した。各 wheel の RECORD、CPU、C API 37件、動的依存先、同梱ライセンスを確認した。[リンクマップの集計と依存アーカイブの再検証](dependency-security.md)には未確定の範囲も記録した。
+- [ネイティブ検証](native-2b7c65d.json)ではソースとローカル sdist の各々で通常・ASan・TSan の各63件、時間制限付きのファズ試験2種類が成功。Linux x86_64 の CI 版と sdist 再ビルド版で、日英 README、オフライン利用と移行手順を確認した。前回から公開名45件、C API 37件、モデル8件のサイズとハッシュ、パッチ11件と上流の固定先に変更はない。
+- 5環境で各250通りの前処理と10万行の復旧を確認。Windows ARM64 は PyArrow 対象外。Windows 11 x64、Ryzen 9 5900X、CPython 3.12.13、PyArrow 27.0.0、`prons` の追加試験では、デバッグアロケーターを有効にし、pandas なし・3.1.2 ありの両方で各250通り、10万行の復旧、801行の Arrow IPC 反復各12回が成功した。
+- [macOS ARM64 の 3.13t](https://github.com/ayutaz/pymecari/actions/runs/52087600233/job/161059200596) で GIL が無効のまま統合試験738件が成功。点字・並行処理の41件を別プロセスで5回確認した。Windows のアクセス違反と macOS の停止は再現せず、どちらも原因は未特定。
+- [性能の比較](paired-2b7c65d.json)は同じモデルと入力で12往復ずつ実施した。共有環境の結果のため、専用機での判定は保留している。
+
+#### 共有環境での性能計測
+
+[GitHub Actions](https://github.com/ayutaz/pymecari/actions/runs/52099680901) では、[比較元](https://github.com/ayutaz/pymecari/actions/runs/51529906951)を `96d81b5` の開発版 wheel（`0.3.1.dev39`）に固定した。Linux、CPython 3.12.16、同一の `prons_pitch` モデルと343文を使用。1件ずつ3周、バッチは20回分の文をまとめて2スレッドで処理した。各回の処理時間の比（候補版 ÷ 比較元）の中央値とバッチ後の PSS 中央値を示す。全試行でモデルとバッチ出力のハッシュが一致した。
+
+| CPU | 1件ずつ | バッチ | 比較元の PSS (KiB) | 候補版の PSS (KiB) |
+|---|---:|---:|---:|---:|
+| AMD EPYC 7763 | 1.006 | 1.041 | 67,449 | 64,520.5 |
+| ARM64（機種未取得） | 1.012 | 1.054 | 67,028 | 64,324 |
+
+別途、WSL2（Linux x86_64、Ryzen 9 5900X、CPython 3.12.16）では公開版 0.4.0 を比較元にし、1・2・4・8スレッドでのバッチ比は順に 0.914、0.930、0.940、1.007 だった。計測中に同じホストで別の試験も実施した。PSS は計測時点の値であり、ピークは未計測。
+<!-- TODO(verify): 専用の x86_64 と ARM64 で同一条件の計測を繰り返し、退行の有無を判定する。 -->
+
+### 以前の開発版 `4b4f362`
 
 - 同じコミットで [CI](https://github.com/ayutaz/pymecari/actions/runs/51902083125)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/51902085973)、[6環境の wheel](https://github.com/ayutaz/pymecari/actions/runs/51902065282)、[文書](https://github.com/ayutaz/pymecari/actions/runs/51902065205) が成功。CI の macOS 単体試験は実行枠不足で中止された後、再実行で成功した。
 - [配布物](distribution-4b4f362.json)の6つの wheel で RECORD、対象 CPU、C API 37件、動的依存先を確認。CI の成果物19件はダウンロード時のハッシュを照合した。sdist は同じコミットからローカルで作成した。
@@ -50,10 +71,10 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 
 | 優先度 | 作業 | 台帳 ID | 次の確認 |
 |---|---|---|---|
-| P0 | 実リンクとライセンス | DEP-01 | [Linux のローカル調査](local-link-4b4f362.json)を各配布先に広げ、実際のバイナリに残る静的ライブラリ、ヘッダ由来のコード、ツールチェーンの寄与を確定する。 |
-| P0 | SBOM と脆弱性 | SAFE-02 | [依存関係一覧](components-4b4f362.json)にパッチと実行時依存を反映し、最終配布物ごとにライセンスと脆弱性を再照合する。 |
+| P0 | 実リンクとライセンス | DEP-01 | [6環境のリンクマップ](wheel-audit-2b7c65d.json)で一意に特定できない Windows の同名ライブラリと macOS の入力を調べ、ヘッダ由来のコードとツールチェーンの寄与を確定する。 |
+| P0 | SBOM と脆弱性 | SAFE-02 | [wheel 別の部分的な SPDX 一覧](dependency-security.md)に実行時依存と未確定の入力を反映し、最終配布物ごとにライセンスと脆弱性を再照合する。 |
 | P0 | 前処理と復旧 | DATA-01 | [5環境の組み合わせ試験](dataset-matrix.md)は成功。[Windows のアクセス違反](security-audit.md)の原因を特定し、最終版で修正を確認する。 |
-| P0 | 性能と省メモリ | PERF-01 | [同一モデルの実測](paired-4b4f362.json)を専用の x86_64 と ARM64 で繰り返し、速度とメモリの変化を判定する。 |
+| P0 | 性能と省メモリ | PERF-01 | [同一モデルの実測](paired-2b7c65d.json)を専用の x86_64 と ARM64 で繰り返し、速度とメモリの変化を判定する。 |
 | P0 | 最終監査 | FINAL-01 | macOS ARM64 の Python 3.13t で過去に発生した停止の原因を調査する。公開用のソースと配布物を固定し、サニタイザー・ファズ試験、CI、API・上流・モデルの差分、再ビルド、利用・復旧手順とハッシュを再確認し、独立レビューを受ける。 |
 
 ### 確認済みの範囲
