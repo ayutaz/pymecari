@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -12,7 +13,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..generate_sbom import generate_sbom
+from ..generate_sbom import _package, _spdx_id, generate_sbom
 from .check_dist import release_set_errors
 from .native_inputs import LIBRARIES, license_inventory
 from .registry_files import verify_registry
@@ -47,6 +48,22 @@ def check_registry_sources(report: dict, catalog: dict) -> None:
             or not re.fullmatch("[0-9a-f]{40}", reference.get("revision", ""))
         ):
             raise ValueError(f"review registry source mapping for {key}")
+
+
+def check_archives(manifest: dict, registry: dict) -> None:
+    """Bind per-wheel cache hits to the independently retrieved registry files."""
+    expected = {
+        repo.removesuffix("+") + "@" + data["version"]: data["declared_archive_integrity"]
+        for repo, data in registry.items()
+    }
+    for entry in manifest["artifact_components"].values():
+        for key, sha in entry["registry_archives"].items():
+            if key not in expected:
+                raise ValueError("unknown registry archive")
+            if sha is not None:
+                integrity = "sha256-" + base64.b64encode(bytes.fromhex(sha)).decode()
+                if integrity != expected[key]:
+                    raise ValueError("registry archive checksum mismatch")
 
 
 def check_wheel(path: Path, report: dict, catalog: dict, revision: str) -> list[str]:
@@ -121,6 +138,9 @@ def mapped_inputs(report: dict) -> dict:
     return {
         "observation": data["observation"],
         "map_sha256": data["sha256"],
+        "coff_origins_with_unique_symbols": data.get("coff_origins_with_unique_symbols", 0),
+        "darwin_external_origins": data.get("darwin_external_origins", {}),
+        "linux_runtime_sha256": data.get("linux_runtime_sha256", {}),
         "library_sha256": report["wheel_library_sha256"],
         "observed_inputs": dict(sorted(counts.items())),
         "configured_headers": headers,
@@ -146,7 +166,17 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
             raise ValueError("duplicate or unknown wheel report")
         components = check_wheel(dist / name, report, catalog, revision)
         check_registry_sources(report, catalog)
+        imports = report.get("dynamic_imports")
+        if (
+            not isinstance(imports, list)
+            or not imports
+            or not all(isinstance(name, str) and name for name in imports)
+            or sorted(set(imports)) != imports
+        ):
+            raise ValueError("missing or inconsistent system imports")
         mappings[name] = {
+            "dynamic_imports": imports,
+            "registry_archives": report["registry_archives"],
             "sha256": archives[name],
             "graph_sha256": digest(evidence),
             "components": components,
@@ -223,6 +253,38 @@ def write(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf8")
 
 
+def _runtime_dependencies(document: dict, entry: dict, wheel: str) -> None:
+    """Model direct OS imports separately from linked runtime archive evidence."""
+    (wheel_id,) = [p["SPDXID"] for p in document["packages"] if p["name"] == wheel]
+    packages = [(name, "DYNAMIC_LINK", None) for name in entry.get("dynamic_imports", [])]
+    for name, sha in entry.get("link", {}).get("linux_runtime_sha256", {}).items():
+        packages.append((name, "STATIC_LINK", sha))
+    seen = set()
+    for name, kind, digest in packages:
+        identifier = _spdx_id("Runtime", name)
+        if identifier in seen:
+            raise ValueError("duplicate system dependency identifier")
+        seen.add(identifier)
+        package = _package(
+            spdx_id=identifier,
+            name=name,
+            version="NOASSERTION",
+            license_name="NOASSERTION",
+            checksum=digest,
+        )
+        # The loader will select the installed OS runtime on the user's machine.
+        # An import name does not determine a version or a checksum.
+        del package["versionInfo"]
+        document["packages"].append(package)
+        document["relationships"].append(
+            {
+                "spdxElementId": wheel_id,
+                "relationshipType": kind,
+                "relatedSpdxElement": identifier,
+            }
+        )
+
+
 def wheel_documents(inventory: dict, manifest: dict) -> dict:
     """Each wheel has a separate namespace and its own configured dependency set."""
     documents = {}
@@ -244,6 +306,7 @@ def wheel_documents(inventory: dict, manifest: dict) -> dict:
             test_commands=[],
             runtime=[],
         )
+        _runtime_dependencies(document, entry, name)
         document["name"] = name
         document["documentNamespace"] += "/" + entry["sha256"]
         documents[name] = document
@@ -261,8 +324,9 @@ def main() -> None:
     inventory = json.loads(args.audit.read_bytes())
     manifest = reconcile(args.dist, inventory, args.inputs, args.source_sha)
     args.output.mkdir(parents=True, exist_ok=True)
-    write(args.output / "components.json", manifest)
     registry = verify_registry(json.loads(CATALOG.read_bytes()))
+    check_archives(manifest, registry)
+    write(args.output / "components.json", manifest)
     write(args.output / "registry-files.json", {"source_sha": args.source_sha, "modules": registry})
     builds = {}
     for directory in [*sorted(args.inputs.glob("native-inputs-*")), args.inputs / "sdist-inputs"]:

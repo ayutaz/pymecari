@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -185,6 +186,39 @@ def summarize(graph: dict, library: str) -> dict:
     }
 
 
+def cached_archives(cache: Path, report: dict, catalog: dict) -> dict:
+    """Rehash the BCR archives Bazel cached. Do not infer a hit from a path alone."""
+    root = cache / "content_addressable" / "sha256"
+    checked = {}
+    for repo in report["repositories"]:
+        component = catalog["repositories"][repo]["component"]
+        if "upstream" not in component:
+            continue
+        key = repo.removesuffix("+") + "@" + component["version"]
+        source_hash = report["registry_sources"][key]
+        if source_hash != component["upstream"]["registry_sha256"]:
+            raise ValueError("review changed registry source")
+        source = root / source_hash / "file"
+        checked[key] = None
+        if not source.is_file():
+            continue
+        data = source.read_bytes()
+        if hashlib.sha256(data).hexdigest() != source_hash:
+            raise ValueError("cached registry metadata mismatch")
+        integrity = json.loads(data)["integrity"]
+        if not re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=", integrity):
+            raise ValueError("unsupported archive integrity")
+        expected = base64.b64decode(integrity.removeprefix("sha256-"), validate=True).hex()
+        archive = root / expected / "file"
+        if archive.is_file():
+            with archive.open("rb") as stream:
+                actual = hashlib.file_digest(stream, "sha256").hexdigest()
+            if actual != expected:
+                raise ValueError("cached registry archive mismatch")
+            checked[key] = actual
+    return dict(sorted(checked.items()))
+
+
 def capture(
     ws: Path, bazel: str, flags: list[str], native: Path, output: Path, map_file: Path
 ) -> None:
@@ -199,7 +233,7 @@ def capture(
         cwd=ws,
     )
     report = summarize(json.loads(raw), native.name)
-    report["link_map"] = summarize_map(map_file, native.name, report["configured_inputs"])
+    report["link_map"] = summarize_map(map_file, native.name, report["configured_inputs"], root=ws)
     report["build_library_sha256"] = hashlib.sha256(native.read_bytes()).hexdigest()
     report["module_sha256"] = hashlib.sha256((ws / "MODULE.bazel").read_bytes()).hexdigest()
     lock = ws / "MODULE.bazel.lock"
@@ -209,6 +243,11 @@ def capture(
     report["registry_sources"] = registry_sources(
         json.loads(lock.read_text(encoding="utf-8")) if lock.is_file() else {}
     )
+    cache = subprocess.check_output([bazel, "info", "repository_cache"], cwd=ws).decode().strip()
+    if not cache or not Path(cache).is_absolute():
+        raise ValueError("missing absolute Bazel repository cache path")
+    catalog = json.loads(Path(__file__).with_name("native_catalog.json").read_bytes())
+    report["registry_archives"] = cached_archives(Path(cache), report, catalog)
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 

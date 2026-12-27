@@ -470,6 +470,48 @@ class _Crashed:
         pass
 
 
+@pytest.mark.parametrize("rc", [-9, 0xC0000005, 130, 143])
+def test_worker_exit_after_final_checkpoint(
+    tmp_path: Path,
+    fake: Callable[..., list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    rc: int,
+) -> None:
+    src = _numbered(tmp_path, 30)
+    fake()
+    expected = _single(src, tmp_path)
+
+    class LateExit(_parallel._InlineHandle):
+        def exitcode(self) -> int:
+            assert super().exitcode() == 0
+            return rc
+
+    def launcher(job: Any) -> Any:
+        return (LateExit if job.shard.index == 0 else _parallel._InlineHandle)(job)
+
+    monkeypatch.setattr(_parallel, "_launcher", launcher)
+    out = tmp_path / "out.jsonl"
+    args = [str(src), "-o", str(out), "--workers", "2", "--keep-checkpoint"]
+    if rc in (130, 143):
+        assert _run(*args) == 0
+    else:
+        assert _run(*args) == 1
+        assert not out.exists()
+        path = _parallel.parts_dir(out) / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        assert manifest["state"] == "failed"
+        shard = manifest["shards"][0]
+        assert shard["status"] == "failed"
+        assert shard["exit_status"] == rc
+        monkeypatch.setattr(_parallel, "_launcher", _parallel._InlineHandle)
+        assert _run(*args, "--resume") == 0
+        resumed = json.loads(path.read_text(encoding="utf-8"))["shards"][0]
+        assert resumed["status"] == "done"
+        assert resumed["error"] is None
+        assert "exit_status" not in resumed
+    assert out.read_bytes() == expected
+
+
 def test_crashed_worker_then_resume(
     tmp_path: Path,
     fake: Callable[..., list[str]],

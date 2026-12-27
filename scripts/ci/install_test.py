@@ -78,7 +78,6 @@ def worker_matrix(py: Path, work: Path, env: dict[str, str], *, pandas: bool = F
     """Run the installed wheel in isolated subprocesses, using only cached models."""
     windows = sys.platform == "win32"
     mode = "pandas" if pandas else "core"
-    options = ["--formats", "arrow", "--outputs", "arrow", "--no-recovery"] if pandas else []
     sh(
         [
             py,
@@ -86,10 +85,9 @@ def worker_matrix(py: Path, work: Path, env: dict[str, str], *, pandas: bool = F
             "faulthandler",
             HERE / "check_worker_matrix.py",
             "--ipc-repetitions",
-            "10" if windows else "1",
+            "12" if windows else "1",
             "--report",
             work / f"worker-matrix-{mode}.json",
-            *options,
         ],
         env=dict(env, PYTHONFAULTHANDLER="1", **({"PYTHONMALLOC": "debug"} if windows else {})),
         cwd=work,
