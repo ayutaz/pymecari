@@ -3,13 +3,21 @@
 Status: **not release-ready**. This is an active development record, not a
 release announcement. No 0.5 tag or publication is authorized by this work.
 
-## 残課題と実施順（2026-12-27 JST）
+## 残課題と実施順（2026-12-28 JST）
 
 [台帳](v0.5.0-ledger.json) の35項目中、**30項目を開発版の範囲で検証済み**。残る5項目はすべて P0。
-最新の検証対象は [PR #100](https://github.com/ayutaz/pymecari/pull/100) を統合した `develop` の `2b7c65d`（`0.4.1.dev81`）。
+最新の検証対象は [PR #102](https://github.com/ayutaz/pymecari/pull/102) を統合した `develop` の `795ad4d`（`0.4.1.dev85`）。
 0.5.0 の公開可否は公開用のソースと配布物で別途判定する。
 
 ### 開発ブランチの確認
+
+- `795ad4d` で [CI](https://github.com/ayutaz/pymecari/actions/runs/52159995451)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/52160001451)、[6環境の wheel ビルドとインストール](https://github.com/ayutaz/pymecari/actions/runs/52159938648) が成功。
+- [配布物の監査](wheel-audit-795ad4d.json)では各 wheel の RECORD、対象 CPU、C API 37件、動的依存先と同梱ライセンスを照合。依存アーカイブは延べ64件のハッシュが一致した。[依存関係の調査](dependency-security.md)で、Windows の同名ライブラリと macOS の SDK 由来の入力を識別した。
+- [前処理](dataset-matrix.md)では、最終チェックポイント直後にワーカーが異常終了しても成功扱いしないよう修正。5環境で各250通りの比較と10万行の復旧が成功した。Windows x64 では pandas の導入前後で両方の試験を実施した。
+- [macOS ARM64 の 3.13t](https://github.com/ayutaz/pymecari/actions/runs/52159938648/job/161290334934) で GIL 無効のまま統合試験738件が成功。スレッドの合流待ちに時間制限を設け、点字・並行処理の41件を別プロセスで5回確認した。過去の停止と Windows のアクセス違反は原因未特定。
+- 性能計測とサニタイザーの結果は下記の旧版で取得したもの。今回の開発版では再計測していない。
+
+### 以前の開発版 `2b7c65d`
 
 - `2b7c65d` で [CI](https://github.com/ayutaz/pymecari/actions/runs/52087675364)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/52087679526)、[6環境の wheel ビルドとインストール](https://github.com/ayutaz/pymecari/actions/runs/52087600233) が成功。
 - [配布物の監査](wheel-audit-2b7c65d.json)では、6環境ともリンク時と梱包後のライブラリがバイト単位で一致した。各 wheel の RECORD、CPU、C API 37件、動的依存先、同梱ライセンスを確認した。[リンクマップの集計と依存アーカイブの再検証](dependency-security.md)には未確定の範囲も記録した。
@@ -71,8 +79,8 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 
 | 優先度 | 作業 | 台帳 ID | 次の確認 |
 |---|---|---|---|
-| P0 | 実リンクとライセンス | DEP-01 | [6環境のリンクマップ](wheel-audit-2b7c65d.json)で一意に特定できない Windows の同名ライブラリと macOS の入力を調べ、ヘッダ由来のコードとツールチェーンの寄与を確定する。 |
-| P0 | SBOM と脆弱性 | SAFE-02 | [wheel 別の部分的な SPDX 一覧](dependency-security.md)に実行時依存と未確定の入力を反映し、最終配布物ごとにライセンスと脆弱性を再照合する。 |
+| P0 | 実リンクとライセンス | DEP-01 | [6環境のリンクマップ](wheel-audit-795ad4d.json)を踏まえ、最終版でヘッダー由来のコード、複数のライブラリが定義するシンボル、ランタイムとツールチェーンの寄与を確認する。 |
+| P0 | SBOM と脆弱性 | SAFE-02 | [wheel 別の部分的な SPDX 一覧](dependency-security.md)に未確定の入力を反映し、パッチと実行環境の差を含めて最終配布物ごとにライセンスと脆弱性を再照合する。 |
 | P0 | 前処理と復旧 | DATA-01 | [5環境の組み合わせ試験](dataset-matrix.md)は成功。[Windows のアクセス違反](security-audit.md)の原因を特定し、最終版で修正を確認する。 |
 | P0 | 性能と省メモリ | PERF-01 | [同一モデルの実測](paired-2b7c65d.json)を専用の x86_64 と ARM64 で繰り返し、速度とメモリの変化を判定する。 |
 | P0 | 最終監査 | FINAL-01 | macOS ARM64 の Python 3.13t で過去に発生した停止の原因を調査する。公開用のソースと配布物を固定し、サニタイザー・ファズ試験、CI、API・上流・モデルの差分、再ビルド、利用・復旧手順とハッシュを再確認し、独立レビューを受ける。 |
