@@ -10,26 +10,24 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-Development toward 0.5.0. Release validation is still in progress; see
-[remaining scope](docs/audit/remaining-scope.md). No performance improvement
-or additional platform support is claimed before the corresponding tests.
+## [0.5.0] - 2026-12-28
 
-### Fixed
+**Readings and pitch accents can change.** Pin `pymecari==0.4.0` to
+reproduce previous output or resume a 0.4.0 job. See the
+[migration guide](docs/MIGRATING_0_5.md) before reusing cached data.
 
-- Require zlib 1.4 in the native build to supersede the transitive 1.3.2
-  dependency flagged by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091).
-  This changes the Bazel graph. The Python standard library and optional
-  dependencies use their own compression libraries.
+Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676`, `models-20261223`,
+Google Tenji whitespace model `models-20261222`, C ABI 1 minor 10.
+Compared with 0.4.0, [patches](patches/README.md) 0001, 0002 and 0004
+changed, 0003, 0005 and 0006 were removed, and 0007–0014 were added.
 
-- Synchronize first use of the embedded foreign-to-kana converter and
-  correct the XZ decoder callback signature.
-- Treat unexpected worker exits after the final checkpoint as failures.
-  Run `preprocess --resume` to reuse validated parts and finish the merge.
-- Initialize Arrow conversion before inference in Windows workers for both
-  columnar inputs and outputs, including Arrow-to-text conversions.
-  The cause of the earlier access violation remains unconfirmed.
-- Reuse feature decoder results across calls on one engine. See the
-  [Windows comparison](docs/audit/rc2-stability.md) for the measured scope.
+### Known limitations
+
+- We have not identified the causes of a Windows x64 access violation
+  during Arrow multiprocessing or a stalled concurrent test on macOS
+  ARM64 with free-threaded Python 3.13. For critical jobs, use a single
+  process on Windows or a standard GIL-enabled Python on macOS if affected.
+  See the [investigation](docs/audit/remaining-scope.md) for test coverage.
 
 ### Added
 
@@ -73,6 +71,21 @@ or additional platform support is claimed before the corresponding tests.
   See the migration guide for model, corpus-format and checkpoint differences.
 
 ### Fixed
+
+- Require zlib 1.4 in the native build to supersede the transitive 1.3.2
+  dependency flagged by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091).
+  This changes the Bazel graph. The Python standard library and optional
+  dependencies use their own compression libraries.
+
+- Synchronize first use of the embedded foreign-to-kana converter and
+  correct the XZ decoder callback signature.
+- Treat unexpected worker exits after the final checkpoint as failures.
+  Run `preprocess --resume` to reuse validated parts and finish the merge.
+- Initialize Arrow conversion before inference in Windows workers for both
+  columnar inputs and outputs, including Arrow-to-text conversions.
+  The cause of the earlier access violation remains unconfirmed.
+- Reuse feature decoder results across calls on one engine. See the
+  [Windows comparison](docs/audit/rc2-stability.md) for the measured scope.
 
 - Verify cached model bytes even when a verification marker exists; preserve
   raw/legacy-XZ and offline paths without overwriting existing user models.
@@ -447,7 +460,8 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.4.0...develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.5.0...develop
+[0.5.0]: https://github.com/ayutaz/pymecari/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ayutaz/pymecari/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ayutaz/pymecari/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ayutaz/pymecari/compare/v0.2.0...v0.2.1

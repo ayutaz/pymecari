@@ -50,7 +50,7 @@ Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 
-# Auxiliary models and Tenji conversion (C ABI v1 minors 4--10 candidate)
+# Auxiliary models and Tenji conversion (C ABI v1 minors 4--10)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
 pymecari.PronAligner(*, model_path=None, offline=None)
 PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
@@ -607,8 +607,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 ## Auxiliary models
 
 Auxiliary Mecari/Tenji models and the explicit analysis/diagnostics entry points are available
-with the candidate C ABI v1 minors 4--10 integration. The final installed-wheel matrix remains
-open; this page does not claim that 0.5.0 has been published.
+with C ABI v1 minors 4--10. See the [migration guide](MIGRATING_0_5.md).
 
 ```python
 import pymecari
@@ -667,8 +666,7 @@ with TenjiConverter() as converter:
 contain the converted text, UTF-8 byte-level `icu::Edits` spans, validated Python code-point
 spans, and diagnostics. Reverse conversion recovers hiragana and braille structure only; it does
 not restore the original kanji. An independent upstream reference matched all 29 Tenji conversion
-cases and all 411 structured-analysis cases. The final installed RC artifact still requires its
-own native/wheel verification before this feature is marked stable.
+cases and all 411 structured-analysis cases.
 
 For `preprocess`, Tenji-only output fields are selected explicitly and cannot be mixed with normal
 analysis fields: `tenji_kana`, `tenji`, `tenji_kana_edits`, `tenji_edits`, `tenji_hiragana`, and
@@ -719,7 +717,7 @@ is part of the checkpoint settings).
 | `--limit N`, `--progress SEC`, `--batch-size N` | Stop after N input records in total (resumed runs included); report progress to stderr every SEC seconds; texts per native batch (default 1024). |
 | `--cache FILE` | SQLite cache of processed texts. A text seen before with the same model, fields, options, user dictionary and pymecari / native versions is not analyzed again. Analysis errors are not cached; the output is byte-identical to a run without the cache. Several processes may share the file. See [DATASET_PREPROCESSING.md](DATASET_PREPROCESSING.md). |
 | `--workers N\|auto` | Split input into shards processed by N workers and merge in order, byte-identical to a single-process run. `auto` uses CPU and available memory budgets. `-t/--threads` is per worker. TXT / JSONL / CSV / TSV (compressed inputs are staged to a bounded temporary file), Parquet and Arrow IPC files are supported; seekless Arrow streams are staged. See [Worker processes](#worker-processes-preprocess---workers). |
-| `--memory-limit 2GiB` | Candidate feature: advisory total worker/batch budget, not an OS limit. See [Memory budget](#memory-budget). |
+| `--memory-limit 2GiB` | Advisory total worker/batch budget, not an OS limit. See [Memory budget](#memory-budget). |
 | `--max-text-chars N` | Optional positive limit on decoded text, counted with Python `len` (Unicode code points). Exceeding it always stops with an input error before cache lookup/inference, regardless of skip/record policies. Default unlimited. Does not bound parsing, Arrow buffers or other columns. Resume requires the same limit; change it only when starting a new run. |
 | `--shards N` | With `--workers`: requested number of shards (default: workers for text; up to four times workers for Parquet / Arrow, limited by input boundaries). More shards than workers balance uneven shards and make each resumable unit smaller. |
 
@@ -900,7 +898,7 @@ ordinal in the run metadata. Positions are local one-based rows for columnar
 input or record end offsets in the decompressed text, counting any inserted
 final line terminator. They cannot be used to seek into a compressed file.
 
-### Corpus conversion (0.5 candidate)
+### Corpus conversion (0.5)
 
 ```bash
 pymecari corpus sentences.txt --output-format mcorpus -o sentences.mcorpus

@@ -52,7 +52,7 @@ not a failure of the published release build.
 - The version comes from the git tag through setuptools-scm (`dynamic = ["version"]` in
   `pyproject.toml`; tag `v0.1.0` → `0.1.0`). There is nothing to bump by hand.
 - It is independent of the C ABI version (`MECARI_CAPI_ABI_VERSION`), the upstream Mecari
-  commit and the model release (`models-20261217`). Record all three in the release notes.
+  commit and the model release (`models-20261223` for v0.5.0). Record all three in the release notes.
 
 ## One-time setup
 
@@ -127,7 +127,7 @@ Before tagging:
    - The patches in `patches/` (list them if they changed since the last release).
    - Upstream Mecari commit and model release. The published v0.4.0 baseline is
      `00416d6d72baf77b68d848cb88bb68dd93cab6fe` with `models-20261217`;
-     the v0.5 candidate currently under review is `e6e47b6bf48fe26dff37d8eb224374674626a676`
+     the v0.5.0 source pins `e6e47b6bf48fe26dff37d8eb224374674626a676`
      with `models-20261223` and a separate Google Tenji `models-20261222`
      whitespace model. Record the final pinned SHA256 values from the manifest.
      Do not treat the candidate values as release evidence until the hosted

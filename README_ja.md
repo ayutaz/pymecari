@@ -14,9 +14,9 @@
 > **非公式です。** pymecari はコミュニティが保守するプロジェクトです。Google の公式プロダクトではなく、
 > Google とは提携・承認の関係にありません。Mecari 本体は Copyright Google LLC（Apache License 2.0）です。
 
-> **開発状況** — 以下のインストール手順と配布済み wheel は 0.4.0 が対象です。
-> 0.5 開発版の `795ad4d` は[6環境の wheel 試験](https://github.com/ayutaz/pymecari/actions/runs/52159938648)
-> に合格しました。0.5.0 正式版では別途[リリース監査](docs/audit/remaining-scope.md)が必要です。
+> **0.5.0 への更新** — モデルの更新により読みやアクセントが変わることがあります。
+> 以前の出力を再現する場合や 0.4.0 の処理を再開する場合は `pymecari==0.4.0` に固定してください。
+> [移行ガイド](docs/MIGRATING_0_5.md)と[既知の制限](CHANGELOG.md#known-limitations)もご確認ください。
 
 ## インストール
 
@@ -70,25 +70,24 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 つのワーカープロセス（出力は同じ）
 pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0。[parquet] が必要
 pymecari analyze "今日はいい天気です。"
-pymecari corpus tokens.ltsv --output-format mcorpus -o sentences.mcorpus  # 0.5.0 RC
+pymecari corpus tokens.ltsv --output-format mcorpus -o sentences.mcorpus  # 0.5.0
 pymecari tenji japanese-to-tenji "東京の23区"
 pymecari tenji kana-to-tenji "とーきょーの 23く"
 ```
 
 データセット変換では、`preprocess --model tenji --fields tenji_kana,tenji,tenji_kana_edits`
-で前向きのTenji列を選択できます。候補版には点字入力用の `tenji_hiragana` と
+で前向きのTenji列を選択できます。0.5.0 には点字入力用の `tenji_hiragana` と
 `tenji_hiragana_edits` もあります。失敗行は[再試行手順](docs/MIGRATING_0_5.md#preprocessing-and-recovery)に沿って再処理できます。
 
-v0.4.0 では Parquet / Arrow IPC ファイルのマルチプロセス処理を追加しました。
-[v0.4.0 のリリース・検証記録](docs/release-notes/v0.4.0-draft.md)、
-[開発・検証状況](docs/design/v0.4.0-status.md)、[前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。
-進行中の v0.5 作業は [残課題の監査](docs/audit/remaining-scope.md) に記録しています。このページは v0.5 のリリースを示すものではありません。
-また、ワーカー数・バッチサイズの目標予算 `--memory-limit 2GiB` を追加しています（OS による強制メモリ上限ではありません）。
+Parquet / Arrow IPC の並列処理は[前処理ガイド](docs/DATASET_PREPROCESSING.md)を参照してください。
+`--memory-limit 2GiB` でワーカー数とバッチサイズを決める目標メモリ量を指定できます。
+OS による強制上限はありません。
+
 `--max-text-chars N` で長すぎる解析対象テキストを推論前に拒否できます。入力の読み込みや他の列のメモリ量を制限するものではありません。
 データセットと対話的な利用の例は [用途別ガイド](docs/USE_CASES.md)を参照してください。
 
 上の出力例は、`models-20261212` で得て `models-20261217` との一致を確認した過去の記録です。
-現在の候補版の既定値は raw 形式の `models-20261223` です。初回の呼び出しで必要なモデルを
+0.5.0 の既定値は raw 形式の `models-20261223` です。初回の呼び出しで必要なモデルを
 キャッシュへダウンロードします。
 間違えやすい点: `start`/`end` は Python の `str` の位置（コードポイント単位）、`byte_start`/`byte_end` は UTF-8 のバイト位置です
 （どちらも UTF-16 ではありません）。`accent_type` の `0` は平板型、`None` は不明またはアクセント情報なしです。
@@ -198,7 +197,7 @@ pymecari の問題は <https://github.com/ayutaz/pymecari/issues> に報告し�
 - **品詞と原形は出力しません。** Mecari は発音とピッチアクセントの推定器であり、
   形態素解析器ではありません。品詞が必要な場合は MeCab や Sudachi などを使ってください。
 - トークンの区切りは Mecari の短単位で、他の形態素解析器の区切りとは違うことがあります。
-- Tenjiモデルによる変換は0.5候補版のAPIとCLIで利用できます。独立参照では変換29件と構造化解析411件が一致しています。
+- Tenjiモデルによる変換は0.5 のAPIとCLIで利用できます。独立参照では変換29件と構造化解析411件が一致しています。
   最終公開wheelでの検証はリリースゲートとして残っています。
 - 上流が述べているとおり、すべてのモデルは東京の標準語を対象にしています。
 

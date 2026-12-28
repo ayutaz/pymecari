@@ -14,10 +14,10 @@ Python bindings for [Google Mecari](https://github.com/google/mecari), a Japanes
 > **Unofficial.** pymecari is a community-maintained project. It is not an official Google product
 > and is not affiliated with or endorsed by Google. Mecari itself is Copyright Google LLC (Apache License 2.0).
 
-> **Development status** — The installation instructions and published wheels
-> below cover 0.4.0. The 0.5 development build at `795ad4d` passed the
-> [six-platform wheel tests](https://github.com/ayutaz/pymecari/actions/runs/52159938648).
-> The final 0.5.0 release requires a separate [release audit](docs/audit/remaining-scope.md).
+> **Upgrading to 0.5.0** — The new models can change readings and pitch accents.
+> Pin `pymecari==0.4.0` for previous results or unfinished 0.4.0 jobs.
+> See the [migration guide](docs/MIGRATING_0_5.md) and
+> [known limitations](CHANGELOG.md#known-limitations).
 
 ## Installation
 
@@ -71,26 +71,24 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --progress 10
 pymecari preprocess corpus.txt -o parallel.jsonl --fields pron,accent --workers 4   # 4 worker processes, same output
 pymecari preprocess data.parquet -o out.parquet --workers auto  # v0.4.0; needs [parquet]
 pymecari analyze "今日はいい天気です。"
-pymecari corpus tokens.ltsv --output-format mcorpus -o sentences.mcorpus  # 0.5.0 RC
+pymecari corpus tokens.ltsv --output-format mcorpus -o sentences.mcorpus  # 0.5.0
 pymecari tenji japanese-to-tenji "東京の23区"
 pymecari tenji kana-to-tenji "とーきょーの 23く"
 ```
 
 For dataset conversion, `preprocess --model tenji --fields tenji_kana,tenji,tenji_kana_edits`
-selects forward Tenji columns. The candidate also defines `tenji_hiragana` and
+selects forward Tenji columns. Version 0.5.0 also defines `tenji_hiragana` and
 `tenji_hiragana_edits` for braille input. Use [the retry procedure](docs/MIGRATING_0_5.md#preprocessing-and-recovery) for failed rows.
 
-The v0.4.0 release adds Parquet / Arrow IPC file multiprocessing. See the
-[v0.4.0 release and verification record](docs/release-notes/v0.4.0-draft.md),
-[development status](docs/design/v0.4.0-status.md) and
-[preprocessing guide](docs/DATASET_PREPROCESSING.md). Ongoing v0.5 work is tracked in
-[the remaining-scope audit](docs/audit/remaining-scope.md); that page does not indicate a v0.5 release.
-It also adds `--memory-limit 2GiB`, an advisory worker/batch budget (not an OS memory limit).
+See the [preprocessing guide](docs/DATASET_PREPROCESSING.md) for parallel
+Parquet and Arrow IPC processing. Use `--memory-limit 2GiB` to set a target
+budget for workers and batches. The operating system does not enforce it.
+
 Use `--max-text-chars N` to stop before inference on oversized decoded text; it does not bound input parsing or other columns.
 See [usage patterns](docs/USE_CASES.md) for dataset and interactive examples.
 
 The historical output examples above were produced with `models-20261212` and checked against
-`models-20261217`; the current candidate defaults to the raw `models-20261223` assets. The first
+`models-20261217`; 0.5.0 defaults to the raw `models-20261223` assets. The first
 call downloads the required model into the cache.
 Easy to get wrong: `start`/`end` are Python `str` (code point) offsets and `byte_start`/`byte_end` are UTF-8 byte
 offsets (neither is UTF-16); `accent_type` `0` means *heiban* (flat), while `None` means unknown / no accent information.
@@ -200,7 +198,7 @@ issues that also reproduce with the official Mecari CLI belong upstream.
 - **No part-of-speech tags, no lemmas.** Mecari predicts pronunciation and pitch accent; it is not a
   morphological analyzer. Use MeCab, Sudachi, etc. if you need POS.
 - Token boundaries are Mecari's short-unit words and may differ from other tokenizers.
-- Tenji model-backed conversion is available in the 0.5 candidate API and CLI. The independent
+- Tenji model-backed conversion is available in the 0.5 API and CLI. The independent
   reference matched 29 conversion cases and 411 structured-analysis cases; final published-wheel
   verification remains a release gate.
 - All models target Tokyo Standard Japanese (標準語), as stated upstream.
