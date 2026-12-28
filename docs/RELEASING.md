@@ -4,7 +4,39 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 `.github/workflows/release.yml`, using [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC, no API tokens).
 
-Status: v0.1.0 was published with this workflow on 2026-12-16
+## 0.5.0 publication record
+
+[PyPI](https://pypi.org/project/pymecari/0.5.0/) and the
+[GitHub Release](https://github.com/ayutaz/pymecari/releases/tag/v0.5.0) went live
+on 2026-12-29 JST (2026-12-28 UTC). The annotated tag points to
+`ca3a925328664001b4d806c8dd187228ac892ca5`. The
+[Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52296159070)
+completed successfully. We downloaded all six wheels and the source archive
+from PyPI and matched their SHA-256 hashes against the GitHub assets and
+[SHA256SUMS.txt](https://github.com/ayutaz/pymecari/releases/download/v0.5.0/SHA256SUMS.txt).
+
+A clean Windows 11 x64 installation (Ryzen 9 5900X, CPython 3.12.13)
+passed online model retrieval, offline reuse and the empty-cache error
+check. A second environment with the installed 0.5.0 package passed 35
+Tenji conversion, analyzer and retry tests. The three-row JSONL to
+Parquet conversion and reverse conversion matched the Python API.
+The [platform record](PLATFORMS.md) lists the release jobs and limits.
+
+The 16 notebook code cells and local Gradio queue checks passed with
+`scripts/verify_examples.py --notebook --notebook-installed --spaces`.
+The installed-package mode replaces the install cell in the execution
+copy. The published example sources still pin 0.4.0.
+<!-- TODO(verify): Update example pins and test hosted Colab and Spaces separately. -->
+
+The seven archive SPDX documents and the aggregate passed format
+validation. The 20 scoped OSV lookups returned no matches. Static code
+attribution and toolchain coverage remain partial. See the
+[development audit](audit/remaining-scope.md) for outstanding work,
+including the earlier Windows and macOS incidents.
+
+## Previous releases
+
+v0.1.0 was published with this workflow on 2026-12-16
 ([Release run 49806552062](https://github.com/ayutaz/pymecari/actions/runs/49806552062)): build and
 verify, draft GitHub Release and the PyPI upload ✅. The TestPyPI path (manual run with
 `publish-testpypi`) has not been run yet 🚧. The tag `v0.1.1` (documentation changes only) did
@@ -161,8 +193,8 @@ Release (`main` and `develop` are protected: changes go from a work branch to `d
     SHA256 values and `SHA256SUMS.txt`, then publish the draft GitHub Release.
 11. In a clean environment, `pip install pymecari==X.Y.Z` from PyPI and run the `python -c`
     check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). Also run the Colab notebook
-    `examples/colab/pymecari_quickstart.ipynb`. It currently pins `pymecari[parquet]==0.3.0`;
-    update its and the Spaces demo's package pins only after the new version exists on
+    `examples/colab/pymecari_quickstart.ipynb`. Update its package pin and the
+    Spaces demo pin only after the new version exists on
     PyPI, then repeat `scripts/verify_examples.py` in a dedicated environment and perform
     the separate hosted Colab/Space checks. Local execution is not a hosted-platform pass.
 
