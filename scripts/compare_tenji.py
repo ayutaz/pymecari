@@ -30,20 +30,20 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TENJI_ROOT = REPO_ROOT / ".cache" / "v050" / "tenji"
-REFERENCE_ROOT = REPO_ROOT / ".cache" / "v050" / "reference"
+TENJI_ROOT = REPO_ROOT / ".cache" / "v051" / "tenji"
+REFERENCE_ROOT = REPO_ROOT / ".cache" / "v051" / "reference"
 REFERENCE_SOURCE = REPO_ROOT / "scripts" / "reference" / "tenji_reference.cc"
-REFERENCE_REVISION = "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+REFERENCE_REVISION = "26ff4c953eceb3d5200496da91abebb0b4b26d7b"
 ANALYZER_INPUT = REPO_ROOT / "tests" / "data" / "test_sentences.tsv"
 
 DEFAULT_MODELS = {
-    "mecari": REPO_ROOT / ".cache" / "v050" / "models-20261223" / "mecari_tenji.bin",
+    "mecari": REPO_ROOT / ".cache" / "v051" / "models-20261226" / "mecari_tenji.bin",
     "whitespace": REPO_ROOT
     / ".cache"
-    / "v050"
-    / "tenji-models-20261222"
+    / "v051"
+    / "tenji-models-20261227"
     / "ja_tenji_whitespace.bin",
-    "aligner": REPO_ROOT / ".cache" / "v050" / "models-20261223" / "mecari_pron_aligner.bin",
+    "aligner": REPO_ROOT / ".cache" / "v051" / "models-20261226" / "mecari_pron_aligner.bin",
 }
 
 CASES: dict[str, list[str]] = {
@@ -69,6 +69,8 @@ CASES: dict[str, list[str]] = {
         "三百五十五",
         "二〇二六",
         "3千3百円",
+        "一・五",
+        "六十六・五",
         "はへを",
         "",
     ],
@@ -81,6 +83,8 @@ CASES: dict[str, list[str]] = {
         "三百五十五",
         "二〇二六",
         "3千3百円",
+        "一・五",
+        "六十六・五",
         "はへを",
         "",
     ],

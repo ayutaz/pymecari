@@ -26,11 +26,12 @@ from pymecari.phonemes import to_phonemes, to_prosody_symbols, mora_prosody
 
 result = pymecari.analyze("東京へ行きます", model="prons_pitch")
 to_phonemes(result)         # ['t','o','o','ky','o','o','e','i','k','i','m','a','s','u']
-to_prosody_symbols(result)  # ['^','t','o','[','o','ky','o','o','e','i','k','i','m','a',']','s','u','$']
+to_prosody_symbols(result)  # ['^','t','o','[','o','ky','o','o','e','i','[','k','i','m','a',']','s','u','$']
 mora_prosody(result)        # モーラごとの A1/A2/A3、句番号、高低（dataclass MoraProsody）
 ```
 
-公式モデル `models-20261217` の `prons_pitch` は、この文を 1 つの句「^とーきょー え いき ます!1」（句頭から 8 モーラ目が核）と予測し、上の出力になります（2026-12-18 に確認）。
+0.5.1 の `models-20261226` は「東京へ」「行きます」の 2 句を予測し、アクセント型は順に 0、3 です（2026-12-29 に確認）。
+旧モデル `models-20261217` の `prons_pitch` は、この文を 1 つの句「^とーきょー え いき ます!1」（句頭から 8 モーラ目が核）と予測し、2 句目の `[` はありませんでした（2026-12-18 に確認）。
 前のモデル `models-20261212` は「^とーきょー え」「^いき ます!1」の 2 句と予測し、`to_prosody_symbols` は `'e','i','[','k','i'` のように 2 句目の頭に `[` が入っていました（2026-12-15 に確認）。
 
 - **`prons_pitch` モデルを使ってください。** `readings` 系は表記上の読み（`とうきょう`、助詞の `は`）を返すので、発音（`とーきょー`、`わ`）になりません。

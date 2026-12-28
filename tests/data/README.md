@@ -86,15 +86,14 @@ CLI をビルドできない環境（macOS など。CLI は Linux でのみビ�
 
 ### 生成した環境
 
-現在のファイルは 2026-12-18 に、WSL2 Ubuntu 24.04（Linux x86_64）、Python 3.12.3 で、上流 `00416d6`
-（patches/0001〜0006 を適用）から `python scripts/build_native.py --with-cli` でビルドしたネイティブライブラリ
-（clang 18.1.3、libstdc++）で生成しました（モデル `models-20261217`。詳細は `meta.json`）。
-WSL の作業コピーは git 管理外なので、`meta.json` の `pymecari_native_version` は `0.0.0+unknown` です。
-生成の前に、同じビルドの出力が公式 CLI と 4 モデルで一致することを `scripts/compare_with_cli.py`（`dash_number` の 32 文を含む全 391 文）と
-`scripts/compare_markup_with_cli.py` で確かめました。
-ほかの OS の出力がこれと同じことは、CI のゴールデンテスト（全 6 種の wheel）で確かめます。
+現在のファイルは 2026-12-29 に、WSL2 Linux x86_64、Python 3.12.16、clang 18.1.3、libstdc++ で生成しました。
+上流 `651b2de` に 11 パッチを適用し、`PYMECARI_NATIVE_VERSION=0.5.1` を指定して
+`python scripts/build_native.py --with-cli` でビルドしました。モデルは `models-20261226` です。
+同じビルドで生成した公式 CLI と 5 モデル各 411 件を比較し、読み・発音 4 モデルでは制約付き入力も照合しました。
+391 文のうち 0.5.0 と JSON レコードが異なるのは `readings` 37 文、`readings_pitch` 100 文、
+`prons` 48 文、`prons_pitch` 116 文です。句境界や分割だけが変わった文も含み、正解率を示す値ではありません。
 
-前のモデル `models-20261212` からは、391 文のうち `readings` 31 文、`readings_pitch` 102 文、`prons` 34 文、
+過去の比較では `models-20261212` からは、391 文のうち `readings` 31 文、`readings_pitch` 102 文、`prons` 34 文、
 `prons_pitch` 100 文の出力が変わりました（上流のモデルと推論コードの更新による。pymecari 側の変更ではない）。
 
 ### 作り直す

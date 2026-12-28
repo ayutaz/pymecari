@@ -31,7 +31,7 @@ defers destruction until in-flight calls finish.
 ## Models: `pymecari.models`
 
 ```python
-MODEL_RELEASE = "models-20261223"
+MODEL_RELEASE = "models-20261226"
 PronType = Literal["readings", "prons", "tenji"]
 MODELS: dict[str, ModelSpec]   # keys: "readings", "readings_pitch", "prons", "prons_pitch", "tenji"
 AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner", "foreign_to_kana", "tenji_whitespace"
