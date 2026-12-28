@@ -1,9 +1,9 @@
 # 大量テキストの前処理（数百万〜数億文）
 
 
-## 0.5 候補の追加機能
+## 0.5 の追加機能
 
-この節は開発版を対象とする。公開済み 0.4 の利用者は[移行手順](MIGRATING_0_5.md)を参照。
+0.4 から更新する場合は[移行手順](MIGRATING_0_5.md)を参照。
 
 ```bash
 pymecari preprocess a.jsonl.xz --input-file b.jsonl.xz -o first.jsonl --workers 2 --fields pron --on-error record

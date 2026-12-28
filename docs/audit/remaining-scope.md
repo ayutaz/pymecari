@@ -1,7 +1,10 @@
 # 0.5.0 integration work record
 
-Status: **not release-ready**. This is an active development record, not a
-release announcement. No 0.5 tag or publication is authorized by this work.
+This records the development audit at `93422ce`. Its five incomplete items
+remain visible in the ledger. For 0.5.0, track the historical Windows and
+macOS failures and dedicated performance measurements as follow-up work.
+Use the [release checklist](../RELEASING.md) for the final build, license
+review, package verification and publication status.
 
 ## 残課題と実施順（2026-12-28 JST）
 
@@ -95,7 +98,7 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 [文書](https://github.com/ayutaz/pymecari/actions/runs/51709441414) が成功。
 公開の判定には最終 SHA で再検証する。
 
-### 公開前の残作業
+### 開発版の監査で残った作業
 
 | 優先度 | 作業 | 台帳 ID | 次の確認 |
 |---|---|---|---|

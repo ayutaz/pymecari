@@ -499,7 +499,7 @@ remains a release gate; this contract does not claim that 0.5.0 has been publish
 The `corpus` subcommand maps each nonempty line to one `analyze_options` call.
 Filename detection selects mcorpus for `.mcorpus` and LTSV for `.ltsv`.
 LTSV input requires ABI v1 minor 9 or later and LTSV or mcorpus output.
-Native LTSV output keeps its sentence separator. See [the CLI reference](../API.md#corpus-conversion-05-candidate).
+Native LTSV output keeps its sentence separator. See [the CLI reference](../API.md#corpus-conversion-05).
 
 `preprocess --retry-errors --on-error record --replace-fields` filters prior
 structured output before cache lookup and inference. It writes a separate

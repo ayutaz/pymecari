@@ -1,12 +1,18 @@
-# Migrating from 0.4 to the 0.5 candidate
+# Migrating from 0.4 to 0.5.0
 
-This page documents the migration work for the 0.5 release candidate. It is
-not a release announcement. The candidate remains untagged until its native
-build, model compatibility, installed-wheel, and platform gates pass.
+Pin `pymecari==0.4.0` to resume a 0.4.0 job or reproduce earlier model
+output. For 0.5.0, start a new checkpoint and compare a representative
+sample before processing the full dataset.
+
+On Windows x64, an earlier Arrow worker crashed during module loading.
+A concurrent test also stalled on macOS ARM64 on free-threaded CPython
+3.13. Both causes remain unknown. If affected, omit `--workers` on
+Windows or use a GIL-enabled Python on macOS. See the
+[investigation](audit/remaining-scope.md).
 
 ## Models and cache
 
-The candidate defaults to the `models-20261223` Mecari assets. It adds the
+Version 0.5.0 defaults to the `models-20261223` Mecari assets. It adds the
 `tenji` analyzer model and the separate Google Tenji
 `ja_tenji_whitespace.bin` asset, as well as explicit `foreign_to_kana` and
 `pron_aligner` auxiliary models. Existing `.bin.xz` names and explicit older
@@ -39,13 +45,13 @@ code-point offsets. These are many-to-many edit spans, not a promise of
 character-level alignment. `kana_to_tenji()` and `tenji_to_hiragana()` are the
 model-free alternatives when the input is already kana or braille.
 
-For reverse conversion in dataset preprocessing, the candidate adds the
+For reverse conversion in dataset preprocessing, 0.5.0 adds the
 selected fields `tenji_hiragana` and `tenji_hiragana_edits`; these are intended
 for braille input and remain separate from the forward fields `tenji_kana`,
 `tenji`, `tenji_kana_edits`, and `tenji_edits`. The reverse result is hiragana
 and does not restore the original kanji.
 
-The candidate does not silently load the foreign-script model for Tenji. Pass
+Version 0.5.0 does not silently load the foreign-script model for Tenji. Pass
 an explicit model when standalone foreign-to-kana conversion is required.
 
 ## Preprocessing and recovery
@@ -88,21 +94,21 @@ processing must be recovered from the original input.
 
 ## Compatibility checklist
 
-Before adopting the candidate in a production job:
+Before adopting 0.5.0 in a production job:
 
-1. Run the unit and native test suites with the exact candidate wheel.
+1. Run the unit and native test suites with the exact 0.5.0 wheel.
 2. Download and verify all five Mecari models and the Tenji whitespace model.
-3. Compare the candidate with the matching official Mecari/Tenji revision on
+3. Compare 0.5.0 with the matching official Mecari/Tenji revision on
    representative readings, pronunciations, accents, positions and braille.
 4. Run a small interrupted/resumed preprocessing job and compare every output
    row, not only the first few lines.
 5. Record the OS, CPU, Python build, model digests, output fields, workers,
-   threads and memory limit. The candidate has a pinned-binary 1M full-record
+   threads and memory limit. Version 0.5.0 has a pinned-binary 1M full-record
    equality/recovery result and a 10M stability/retained-memory result; these
    do not replace final installed-wheel and six-platform verification.
 
 For rollback, keep the 0.4 wheel and its model cache, stop the interrupted
-candidate job, and resume from the last 0.4 checkpoint only with the 0.4
+0.5.0 job, and resume from the last 0.4 checkpoint only with the 0.4
 binary and matching input/model/cache. Do not point a 0.4 process at a 0.5
 checkpoint.
 
