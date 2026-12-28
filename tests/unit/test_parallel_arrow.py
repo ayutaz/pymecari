@@ -113,27 +113,35 @@ def _run(src: Path, out: Path, *args: str) -> int:
     )
 
 
+@pytest.mark.parametrize("in_fmt", ["arrow", "parquet"])
+@pytest.mark.parametrize("out_fmt", ["arrow", "parquet", "jsonl", "csv", "tsv"])
 def test_windows_worker_initializes_arrow_before_analysis(
-    tmp_path: Path, fake: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    fake: Callable[..., list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    in_fmt: str,
+    out_fmt: str,
 ) -> None:
     seen = fake()
-    src = _write(tmp_path / "in.arrow", "arrow")
+    src = _write(tmp_path / f"in.{in_fmt}", in_fmt)
     events = []
-    prepare = _arrow_io.prepare_worker_output
+    prepare = _arrow_io.prepare_worker_arrow
 
     def record() -> None:
         events.append(len(seen))
         prepare()
 
-    monkeypatch.setattr(_arrow_io, "prepare_worker_output", record)
+    monkeypatch.setattr(_arrow_io, "prepare_worker_arrow", record)
     monkeypatch.setattr(cli.sys, "platform", "win32")
-    assert _run(src, tmp_path / "single.arrow") == 0
+    assert _run(src, tmp_path / f"single.{out_fmt}") == 0
     assert not events
     seen.clear()
-    assert _run(src, tmp_path / "parallel.arrow", "--workers", "2") == 0
+    assert _run(src, tmp_path / f"parallel.{out_fmt}", "--workers", "2") == 0
     assert events
     assert events[0] == 0
-    assert (tmp_path / "single.arrow").read_bytes() == (tmp_path / "parallel.arrow").read_bytes()
+    assert (tmp_path / f"single.{out_fmt}").read_bytes() == (
+        tmp_path / f"parallel.{out_fmt}"
+    ).read_bytes()
 
 
 @pytest.mark.parametrize("in_fmt", ["parquet", "arrow"])

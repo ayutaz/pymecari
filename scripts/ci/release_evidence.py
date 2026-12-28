@@ -17,6 +17,7 @@ from ..generate_sbom import _package, _spdx_id, generate_sbom
 from .check_dist import release_set_errors
 from .native_inputs import LIBRARIES, license_inventory
 from .registry_files import verify_registry
+from .source_inputs import source_inputs, tree_hash
 
 CATALOG = Path(__file__).with_name("native_catalog.json")
 OSV = "https://api.osv.dev/v1/querybatch"
@@ -56,14 +57,25 @@ def check_archives(manifest: dict, registry: dict) -> None:
         repo.removesuffix("+") + "@" + data["version"]: data["declared_archive_integrity"]
         for repo, data in registry.items()
     }
+    verified = {}
     for entry in manifest["artifact_components"].values():
+        if "source_inputs" in entry:
+            continue
+        if not entry.get("registry_archives"):
+            raise ValueError("missing registry archives")
         for key, sha in entry["registry_archives"].items():
             if key not in expected:
                 raise ValueError("unknown registry archive")
-            if sha is not None:
-                integrity = "sha256-" + base64.b64encode(bytes.fromhex(sha)).decode()
-                if integrity != expected[key]:
-                    raise ValueError("registry archive checksum mismatch")
+            if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+                raise ValueError("missing registry archive digest")
+            integrity = "sha256-" + base64.b64encode(bytes.fromhex(sha)).decode()
+            if integrity != expected[key]:
+                raise ValueError("registry archive checksum mismatch")
+            verified[key] = sha
+    for component in manifest.get("components", []):
+        if "registry_key" in component:
+            component["sha256"] = verified[component["registry_key"]]
+            component["source"] = component["upstream"]["archive"]
 
 
 def check_wheel(path: Path, report: dict, catalog: dict, revision: str) -> list[str]:
@@ -146,7 +158,25 @@ def mapped_inputs(report: dict) -> dict:
         "configured_headers": headers,
         "ambiguous": len(data["ambiguous"]),
         "unattributed": len(data["unattributed"]),
+        "windows_runtime_archives": sorted(
+            {
+                item.partition("(")[0]
+                for item in data["unattributed"]
+                if item.partition("(")[0]
+                in {"libcmt.lib", "libcpmt.lib", "libucrt.lib", "libvcruntime.lib"}
+            }
+        ),
     }
+
+
+def components_by_repo(catalog: dict) -> list[dict]:
+    components = []
+    for repo, item in catalog["repositories"].items():
+        component = item["component"].copy()
+        if "upstream" in component:
+            component["registry_key"] = repo.removesuffix("+") + "@" + component["version"]
+        components.append(component)
+    return components
 
 
 def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
@@ -166,6 +196,13 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
             raise ValueError("duplicate or unknown wheel report")
         components = check_wheel(dist / name, report, catalog, revision)
         check_registry_sources(report, catalog)
+        expected = {
+            repo.removesuffix("+") + "@" + component["version"]
+            for repo in report["repositories"]
+            if "upstream" in (component := catalog["repositories"][repo]["component"])
+        }
+        if set(report["registry_archives"]) != expected:
+            raise ValueError("incomplete archive inventory")
         imports = report.get("dynamic_imports")
         if (
             not isinstance(imports, list)
@@ -175,6 +212,7 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
         ):
             raise ValueError("missing or inconsistent system imports")
         mappings[name] = {
+            "backend": evidence.parent.name,
             "dynamic_imports": imports,
             "registry_archives": report["registry_archives"],
             "sha256": archives[name],
@@ -184,9 +222,18 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
         }
     if set(mappings) != {n for n in names if n.endswith(".whl")}:
         raise ValueError("missing wheel report")
+    (source,) = [n for n in names if n.endswith(".tar.gz")]
+    details = source_inputs(dist / source, catalog)
+    mappings[source] = {
+        "sha256": archives[source],
+        "backend": "sdist-inputs",
+        "graph_sha256": tree_hash(details),
+        "components": [catalog["repositories"]["workspace"]["component"]["name"]],
+        "source_inputs": details,
+    }
     return {
         "source_sha": revision,
-        "components": [v["component"] for v in catalog["repositories"].values()],
+        "components": components_by_repo(catalog),
         "artifact_components": mappings,
         "native_graph_resolved": False,
         "unresolved": [
@@ -259,9 +306,12 @@ def _runtime_dependencies(document: dict, entry: dict, wheel: str) -> None:
     packages = [(name, "DYNAMIC_LINK", None) for name in entry.get("dynamic_imports", [])]
     for name, sha in entry.get("link", {}).get("linux_runtime_sha256", {}).items():
         packages.append((name, "STATIC_LINK", sha))
+    for name in entry.get("link", {}).get("windows_runtime_archives", []):
+        packages.append((name, "STATIC_LINK", None))
     seen = set()
     for name, kind, digest in packages:
-        identifier = _spdx_id("Runtime", name)
+        # Static archives can have the same name and different bytes on each CPU.
+        identifier = _spdx_id("Runtime", f"{name}-{wheel}" if kind == "STATIC_LINK" else name)
         if identifier in seen:
             raise ValueError("duplicate system dependency identifier")
         seen.add(identifier)
@@ -275,7 +325,8 @@ def _runtime_dependencies(document: dict, entry: dict, wheel: str) -> None:
         # The loader will select the installed OS runtime on the user's machine.
         # An import name does not determine a version or a checksum.
         del package["versionInfo"]
-        document["packages"].append(package)
+        if package not in document["packages"]:
+            document["packages"].append(package)
         document["relationships"].append(
             {
                 "spdxElementId": wheel_id,
@@ -285,13 +336,47 @@ def _runtime_dependencies(document: dict, entry: dict, wheel: str) -> None:
         )
 
 
-def wheel_documents(inventory: dict, manifest: dict) -> dict:
-    """Each wheel has a separate namespace and its own configured dependency set."""
+def _build_dependencies(document: dict, entry: dict, name: str, versions: dict) -> None:
+    """Attach only the backend versions recorded while building this archive."""
+    artifact_id = _spdx_id("Artifact", name)
+    for tool, version in versions.items():
+        identifier = _spdx_id("Backend", f"{tool}-{version}")
+        package = _package(
+            spdx_id=identifier,
+            name=tool,
+            version=version,
+            license_name="NOASSERTION",
+            source=f"https://pypi.org/project/{tool}/{version}/",
+        )
+        if package not in document["packages"]:
+            document["packages"].append(package)
+        document["relationships"].append(
+            {
+                "spdxElementId": identifier,
+                "relationshipType": "BUILD_DEPENDENCY_OF",
+                "relatedSpdxElement": artifact_id,
+            }
+        )
+    if "source_inputs" in entry:
+        source = entry["source_inputs"]
+        by_id = {p["SPDXID"]: p for p in document["packages"]}
+        # A file-map digest is not the checksum of a downloadable archive.
+        by_id[artifact_id]["sourceInfo"] = (
+            f"Bundled patches manifest SHA-256: {tree_hash(source['patches'])}"
+        )
+        for rel in document["relationships"]:
+            if rel["spdxElementId"] == artifact_id and rel["relationshipType"] == "DEPENDS_ON":
+                rel["relationshipType"] = "CONTAINS"
+                by_id[rel["relatedSpdxElement"]]["sourceInfo"] = (
+                    f"Vendored file manifest SHA-256: {source['upstream_sha256']}"
+                )
+
+
+def archive_documents(inventory: dict, manifest: dict) -> dict:
+    """Give each archive its own namespace and only its identified inputs."""
     documents = {}
     for artifact in inventory["artifacts"]:
         name = artifact["name"]
-        if not name.endswith(".whl"):
-            continue
         entry = manifest["artifact_components"][name]
         components = [c for c in manifest["components"] if c["name"] in entry["components"]]
         document = generate_sbom(
@@ -304,13 +389,21 @@ def wheel_documents(inventory: dict, manifest: dict) -> dict:
             source_sha=manifest["source_sha"],
             build_tools=[],
             test_commands=[],
-            runtime=[],
+            runtime=entry.get("dynamic_imports", ["not applicable to the unbuilt source archive"]),
         )
-        _runtime_dependencies(document, entry, name)
         document["name"] = name
         document["documentNamespace"] += "/" + entry["sha256"]
         documents[name] = document
     return documents
+
+
+def attach_evidence(document: dict, manifest: dict, builds: dict) -> None:
+    for name, entry in manifest["artifact_components"].items():
+        if _spdx_id("Artifact", name) not in document["documentDescribes"]:
+            continue
+        _build_dependencies(document, entry, name, builds[entry["backend"]])
+        if name.endswith(".whl"):
+            _runtime_dependencies(document, entry, name)
 
 
 def main() -> None:
@@ -338,6 +431,8 @@ def main() -> None:
         if set(record["packages"]) != {"setuptools", "setuptools-scm", "wheel"}:
             raise ValueError("unexpected backend package")
         builds[directory.name] = record["packages"]
+    if set(builds) != {v["backend"] for v in manifest["artifact_components"].values()}:
+        raise ValueError("backend records do not match release archives")
     write(args.output / "builds.json", builds)
     document = generate_sbom(
         artifact_report=inventory,
@@ -345,11 +440,13 @@ def main() -> None:
         source_sha=args.source_sha,
         build_tools=[],
         test_commands=[],
-        runtime=[],
+        runtime=["see per-wheel static and dynamic link relationships"],
     )
+    attach_evidence(document, manifest, builds)
     write(args.output / "configured.spdx.json", document)
-    for name, per_wheel in wheel_documents(inventory, manifest).items():
-        write(args.output / (name + ".spdx.json"), per_wheel)
+    for name, individual in archive_documents(inventory, manifest).items():
+        attach_evidence(individual, manifest, builds)
+        write(args.output / (name + ".spdx.json"), individual)
     print("::warning::Review the partial native SBOM and advisories before approval.")
     pages = scan(queries(manifest, builds))
     write(

@@ -14,10 +14,10 @@ Python bindings for [Google Mecari](https://github.com/google/mecari), a Japanes
 > **Unofficial.** pymecari is a community-maintained project. It is not an official Google product
 > and is not affiliated with or endorsed by Google. Mecari itself is Copyright Google LLC (Apache License 2.0).
 
-> **Development status:** This branch contains unreleased 0.5 candidate work. The published-wheel
-> support statements below refer to 0.4.0; the current candidate has local Linux native, Tenji
-> reference, scale, sanitizer and Windows regression evidence, while the final six-wheel matrix
-> remains open. See [the release audit](docs/audit/remaining-scope.md).
+> **Development status** — The installation instructions and published wheels
+> below cover 0.4.0. The 0.5 development build at `795ad4d` passed the
+> [six-platform wheel tests](https://github.com/ayutaz/pymecari/actions/runs/52159938648).
+> The final 0.5.0 release requires a separate [release audit](docs/audit/remaining-scope.md).
 
 ## Installation
 

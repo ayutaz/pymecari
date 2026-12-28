@@ -23,8 +23,10 @@ or additional platform support is claimed before the corresponding tests.
 
 - Synchronize first use of the embedded foreign-to-kana converter and
   correct the XZ decoder callback signature.
-- Initialize Arrow conversion in Windows workers before inference to avoid
-  loading optional pandas extensions while writing the first result batch.
+- Treat unexpected worker exits after the final checkpoint as failures.
+  Run `preprocess --resume` to reuse validated parts and finish the merge.
+- Initialize Arrow conversion before inference in Windows workers for both
+  columnar inputs and outputs, including Arrow-to-text conversions.
   The cause of the earlier access violation remains unconfirmed.
 - Reuse feature decoder results across calls on one engine. See the
   [Windows comparison](docs/audit/rc2-stability.md) for the measured scope.

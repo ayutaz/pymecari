@@ -82,11 +82,11 @@ def pyarrow() -> Any:
     return pa
 
 
-def prepare_worker_output() -> None:
+def prepare_worker_arrow() -> None:
     """Load Arrow's optional conversion dependencies before native inference.
 
     On Windows the first Python sequence conversion can load pandas and
-    timezone extensions. Keep that loader work out of the first output batch.
+    timezone extensions. Initialize in a consistent order for both readers and writers.
     Let Arrow handle the absence of pandas just as it does for real rows.
     """
     pa = pyarrow()

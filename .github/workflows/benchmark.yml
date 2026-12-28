@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       baseline-run:
-        description: Run id of a "Build wheels" run whose Linux wheels are the regression baseline (default - the latest successful push to main for another commit)
+        description: Build wheels run ID or v0.4.0 for the pinned PyPI wheels (default - latest successful main push)
         required: false
         default: ""
   schedule:
@@ -294,6 +294,10 @@ jobs:
           HEAD_SHA: ${{ needs.source.outputs.head-sha }}
           REQUESTED: ${{ inputs.baseline-run }}
         run: |
+          if [[ "$REQUESTED" == v0.4.0 ]]; then
+            echo "run-id=v0.4.0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ -n "$REQUESTED" ]]; then
             [[ "$REQUESTED" =~ ^[0-9]+$ ]] || { echo "::error::baseline-run must be a run id"; exit 1; }
             valid=$(gh api "repos/$REPO/actions/runs/$REQUESTED" --jq '
@@ -339,8 +343,20 @@ jobs:
           run-id: ${{ needs.source.outputs.run-id }}
           github-token: ${{ github.token }}
 
+      - name: Download pinned PyPI baseline
+        if: steps.baseline.outputs.run-id == 'v0.4.0'
+        run: |
+          case "$WHEEL" in
+            linux-x86_64) digest=1fbe10a54ab9e888f994f802f4c050920afbc05af2ab56b98db51bde04bf5a2a ;;
+            linux-aarch64) digest=09529e9416e233fc45d9aa1cf1d2ff85cc9c8f0ac87c762db3c60a133111a303 ;;
+            *) exit 1 ;;
+          esac
+          echo "pymecari==0.4.0 --hash=sha256:$digest" > "$RUNNER_TEMP/baseline.txt"
+          python -m pip download --require-hashes --no-deps --only-binary=:all: \
+            --dest _baseline -r "$RUNNER_TEMP/baseline.txt"
+
       - name: Download baseline wheel (run ${{ steps.baseline.outputs.run-id }})
-        if: steps.baseline.outputs.run-id != ''
+        if: steps.baseline.outputs.run-id != '' && steps.baseline.outputs.run-id != 'v0.4.0'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: wheel-${{ matrix.wheel }}
@@ -379,7 +395,7 @@ jobs:
           {
             echo "# Regression check ($WHEEL)"
             echo
-            echo "Candidate: commit \`${HEAD_SHA}\`. Baseline: wheel of run ${BASELINE}. Alternating rounds on one runner;"
+            echo "Candidate: commit \`${HEAD_SHA}\`. Baseline: ${BASELINE}. Alternating rounds on one runner;"
             echo "shared runners report timing only; a configured dedicated runner enforces the regression threshold."
             echo
             if [[ -f benchmarks/results/ab_regress.md ]]; then cat benchmarks/results/ab_regress.md; else echo "(no result)"; fi
