@@ -6,6 +6,30 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+## v0.5.0 release evidence
+
+The [tagged Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52296159070)
+at `ca3a925328664001b4d806c8dd187228ac892ca5` passed all six wheel builds
+and 48 installation checks. Each linked job tested CPython 3.11, 3.12,
+3.13, 3.14, 3.15, 3.13t, 3.14t and 3.15t. Each interpreter passed online
+model retrieval, offline reuse, empty-cache errors and Tenji conversion.
+The three free-threaded interpreters per platform kept the GIL disabled.
+
+| Platform | Installation results | Optional PyArrow matrix on CPython 3.12 |
+|---|---|---|
+| Linux x86_64 | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52296159070/job/161810131134) | Passed |
+| Linux aarch64 | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52296159070/job/161810130983) | Passed |
+| macOS arm64 | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52296159070/job/161735654777) | Passed |
+| macOS x86_64 | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52296159070/job/161735654750) | Passed |
+| Windows x86_64 | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52296159070/job/161735654864) | Passed with and without pandas |
+| Windows arm64 | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52296159070/job/161735654764) | No PyArrow 27 wheel for this configuration |
+
+[CI](https://github.com/ayutaz/pymecari/actions/runs/52262921152) and the
+[five-model official CLI comparison](https://github.com/ayutaz/pymecari/actions/runs/52262921103)
+also passed on the same source revision. The CLI comparison covered Linux
+x86_64 and aarch64. See [Releasing](RELEASING.md) for published checksums
+and [migration notes](MIGRATING_0_5.md) for the Windows and macOS caveats.
+
 ## v0.4.0 release evidence (2026-12-24 checkpoint)
 
 v0.4.0 is published. The release source is
@@ -55,13 +79,6 @@ Local evidence is narrower and is recorded separately in
   isolated build, but this does not substitute for an installed wheel matrix.
 - An isolated development wheel passed the online/offline Tenji smoke path;
   the artifact is not a release candidate and has not been published.
-
-Before v0.5 can claim platform support, rerun the hosted six-wheel matrix at a
-single final commit, record each interpreter result separately, and distinguish
-wheel build, online model fetch, offline inference, GIL-state, and optional
-Arrow coverage. Windows ARM64 is required in both the build matrix and the
-release artifact set. The [development matrix at e7354d1](https://github.com/ayutaz/pymecari/actions/runs/51709441395)
-passed all six targets before the requirement changed.
 
 ## Historical platform evidence
 

@@ -48,10 +48,10 @@ license."* All models target Tokyo Standard Japanese (標準語).
 | `readings_pitch` | `mecari_readings_pitch.bin` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `readings` | `True` | Readings + accent phrase boundaries and accent nuclei | ✅ |
 | `prons` | `mecari_prons.bin` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `prons` | `False` | Pronunciation (for TTS) | ✅ |
 | `prons_pitch` (default) | `mecari_prons_pitch.bin` | `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` | `prons` | `True` | Pronunciation + accent phrase boundaries and accent nuclei (for TTS) | ✅ |
-| `tenji` | `mecari_tenji.bin` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `tenji` | `False` | Readings for Japanese braille conversion | 🚧 Development build tested, release verification pending |
+| `tenji` | `mecari_tenji.bin` | `JapaneseAnalyzerLinearPronOnly<JapaneseLatticeMecariPronOnly>` | `tenji` | `False` | Readings for Japanese braille conversion | ✅ [0.5.0 release tests](PLATFORMS.md) |
 
 The four reading/pronunciation models are covered by the golden-output tests in the six-wheel
-[candidate install run](https://github.com/ayutaz/pymecari/actions/runs/51782912708).
+[0.5.0 release run](https://github.com/ayutaz/pymecari/actions/runs/52296159070).
 This verifies loading/output compatibility, not linguistic accuracy on all inputs.
 See [platform scope](PLATFORMS.md) for optional Arrow and final-release boundaries.
 
@@ -89,13 +89,14 @@ for katakana moras.
 `TenjiConverter` exposes Japanese-to-kana-for-Tenji and Japanese-to-Tenji conversion when the
 native Tenji adapter and its whitespace model are available.
 See the [development comparison](benchmarks/v0.5.0/official-cli-comparison-20261224.md)
-for the independent reference cases and normalization differences. Release verification remains pending. Kana-to-Tenji and Tenji-to-Hiragana
+for the independent reference cases and normalization differences. All six 0.5.0 wheels passed the
+[installed Tenji checks](PLATFORMS.md). Kana-to-Tenji and Tenji-to-Hiragana
 are model-free. Per the upstream README, the foreign-script-to-kana model is embedded in all
 Mecari models **except** `mecari_tenji.bin`, so this model handles Latin-script input differently.
 
 ### Auxiliary models
 
-The Mecari and Tenji releases contain auxiliary models (ABI v1 minor 5 candidate):
+The following auxiliary models are available in 0.5.0.
 
 | Model | File | Size (bytes) | SHA256 | Used by |
 |---|---|---:|---|---|
