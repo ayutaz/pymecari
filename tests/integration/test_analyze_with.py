@@ -146,10 +146,15 @@ def test_to_markup_and_analyze_markup(analyzer: Analyzer) -> None:
     part = analyzer.analyze_markup("今日{こんにち}は良い天気")
     assert part.pron.startswith("こんにち")
     assert part.pron.endswith(analyzer.analyze("天気").pron)
-    # ... but kept as an unanalyzed literal in the CLI's corpus output.
+    # ... and serialized with the current upstream mcorpus syntax. Pitch models
+    # include the official accent notation; non-pitch models use braces.
     corpus = analyzer._engine.analyze_markup_corpus("今日{こんにち}は良い天気")  # type: ignore[union-attr]
-    assert corpus.startswith("[今日]")
-    assert corpus.endswith("は良い天気\n")  # no annotation after the literal
+    expected = (
+        "今日(^こ!んにち)は良い天気\n"
+        if analyzer.model_info.has_pitch_accent
+        else "今日{こんにち}は良い天気\n"
+    )
+    assert corpus == expected
 
 
 @pytest.mark.parametrize(

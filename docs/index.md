@@ -21,6 +21,13 @@ Notebook and demo sources: the [Colab quickstart](https://colab.research.google.
 (🚧 not yet run on Colab) or the [Hugging Face Spaces demo](../examples/spaces/) (files for a Gradio Space; 🚧 not yet deployed).
 Changes per version: [CHANGELOG](../CHANGELOG.md). Plans and open work: [GitHub issues](https://github.com/ayutaz/pymecari/issues).
 
+## Upgrading to 0.5.0
+
+Version 0.5.0 adds Japanese Braille conversion, selected output fields and
+corpus conversion. Model updates can change readings and pitch accents.
+See the [migration guide](MIGRATING_0_5.md), [input/output matrix](audit/dataset-matrix.md)
+and [verification status](audit/remaining-scope.md).
+
 ## Which page to read
 
 Pages marked (Japanese) are written in Japanese; the others are in English.

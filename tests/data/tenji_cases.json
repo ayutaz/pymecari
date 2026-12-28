@@ -1,0 +1,142 @@
+{
+  "format": 1,
+  "provenance": {
+    "project": "google/tenji",
+    "revision": "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
+    "license": "Apache-2.0",
+    "source_files": [
+      "tenji/kana_to_tenji_test.cc",
+      "tenji/tenji_to_kana_test.cc"
+    ],
+    "note": "Small acceptance vectors copied from the upstream tests; this is not a corpus."
+  },
+  "kana_to_tenji": [
+    {
+      "id": "basic_kana",
+      "input": "あいうえお",
+      "output": "⠁⠃⠉⠋⠊"
+    },
+    {
+      "id": "braille_passthrough",
+      "input": "⠓⠑⠇⠇⠕",
+      "output": "⠓⠑⠇⠇⠕"
+    },
+    {
+      "id": "latin_span",
+      "input": "Hello World",
+      "output": "⠦⠠⠓⠑⠇⠇⠕⠀⠠⠺⠕⠗⠇⠙⠴"
+    },
+    {
+      "id": "numbers",
+      "input": "123",
+      "output": "⠼⠁⠃⠉"
+    },
+    {
+      "id": "number_and_counter",
+      "input": "6にん",
+      "output": "⠼⠋⠇⠴"
+    },
+    {
+      "id": "decimal",
+      "input": "2.5",
+      "output": "⠼⠃⠂⠑"
+    },
+    {
+      "id": "number_comma",
+      "input": "1,234",
+      "output": "⠼⠁⠄⠃⠉⠙"
+    },
+    {
+      "id": "mixed_units",
+      "input": "1kg",
+      "output": "⠼⠁⠰⠅⠛"
+    },
+    {
+      "id": "japanese_context_period",
+      "input": "あ.って",
+      "output": "⠁⠲⠀⠀⠂⠟"
+    },
+    {
+      "id": "internal_fullwidth_space",
+      "input": "あ　い",
+      "output": "⠁⠀⠃"
+    },
+    {
+      "id": "email",
+      "input": "a@b.jp",
+      "output": "⠦⠁⠪⠃⠲⠚⠏⠴"
+    },
+    {
+      "id": "unsupported_symbol_is_deleted",
+      "input": "あ💩い",
+      "output": "⠁⠃"
+    },
+    {
+      "id": "braille_acceptance_kana",
+      "input": "とーきょーの 23く",
+      "output": "⠞⠒⠈⠪⠒⠎⠀⠼⠃⠉⠩"
+    }
+  ],
+  "tenji_to_hiragana": [
+    {
+      "id": "basic_reverse",
+      "input": "⠁⠃⠉⠋⠊",
+      "output": "あいうえお"
+    },
+    {
+      "id": "acceptance_reverse",
+      "input": "⠞⠒⠈⠪⠒⠎⠀⠼⠃⠉⠩",
+      "output": "とーきょーの　23く"
+    },
+    {
+      "id": "numbers_reverse",
+      "input": "⠼⠁⠂⠃",
+      "output": "1.2"
+    },
+    {
+      "id": "latin_reverse",
+      "input": "⠰⠠⠁⠃⠉",
+      "output": "Abc"
+    },
+    {
+      "id": "japanese_space_reverse",
+      "input": "⠁⠀⠃",
+      "output": "あ　い"
+    },
+    {
+      "id": "newline_context_reverse",
+      "input": "⠼⠁\n⠁",
+      "output": "1\nあ"
+    },
+    {
+      "id": "non_braille_passthrough",
+      "input": "⠁東京⠃",
+      "output": "あ東京い"
+    }
+  ],
+  "japanese_inputs": [
+    "東京",
+    "平成",
+    "東京の23区",
+    "五",
+    "十九",
+    "三百五十五",
+    "二〇二六",
+    "〇〇",
+    "〇三",
+    "九",
+    "9",
+    "3000本",
+    "3千本",
+    "3千3百円",
+    "一万円",
+    "十・百・千・万",
+    "2026年12月24日",
+    "12時30分",
+    "1,000円",
+    "3.14%",
+    "3/4",
+    "A12と英数字",
+    "は へ を"
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "source_sha": "2b7c65d1f887c3d44d6c67c4297a0938f3e70f05",
+  "release_artifact": false,
+  "platform": "Ubuntu WSL2 x86_64, Ryzen 9 5900X, Clang 18, CPython 3.12.16",
+  "sdist": "pymecari-0.4.1.dev81.tar.gz",
+  "sdist_sha256": "232701cb41f523ee36836f197508c68104812069beb20204568cc4aed6e0b2de",
+  "matching_native_and_harness_files": 38,
+  "checks": {
+    "git": {
+      "opt": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "e98cf05006c1d386536fc13ea720c89978598014d93bc3394a9d4861adde3ef2"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "0ecf55567ca8e1d1a1d4a3b2846640f8a2c742f2fbe79e55ba747d4aaea8fdaa"
+        }
+      },
+      "asan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "ded3f7f6b074665a3469870a94031ebc9699a1ef84554ee04ca63507dd858836"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "2dae2a59838234cf2dc729529f902c8cf22e9d4a87bf328c6c67051ca3d317f0"
+        }
+      },
+      "tsan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "77bf83bd9088dd0f48f36068594aaa20847bec7975e928ac82ee8b570c7f730f"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "1d71174661d370a5260ea611eb331fc30ad302d9e30e7ace58dc2f28ceb21f2c"
+        }
+      },
+      "fuzz": {
+        "default": {
+          "executions": 589838,
+          "elapsed_seconds": 91
+        },
+        "model": {
+          "executions": 4582,
+          "elapsed_seconds": 91
+        }
+      }
+    },
+    "sdist": {
+      "opt": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "0dac93c9d60908f6353a545bbf5aade079e55065b9629d996d895ba5ca593c44"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "c9e82510ee3707dfbc8515abb114675ef40be2920f8bc972d1b3e108b7024d00"
+        }
+      },
+      "asan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "0ad5b1292df4b428dac511194c802cc42b0049531149295ec0984656fb186140"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "a109c8f9c9b5c4f5f4575b7d2f51b2aa7f84dea3a9ae0cb5104870005b3ab9e6"
+        }
+      },
+      "tsan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "a4661e10f25933d5a40561c3b6f9bc5dc6d7d859fade755e99b58bfbc923a2b8"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "e0dc0d28e4339b5252d3a0b84fb27fe064bb34d1c630516c37efc6a5b7dfcf13"
+        }
+      },
+      "fuzz": {
+        "default": {
+          "executions": 592240,
+          "elapsed_seconds": 91
+        },
+        "model": {
+          "executions": 4529,
+          "elapsed_seconds": 91
+        }
+      }
+    }
+  },
+  "readme": {
+    "platforms": [
+      "local sdist rebuild",
+      "CI Linux x86_64 wheel"
+    ],
+    "each_language": {
+      "python": 7,
+      "cli": 7
+    },
+    "migration": "passed"
+  },
+  "public_surfaces": {
+    "c_exports": 37,
+    "python_exports": 45,
+    "models": 8,
+    "patch_blobs": 11
+  },
+  "compared_with": "4b4f362",
+  "model_sizes_and_hashes_matched": 8
+}

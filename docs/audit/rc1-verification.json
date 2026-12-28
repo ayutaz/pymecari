@@ -1,0 +1,404 @@
+{
+  "source": "863d9858c3ccffdc6c0693d677fea6669ae0e049",
+  "pull_request": 85,
+  "release_ready": false,
+  "linux_tests": {
+    "command": "python -m pytest -p no:cacheprovider tests/unit tests/integration -q",
+    "python": "3.12.16",
+    "native_sha256": "602fa407386d9d3b508cda8fb3fd130abdb29abb4025cede79f9e5e349771131",
+    "native_version": "0.4.1.dev19+g863d985",
+    "passed": 1482,
+    "failed": 0,
+    "skipped": [
+      "setuptools_scm unavailable",
+      "datasets unavailable",
+      "Windows junction test"
+    ],
+    "warnings": 3,
+    "log_sha256": "4b9ed7c13df344cbd0cffd73951f7d3b1353a8fad48bc9f9649db7d732004bd4"
+  },
+  "windows_tests": {
+    "arch": "x86_64",
+    "native_sha256": "72c642906066702ab445e4e2ad0927ed6d39484e2f2210a84daba4696e7c604d",
+    "passed": 60,
+    "failed": 0,
+    "skipped": 3,
+    "cached_targets": [
+      "tenji_test"
+    ],
+    "smoke": "5 analyzers, standalone foreign conversion, Tenji conversion and reverse",
+    "log_sha256": "d53c8f5373b512a89a4be9e88f3d54c7c180a5ba52dea87b6db9eee4a745ff77"
+  },
+  "linux_parity": {
+    "scope": "C++ CLI built with the same root overlays. Separate Tenji braille reference cases are recorded in tenji-reference-results.json. CLI agreement does not measure accuracy against labels.",
+    "checksums": {
+      "src/pymecari/_lib/libmecari_capi.so": "ec74a9bf083cee1f17f064937e8db911c45897e39b198f7fc9e4d9c1942f0dc5",
+      "build/bin/mecari_analyze_main": "ab595b8c067cd0475d36dd87b52eb438a706d22bcbefabcf2ad1ea4d5fed54e9",
+      "tests/data/test_sentences.tsv": "ad0314bda0834f50f4565501c32cd411212dd227b21542db4c5b1744b89f5ebe"
+    },
+    "models": {
+      "readings": {
+        "model_sha256": "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3",
+        "json_structure": "comparable",
+        "units": 411,
+        "sentences_compared": 388,
+        "skipped": 14,
+        "all_match": true,
+        "diff_kinds": {
+          "info:tokenization_exact": 2
+        },
+        "metrics": {
+          "mcorpus_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "ltsv_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "tokenization_exact": {
+            "matched": 409,
+            "evaluated": 411,
+            "rate": 0.9951338199513382
+          },
+          "structure_all": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          }
+        },
+        "markup": {
+          "mcorpus": {
+            "compared": 408,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 408,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv": {
+            "compared": 408,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 408,
+            "differences": 0,
+            "first_differences": []
+          },
+          "mcorpus_ignore_accent": {
+            "compared": 408,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 408,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv_ignore_accent": {
+            "compared": 408,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 408,
+            "differences": 0,
+            "first_differences": []
+          }
+        }
+      },
+      "readings_pitch": {
+        "model_sha256": "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea",
+        "json_structure": "comparable",
+        "units": 411,
+        "sentences_compared": 388,
+        "skipped": 14,
+        "all_match": true,
+        "diff_kinds": {
+          "info:tokenization_exact": 2
+        },
+        "metrics": {
+          "mcorpus_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "ltsv_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "tokenization_exact": {
+            "matched": 409,
+            "evaluated": 411,
+            "rate": 0.9951338199513382
+          },
+          "structure_all": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          }
+        },
+        "markup": {
+          "mcorpus": {
+            "compared": 775,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 775,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv": {
+            "compared": 775,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 775,
+            "differences": 0,
+            "first_differences": []
+          },
+          "mcorpus_ignore_accent": {
+            "compared": 775,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 775,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv_ignore_accent": {
+            "compared": 775,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 775,
+            "differences": 0,
+            "first_differences": []
+          }
+        }
+      },
+      "prons": {
+        "model_sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+        "json_structure": "comparable",
+        "units": 411,
+        "sentences_compared": 388,
+        "skipped": 14,
+        "all_match": true,
+        "diff_kinds": {
+          "info:tokenization_exact": 2
+        },
+        "metrics": {
+          "mcorpus_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "ltsv_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "tokenization_exact": {
+            "matched": 409,
+            "evaluated": 411,
+            "rate": 0.9951338199513382
+          },
+          "structure_all": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          }
+        },
+        "markup": {
+          "mcorpus": {
+            "compared": 410,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 410,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv": {
+            "compared": 410,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 410,
+            "differences": 0,
+            "first_differences": []
+          },
+          "mcorpus_ignore_accent": {
+            "compared": 410,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 410,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv_ignore_accent": {
+            "compared": 410,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 410,
+            "differences": 0,
+            "first_differences": []
+          }
+        }
+      },
+      "prons_pitch": {
+        "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+        "json_structure": "comparable",
+        "units": 411,
+        "sentences_compared": 388,
+        "skipped": 14,
+        "all_match": true,
+        "diff_kinds": {
+          "info:tokenization_exact": 2
+        },
+        "metrics": {
+          "mcorpus_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "ltsv_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "tokenization_exact": {
+            "matched": 409,
+            "evaluated": 411,
+            "rate": 0.9951338199513382
+          },
+          "structure_all": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          }
+        },
+        "markup": {
+          "mcorpus": {
+            "compared": 777,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 777,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv": {
+            "compared": 777,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 777,
+            "differences": 0,
+            "first_differences": []
+          },
+          "mcorpus_ignore_accent": {
+            "compared": 777,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 777,
+            "differences": 0,
+            "first_differences": []
+          },
+          "ltsv_ignore_accent": {
+            "compared": 777,
+            "rejected_by_pymecari": 0,
+            "cli_sentences": 777,
+            "differences": 0,
+            "first_differences": []
+          }
+        }
+      },
+      "tenji": {
+        "model_sha256": "bffd8bcc0a4df0cf92d6f44b0c5e5b206e4fd532e7f493dc8912e54eb28a7125",
+        "json_structure": "not_comparable_braille_normalization",
+        "units": 411,
+        "sentences_compared": 388,
+        "skipped": 14,
+        "all_match": true,
+        "diff_kinds": {},
+        "metrics": {
+          "mcorpus_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "ltsv_bytes": {
+            "matched": 411,
+            "evaluated": 411,
+            "rate": 1.0
+          },
+          "tokenization_exact": {
+            "matched": 0,
+            "evaluated": 0,
+            "rate": null
+          },
+          "structure_all": {
+            "matched": 0,
+            "evaluated": 0,
+            "rate": null
+          }
+        },
+        "markup": null
+      }
+    },
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.16",
+    "build_info": {
+      "abi_version": 1,
+      "pymecari_native_version": "0.5.0rc1",
+      "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+      "compiler": "clang 18.1.3",
+      "cxx_stdlib": "libstdc++ 20240904",
+      "icu_data": "embedded"
+    }
+  },
+  "linux_rc1": {
+    "distributions": {
+      "pymecari-0.5.0rc1-py3-none-linux_x86_64.whl": {
+        "bytes": 2652305,
+        "sha256": "f7a397606a5fb6aea691fcb1a5a2fb815950be9793d67ed2a9cf11b8ee0daa21"
+      },
+      "pymecari-0.5.0rc1.tar.gz": {
+        "bytes": 2171869,
+        "sha256": "1ad531617c428b0926c3bb5c2ce1f060a66696d34abfdbbfce0cf84aa28e8876"
+      }
+    },
+    "native_tests": "capi_test and tenji_test passed with Clang 18",
+    "install": "CPython 3.12.16 in a clean environment outside the checkout, linux_x86_64 only",
+    "smoke_script_sha256": "1c07187bb1d0b08acc00cc66cf7be73e4d0f6994ef2e00bf4760a6ca9c99ed8a",
+    "offline": "passed",
+    "empty_cache": "passed",
+    "sdist": "includes pinned Mecari tree and all seven patches; archive inspection only"
+  },
+  "windows_rc1": {
+    "wheel": "pymecari-0.5.0rc1-py3-none-win_amd64.whl",
+    "sha256": "0fd786b138c74f6f80c5e812d32b836a821341676a309cbba074969d8d22e654",
+    "size": 2594801,
+    "dll_sha256": "a1ad64ef80e878224119ddc7245d6b171b501580d4ca8e2e9c1c2d4667c18b55",
+    "native_version": "0.5.0rc1",
+    "installed_offline": [
+      "3.12.7",
+      "3.14.7t"
+    ],
+    "gil_enabled_314t": false,
+    "prons_8_threads_matches_sequential": 32,
+    "host": "Windows x64",
+    "tenji_preprocess": {
+      "input": "48 rows, four Japanese texts repeated 12 times, offline",
+      "fields": [
+        "tenji_kana",
+        "tenji",
+        "tenji_kana_edits",
+        "tenji_edits"
+      ],
+      "jsonl": "1 and 2 workers, ordered IDs and byte-identical output",
+      "parquet": "CPython 3.12.13, PyArrow 27.0.0, 1/2/4 workers, all rows and metadata equal, nested nulls preserved, completed resume verified against initial outputs",
+      "scope": "Compared preserved columns against the input Parquet readback because serialization can change list child field names. No process kill or memory profiling in this probe."
+    }
+  },
+  "follow_up": {
+    "head": "a89fc0f4fbd7b10a4b412de4c7b517a50442f574",
+    "checked_at": "2026-12-24T16:06:51.548736+00:00",
+    "source_revisions": [
+      {
+        "project": "google/mecari",
+        "branch": "main",
+        "revision": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+      },
+      {
+        "project": "google/tenji",
+        "branch": "main",
+        "revision": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+      }
+    ],
+    "model_tags": {
+      "google/mecari": "models-20261223",
+      "google/tenji": "models-20261222"
+    },
+    "unchanged_assets": 15,
+    "inventory_base": "0c0592e86e0f60f841790991fd89cb92f7d3a538",
+    "inventory_changes": 413,
+    "scope": "Mechanical snapshot differences, including metadata. The inventory base is an early development commit, not the released 0.4.0 wheel. The online check compared upstream HEADs, release tags, asset sizes and SHA-256 metadata."
+  }
+}

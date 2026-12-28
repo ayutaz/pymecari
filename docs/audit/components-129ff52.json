@@ -1,0 +1,251 @@
+{
+  "source_sha": "129ff52a7d936fe01c581be67c0d64988356c986",
+  "components": [
+    {
+      "name": "Google Mecari",
+      "version": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/mecari"
+    },
+    {
+      "name": "Google Tenji",
+      "version": "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/tenji"
+    },
+    {
+      "name": "Abseil C++",
+      "version": "c74b5eef58a62c50fff819c69773e93ef9afd356",
+      "license": "Apache-2.0",
+      "source": "https://github.com/abseil/abseil-cpp"
+    },
+    {
+      "name": "Gloop",
+      "version": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b",
+      "license": "Apache-2.0",
+      "source": "https://github.com/abseil/gloop"
+    },
+    {
+      "name": "Subako NLP",
+      "version": "56c1f956ba336cbff24255c93a65836b8e9fe93d",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/subako-nlp"
+    },
+    {
+      "name": "Protocol Buffers",
+      "version": "37.1",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/protocolbuffers/protobuf"
+    },
+    {
+      "name": "FlatBuffers",
+      "version": "25.12.19.bcr.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/flatbuffers"
+    },
+    {
+      "name": "ICU4C",
+      "version": "78.2.bcr.3",
+      "license": "Unicode-3.0",
+      "source": "https://github.com/unicode-org/icu"
+    },
+    {
+      "name": "RE2",
+      "version": "2025-11-05.bcr.1",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/google/re2"
+    },
+    {
+      "name": "xxHash",
+      "version": "0.8.3.bcr.1",
+      "license": "BSD-2-Clause",
+      "source": "https://github.com/Cyan4973/xxHash"
+    },
+    {
+      "name": "marisa-trie",
+      "version": "0.3.1.bcr.2",
+      "license": "BSD-2-Clause OR LGPL-2.1-or-later",
+      "source": "https://github.com/s-yata/marisa-trie"
+    },
+    {
+      "name": "XZ Utils liblzma",
+      "version": "5.4.5.bcr.9",
+      "license": "LicenseRef-liblzma-public-domain",
+      "source": "https://github.com/tukaani-project/xz"
+    },
+    {
+      "name": "libunibreak",
+      "version": "8.0",
+      "license": "Zlib",
+      "source": "https://github.com/adah1972/libunibreak"
+    },
+    {
+      "name": "zlib",
+      "version": "1.3.2",
+      "license": "Zlib",
+      "source": "https://github.com/madler/zlib"
+    },
+    {
+      "name": "googleapis",
+      "version": "0.0.0-20260716-3e4ab771",
+      "license": "Apache-2.0",
+      "source": "https://github.com/googleapis/googleapis"
+    },
+    {
+      "name": "TCMalloc",
+      "version": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/tcmalloc"
+    },
+    {
+      "name": "rules_cc",
+      "version": "0.2.31",
+      "license": "Apache-2.0",
+      "source": "https://github.com/bazelbuild/rules_cc"
+    }
+  ],
+  "artifact_components": {
+    "pymecari-0.4.1.dev49-py3-none-macosx_11_0_arm64.whl": {
+      "sha256": "83f98ec50f69e1a6928853ce66a02b41ea641beecf3d5061794765eac71f80af",
+      "graph_sha256": "a1148d765a713567532030e1f6f648ba59338b260618646d85131324253a839d",
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "googleapis",
+        "ICU4C",
+        "libunibreak",
+        "marisa-trie",
+        "Protocol Buffers",
+        "RE2",
+        "rules_cc",
+        "Subako NLP",
+        "TCMalloc",
+        "Google Tenji",
+        "Google Mecari",
+        "xxHash",
+        "XZ Utils liblzma",
+        "zlib"
+      ]
+    },
+    "pymecari-0.4.1.dev49-py3-none-macosx_11_0_x86_64.whl": {
+      "sha256": "164c5c412d1f46f44244113f2d681777b1b227e7dc1c3236d18dd52e5273ad96",
+      "graph_sha256": "e35d6973f44dd9945156c9461dfa2d79dc416a1e4327abfadba0e067ee5b6ac3",
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "googleapis",
+        "ICU4C",
+        "libunibreak",
+        "marisa-trie",
+        "Protocol Buffers",
+        "RE2",
+        "rules_cc",
+        "Subako NLP",
+        "TCMalloc",
+        "Google Tenji",
+        "Google Mecari",
+        "xxHash",
+        "XZ Utils liblzma",
+        "zlib"
+      ]
+    },
+    "pymecari-0.4.1.dev49-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl": {
+      "sha256": "c003163cacd0fe3dab494a94b09707743008f2a97d5a9634bdd9d42c06006893",
+      "graph_sha256": "ea2f59756f9697ca97278a0e4c09c87be5e8f2ba06c401e0233a26e383310502",
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "googleapis",
+        "ICU4C",
+        "libunibreak",
+        "marisa-trie",
+        "Protocol Buffers",
+        "RE2",
+        "rules_cc",
+        "Subako NLP",
+        "TCMalloc",
+        "Google Tenji",
+        "Google Mecari",
+        "xxHash",
+        "XZ Utils liblzma",
+        "zlib"
+      ]
+    },
+    "pymecari-0.4.1.dev49-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": {
+      "sha256": "566a8e113429db31adc81d7d71510fcb7a16fd5b286a049ab4f9fa9ca7bc1d83",
+      "graph_sha256": "db4146292c0234a25824649d4a8cf7230b46774c500ef46db90da9a217d046fa",
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "googleapis",
+        "ICU4C",
+        "libunibreak",
+        "marisa-trie",
+        "Protocol Buffers",
+        "RE2",
+        "rules_cc",
+        "Subako NLP",
+        "TCMalloc",
+        "Google Tenji",
+        "Google Mecari",
+        "xxHash",
+        "XZ Utils liblzma",
+        "zlib"
+      ]
+    },
+    "pymecari-0.4.1.dev49-py3-none-win_amd64.whl": {
+      "sha256": "9c6310eeca43660e97be5c207bd6a04c0913f5dd521a04a4a3f5c5048d283af6",
+      "graph_sha256": "df2efd0ee856373a175d35b48e497a5c584bf9ab33ae778791b930994db6a9e9",
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "googleapis",
+        "ICU4C",
+        "libunibreak",
+        "marisa-trie",
+        "Protocol Buffers",
+        "RE2",
+        "rules_cc",
+        "Subako NLP",
+        "TCMalloc",
+        "Google Tenji",
+        "Google Mecari",
+        "xxHash",
+        "XZ Utils liblzma"
+      ]
+    },
+    "pymecari-0.4.1.dev49-py3-none-win_arm64.whl": {
+      "sha256": "8a34aee47d808ef2e7621f50e639c8445204dc94db5412b83de0db8f073f0cf2",
+      "graph_sha256": "f2bcbd88b2260d1781b9228fb94d2c005a8c5ee04c6a5e4d50540d784848894c",
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "googleapis",
+        "ICU4C",
+        "libunibreak",
+        "marisa-trie",
+        "Protocol Buffers",
+        "RE2",
+        "rules_cc",
+        "Subako NLP",
+        "TCMalloc",
+        "Google Tenji",
+        "Google Mecari",
+        "xxHash",
+        "XZ Utils liblzma"
+      ]
+    }
+  },
+  "native_graph_resolved": false,
+  "unresolved": [
+    "Standard library and compiler runtime inputs",
+    "Header-only dependencies and linker retention",
+    "Release sdist and advisory scan"
+  ]
+}

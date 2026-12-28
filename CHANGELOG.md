@@ -10,7 +10,90 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-## [0.4.0] - Unreleased candidate
+## [0.5.0] - 2026-12-28
+
+**Readings and pitch accents can change.** Pin `pymecari==0.4.0` to
+reproduce previous output or resume a 0.4.0 job. See the
+[migration guide](docs/MIGRATING_0_5.md) before reusing cached data.
+
+Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676`, `models-20261223`,
+Google Tenji whitespace model `models-20261222`, C ABI 1 minor 10.
+Compared with 0.4.0, [patches](patches/README.md) 0001, 0002 and 0004
+changed, 0003, 0005 and 0006 were removed, and 0007–0014 were added.
+
+### Known limitations
+
+- We have not identified the causes of a Windows x64 access violation
+  during Arrow multiprocessing or a stalled concurrent test on macOS
+  ARM64 with free-threaded Python 3.13. For critical jobs, use a single
+  process on Windows or a standard GIL-enabled Python on macOS if affected.
+  See the [investigation](docs/audit/remaining-scope.md) for test coverage.
+
+### Added
+
+- Select output fields with `Analyzer.analyze_fields`, `analyze_batch_fields`
+  and `analyze_iter_fields`. Pronunciation-only requests avoid JSON decoding.
+
+- The `corpus` command reads plain text or one mcorpus sentence per line,
+  preserves native LTSV and mcorpus output separators and accepts explicit
+  normalization, accent and markup options. ABI v1 minor 9 adds bounded LTSV
+  sentence input with LTSV or mcorpus output. The Tenji model now follows
+  official CLI normalization for these two output formats.
+
+- Model-free Braille input in `preprocess` via `tenji_hiragana` and
+  `tenji_hiragana_edits`. Forward conversion includes the auxiliary model
+  identities in the result cache.
+- Streaming XZ text input, source ordinals for multi-file errors, and
+  `--retry-errors --replace-fields --on-error record` for failed rows only.
+  Multi-file Arrow staging opens one source at a time and compressed CSV
+  schema detection uses the decompressed header.
+
+- Google Tenji conversion APIs: Japanese-to-kana, Japanese-to-braille,
+  model-free kana-to-braille and braille-to-hiragana, with explicit edit spans.
+- Standalone foreign-to-kana conversion, upstream analysis options and bounded
+  diagnostics. Minor 10 adds an optional parts-only JSON format for
+  selected output fields, with a compact fallback for older libraries. Ordinary legacy
+  calls retain capability checks for older native libraries.
+- Structured mora/phoneme mapping with optional pronunciation alignment, and
+  user-dictionary validation, persistence and update helpers.
+- Bounded staging for compressed and multiple preprocessing inputs, Arrow IPC
+  streams and parallel text-to-columnar output. Unsupported combinations are
+  rejected explicitly; see the dataset guide for resume and provenance limits.
+
+### Changed
+
+- Pin Mecari to `e6e47b6bf48fe26dff37d8eb224374674626a676` and select verified
+  `models-20261223` raw artifacts for five analyzer and two auxiliary models.
+  Google Tenji uses its separately pinned whitespace model release.
+- Remove upstream-integrated patches and retain the required portability fixes.
+- Refresh four-model golden outputs after Linux official-CLI comparison.
+  The new readings/prons models read the tested `鉛筆を二本ください` as `にほん`.
+  See the migration guide for model, corpus-format and checkpoint differences.
+
+### Fixed
+
+- Require zlib 1.4 in the native build to supersede the transitive 1.3.2
+  dependency flagged by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091).
+  This changes the Bazel graph. The Python standard library and optional
+  dependencies use their own compression libraries.
+
+- Synchronize first use of the embedded foreign-to-kana converter and
+  correct the XZ decoder callback signature.
+- Treat unexpected worker exits after the final checkpoint as failures.
+  Run `preprocess --resume` to reuse validated parts and finish the merge.
+- Initialize Arrow conversion before inference in Windows workers for both
+  columnar inputs and outputs, including Arrow-to-text conversions.
+  The cause of the earlier access violation remains unconfirmed.
+- Reuse feature decoder results across calls on one engine. See the
+  [Windows comparison](docs/audit/rc2-stability.md) for the measured scope.
+
+- Verify cached model bytes even when a verification marker exists; preserve
+  raw/legacy-XZ and offline paths without overwriting existing user models.
+- Validate static model caches, alignment and C ABI input bounds before use.
+- Preserve quoted CSV records, input ordering and strict columnar schemas in
+  staged parallel preprocessing.
+
+## [0.4.0] - 2026-12-24
 
 Resumable Parquet / Arrow multiprocessing, advisory memory budgets and input-length
 guards. Same upstream Mecari commit (`00416d6d72baf77b68d848cb88bb68dd93cab6fe`),
@@ -377,7 +460,8 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.4.0...develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.5.0...develop
+[0.5.0]: https://github.com/ayutaz/pymecari/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ayutaz/pymecari/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ayutaz/pymecari/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ayutaz/pymecari/compare/v0.2.0...v0.2.1

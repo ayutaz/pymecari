@@ -59,6 +59,9 @@ env:
   PYTHONUTF8: "1"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   FORCE_COLOR: "1"
+  # Exercise all formats in the full distribution matrix. Keep routine
+  # two-wheel PR checks focused on the installed integration suite.
+  PYMECARI_TEST_WORKER_MATRIX: ${{ (github.event_name != 'pull_request' || github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'full-ci')) && '1' || '0' }}
   # setuptools-scm: drop the "+g<sha>" local part so that dev builds can be uploaded
   # to TestPyPI (local versions are rejected there). Tag builds are unaffected.
   SETUPTOOLS_SCM_OVERRIDES_FOR_PYMECARI: '{ local_scheme = "no-local-version" }'
@@ -123,8 +126,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx') }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_LINUX_BAZELRC) }},
-               "macos-target": "",
-               "experimental": false},
+               "macos-target": ""},
               {"name": "linux-aarch64",
                "family": "linux",
                "runner": "ubuntu-24.04-arm",
@@ -140,8 +142,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx') }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_LINUX_BAZELRC) }},
-               "macos-target": "",
-               "experimental": false},
+               "macos-target": ""},
               {"name": "macos-arm64",
                "family": "macos",
                "runner": "macos-15",
@@ -157,8 +158,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_CONFIG) }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_MACOS_BAZELRC) }},
-               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }},
-               "experimental": false},
+               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }}},
               {"name": "macos-x86_64",
                "family": "macos",
                "runner": "macos-15-intel",
@@ -174,8 +174,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_MACOS_EXTRA_CONFIG) }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_MACOS_BAZELRC) }},
-               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }},
-               "experimental": false},
+               "macos-target": ${{ toJSON(vars.PYMECARI_MACOS_DEPLOYMENT_TARGET || '11.0') }}},
               {"name": "windows-x64",
                "family": "windows",
                "runner": "windows-2025",
@@ -191,8 +190,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_WINDOWS_EXTRA_ENV) }},
                "extra-config": ${{ toJSON(vars.PYMECARI_WINDOWS_EXTRA_CONFIG) }},
                "bazelrc": ${{ toJSON(vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl') }},
-               "macos-target": "",
-               "experimental": false},
+               "macos-target": ""},
               {"name": "windows-arm64",
                "family": "windows",
                "runner": "windows-11-arm",
@@ -208,8 +206,7 @@ jobs:
                "extra-env": ${{ toJSON(vars.PYMECARI_WINDOWS_EXTRA_ENV) }},
                "extra-config": "windows_arm64",
                "bazelrc": ${{ toJSON(vars.PYMECARI_WINDOWS_BAZELRC || 'startup --output_user_root=C:/_bzl') }},
-               "macos-target": "",
-               "experimental": true}
+               "macos-target": ""}
             ]
         run: |
           if [[ -z "$WHEELS" ]]; then
@@ -240,8 +237,7 @@ jobs:
     # Linux: manylinux container by default (pinned by digest; overrides through
     # PYMECARI_LINUX_*_IMAGE must be pinned by digest too); '' runs on the host runner.
     container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
-    continue-on-error: ${{ matrix.experimental }}
-    timeout-minutes: 150
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -262,6 +258,8 @@ jobs:
           python-version: "3.12"
 
       - name: Build native library
+        env:
+          PYMECARI_LINK_REPORT: native-inputs.json
         uses: ./.github/actions/build-native
         with:
           cache: ${{ inputs.no-cache && 'false' || (inputs.read-only-cache && 'read-only' || 'true') }}
@@ -280,6 +278,8 @@ jobs:
         run: python -m pip install -r scripts/ci/requirements-build.txt
 
       - name: Build wheel
+        env:
+          PYMECARI_RECORD_BACKEND: "1"
         run: |
           python -m build --wheel --outdir dist/raw .
           ls -la dist/raw
@@ -318,9 +318,43 @@ jobs:
         run: |
           # macOS: minos must not exceed MACOSX_DEPLOYMENT_TARGET.
           # --strict-exports: only mecari_* may be exported (C ABI, mecari_capi.h).
-          args=(--strict-exports)
+          args=(--strict-exports --native-report native-inputs.json)
           if [[ "$RUNNER_OS" == "macOS" ]]; then args+=(--macos-min "$MACOSX_DEPLOYMENT_TARGET"); fi
           python scripts/ci/check_native_deps.py dist/final "${args[@]}"
+
+      - name: Bind configured native inputs to the repaired wheel
+        run: python scripts/ci/native_inputs.py native-inputs.json dist/final "$GITHUB_SHA"
+
+      - name: Compare lookup dispatch with the portable implementation
+        if: matrix.family == 'linux' && !inputs.skip-install-tests
+        run: |
+          ext=build/ws/bazel-ws/external
+          args=(--gloop-root "$ext/gloop+" --abseil-root "$ext/abseil-cpp+" --architecture "$(uname -m)")
+          python benchmarks/bench_nthbit.py "${args[@]}" --output lookup/default.json
+          # An instruction-specific flag is safe for this host-only probe
+          # after checking the runner. Never pass it to the wheel build.
+          if [[ "$(uname -m)" == x86_64 ]] && grep -qw bmi2 /proc/cpuinfo; then
+            python benchmarks/bench_nthbit.py "${args[@]}" --enable-bmi2 --output lookup/bmi2.json
+          fi
+
+      - name: Upload lookup comparison
+        if: matrix.family == 'linux' && !inputs.skip-install-tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lookup-${{ matrix.name }}
+          path: lookup/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload configured native inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-inputs-${{ matrix.name }}
+          path: |
+            native-inputs.json
+            backend.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload wheel
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -352,7 +386,7 @@ jobs:
     # wheel makes its own download step fail).
     if: ${{ !cancelled() && !inputs.skip-install-tests }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

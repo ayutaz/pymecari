@@ -1,19 +1,19 @@
 diff --git a/MODULE.bazel b/MODULE.bazel
-index 31f9ccd..9ff481e 100644
+index 4b723b0..c758fab 100644
 --- a/MODULE.bazel
 +++ b/MODULE.bazel
-@@ -98,6 +98,9 @@ git_override(
+@@ -100,6 +100,9 @@ git_override(
          "//ci:gloop_portable.patch",
          "//ci:gloop_windows.patch",
          "//ci:gloop_linux_old_headers.patch",
-+        # pymecari: Android (Bionic) has <byteswap.h>; patch from uMecari
-+        # (verified there with NDK 28.2 / API 24, not built by pymecari).
++        # pymecari: Android (Bionic) has <byteswap.h>; patch from uMecari.
++        # pymecari itself does not build or claim Android support.
 +        "//ci:gloop_android.patch",
      ],
      remote = "https://github.com/abseil/gloop",
  )
 diff --git a/ci/BUILD b/ci/BUILD
-index c3473f7..5d93da7 100644
+index e67b7c9..ddc8df3 100644
 --- a/ci/BUILD
 +++ b/ci/BUILD
 @@ -18,6 +18,7 @@ package(

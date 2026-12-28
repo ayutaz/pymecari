@@ -1,0 +1,201 @@
+{
+  "observed_date": "2026-12-24",
+  "sources": [
+    {
+      "project": "google/mecari",
+      "branch": "main",
+      "revision": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+    },
+    {
+      "project": "google/tenji",
+      "branch": "main",
+      "revision": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+    }
+  ],
+  "latest_release_tags": {
+    "google/mecari": "models-20261223",
+    "google/tenji": "models-20261222"
+  },
+  "assets": [
+    {
+      "project": "google/mecari",
+      "tag": "models-20261223",
+      "filename": "mecari_foreign_to_kana.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261223/mecari_foreign_to_kana.bin",
+      "size": 1885512,
+      "sha256": "1e84189d7b74b5e32adafb0ef6f60ec3cc80fa18324a8b7f3c72a2b59c6d758a",
+      "bin_size": 1885512,
+      "bin_sha256": "1e84189d7b74b5e32adafb0ef6f60ec3cc80fa18324a8b7f3c72a2b59c6d758a",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261223",
+      "filename": "mecari_pron_aligner.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261223/mecari_pron_aligner.bin",
+      "size": 556696,
+      "sha256": "f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+      "bin_size": 556696,
+      "bin_sha256": "f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261223",
+      "filename": "mecari_prons.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261223/mecari_prons.bin",
+      "size": 17806848,
+      "sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+      "bin_size": 17806848,
+      "bin_sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261223",
+      "filename": "mecari_prons_pitch.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261223/mecari_prons_pitch.bin",
+      "size": 31335104,
+      "sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "bin_size": 31335104,
+      "bin_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261223",
+      "filename": "mecari_readings.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261223/mecari_readings.bin",
+      "size": 17814192,
+      "sha256": "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3",
+      "bin_size": 17814192,
+      "bin_sha256": "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261223",
+      "filename": "mecari_readings_pitch.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261223/mecari_readings_pitch.bin",
+      "size": 29896240,
+      "sha256": "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea",
+      "bin_size": 29896240,
+      "bin_sha256": "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261223",
+      "filename": "mecari_tenji.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261223/mecari_tenji.bin",
+      "size": 15419296,
+      "sha256": "bffd8bcc0a4df0cf92d6f44b0c5e5b206e4fd532e7f493dc8912e54eb28a7125",
+      "bin_size": 15419296,
+      "bin_sha256": "bffd8bcc0a4df0cf92d6f44b0c5e5b206e4fd532e7f493dc8912e54eb28a7125",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261222",
+      "filename": "mecari_foreign_to_kana.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261222/mecari_foreign_to_kana.bin",
+      "size": 1885512,
+      "sha256": "1e84189d7b74b5e32adafb0ef6f60ec3cc80fa18324a8b7f3c72a2b59c6d758a",
+      "bin_size": 1885512,
+      "bin_sha256": "1e84189d7b74b5e32adafb0ef6f60ec3cc80fa18324a8b7f3c72a2b59c6d758a",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261222",
+      "filename": "mecari_pron_aligner.bin",
+      "url": "https://github.com/google/mecari/releases/download/models-20261222/mecari_pron_aligner.bin",
+      "size": 556696,
+      "sha256": "f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+      "bin_size": 556696,
+      "bin_sha256": "f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261222",
+      "filename": "mecari_prons.bin.xz",
+      "url": "https://github.com/google/mecari/releases/download/models-20261222/mecari_prons.bin.xz",
+      "size": 15390448,
+      "sha256": "090c4d9165e50b0a8947cfc5f8a730f2ece05865364fa12074d74af3da440fa8",
+      "bin_size": 17806848,
+      "bin_sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "xz"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261222",
+      "filename": "mecari_prons_pitch.bin.xz",
+      "url": "https://github.com/google/mecari/releases/download/models-20261222/mecari_prons_pitch.bin.xz",
+      "size": 27548120,
+      "sha256": "be296be961cd869017e343429c9bf71ca4719fc28290efcfe8d6c6c2b4a5543b",
+      "bin_size": 31335104,
+      "bin_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "xz"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261222",
+      "filename": "mecari_readings.bin.xz",
+      "url": "https://github.com/google/mecari/releases/download/models-20261222/mecari_readings.bin.xz",
+      "size": 15375904,
+      "sha256": "62a833d5fde1efa7140d2526b7f0671c306c8eb56ffbd5a908d80134bde495ac",
+      "bin_size": 17814192,
+      "bin_sha256": "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "xz"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261222",
+      "filename": "mecari_readings_pitch.bin.xz",
+      "url": "https://github.com/google/mecari/releases/download/models-20261222/mecari_readings_pitch.bin.xz",
+      "size": 26374004,
+      "sha256": "b03ee2d48b1b6ab2d1a4f0b4cffb834927a5dfd91b452ebc3d3af5001027881b",
+      "bin_size": 29896240,
+      "bin_sha256": "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "xz"
+    },
+    {
+      "project": "google/mecari",
+      "tag": "models-20261222",
+      "filename": "mecari_tenji.bin.xz",
+      "url": "https://github.com/google/mecari/releases/download/models-20261222/mecari_tenji.bin.xz",
+      "size": 13136996,
+      "sha256": "ef1a3c21f7631ffa3001b42f0721a7a8e59a59eefc76137ec95dcca5bfa73fb0",
+      "bin_size": 15419296,
+      "bin_sha256": "bffd8bcc0a4df0cf92d6f44b0c5e5b206e4fd532e7f493dc8912e54eb28a7125",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "xz"
+    },
+    {
+      "project": "google/tenji",
+      "tag": "models-20261222",
+      "filename": "ja_tenji_whitespace.bin",
+      "url": "https://github.com/google/tenji/releases/download/models-20261222/ja_tenji_whitespace.bin",
+      "size": 2392672,
+      "sha256": "8affe6b4b2e150c27d2a253635d698f6243c747f01b5fb174559274674f494ed",
+      "bin_size": 2392672,
+      "bin_sha256": "8affe6b4b2e150c27d2a253635d698f6243c747f01b5fb174559274674f494ed",
+      "checksum_source": "official SHA256SUMS.txt; locally verified",
+      "compression": "none"
+    }
+  ]
+}

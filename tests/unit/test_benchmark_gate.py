@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import sys
@@ -50,6 +51,25 @@ def _runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report_only: bool) 
     return module
 
 
+def test_report_counts_only_sentences_used_by_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = _runner(tmp_path, monkeypatch, True)
+    source = tmp_path / "sentences.tsv"
+    source.write_text("id\tcategory\ttext\n1\tx\t東京\n2\ty\t\n3\tz\t大阪\n", encoding="utf-8")
+    monkeypatch.setattr(runner, "SENTENCES_TSV", source)
+    assert runner.main() == 0
+    result = json.loads((tmp_path / "result.json").read_text("utf-8"))
+    assert result["settings"]["texts"] == 2
+    assert (
+        result["settings"]["input_sha256"]
+        == hashlib.sha256((tmp_path / "work/texts.txt").read_bytes()).hexdigest()
+    )
+    for label in ("baseline", "candidate"):
+        assert result["settings"][f"{label}_sha256"] == hashlib.sha256(b"").hexdigest()
+    assert (tmp_path / "work/texts.txt").read_text("utf-8").splitlines() == ["東京", "大阪"]
+
+
 @pytest.mark.parametrize(("report_only", "status"), [(True, 0), (False, 1)])
 def test_timing_regression_is_recorded_in_both_modes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report_only: bool, status: int
@@ -77,4 +97,26 @@ def test_report_only_keeps_input_and_measurement_failures(
 
     monkeypatch.setattr(runner, "run_once", failed)
     with pytest.raises(RuntimeError, match="measurement failed"):
+        runner.main()
+
+
+@pytest.mark.parametrize("changed", ["model_sha256", "output_sha256"])
+def test_shared_model_and_outputs_must_match_even_on_shared_runners(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    changed: str,
+) -> None:
+    runner = _runner(tmp_path, monkeypatch, True)
+    sys.argv.extend(["--model-path", str(tmp_path / "model.bin")])
+    original = runner.run_once
+
+    def run(py: Path, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        row = original(py, *args, **kwargs)
+        row.update(model_sha256="same", output_sha256="same")
+        if py.name.endswith("candidate"):
+            row[changed] = "other"
+        return row
+
+    monkeypatch.setattr(runner, "run_once", run)
+    with pytest.raises(ValueError, match=changed):
         runner.main()

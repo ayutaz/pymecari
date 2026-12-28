@@ -1,6 +1,7 @@
 # Keep LF everywhere: patches must apply byte-exactly on Windows runners
 # (core.autocrlf=true by default there).
 * text=auto eol=lf
-*.patch -text
+# Unified-diff blank context lines contain a required literal space.
+*.patch -text whitespace=-blank-at-eol
 *.bat text eol=crlf
 *.ps1 text eol=crlf

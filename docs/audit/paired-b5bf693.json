@@ -1,0 +1,815 @@
+{
+  "source_sha": "b5bf693a9148a4967729d6a755d00f935b8c6a6f",
+  "workflow_run": 51870468620,
+  "hosted_baseline_run": 51529906951,
+  "hosted_baseline_commit": "96d81b5d3769f8b4b081f01579017b19441270f9",
+  "local_baseline": "Released 0.4.0 manylinux wheel",
+  "wheel_run": 51862891723,
+  "scope": "Time ratios on shared hosts. No dedicated gate or isolated dispatch comparison.",
+  "reports": [
+    {
+      "source": "WSL2 logical CPUs 0,2,4,6",
+      "environment": {
+        "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+        "os": "Linux",
+        "os_release": "6.18.58.1-microsoft-standard-WSL2",
+        "machine": "x86_64",
+        "python": "3.12.16",
+        "python_implementation": "CPython"
+      },
+      "settings": {
+        "model": "prons_pitch",
+        "rounds": 8,
+        "texts": 343,
+        "single_repeat": 3,
+        "batch_repeat": 20,
+        "batch_threads": 2,
+        "threshold": 0.25,
+        "report_only": true,
+        "shared_model": true,
+        "baseline_wheel": "pymecari-0.4.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "candidate_wheel": "pymecari-0.4.1.dev71-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "baseline_model_release": "models-20261217",
+        "candidate_model_release": "models-20261223"
+      },
+      "verdict": {
+        "single": {
+          "median_ratio": 1.1592333201025666,
+          "min_ratio": 0.552724559255767,
+          "max_ratio": 2.764564579932003,
+          "baseline_median_s": 2.1351670554995508,
+          "candidate_median_s": 2.4739946939998845,
+          "regression": false
+        },
+        "batch": {
+          "median_ratio": 1.2632349170368573,
+          "min_ratio": 0.5574074086867986,
+          "max_ratio": 1.9794912157111606,
+          "baseline_median_s": 6.018461209000179,
+          "candidate_median_s": 5.8957234765002795,
+          "regression": true
+        }
+      },
+      "measured_at": "2026-12-26T00:16:23Z",
+      "regression": true,
+      "digests": {
+        "output_sha256": "b90294afe523ace386f6ad1289502ef020fee61fe53bf7e38b167c2840636e16",
+        "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
+      },
+      "raw": [
+        {
+          "baseline": {
+            "single": 2.125202769999305,
+            "batch": 10.090041129999918,
+            "rss_kib": 73092,
+            "pss_kib": 70352
+          },
+          "candidate": {
+            "single": 3.119928340000115,
+            "batch": 19.97314778299915,
+            "rss_kib": 70140,
+            "pss_kib": 67346
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.6477287269999579,
+            "batch": 6.4395029679999425,
+            "rss_kib": 73240,
+            "pss_kib": 70482
+          },
+          "candidate": {
+            "single": 4.555252476000533,
+            "batch": 11.95156455400047,
+            "rss_kib": 69956,
+            "pss_kib": 67147
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 2.3021189880000748,
+            "batch": 7.160316401000273,
+            "rss_kib": 73176,
+            "pss_kib": 70455
+          },
+          "candidate": {
+            "single": 2.723863175000588,
+            "batch": 7.435674870999719,
+            "rss_kib": 69956,
+            "pss_kib": 67198
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 2.0871660339998925,
+            "batch": 4.024673044999872,
+            "rss_kib": 73204,
+            "pss_kib": 70455
+          },
+          "candidate": {
+            "single": 2.3694936080000844,
+            "batch": 5.988768414000333,
+            "rss_kib": 70176,
+            "pss_kib": 67382
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.2276218820006761,
+            "batch": 3.2840225310001188,
+            "rss_kib": 73252,
+            "pss_kib": 70532
+          },
+          "candidate": {
+            "single": 1.7446758320002118,
+            "batch": 5.696202379999704,
+            "rss_kib": 69952,
+            "pss_kib": 67188
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 2.2927995439995357,
+            "batch": 6.496438692000083,
+            "rss_kib": 73252,
+            "pss_kib": 70527
+          },
+          "candidate": {
+            "single": 2.5784957799996846,
+            "batch": 5.802678539000226,
+            "rss_kib": 70264,
+            "pss_kib": 67421
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 2.1451313409997965,
+            "batch": 5.586087280999891,
+            "rss_kib": 73068,
+            "pss_kib": 70350
+          },
+          "candidate": {
+            "single": 1.185666774999845,
+            "batch": 3.1137264360004338,
+            "rss_kib": 69996,
+            "pss_kib": 67187
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 2.1466083019995494,
+            "batch": 5.597419450000416,
+            "rss_kib": 73168,
+            "pss_kib": 70442
+          },
+          "candidate": {
+            "single": 1.2180038010001226,
+            "batch": 4.368932819999827,
+            "rss_kib": 69952,
+            "pss_kib": 67166
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "WSL2 logical CPUs 12,14,16,18",
+      "environment": {
+        "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+        "os": "Linux",
+        "os_release": "6.18.58.1-microsoft-standard-WSL2",
+        "machine": "x86_64",
+        "python": "3.12.16",
+        "python_implementation": "CPython"
+      },
+      "settings": {
+        "model": "prons_pitch",
+        "rounds": 12,
+        "texts": 343,
+        "single_repeat": 3,
+        "batch_repeat": 20,
+        "batch_threads": 2,
+        "threshold": 0.25,
+        "report_only": true,
+        "shared_model": true,
+        "baseline_wheel": "pymecari-0.4.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "candidate_wheel": "pymecari-0.4.1.dev71-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "baseline_model_release": "models-20261217",
+        "candidate_model_release": "models-20261223"
+      },
+      "verdict": {
+        "single": {
+          "median_ratio": 1.0000232566934457,
+          "min_ratio": 0.5692750246367574,
+          "max_ratio": 1.9564261247193617,
+          "baseline_median_s": 1.272076395500335,
+          "candidate_median_s": 1.229547143000218,
+          "regression": false
+        },
+        "batch": {
+          "median_ratio": 0.9324197307468061,
+          "min_ratio": 0.44412041450497636,
+          "max_ratio": 2.572716374614351,
+          "baseline_median_s": 3.6853530035000404,
+          "candidate_median_s": 3.40579735350002,
+          "regression": false
+        }
+      },
+      "measured_at": "2026-12-26T00:21:53Z",
+      "regression": false,
+      "digests": {
+        "output_sha256": "b90294afe523ace386f6ad1289502ef020fee61fe53bf7e38b167c2840636e16",
+        "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
+      },
+      "raw": [
+        {
+          "baseline": {
+            "single": 1.1679588329998296,
+            "batch": 3.5162698589992942,
+            "rss_kib": 73184,
+            "pss_kib": 70390
+          },
+          "candidate": {
+            "single": 1.1526808700000402,
+            "batch": 3.1692584100001113,
+            "rss_kib": 70060,
+            "pss_kib": 67288
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.4610525929992946,
+            "batch": 3.6900634399999035,
+            "rss_kib": 73184,
+            "pss_kib": 70390
+          },
+          "candidate": {
+            "single": 1.9729358900003717,
+            "batch": 4.5222730300001786,
+            "rss_kib": 70260,
+            "pss_kib": 67416
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.8151956330002577,
+            "batch": 6.508288515000459,
+            "rss_kib": 73204,
+            "pss_kib": 70437
+          },
+          "candidate": {
+            "single": 1.1550082860003386,
+            "batch": 2.890463792999981,
+            "rss_kib": 69932,
+            "pss_kib": 67183
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.0590923169993403,
+            "batch": 3.6806425670001772,
+            "rss_kib": 73088,
+            "pss_kib": 70395
+          },
+          "candidate": {
+            "single": 1.0729954690004888,
+            "batch": 3.4477488610000364,
+            "rss_kib": 70112,
+            "pss_kib": 67328
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.274828659999912,
+            "batch": 4.312262044999443,
+            "rss_kib": 73116,
+            "pss_kib": 70356
+          },
+          "candidate": {
+            "single": 1.2205906700000924,
+            "batch": 3.0980278229999385,
+            "rss_kib": 70252,
+            "pss_kib": 67430
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.2128612590004195,
+            "batch": 2.950705313999606,
+            "rss_kib": 73180,
+            "pss_kib": 70427
+          },
+          "candidate": {
+            "single": 1.120785851000619,
+            "batch": 3.1428653500006476,
+            "rss_kib": 70012,
+            "pss_kib": 67264
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.0537178209997364,
+            "batch": 2.6708782300001985,
+            "rss_kib": 73100,
+            "pss_kib": 70393
+          },
+          "candidate": {
+            "single": 1.2423655029997462,
+            "batch": 3.363845846000004,
+            "rss_kib": 70120,
+            "pss_kib": 67354
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 2.091796599999725,
+            "batch": 5.006724194000526,
+            "rss_kib": 73056,
+            "pss_kib": 70349
+          },
+          "candidate": {
+            "single": 1.1908075609999287,
+            "batch": 4.324761576999663,
+            "rss_kib": 70104,
+            "pss_kib": 67324
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.2978933019994656,
+            "batch": 4.613034255999992,
+            "rss_kib": 73136,
+            "pss_kib": 70378
+          },
+          "candidate": {
+            "single": 1.6914574809998157,
+            "batch": 3.727025023999886,
+            "rss_kib": 70004,
+            "pss_kib": 67248
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.269324131000758,
+            "batch": 2.884264934999919,
+            "rss_kib": 73292,
+            "pss_kib": 70594
+          },
+          "candidate": {
+            "single": 1.7392304129998593,
+            "batch": 7.420395627000289,
+            "rss_kib": 70032,
+            "pss_kib": 67210
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.1852133800002775,
+            "batch": 4.777371151999432,
+            "rss_kib": 73184,
+            "pss_kib": 70479
+          },
+          "candidate": {
+            "single": 2.3187824199994793,
+            "batch": 5.390422044999468,
+            "rss_kib": 70156,
+            "pss_kib": 67401
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 1.3232231609999872,
+            "batch": 3.4081323880000127,
+            "rss_kib": 73008,
+            "pss_kib": 70330
+          },
+          "candidate": {
+            "single": 1.2385036160003438,
+            "batch": 3.163137925999763,
+            "rss_kib": 69956,
+            "pss_kib": 67182
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "hosted",
+      "environment": {
+        "cpu": "aarch64",
+        "os": "Linux",
+        "os_release": "7.0.0-1020-azure",
+        "machine": "aarch64",
+        "python": "3.12.16",
+        "python_implementation": "CPython"
+      },
+      "settings": {
+        "model": "prons_pitch",
+        "rounds": 6,
+        "texts": 343,
+        "single_repeat": 3,
+        "batch_repeat": 20,
+        "batch_threads": 2,
+        "threshold": 0.25,
+        "report_only": true,
+        "shared_model": true,
+        "baseline_wheel": "pymecari-0.3.1.dev39-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+        "candidate_wheel": "pymecari-0.4.1.dev71-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+        "baseline_model_release": "models-20261217",
+        "candidate_model_release": "models-20261223"
+      },
+      "verdict": {
+        "single": {
+          "median_ratio": 1.0068759961964238,
+          "min_ratio": 0.9157978736864197,
+          "max_ratio": 1.0577341866959424,
+          "baseline_median_s": 0.8483120705000431,
+          "candidate_median_s": 0.8644241180000165,
+          "regression": false
+        },
+        "batch": {
+          "median_ratio": 1.0371440711133821,
+          "min_ratio": 0.9699771033738448,
+          "max_ratio": 1.0453822749847657,
+          "baseline_median_s": 2.214354842000006,
+          "candidate_median_s": 2.2607320555,
+          "regression": false
+        }
+      },
+      "measured_at": "2026-12-26T00:27:42Z",
+      "regression": false,
+      "digests": {
+        "output_sha256": "b90294afe523ace386f6ad1289502ef020fee61fe53bf7e38b167c2840636e16",
+        "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
+      },
+      "raw": [
+        {
+          "baseline": {
+            "single": 0.8599560980000547,
+            "batch": 2.2109615490000465,
+            "rss_kib": 74092,
+            "pss_kib": 67003
+          },
+          "candidate": {
+            "single": 0.8279107839999824,
+            "batch": 2.1678861679999955,
+            "rss_kib": 71340,
+            "pss_kib": 64178
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.8366680430000315,
+            "batch": 2.22580459400001,
+            "rss_kib": 74092,
+            "pss_kib": 66999
+          },
+          "candidate": {
+            "single": 0.8719832180000253,
+            "batch": 2.3116200949999666,
+            "rss_kib": 71184,
+            "pss_kib": 64022
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.8147758320000094,
+            "batch": 2.201523994000013,
+            "rss_kib": 74200,
+            "pss_kib": 67111
+          },
+          "candidate": {
+            "single": 0.8618162520000396,
+            "batch": 2.2978994300000295,
+            "rss_kib": 71156,
+            "pss_kib": 64050
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.8096077360000322,
+            "batch": 2.223179697999967,
+            "rss_kib": 73996,
+            "pss_kib": 66900
+          },
+          "candidate": {
+            "single": 0.8434209540000097,
+            "batch": 2.302621289000001,
+            "rss_kib": 71176,
+            "pss_kib": 64025
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.9042089370000213,
+            "batch": 2.2177481349999653,
+            "rss_kib": 74000,
+            "pss_kib": 66907
+          },
+          "candidate": {
+            "single": 0.8788793800000008,
+            "batch": 2.151164912000013,
+            "rss_kib": 71268,
+            "pss_kib": 64106
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.9467503789999796,
+            "batch": 2.1270349940000415,
+            "rss_kib": 74004,
+            "pss_kib": 66904
+          },
+          "candidate": {
+            "single": 0.8670319839999934,
+            "batch": 2.2235646809999707,
+            "rss_kib": 71084,
+            "pss_kib": 63978
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "hosted",
+      "environment": {
+        "cpu": "Intel(R) Xeon(R) 6975P-C",
+        "os": "Linux",
+        "os_release": "7.0.0-1018-aws",
+        "machine": "x86_64",
+        "python": "3.12.16",
+        "python_implementation": "CPython"
+      },
+      "settings": {
+        "model": "prons_pitch",
+        "rounds": 6,
+        "texts": 343,
+        "single_repeat": 3,
+        "batch_repeat": 20,
+        "batch_threads": 2,
+        "threshold": 0.25,
+        "report_only": true,
+        "shared_model": true,
+        "baseline_wheel": "pymecari-0.3.1.dev39-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "candidate_wheel": "pymecari-0.4.1.dev71-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "baseline_model_release": "models-20261217",
+        "candidate_model_release": "models-20261223"
+      },
+      "verdict": {
+        "single": {
+          "median_ratio": 1.003662596573343,
+          "min_ratio": 0.9799555118904009,
+          "max_ratio": 1.0414185661006812,
+          "baseline_median_s": 0.719338597500041,
+          "candidate_median_s": 0.7263560965000124,
+          "regression": false
+        },
+        "batch": {
+          "median_ratio": 1.0304691947871554,
+          "min_ratio": 0.9999688856595932,
+          "max_ratio": 1.0461624872469901,
+          "baseline_median_s": 1.918682596000167,
+          "candidate_median_s": 1.981016410000052,
+          "regression": false
+        }
+      },
+      "measured_at": "2026-12-26T00:27:40Z",
+      "regression": false,
+      "digests": {
+        "output_sha256": "b90294afe523ace386f6ad1289502ef020fee61fe53bf7e38b167c2840636e16",
+        "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
+      },
+      "raw": [
+        {
+          "baseline": {
+            "single": 0.7638886019999518,
+            "batch": 1.9613763500001369,
+            "rss_kib": 75464,
+            "pss_kib": 67758
+          },
+          "candidate": {
+            "single": 0.7485768460001054,
+            "batch": 2.0014426760001243,
+            "rss_kib": 72412,
+            "pss_kib": 64515
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.7084880709999197,
+            "batch": 1.9039792099999886,
+            "rss_kib": 75436,
+            "pss_kib": 67648
+          },
+          "candidate": {
+            "single": 0.7378326310001739,
+            "batch": 1.9918716260001474,
+            "rss_kib": 72384,
+            "pss_kib": 64567
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.7301891240001623,
+            "batch": 1.9156146680002166,
+            "rss_kib": 75420,
+            "pss_kib": 67582
+          },
+          "candidate": {
+            "single": 0.7246608530001595,
+            "batch": 1.9701611939999566,
+            "rss_kib": 72244,
+            "pss_kib": 64487
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.7332783839999593,
+            "batch": 1.9223581999999624,
+            "rss_kib": 75404,
+            "pss_kib": 67614
+          },
+          "candidate": {
+            "single": 0.7280513399998654,
+            "batch": 1.9997885249999854,
+            "rss_kib": 72268,
+            "pss_kib": 64560
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.6974278099999083,
+            "batch": 1.880276958999957,
+            "rss_kib": 75600,
+            "pss_kib": 67763
+          },
+          "candidate": {
+            "single": 0.707508093000115,
+            "batch": 1.9413177129999895,
+            "rss_kib": 72452,
+            "pss_kib": 64552
+          },
+          "order": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        {
+          "baseline": {
+            "single": 0.7034763470001053,
+            "batch": 1.9217505240001174,
+            "rss_kib": 75376,
+            "pss_kib": 67621
+          },
+          "candidate": {
+            "single": 0.7232389900000271,
+            "batch": 1.9216907300001367,
+            "rss_kib": 72340,
+            "pss_kib": 64556
+          },
+          "order": [
+            "candidate",
+            "baseline"
+          ]
+        }
+      ]
+    }
+  ],
+  "baseline_comparison": {
+    "aarch64": {
+      "release_sha256": "09529e9416e233fc45d9aa1cf1d2ff85cc9c8f0ac87c762db3c60a133111a303",
+      "hosted_sha256": "5340e62838b28246400ae17bddda2750fc89a6fab5c9aebbcbbeb299a8dbd56c",
+      "package_files": 20,
+      "changed_files": [
+        "pymecari/_version.py",
+        "pymecari/_lib/libmecari_capi.so"
+      ]
+    },
+    "x86_64": {
+      "release_sha256": "1fbe10a54ab9e888f994f802f4c050920afbc05af2ab56b98db51bde04bf5a2a",
+      "hosted_sha256": "902838022ac0b9be483fc014897391cc83b50d56a47a772f373aae329431165b",
+      "package_files": 20,
+      "changed_files": [
+        "pymecari/_version.py",
+        "pymecari/_lib/libmecari_capi.so"
+      ]
+    }
+  }
+}

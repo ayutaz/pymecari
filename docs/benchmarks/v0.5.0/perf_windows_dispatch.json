@@ -1,0 +1,1088 @@
+{
+  "schema": 1,
+  "timestamp_utc": "2026-12-24T17:22:27Z",
+  "platform": "win32",
+  "os": "Windows-11-10.0.22631-SP0",
+  "machine": "AMD64",
+  "corpus_rows": 256,
+  "corpus_unique_rows": 8,
+  "repeats": 5,
+  "inner_repeats": 4,
+  "affinity": "each child pinned to logical CPU mask 0x1",
+  "notes": [
+    "CPU time is GetProcessTimes user+kernel time; RSS and PSS are not measured here.",
+    "The same raw models-20261223 file is passed by model_path to both environments.",
+    "Outer order alternates v0.4.0/RC1; no exclusive host reservation."
+  ],
+  "dispatch_analysis": {
+    "v040_pdep_instruction_count": 11,
+    "rc1_pdep_instruction_count": 0,
+    "v040_dll_size_bytes": 4880896,
+    "rc1_dll_size_bytes": 5070848,
+    "source_guard": "Gloop nthbit.h enables x86 PDEP only when __x86_64__, __BMI2__, and __builtin_elementwise_pdep are present; kUseFastPath also checks SupportsBmi2 and excludes AMD Naples/Rome.",
+    "rc1_build_reason": "Windows .bazelrc sets GLOOP_PORTABLE_BUILD, but does not enable -mbmi2; clang-cl therefore does not define __BMI2__ and the inline PDEP path is absent.",
+    "test_only_bmi2_build": "not completed: isolated Bazel Bzlmod analysis exceeded the practical time budget; no production flag or source change was made."
+  },
+  "summaries": {
+    "pron": {
+      "v040": {
+        "n": 5,
+        "wall_median": 0.48408754999400117,
+        "cpu_median": 0.4453125,
+        "cpu_wall_ratio_median": 0.9228856138967808,
+        "wall_min": 0.360032600001432,
+        "wall_max": 0.5571750499948394,
+        "cpu_min": 0.34375,
+        "cpu_max": 0.484375,
+        "output_sha256": [
+          "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+        ]
+      },
+      "rc1": {
+        "n": 5,
+        "wall_median": 0.6210726499848533,
+        "cpu_median": 0.5859375,
+        "cpu_wall_ratio_median": 0.9469507597580619,
+        "wall_min": 0.4443716499954462,
+        "wall_max": 0.6371352999994997,
+        "cpu_min": 0.4296875,
+        "cpu_max": 0.609375,
+        "output_sha256": [
+          "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+        ]
+      },
+      "semantic_output_match": true
+    },
+    "result": {
+      "v040": {
+        "n": 5,
+        "wall_median": 0.6498463000170887,
+        "cpu_median": 0.5859375,
+        "cpu_wall_ratio_median": 0.9078494793044577,
+        "wall_min": 0.5523006999865174,
+        "wall_max": 0.7665139500168152,
+        "cpu_min": 0.515625,
+        "cpu_max": 0.671875,
+        "output_sha256": [
+          "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+        ]
+      },
+      "rc1": {
+        "n": 5,
+        "wall_median": 0.7533536499831825,
+        "cpu_median": 0.6796875,
+        "cpu_wall_ratio_median": 0.9413737161041474,
+        "wall_min": 0.6813884499715641,
+        "wall_max": 0.8770668999932241,
+        "cpu_min": 0.65625,
+        "cpu_max": 0.78125,
+        "output_sha256": [
+          "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+        ]
+      },
+      "semantic_output_match": true
+    }
+  },
+  "records": [
+    {
+      "label": "v040",
+      "output": "pron",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.38139930000761524,
+          "user_seconds": 0.359375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.359375
+        },
+        {
+          "wall_seconds": 0.402779099997133,
+          "user_seconds": 0.40625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.40625
+        },
+        {
+          "wall_seconds": 0.33866589999524876,
+          "user_seconds": 0.328125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.328125
+        },
+        {
+          "wall_seconds": 0.3015077000018209,
+          "user_seconds": 0.265625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.265625
+        }
+      ],
+      "wall_median": 0.360032600001432,
+      "cpu_median": 0.34375,
+      "cpu_wall_ratio": 0.9555645914008746,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "rc1",
+      "output": "pron",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.402494799986016,
+          "user_seconds": 0.390625,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.40625
+        },
+        {
+          "wall_seconds": 0.43156290001934394,
+          "user_seconds": 0.390625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.390625
+        },
+        {
+          "wall_seconds": 0.45718039997154847,
+          "user_seconds": 0.453125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.453125
+        },
+        {
+          "wall_seconds": 0.54291329998523,
+          "user_seconds": 0.515625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.515625
+        }
+      ],
+      "wall_median": 0.4443716499954462,
+      "cpu_median": 0.4296875,
+      "cpu_wall_ratio": 0.9704334097838014,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "v040",
+      "output": "result",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.7437541999970563,
+          "user_seconds": 0.5625,
+          "kernel_seconds": 0.03125,
+          "cpu_seconds": 0.59375
+        },
+        {
+          "wall_seconds": 0.6929904000135139,
+          "user_seconds": 0.625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.625
+        },
+        {
+          "wall_seconds": 0.692301300005056,
+          "user_seconds": 0.59375,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.609375
+        },
+        {
+          "wall_seconds": 0.6104807000374421,
+          "user_seconds": 0.578125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.578125
+        }
+      ],
+      "wall_median": 0.6926458500092849,
+      "cpu_median": 0.6015625,
+      "cpu_wall_ratio": 0.891052428104633,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "rc1",
+      "output": "result",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.7708843000000343,
+          "user_seconds": 0.703125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.703125
+        },
+        {
+          "wall_seconds": 0.9592699999921024,
+          "user_seconds": 0.703125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.703125
+        },
+        {
+          "wall_seconds": 0.9000497000524774,
+          "user_seconds": 0.796875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.796875
+        },
+        {
+          "wall_seconds": 0.7563035000348464,
+          "user_seconds": 0.6875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.6875
+        }
+      ],
+      "wall_median": 0.8354670000262558,
+      "cpu_median": 0.703125,
+      "cpu_wall_ratio": 0.897197187845252,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "rc1",
+      "output": "pron",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.6245201000128873,
+          "user_seconds": 0.609375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.609375
+        },
+        {
+          "wall_seconds": 0.7453714000293985,
+          "user_seconds": 0.6875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.6875
+        },
+        {
+          "wall_seconds": 0.6497504999861121,
+          "user_seconds": 0.609375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.609375
+        },
+        {
+          "wall_seconds": 0.5556767000234686,
+          "user_seconds": 0.53125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.53125
+        }
+      ],
+      "wall_median": 0.6371352999994997,
+      "cpu_median": 0.609375,
+      "cpu_wall_ratio": 0.9469507597580619,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "v040",
+      "output": "pron",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.48261349997483194,
+          "user_seconds": 0.46875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.46875
+        },
+        {
+          "wall_seconds": 0.46578240004600957,
+          "user_seconds": 0.421875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.421875
+        },
+        {
+          "wall_seconds": 0.4855616000131704,
+          "user_seconds": 0.453125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.453125
+        },
+        {
+          "wall_seconds": 0.5129762999713421,
+          "user_seconds": 0.421875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.421875
+        }
+      ],
+      "wall_median": 0.48408754999400117,
+      "cpu_median": 0.4375,
+      "cpu_wall_ratio": 0.9194659294861309,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "rc1",
+      "output": "result",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.7556539999786764,
+          "user_seconds": 0.640625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.640625
+        },
+        {
+          "wall_seconds": 0.871225000009872,
+          "user_seconds": 0.796875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.796875
+        },
+        {
+          "wall_seconds": 0.9310080999857746,
+          "user_seconds": 0.765625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.765625
+        },
+        {
+          "wall_seconds": 0.8829087999765761,
+          "user_seconds": 0.828125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.828125
+        }
+      ],
+      "wall_median": 0.8770668999932241,
+      "cpu_median": 0.78125,
+      "cpu_wall_ratio": 0.8812179806161904,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "v040",
+      "output": "result",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.7380459000123665,
+          "user_seconds": 0.578125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.578125
+        },
+        {
+          "wall_seconds": 0.9305077000171877,
+          "user_seconds": 0.75,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.765625
+        },
+        {
+          "wall_seconds": 0.6964275999926031,
+          "user_seconds": 0.65625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.65625
+        },
+        {
+          "wall_seconds": 0.794982000021264,
+          "user_seconds": 0.6875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.6875
+        }
+      ],
+      "wall_median": 0.7665139500168152,
+      "cpu_median": 0.671875,
+      "cpu_wall_ratio": 0.8438014813879295,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "v040",
+      "output": "pron",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.5271279999869876,
+          "user_seconds": 0.5,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5
+        },
+        {
+          "wall_seconds": 0.557267599971965,
+          "user_seconds": 0.5,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5
+        },
+        {
+          "wall_seconds": 0.49117250001290813,
+          "user_seconds": 0.46875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.46875
+        },
+        {
+          "wall_seconds": 0.5315101000014693,
+          "user_seconds": 0.4375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.4375
+        }
+      ],
+      "wall_median": 0.5293190499942284,
+      "cpu_median": 0.484375,
+      "cpu_wall_ratio": 0.9228856138967808,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "rc1",
+      "output": "pron",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.6856156999710947,
+          "user_seconds": 0.609375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.609375
+        },
+        {
+          "wall_seconds": 0.5954729000222869,
+          "user_seconds": 0.578125,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.59375
+        },
+        {
+          "wall_seconds": 0.6213790999609046,
+          "user_seconds": 0.59375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.59375
+        },
+        {
+          "wall_seconds": 0.6207662000088021,
+          "user_seconds": 0.59375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.59375
+        }
+      ],
+      "wall_median": 0.6210726499848533,
+      "cpu_median": 0.59375,
+      "cpu_wall_ratio": 0.956007553337181,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "v040",
+      "output": "result",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.5171778000076301,
+          "user_seconds": 0.46875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.46875
+        },
+        {
+          "wall_seconds": 0.5842164999921806,
+          "user_seconds": 0.53125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.53125
+        },
+        {
+          "wall_seconds": 0.5427195999654941,
+          "user_seconds": 0.5,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5
+        },
+        {
+          "wall_seconds": 0.6869261000538245,
+          "user_seconds": 0.578125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.578125
+        }
+      ],
+      "wall_median": 0.5634680499788374,
+      "cpu_median": 0.515625,
+      "cpu_wall_ratio": 0.9078494793044577,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "rc1",
+      "output": "result",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.7362530999816954,
+          "user_seconds": 0.703125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.703125
+        },
+        {
+          "wall_seconds": 0.7217488000169396,
+          "user_seconds": 0.703125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.703125
+        },
+        {
+          "wall_seconds": 0.767986600054428,
+          "user_seconds": 0.609375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.609375
+        },
+        {
+          "wall_seconds": 0.6449916000128724,
+          "user_seconds": 0.609375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.609375
+        }
+      ],
+      "wall_median": 0.7290009499993175,
+      "cpu_median": 0.65625,
+      "cpu_wall_ratio": 0.9498921069332875,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "rc1",
+      "output": "pron",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.6165368999936618,
+          "user_seconds": 0.59375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.59375
+        },
+        {
+          "wall_seconds": 0.6651254000025801,
+          "user_seconds": 0.59375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.59375
+        },
+        {
+          "wall_seconds": 0.6385547999525443,
+          "user_seconds": 0.5625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5625
+        },
+        {
+          "wall_seconds": 0.6137566000106744,
+          "user_seconds": 0.578125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.578125
+        }
+      ],
+      "wall_median": 0.627545849973103,
+      "cpu_median": 0.5859375,
+      "cpu_wall_ratio": 0.9173169357248271,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "v040",
+      "output": "pron",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.5009297000360675,
+          "user_seconds": 0.453125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.453125
+        },
+        {
+          "wall_seconds": 0.6088145999819972,
+          "user_seconds": 0.453125,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.46875
+        },
+        {
+          "wall_seconds": 0.5853314999840222,
+          "user_seconds": 0.5,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5
+        },
+        {
+          "wall_seconds": 0.5290186000056565,
+          "user_seconds": 0.390625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.390625
+        }
+      ],
+      "wall_median": 0.5571750499948394,
+      "cpu_median": 0.4609375,
+      "cpu_wall_ratio": 0.8120778136145761,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "rc1",
+      "output": "result",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.7194166000117548,
+          "user_seconds": 0.671875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.671875
+        },
+        {
+          "wall_seconds": 0.8069140000152402,
+          "user_seconds": 0.75,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.765625
+        },
+        {
+          "wall_seconds": 0.7872906999546103,
+          "user_seconds": 0.671875,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.6875
+        },
+        {
+          "wall_seconds": 0.6878677000058815,
+          "user_seconds": 0.671875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.671875
+        }
+      ],
+      "wall_median": 0.7533536499831825,
+      "cpu_median": 0.6796875,
+      "cpu_wall_ratio": 0.9413737161041474,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "v040",
+      "output": "result",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.6394569000112824,
+          "user_seconds": 0.53125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.53125
+        },
+        {
+          "wall_seconds": 0.6713609000435099,
+          "user_seconds": 0.625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.625
+        },
+        {
+          "wall_seconds": 0.5757867000065744,
+          "user_seconds": 0.546875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.546875
+        },
+        {
+          "wall_seconds": 0.6602357000228949,
+          "user_seconds": 0.640625,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.65625
+        }
+      ],
+      "wall_median": 0.6498463000170887,
+      "cpu_median": 0.5859375,
+      "cpu_wall_ratio": 0.9403661865925399,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "v040",
+      "output": "pron",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.49687619996257126,
+          "user_seconds": 0.453125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.453125
+        },
+        {
+          "wall_seconds": 0.4248990999767557,
+          "user_seconds": 0.40625,
+          "kernel_seconds": 0.015625,
+          "cpu_seconds": 0.421875
+        },
+        {
+          "wall_seconds": 0.4950579000287689,
+          "user_seconds": 0.4375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.4375
+        },
+        {
+          "wall_seconds": 0.466873699973803,
+          "user_seconds": 0.46875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.46875
+        }
+      ],
+      "wall_median": 0.48096580000128597,
+      "cpu_median": 0.4453125,
+      "cpu_wall_ratio": 0.9524151320475408,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "rc1",
+      "output": "pron",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.6142247000243515,
+          "user_seconds": 0.5625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5625
+        },
+        {
+          "wall_seconds": 0.6041185999638401,
+          "user_seconds": 0.578125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.578125
+        },
+        {
+          "wall_seconds": 0.5895637000212446,
+          "user_seconds": 0.5625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5625
+        },
+        {
+          "wall_seconds": 0.5577074999455363,
+          "user_seconds": 0.515625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.515625
+        }
+      ],
+      "wall_median": 0.5968411499925423,
+      "cpu_median": 0.5625,
+      "cpu_wall_ratio": 0.9393195778393979,
+      "output_sha256": "5968962e22adc4a1085f7491bdd7a7f7cacc6ce89e784e895d5306a1546aecab"
+    },
+    {
+      "label": "v040",
+      "output": "result",
+      "package_version": "0.4.0",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.4.0",
+        "upstream_commit": "00416d6d72baf77b68d848cb88bb68dd93cab6fe",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.49846939998678863,
+          "user_seconds": 0.453125,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.453125
+        },
+        {
+          "wall_seconds": 0.8423681000131182,
+          "user_seconds": 0.59375,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.59375
+        },
+        {
+          "wall_seconds": 0.5711990999989212,
+          "user_seconds": 0.5625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5625
+        },
+        {
+          "wall_seconds": 0.5334022999741137,
+          "user_seconds": 0.5,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.5
+        }
+      ],
+      "wall_median": 0.5523006999865174,
+      "cpu_median": 0.53125,
+      "cpu_wall_ratio": 0.9232057581357739,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    },
+    {
+      "label": "rc1",
+      "output": "result",
+      "package_version": "0.5.0rc1",
+      "python_runtime": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "machine": "AMD64",
+      "native": {
+        "abi_version": 1,
+        "pymecari_native_version": "0.5.0rc1",
+        "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+        "compiler": "clang 22.1.3",
+        "cxx_stdlib": "msvc-stl 145",
+        "icu_data": "embedded"
+      },
+      "model_filename": "mecari_prons_pitch.bin",
+      "model_sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9",
+      "rows": 256,
+      "unique_rows": 8,
+      "pin_one_core": true,
+      "samples": [
+        {
+          "wall_seconds": 0.6613513000193052,
+          "user_seconds": 0.65625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.65625
+        },
+        {
+          "wall_seconds": 0.6879551999736577,
+          "user_seconds": 0.671875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.671875
+        },
+        {
+          "wall_seconds": 0.7670179999549873,
+          "user_seconds": 0.671875,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.671875
+        },
+        {
+          "wall_seconds": 0.6748216999694705,
+          "user_seconds": 0.625,
+          "kernel_seconds": 0.0,
+          "cpu_seconds": 0.625
+        }
+      ],
+      "wall_median": 0.6813884499715641,
+      "cpu_median": 0.6640625,
+      "cpu_wall_ratio": 0.9513983332520151,
+      "output_sha256": "c108badd08a8b486c7fcfd48c1d9ea61ccbfa54a1b97bd701391770632e3ec6a"
+    }
+  ]
+}

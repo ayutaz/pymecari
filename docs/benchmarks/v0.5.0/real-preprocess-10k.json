@@ -1,0 +1,32 @@
+{
+  "schema": "pymecari-real-preprocess-correctness-v1",
+  "measured_at": "2026-12-24T23:24:35+09:00",
+  "status": "verified_on_working_snapshot",
+  "performance_measured": false,
+  "environment": {
+    "os": "WSL2 Linux x86_64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "python": "CPython 3.12.16",
+    "workers": 2,
+    "threads": 1,
+    "offline": true
+  },
+  "input": {
+    "source": "Wikimedia Wikipedia 20231101.ja",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "file": "wiki-ja-1m.parquet (prefix materialized to 10,000 rows)",
+    "sha256": "31df792deb45f7db4b8f849188ef399396a2e9485059edc08f77305c0674a9cb"
+  },
+  "native_sha256": "f259f50ffe4a5250d4d0ea017b3bfaaae6f81e122c57addecf23dc27fd308db2",
+  "model": "prons / models-20261223",
+  "model_sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+  "outputs": {
+    "rows": 10000,
+    "sequential_sha256": "afd60e492155c531256e4be765a299115365826f8e86ce462cec674ab312e9f0",
+    "parallel_sha256": "afd60e492155c531256e4be765a299115365826f8e86ce462cec674ab312e9f0",
+    "resumed_sha256": "afd60e492155c531256e4be765a299115365826f8e86ce462cec674ab312e9f0",
+    "all_outputs_byte_identical": true
+  },
+  "failure_model": "The harness killed its own preprocessing parent after a checkpoint and explicitly terminated its owned child workers before resume. This is a controlled recovery test, not arbitrary external-crash coverage.",
+  "source_snapshot_note": "Working native/source snapshot; not the final RC pin."
+}

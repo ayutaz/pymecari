@@ -448,7 +448,8 @@ def test_interrupted_assembly_is_finished_by_resume(
     out = tmp_path / "out.parquet"
     real = _arrow_io.ArrowSink.assemble
 
-    def crash(self: Any, *a: Any) -> None:
+    def crash(self: Any, *a: Any, before_replace: Callable[[], None]) -> None:
+        before_replace()
         raise KeyboardInterrupt
 
     monkeypatch.setattr(_arrow_io.ArrowSink, "assemble", crash)

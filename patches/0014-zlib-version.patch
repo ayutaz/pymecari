@@ -1,0 +1,12 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -43,6 +43,8 @@ bazel_dep(name = "xxhash", version = "0.8.3.bcr.1")
+ bazel_dep(name = "icu", version = "78.2.bcr.3")
+ bazel_dep(name = "libunibreak", version = "8.0")
+ bazel_dep(name = "marisa-trie", version = "0.3.1.bcr.2")
++# Keep the transitive protobuf dependency beyond the CVE-2026-85091 fix.
++bazel_dep(name = "zlib", version = "1.4")
+ bazel_dep(name = "xz", version = "5.4.5.bcr.9")
+ bazel_dep(name = "emsdk", version = "7.0.5")
+ bazel_dep(name = "rules_python", version = "2.5.2")

@@ -1,0 +1,233 @@
+{
+  "schema": "pymecari-convenience-baseline-v1",
+  "measured_at_utc": "2026-12-24T13:11:52Z",
+  "fixture": "tests/data/test_sentences.tsv",
+  "purpose": "v0.4 wheel versus source convenience API using identical old native/models",
+  "assets": {
+    "native_filename": "mecari_capi.dll",
+    "native_sha256": "8e523f11494c10009a7fb9e7b53d95843447ab0bda2f2dfdb74bc3b8b2f39183",
+    "models": {
+      "readings": {
+        "release": "models-20261217",
+        "sha256": "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec"
+      },
+      "prons": {
+        "release": "models-20261217",
+        "sha256": "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9"
+      }
+    }
+  },
+  "runtime": {
+    "offline": true,
+    "native_override": true,
+    "source_model_paths": "models-20261217/*.bin.xz",
+    "source_import": "repository src",
+    "threads": 1
+  },
+  "workers": {
+    "wheel": {
+      "gil_enabled": true,
+      "machine": "AMD64",
+      "mode": "wheel",
+      "models": {
+        "prons": {
+          "release": "models-20261217",
+          "sha256": "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9"
+        },
+        "readings": {
+          "release": "models-20261217",
+          "sha256": "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec"
+        }
+      },
+      "native_filename": "mecari_capi.dll",
+      "native_sha256": "8e523f11494c10009a7fb9e7b53d95843447ab0bda2f2dfdb74bc3b8b2f39183",
+      "os": "Windows",
+      "package_origin": "pypi-wheel",
+      "python": "3.14.7",
+      "python_implementation": "CPython",
+      "rounds": [
+        {
+          "order": [
+            "reading",
+            "pronunciation"
+          ],
+          "pronunciation": {
+            "elapsed_s": 0.2252141999779269,
+            "sequence_sha256": "4a8cf5ca5909e5fb719959bd4b8b178d7783d8ae479a5866f9ef5c2fea7c170e",
+            "texts": 345,
+            "texts_per_s": 1531.8749884945676
+          },
+          "reading": {
+            "elapsed_s": 0.35478280001552776,
+            "sequence_sha256": "0a0428a07bd077ce48792be86e2e625bb0fb8dfc9a8a89b1b7a05508f7f429d3",
+            "texts": 345,
+            "texts_per_s": 972.4259461983512
+          },
+          "round": 1
+        },
+        {
+          "order": [
+            "pronunciation",
+            "reading"
+          ],
+          "pronunciation": {
+            "elapsed_s": 0.18002210004488006,
+            "sequence_sha256": "4a8cf5ca5909e5fb719959bd4b8b178d7783d8ae479a5866f9ef5c2fea7c170e",
+            "texts": 345,
+            "texts_per_s": 1916.4313710038402
+          },
+          "reading": {
+            "elapsed_s": 0.1682009000214748,
+            "sequence_sha256": "0a0428a07bd077ce48792be86e2e625bb0fb8dfc9a8a89b1b7a05508f7f429d3",
+            "texts": 345,
+            "texts_per_s": 2051.1186322781423
+          },
+          "round": 2
+        },
+        {
+          "order": [
+            "reading",
+            "pronunciation"
+          ],
+          "pronunciation": {
+            "elapsed_s": 0.16972479998366907,
+            "sequence_sha256": "4a8cf5ca5909e5fb719959bd4b8b178d7783d8ae479a5866f9ef5c2fea7c170e",
+            "texts": 345,
+            "texts_per_s": 2032.7023512957205
+          },
+          "reading": {
+            "elapsed_s": 0.16953820001799613,
+            "sequence_sha256": "0a0428a07bd077ce48792be86e2e625bb0fb8dfc9a8a89b1b7a05508f7f429d3",
+            "texts": 345,
+            "texts_per_s": 2034.9396181119002
+          },
+          "round": 3
+        }
+      ],
+      "runtime": {
+        "explicit_model_paths": false,
+        "native_override": false,
+        "offline": true,
+        "threads": 1
+      },
+      "version": "0.4.0",
+      "workload": {
+        "fixture": "tests/data/test_sentences.tsv",
+        "texts": 345,
+        "threads": 1
+      }
+    },
+    "source": {
+      "gil_enabled": true,
+      "machine": "AMD64",
+      "mode": "source",
+      "models": {
+        "prons": {
+          "release": "models-20261217",
+          "sha256": "4e5ae5d24769d640bc2086c637b4eb0ccbf71c240a82fa94c18567a8a5f751a9"
+        },
+        "readings": {
+          "release": "models-20261217",
+          "sha256": "dfcf53d2e345eb813029be6d40d7f3a33e601a9bd61bc8c1135af101dc566eec"
+        }
+      },
+      "native_filename": "mecari_capi.dll",
+      "native_sha256": "8e523f11494c10009a7fb9e7b53d95843447ab0bda2f2dfdb74bc3b8b2f39183",
+      "os": "Windows",
+      "package_origin": "source",
+      "python": "3.14.7",
+      "python_implementation": "CPython",
+      "rounds": [
+        {
+          "order": [
+            "reading",
+            "pronunciation"
+          ],
+          "pronunciation": {
+            "elapsed_s": 0.13829239999176934,
+            "sequence_sha256": "4a8cf5ca5909e5fb719959bd4b8b178d7783d8ae479a5866f9ef5c2fea7c170e",
+            "texts": 345,
+            "texts_per_s": 2494.714098681729
+          },
+          "reading": {
+            "elapsed_s": 0.26913140004035085,
+            "sequence_sha256": "0a0428a07bd077ce48792be86e2e625bb0fb8dfc9a8a89b1b7a05508f7f429d3",
+            "texts": 345,
+            "texts_per_s": 1281.9017028420844
+          },
+          "round": 1
+        },
+        {
+          "order": [
+            "pronunciation",
+            "reading"
+          ],
+          "pronunciation": {
+            "elapsed_s": 0.11506839998764917,
+            "sequence_sha256": "4a8cf5ca5909e5fb719959bd4b8b178d7783d8ae479a5866f9ef5c2fea7c170e",
+            "texts": 345,
+            "texts_per_s": 2998.2167131639135
+          },
+          "reading": {
+            "elapsed_s": 0.1268426000024192,
+            "sequence_sha256": "0a0428a07bd077ce48792be86e2e625bb0fb8dfc9a8a89b1b7a05508f7f429d3",
+            "texts": 345,
+            "texts_per_s": 2719.9064036326913
+          },
+          "round": 2
+        },
+        {
+          "order": [
+            "reading",
+            "pronunciation"
+          ],
+          "pronunciation": {
+            "elapsed_s": 0.14053899998543784,
+            "sequence_sha256": "4a8cf5ca5909e5fb719959bd4b8b178d7783d8ae479a5866f9ef5c2fea7c170e",
+            "texts": 345,
+            "texts_per_s": 2454.83460132595
+          },
+          "reading": {
+            "elapsed_s": 0.12884049996500835,
+            "sequence_sha256": "0a0428a07bd077ce48792be86e2e625bb0fb8dfc9a8a89b1b7a05508f7f429d3",
+            "texts": 345,
+            "texts_per_s": 2677.72944139225
+          },
+          "round": 3
+        }
+      ],
+      "runtime": {
+        "explicit_model_paths": true,
+        "native_override": true,
+        "offline": true,
+        "threads": 1
+      },
+      "version": "0.3.1.dev25+gd1342e35e.d20261222",
+      "workload": {
+        "fixture": "tests/data/test_sentences.tsv",
+        "texts": 345,
+        "threads": 1
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "api": "reading",
+      "texts": 345,
+      "sequence_sha256": "0a0428a07bd077ce48792be86e2e625bb0fb8dfc9a8a89b1b7a05508f7f429d3",
+      "equal_all_rounds": true
+    },
+    {
+      "api": "pronunciation",
+      "texts": 345,
+      "sequence_sha256": "4a8cf5ca5909e5fb719959bd4b8b178d7783d8ae479a5866f9ef5c2fea7c170e",
+      "equal_all_rounds": true
+    }
+  ],
+  "limitations": [
+    "345 fixed public test fixtures on one machine",
+    "one thread; timings exclude process start and model loading",
+    "same old assets are used to isolate the convenience dispatch change",
+    "not a v0.5 performance or large-dataset claim"
+  ]
+}

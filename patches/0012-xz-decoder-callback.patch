@@ -1,0 +1,60 @@
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -87,7 +87,7 @@
+ single_version_override(
+     module_name = "xz",
+     patch_strip = 1,
+-    patches = ["//ci:xz_emscripten.patch"],
++    patches = ["//ci:xz_emscripten.patch", "//ci:xz_decoder_callback.patch"],
+     version = "5.4.5.bcr.9",
+ )
+ 
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -32,4 +32,5 @@
+     "tcmalloc_portable.patch",
+     "tcmalloc_windows.patch",
+     "xz_emscripten.patch",
++    "xz_decoder_callback.patch",
+ ])
+diff --git a/ci/xz_decoder_callback.patch b/ci/xz_decoder_callback.patch
+new file mode 100644
+--- /dev/null
++++ b/ci/xz_decoder_callback.patch
+@@ -0,0 +1,36 @@
++--- a/src/liblzma/common/filter_decoder.c
+++++ b/src/liblzma/common/filter_decoder.c
++@@ -143,6 +143,15 @@
++ }
++ 
++ 
+++// Match lzma_filter_find exactly. Casting the function pointer itself
+++// makes the indirect call undefined, even with identical calling conventions.
+++static const lzma_filter_coder *
+++decoder_coder_find(lzma_vli id)
+++{
+++	return (const lzma_filter_coder *)decoder_find(id);
+++}
+++
+++
++ extern LZMA_API(lzma_bool)
++ lzma_filter_decoder_is_supported(lzma_vli id)
++ {
++@@ -155,7 +164,7 @@
++ 		const lzma_filter *options)
++ {
++ 	return lzma_raw_coder_init(next, allocator,
++-			options, (lzma_filter_find)(&decoder_find), false);
+++			options, decoder_coder_find, false);
++ }
++ 
++ 
++@@ -175,7 +184,7 @@
++ lzma_raw_decoder_memusage(const lzma_filter *filters)
++ {
++ 	return lzma_raw_coder_memusage(
++-			(lzma_filter_find)(&decoder_find), filters);
+++			decoder_coder_find, filters);
++ }
++ 
++ 

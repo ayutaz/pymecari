@@ -72,10 +72,12 @@ python -m pytest tests/compatibility  # needs MECARI_CLI and MECARI_TEST_MODEL_D
   cache (`PYMECARI_CACHE_DIR`). Tests never download models unless you set
   `PYMECARI_TEST_ALLOW_DOWNLOAD=1`.
 - **Compatibility tests** compare pymecari with the official `mecari_analyze_main` CLI for
-  the four official models (`scripts/compare_with_cli.py`). They are skipped unless both
+  the four reading/pronunciation models. The v0.5 workflow adds the `tenji` model
+  with pitch metrics disabled; its full Japanese-to-braille conversion is checked
+  against the separate Google Tenji reference vectors. They are skipped unless both
   `MECARI_CLI` (built by `python scripts/build_native.py --with-cli`, Linux only, at
   `build/bin/mecari_analyze_main`) and `MECARI_TEST_MODEL_DIR` (a directory containing
-  `mecari_<name>.bin.xz`) are set.
+  the current raw `mecari_<name>.bin` or legacy `.bin.xz` models) are set.
 - Markers (`pyproject.toml`, run with `--strict-markers`): `native`, `model`, `network`,
   `slow`. Deselect slow tests with `-m "not slow"`.
 - Native C++ tests (gtest): `python scripts/build_native.py --test`.

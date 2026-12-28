@@ -30,6 +30,7 @@ import argparse
 import contextlib
 import copy
 import csv
+import hashlib
 import importlib
 import io
 import itertools
@@ -44,6 +45,7 @@ import sys
 import threading
 import time
 import traceback
+import uuid
 from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -380,6 +382,54 @@ class _Job:
     analyzer_factory: str | None = None
 
 
+def _prepare_text_arrow_schema(
+    args: argparse.Namespace,
+    input_path: Path,
+    in_fmt: str,
+    settings: dict[str, Any],
+) -> None:
+    """Infer one Arrow schema in the parent and freeze it for all text workers.
+
+    JSONL schema inference is intentionally the same first-record sample used by
+    the single-process path.  Workers must not infer from their own byte shard:
+    that can produce a different key order or type and would make the merged
+    output depend on the worker count.
+    """
+    if in_fmt == "jsonl":
+        sample: list[dict[str, Any]] = []
+        inputs = settings["input"].get("files") or [{"path": str(input_path)}]
+        silent = cli._InputErrors("skip")
+        silent.replaying = True
+        for entry in inputs:
+            with contextlib.ExitStack() as stack:
+                stream = cli._open_binary(
+                    Path(entry["path"]), settings["input"].get("compression", "none"), stack
+                )
+                records = cli._iter_jsonl(stream, args.text_field, silent)
+                remaining = _arrow_io.JSONL_SCHEMA_SAMPLE - len(sample)
+                sample.extend(obj for obj, _ in itertools.islice(records, remaining))
+            if len(sample) >= _arrow_io.JSONL_SCHEMA_SAMPLE:
+                break
+        schema = _arrow_io.jsonl_schema(sample, args.text_field)
+        sample_size = len(sample)
+    elif in_fmt in ("csv", "tsv"):
+        bad = cli._InputErrors("fail")
+        with contextlib.ExitStack() as stack:
+            f = cli._open_binary(input_path, settings["input"].get("compression", "none"), stack)
+            header, _, _ = cli._open_records(f, in_fmt, args.text_field, bad)
+        schema = _arrow_io.text_schema(header)
+        sample_size = 0
+    else:
+        schema = _arrow_io.text_schema(["text"])
+        sample_size = 0
+    payload = _arrow_io.schema_to_bytes(schema)
+    args._worker_arrow_schema = payload
+    args._worker_arrow_schema_sample_size = sample_size
+    digest = hashlib.sha256(payload).hexdigest()
+    args._worker_arrow_schema_sha256 = digest
+    settings["output"]["arrow_schema_sha256"] = digest
+
+
 def _load_factory(spec: str) -> Any:
     module, _, name = spec.partition(":")
     return getattr(importlib.import_module(module), name)
@@ -646,7 +696,14 @@ def _load_manifest(path: Path) -> dict[str, Any]:  # noqa: PLR0912 - manifest va
         if s.get("status") not in _STATUSES:
             raise damaged(f"status of shard {k}: {s.get('status')!r}")
         expected = end
-    total = data.get("input_rows") if unit == "rows" else settings["input"].get("size")
+    # ``range_size`` is the byte size actually sharded.  For compressed text
+    # it is the staged, uncompressed size, while settings.input.size remains
+    # the original file size used for source identity checks.
+    total = (
+        data.get("input_rows")
+        if unit == "rows"
+        else data.get("range_size", settings["input"].get("size"))
+    )
     if not _is_count(total) or expected != total:
         raise damaged("the shards do not cover the input")
     return data
@@ -666,6 +723,7 @@ def _new_manifest(
         "settings": settings,
         "header_end": header_end,
         "range_unit": shards[0].unit,
+        **({"range_size": shards[-1].end} if shards[0].unit == "bytes" else {}),
         **({"input_rows": shards[-1].end} if shards[0].unit == "rows" else {}),
         "shards": [
             {
@@ -691,6 +749,8 @@ def _clear_parts(parts: Path, *, keep_lock: bool) -> list[str]:
     others: list[str] = []
     for entry in sorted(parts.iterdir()):
         name = entry.name
+        if keep_lock and _STAGE_NAME.fullmatch(name):
+            continue
         if _ARROW_PARTS.fullmatch(name) and entry.is_dir() and not _arrow_io._is_link(entry):
             children = list(entry.iterdir())
             if all(
@@ -775,6 +835,13 @@ class _Run:
     ) -> None:
         self.args = args
         self.input_path = input_path
+        # A compressed text input may be staged to a temporary uncompressed file
+        # for byte-range workers.  Keep the original path for checkpoint
+        # identity/immutability checks while using the staged path for reads.
+        self.source_input_path = Path(getattr(args, "_original_input_path", input_path))
+        self.source_input_paths = tuple(
+            Path(path) for path in getattr(args, "_original_input_paths", [self.source_input_path])
+        )
         self.output = output
         self.in_fmt = in_fmt
         self.out_fmt = out_fmt
@@ -802,6 +869,13 @@ class _Run:
         settings = copy.deepcopy(self.settings)
         settings["input"]["shard"] = _shard_identity(shard, self.header_end)
         return settings
+
+    def _check_sources_unchanged(self, *, content: bool = True) -> None:
+        sources = self.settings["input"]
+        for path, identity in zip(
+            self.source_input_paths, sources.get("files", [sources]), strict=True
+        ):
+            cli._check_input_unchanged(path, {"input": identity}, content=content)
 
     def _part_checkpoint(self, shard: Shard) -> dict[str, Any] | None:
         """The part's checkpoint, checked against this run (None if there is none)."""
@@ -900,7 +974,9 @@ class _Run:
             cli._checkpoint_path(self.output).unlink(missing_ok=True)
             cli._meta_path(self.output).unlink(missing_ok=True)
             n = args.shards if args.shards is not None else self.workers
-            size = int(self.settings["input"]["size"])
+            # ``settings`` records the original input (including a compressed
+            # file's size).  Sharding is over the staged, uncompressed bytes.
+            size = self.input_path.stat().st_size
             if self.in_fmt in _arrow_io.ARROW_FORMATS:
                 source = _arrow_io.ArrowInput(self.input_path, self.in_fmt, args.text_field)
                 try:
@@ -924,6 +1000,7 @@ class _Run:
         part = self._part(state.shard)
         values = {k: v for k, v in vars(self.args).items() if k not in ("func", "worker")}
         values.update(
+            _parent_input=self.settings["input"],
             output=str(part),
             format=self.in_fmt,
             output_format=self.out_fmt,
@@ -965,8 +1042,6 @@ class _Run:
         state.handle = None
         counts = ckpt = None
         try:
-            # A complete part is done whatever the exit status (e.g. a stop request that
-            # arrived after the last record).
             counts = self._complete_counts(state.shard)
             ckpt = self._part_checkpoint(state.shard)
         except _PartsError as exc:
@@ -978,9 +1053,12 @@ class _Run:
                 errors=int(ckpt["errors"]),
                 input_errors=int(ckpt["input_errors"]),
             )
-        if counts is not None:
+        # A cooperative stop may race with the last record. A crash after the
+        # final checkpoint still fails this run; an explicit resume can reuse it.
+        stopped = rc in (_STOPPED_BY_SIGINT, _STOPPED_BY_SIGTERM)
+        if counts is not None and (rc == 0 or stopped):
             entry.update(status="done", error=None)
-        elif rc in (_STOPPED_BY_SIGINT, _STOPPED_BY_SIGTERM):
+        elif stopped:
             entry["status"] = "stopped"
             if stop.signum is None and not failures:  # signalled directly (e.g. by Slurm)
                 stop.signum = signal.SIGTERM if rc == _STOPPED_BY_SIGTERM else signal.SIGINT
@@ -1121,7 +1199,7 @@ class _Run:
 
     def _merge(self) -> tuple[int, int, int]:
         """Merge completed shards in order; columnar outputs use a proper Arrow writer."""
-        cli._check_input_unchanged(self.input_path, self.settings)
+        self._check_sources_unchanged(content=False)
         totals = [0, 0, 0]
         for s in self.states:
             counts = self._complete_counts(s.shard)
@@ -1140,26 +1218,43 @@ class _Run:
             dst.flush()
             os.fsync(dst.fileno())
         self.output.parent.mkdir(parents=True, exist_ok=True)
-        cli._check_input_unchanged(self.input_path, self.settings)
+        self._check_sources_unchanged()
         os.replace(tmp, self.output)
         cli._fsync_dir(self.output.parent)
         return totals[0], totals[1], totals[2]
 
     def _merge_arrow(self) -> None:
-        source = _arrow_io.ArrowInput(self.input_path, self.in_fmt, self.args.text_field)
-        try:
+        if self.in_fmt in _arrow_io.ARROW_FORMATS:
+            source = _arrow_io.ArrowInput(self.input_path, self.in_fmt, self.args.text_field)
+            try:
+                in_schema = source.schema
+                fields = self.settings["output"]["fields"]
+                keys = cli._output_keys(fields)
+                if self.args.on_error == "record":
+                    keys += ["error"]
+                sink = _arrow_io.ArrowSink(
+                    output=self.output,
+                    in_schema=in_schema,
+                    keys=keys,
+                    replace_fields=self.args.replace_fields,
+                )
+            finally:
+                source.close()
+        else:
+            payload = getattr(self.args, "_worker_arrow_schema", None)
+            if not isinstance(payload, bytes):
+                raise _PartsError("text-to-columnar run has no frozen Arrow schema")
+            in_schema = _arrow_io.schema_from_bytes(payload)
             fields = self.settings["output"]["fields"]
             keys = cli._output_keys(fields)
             if self.args.on_error == "record":
                 keys += ["error"]
             sink = _arrow_io.ArrowSink(
                 output=self.output,
-                in_schema=source.schema,
+                in_schema=in_schema,
                 keys=keys,
                 replace_fields=self.args.replace_fields,
             )
-        finally:
-            source.close()
         # Workers commit Arrow streams, without assembling a duplicate final file.
         # Reuse the single-process writer so output row groups ignore shard boundaries.
         for state in self.states:
@@ -1171,7 +1266,7 @@ class _Run:
             self.output,
             self.out_fmt,
             self.args.row_group_size,
-            before_replace=lambda: cli._check_input_unchanged(self.input_path, self.settings),
+            before_replace=self._check_sources_unchanged,
         )
 
     def _write_meta(self, records: int, errors: int, input_errors: int) -> None:
@@ -1217,7 +1312,8 @@ class _Run:
             return rc
         for s in self.states:  # a shard may have completed after its last manifest update
             if s.entry["status"] != "done" and self._complete_counts(s.shard) is not None:
-                s.entry["status"] = "done"
+                s.entry.update(status="done", error=None)
+                s.entry.pop("exit_status", None)
         todo = sum(1 for s in self.states if s.entry["status"] != "done")
         if todo:
             cli._info(
@@ -1267,7 +1363,7 @@ def _inside(path: Path, directory: Path) -> bool:
         return False
 
 
-def _unsupported(  # noqa: PLR0911, PLR0913, PLR0917
+def _unsupported(  # noqa: PLR0913, PLR0917
     args: argparse.Namespace,
     input_path: Path,
     output: Path,
@@ -1278,8 +1374,8 @@ def _unsupported(  # noqa: PLR0911, PLR0913, PLR0917
     """Why ``--workers`` cannot process this input / output, or None.
 
     Text shards use byte ranges; columnar shards use row ranges. Compressed text
-    and IPC streams cannot use random access. Text -> Arrow still needs a common
-    schema inference pass and is refused rather than inferring per-shard schemas.
+    and IPC streams cannot use random access. Text -> Arrow uses one common
+    parent schema inference pass before any worker starts.
     """
     if str(input_path) == "-":
         return "--workers needs an input file, not stdin"
@@ -1287,17 +1383,6 @@ def _unsupported(  # noqa: PLR0911, PLR0913, PLR0917
         return "--workers needs an output file, not stdout"
     if args.limit is not None:
         return "--limit cannot be combined with --workers"
-    compression = settings["input"].get("compression", "none")
-    if compression not in (None, "none"):
-        return (
-            f"--workers cannot split {compression}-compressed input (shards are byte ranges "
-            "of the file); decompress it first, or run without --workers"
-        )
-    if out_fmt in _arrow_io.ARROW_FORMATS and in_fmt not in _arrow_io.ARROW_FORMATS:
-        return (
-            f"--workers with {out_fmt} output needs Parquet / Arrow input; "
-            "text-to-columnar conversion requires a shared schema; run without --workers"
-        )
     for what, fmt in (("input", in_fmt), ("output", out_fmt)):
         if fmt not in ("txt", "jsonl", "csv", "tsv", *_arrow_io.ARROW_FORMATS):
             return (
@@ -1320,6 +1405,14 @@ def _prepare_model(args: argparse.Namespace) -> None:
     """Fetch the model and its uncompressed ``.bin`` once, before the workers map it."""
     if args.model_path:
         return
+    fields = {
+        field.strip() for field in str(getattr(args, "fields", "")).split(",") if field.strip()
+    }
+    if fields and fields <= cli.REVERSE_FIELDS:
+        # Reverse Braille conversion is rule based and model free.  Do not
+        # download the default prons_pitch model merely because workers were
+        # requested for this preprocessing job.
+        return
     from .analyzer import _mmap_enabled  # noqa: PLC0415
 
     spec = models.resolve_model(args.model)
@@ -1327,6 +1420,190 @@ def _prepare_model(args: argparse.Namespace) -> None:
         models.ensure_model_bin(spec, offline=args.offline)
     else:
         models.ensure_model(spec, offline=args.offline)
+
+
+_STAGE_NAME = re.compile(r"\.pymecari-stage-[a-f0-9]{32}\.tmp")
+
+
+def _remove_stale_stages(parts: Path) -> None:
+    """Called with the parent lock. Never follow links or scan a shared temp directory."""
+    stale = [p for p in parts.iterdir() if _STAGE_NAME.fullmatch(p.name)]
+    if stale and _busy_shard_locks(parts):
+        raise _PartsError("a worker of an earlier run is still stopping; retry shortly")
+    for path in stale:
+        if _arrow_io._is_link(path) or not path.is_file():
+            raise _PartsError(f"unexpected staging entry: {path}")
+        path.unlink()
+
+
+def _new_stage(parts: Path) -> Path:
+    path = parts / f".pymecari-stage-{uuid.uuid4().hex}.tmp"
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+    return path
+
+
+def _stage_compressed_input(input_path: Path, compression: str, parts: Path) -> Path:
+    """Materialize compressed text once so workers can use byte-range shards.
+
+    gzip, XZ and zstd streams cannot be resumed or split at arbitrary compressed
+    offsets.  Staging is explicit and bounded by disk space rather than RAM;
+    the original compressed path remains the checkpoint identity.
+    """
+    staged = _new_stage(parts)
+    try:
+        with contextlib.ExitStack() as stack:
+            source = cli._open_binary(input_path, compression, stack)
+            with staged.open("wb") as target:
+                shutil.copyfileobj(source, target, length=1 << 20)
+        return staged
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+
+
+def _stage_arrow_stream(input_path: Path, parts: Path) -> Path:
+    """Convert a seekless Arrow IPC stream to a temporary IPC file.
+
+    Record batches are copied one at a time, preserving the stream schema and
+    keeping memory bounded by the largest batch.  The original stream remains
+    the checkpoint identity.
+    """
+    pa = _arrow_io.pyarrow()
+    staged = _new_stage(parts)
+    try:
+        with pa.OSFile(str(input_path), "rb") as source:
+            reader = pa.ipc.open_stream(source)
+            with (
+                pa.OSFile(str(staged), "wb") as target,
+                pa.ipc.new_file(target, reader.schema) as writer,
+            ):
+                for batch in reader:
+                    writer.write_batch(batch)
+        return staged
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+
+
+def _stage_text_inputs(
+    parts: Path,
+    paths: tuple[Path, ...],
+    in_fmt: str,
+    compression: str,
+    spans: list[tuple[int, int]] | None = None,
+) -> Path:
+    """Concatenate ordered text inputs into one bounded staging stream.
+
+    CSV/TSV headers are copied only from the first file; quoted newlines are
+    handled by the same record scanner used for shard boundaries.
+    """
+    staged = _new_stage(parts)
+    delimiter = "," if in_fmt == "csv" else "\t"
+    try:
+        expected_header: list[str] | None = None
+        if in_fmt in ("csv", "tsv"):
+            headers: list[list[str] | None] = []
+            for path in paths:
+                with contextlib.ExitStack() as stack:
+                    source = cli._open_binary(path, compression, stack)
+                    lines = cli._CsvLines(source)
+                    try:
+                        header = next(csv.reader(lines, delimiter=delimiter))
+                    except StopIteration:
+                        header = None
+                    headers.append(header)
+            expected_header = headers[0]
+            if any(header != expected_header for header in headers[1:]):
+                raise cli._InputError("CSV/TSV input files have different headers")
+        with staged.open("wb") as target:
+            for index, path in enumerate(paths):
+                with contextlib.ExitStack() as stack:
+                    source = cli._open_binary(path, compression, stack)
+                    header_bytes = 0
+                    if index and in_fmt in ("csv", "tsv"):
+                        lines = cli._CsvLines(source)
+                        next(csv.reader(lines, delimiter=delimiter), None)
+                        header_bytes = lines.offset
+                        # A lone CR can leave bytes already read past the header.
+                        pending = b"".join(lines._pending)
+                    else:
+                        pending = b""
+                    start = target.tell() - header_bytes
+                    last = b""
+                    if pending:
+                        target.write(pending)
+                        last = pending[-1:]
+                    while chunk := source.read(1 << 20):
+                        target.write(chunk)
+                        last = chunk[-1:]
+                    if index + 1 < len(paths) and last and last != b"\n":
+                        target.write(b"\n")
+                    if spans is not None:
+                        spans.append((target.tell(), start))
+        return staged
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+
+
+def _stage_columnar_inputs(  # noqa: PLR0912
+    parts: Path, paths: tuple[Path, ...], in_fmt: str, spans: list[tuple[int, int]] | None = None
+) -> Path:
+    """Stage one source at a time, retaining only schema, row boundaries and one batch."""
+    pa = _arrow_io.pyarrow()
+    staged = _new_stage(parts)
+    rows = 0
+    try:
+        import pyarrow.parquet as pq  # noqa: PLC0415
+
+        schema = None
+        with contextlib.ExitStack() as output:
+            for path in paths:
+                with contextlib.ExitStack() as source:
+                    if in_fmt == "parquet":
+                        reader = source.enter_context(pq.ParquetFile(str(path)))
+                        current = reader.schema_arrow
+                        batches = reader.iter_batches(batch_size=_arrow_io.READ_BATCH_ROWS)
+                    else:
+                        stream = source.enter_context(pa.OSFile(str(path), "rb"))
+                        if _arrow_io._is_ipc_file(path):
+                            reader = pa.ipc.open_file(stream)
+                            batches = map(reader.get_batch, range(reader.num_record_batches))
+                        else:
+                            reader = source.enter_context(pa.ipc.open_stream(stream))
+                            batches = iter(reader)
+                        current = reader.schema
+                    if schema is None:
+                        schema = current
+                        if in_fmt == "parquet":
+                            output_schema = schema
+                            writer = output.enter_context(pq.ParquetWriter(str(staged), schema))
+                        else:
+                            output_schema = _arrow_io._without_dictionaries(schema)
+                            target = output.enter_context(pa.OSFile(str(staged), "wb"))
+                            writer = output.enter_context(pa.ipc.new_file(target, output_schema))
+                    elif not schema.equals(current, check_metadata=True):
+                        raise cli._InputError(
+                            "columnar input files have different schemas or metadata"
+                        )
+                    start = rows
+                    for batch in batches:
+                        if not batch.num_rows:
+                            continue
+                        if not output_schema.equals(batch.schema, check_metadata=True):
+                            table = pa.Table.from_batches([batch]).cast(output_schema)
+                            for decoded in table.to_batches():
+                                writer.write_batch(decoded)
+                        else:
+                            writer.write_batch(batch)
+                        rows += batch.num_rows
+                    if spans is not None:
+                        spans.append((rows, start))
+        return staged
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
 
 
 def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
@@ -1343,6 +1620,15 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     if refused:
         cli._err(refused)
         return 2
+    if out_fmt in _arrow_io.ARROW_FORMATS and in_fmt not in _arrow_io.ARROW_FORMATS:
+        try:
+            _prepare_text_arrow_schema(args, input_path, in_fmt, settings)
+        except cli._decompression_errors() as exc:
+            cli._err(f"cannot decompress input: {exc}")
+            return 2
+        except (cli._InputError, _arrow_io.ArrowError, OSError) as exc:
+            cli._err(f"{input_path}: {exc}")
+            return 2
     if args.resume and cli._checkpoint_path(output).exists():
         cli._err(f"{output} was started without --workers; resume it without --workers")
         return 2
@@ -1350,17 +1636,53 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     if _arrow_io._is_link(parts):
         cli._err(f"staging directory is a link or junction: {parts}")
         return 2
+    # Reject a changed source before expanding a compressed input again.  This
+    # keeps resume cheap and makes the original-input identity the first gate,
+    # rather than comparing shard checkpoints after staging.
+    if args.resume and (parts / MANIFEST).exists():
+        try:
+            previous = _load_manifest(parts / MANIFEST)
+        except _PartsError:
+            previous = None
+        if previous is not None:
+            changed = cli._differences(previous["settings"], settings)
+            if changed:
+                shown = "\n  ".join(changed[: cli._SHOWN_DIFFERENCES])
+                cli._err(
+                    f"{parts / MANIFEST} was written for a different input file, model, "
+                    f"library version or options:\n  {shown}\n"
+                    "rerun with the same ones, or use --overwrite to start over"
+                )
+                return 2
     reads = [("the input", input_path)]
+    reads += [
+        ("--input-file", Path(item["path"])) for item in settings["input"].get("files", [])[1:]
+    ]
     reads += [
         (name, Path(p))
         for name, p in (
             ("--user-dict", args.user_dict),
             ("--model-path", args.model_path),
+            ("--whitespace-model-path", getattr(args, "whitespace_model_path", None)),
+            ("--pron-aligner-model-path", getattr(args, "pron_aligner_model_path", None)),
             ("--cache", args.cache),
         )
         if p
     ]
     for name, path in reads:
+        if cli._same_file(path, output):
+            cli._err(f"{name} and output are the same file; nothing was written")
+            return 2
+        if any(
+            cli._same_file(path, sidecar)
+            for sidecar in (
+                cli._meta_path(output),
+                cli._checkpoint_path(output),
+                output.with_name(output.name + ".tmp"),
+            )
+        ):
+            cli._err(f"{name} conflicts with an output sidecar; nothing was written")
+            return 2
         if _inside(path, parts):
             cli._err(f"{name} is inside {parts}, which this run writes and deletes")
             return 2
@@ -1382,11 +1704,80 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     except OSError as exc:
         cli._err(f"cannot create {parts}: {exc}")
         return 1
+    staged_input: Path | None = None
+    original_input = input_path
     try:
         with _lock(parts / RUN_LOCK, 0) as locked:
             if not locked:
                 cli._err(f"another pymecari preprocess is using {parts}")
                 return 2
+            _remove_stale_stages(parts)
+            compression = settings["input"].get("compression", "none")
+            input_files = tuple(Path(item["path"]) for item in settings["input"].get("files", []))
+            if len(input_files) > 1:
+                args._source_spans = []
+                actual_compressions = [
+                    cli._detect_compression(path, "auto") for path in input_files
+                ]
+                if len(set(actual_compressions)) != 1 or actual_compressions[0] != compression:
+                    cli._err(
+                        "all input files must have the same compression as the first input "
+                        f"({compression!r})"
+                    )
+                    return 2
+                for path in input_files[1:]:
+                    if cli._detect_format(path, args.format) != in_fmt:
+                        cli._err(f"all input files must have format {in_fmt!r}: {path}")
+                        return 2
+                    if in_fmt not in _arrow_io.ARROW_FORMATS:
+                        other_compression = cli._detect_compression(path, args.compression)
+                        if other_compression != compression:
+                            cli._err(
+                                f"all input files must use compression {compression!r}: {path}"
+                            )
+                            return 2
+                if in_fmt in _arrow_io.ARROW_FORMATS:
+                    staged_input = _stage_columnar_inputs(
+                        parts, input_files, in_fmt, args._source_spans
+                    )
+                    input_path = staged_input
+                    args._original_input_paths = [str(path) for path in input_files]
+                    args._original_input_path = str(input_files[0])
+                    args._worker_input_path = str(staged_input)
+                elif compression not in (None, "none"):
+                    cli._info(
+                        f"staging {compression}-compressed input files for parallel processing"
+                    )
+                    staged_input = _stage_text_inputs(
+                        parts, input_files, in_fmt, compression or "none", args._source_spans
+                    )
+                    input_path = staged_input
+                    args._original_input_paths = [str(path) for path in input_files]
+                    args._original_input_path = str(input_files[0])
+                    args._worker_input_path = str(staged_input)
+                elif in_fmt in ("txt", "jsonl", "csv", "tsv"):
+                    staged_input = _stage_text_inputs(
+                        parts, input_files, in_fmt, "none", args._source_spans
+                    )
+                    input_path = staged_input
+                    args._original_input_paths = [str(path) for path in input_files]
+                    args._original_input_path = str(input_files[0])
+                    args._worker_input_path = str(staged_input)
+                else:
+                    cli._err(f"--input-file does not support {in_fmt} inputs")
+                    return 2
+            elif in_fmt not in _arrow_io.ARROW_FORMATS and compression not in (None, "none"):
+                cli._info(f"staging {compression}-compressed input for parallel processing")
+                staged_input = _stage_compressed_input(input_path, compression, parts)
+                input_path = staged_input
+                args._original_input_path = str(original_input)
+                args._worker_input_path = str(staged_input)
+            elif in_fmt == "arrow" and not _arrow_io._is_ipc_file(input_path):
+                cli._info("staging Arrow IPC stream for parallel processing")
+                staged_input = _stage_arrow_stream(input_path, parts)
+                input_path = staged_input
+                args._original_input_path = str(original_input)
+                args._worker_input_path = str(staged_input)
             _prepare_model(args)
             if args.cache:  # create it once, before several workers open it at the same time
                 from ._result_cache import ResultCache  # noqa: PLC0415
@@ -1394,6 +1785,9 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
                 ResultCache(args.cache, cli._cache_settings(settings)).close()
             job = _Run(args, input_path, output, in_fmt, out_fmt, settings, workers, threads)
             rc = job.run()
+            if staged_input is not None:
+                staged_input.unlink(missing_ok=True)
+                staged_input = None
         if rc == 0 and not args.keep_checkpoint:
             others = _clear_parts(parts, keep_lock=False)
             with contextlib.suppress(OSError):
@@ -1413,6 +1807,9 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     except cli._InputError as exc:
         cli._err(f"{input_path}: {exc}")
         return 2
+    except cli._decompression_errors() as exc:
+        cli._err(f"cannot decompress input: {exc}")
+        return 2
     except cli._InputChanged as exc:
         cli._err(str(exc))
         return 1
@@ -1422,3 +1819,16 @@ def run(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915
     except OSError as exc:
         cli._err(f"{exc}; finished shards are kept: fix the problem and rerun with --resume")
         return 1
+    finally:
+        if staged_input is not None:
+            staged_input.unlink(missing_ok=True)
+        # Do not leak implementation-only transport values into callers that
+        # reuse the argparse namespace (or into diagnostics).
+        for name in (
+            "_original_input_path",
+            "_original_input_paths",
+            "_worker_input_path",
+            "_source_spans",
+        ):
+            with contextlib.suppress(AttributeError):
+                delattr(args, name)

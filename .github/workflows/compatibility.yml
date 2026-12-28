@@ -41,7 +41,7 @@ defaults:
 
 jobs:
   compare:
-    name: pymecari vs mecari_analyze_main (4 models, Linux ${{ matrix.arch }})
+    name: pymecari vs mecari_analyze_main (5 models, Linux ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     # Same images / toolchain variables as build-wheels.yml (linux-x86_64 / linux-aarch64):
@@ -107,10 +107,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .model-cache
-          key: mecari-models-20261217-${{ hashFiles('scripts/ci/fetch_models.py') }}
+          key: mecari-models-20261223-${{ hashFiles('scripts/ci/fetch_models.py') }}
 
       - name: Fetch and verify models (SHA256)
-        run: python scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch
+        run: python scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch tenji
 
       - name: Compare
         env:
@@ -124,8 +124,15 @@ jobs:
             echo "upstream: \`$(git rev-parse HEAD:third_party/mecari)\`, input: \`tests/data/test_sentences.tsv\`"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          for m in readings readings_pitch prons prons_pitch; do
+          for m in readings readings_pitch prons prons_pitch tenji; do
             model="$(python scripts/ci/fetch_models.py --cache-dir .model-cache --print-path "$m")"
+            compare_args=()
+            if [[ "$m" == "tenji" ]]; then
+              # Tenji is pronunciation-only. Compare plain corpus output with
+              # the official CLI's explicit non-pitch option; do not fabricate
+              # accent metrics for this model.
+              compare_args+=(--no-predict-accents --no-accent-metrics)
+            fi
             echo "::group::$m"
             if python scripts/compare_with_cli.py \
                 --cli build/bin/mecari_analyze_main \
@@ -134,6 +141,7 @@ jobs:
                 --report "out/compat-$m.md" \
                 --json "out/compat-$m.json" \
                 --backend pymecari \
+                "${compare_args[@]}" \
                 --timeout 600; then
               result="OK"
             else
@@ -142,7 +150,10 @@ jobs:
               echo "::error title=compatibility::$m ($MATRIX_ARCH): pymecari output differs from the official CLI (see out/compat-$m.md)"
             fi
             echo "::endgroup::"
-            echo "::group::$m (markup constraints)"
+            if [[ "$m" == "tenji" ]]; then
+              markup_result="N/A (pronunciation-only model)"
+            else
+              echo "::group::$m (markup constraints)"
             if python scripts/compare_markup_with_cli.py \
                 --cli build/bin/mecari_analyze_main \
                 --model "$model" \
@@ -155,6 +166,7 @@ jobs:
               echo "::error title=compatibility::$m ($MATRIX_ARCH): markup-constrained analysis differs from the official CLI (see out/compat-markup-$m.json)"
             fi
             echo "::endgroup::"
+            fi
             {
               echo "## $m: $result (markup constraints: $markup_result)"
               echo

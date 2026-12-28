@@ -1,0 +1,110 @@
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -121,6 +121,8 @@
+ git_override(
+     module_name = "subako_nlp",
+     commit = "56c1f956ba336cbff24255c93a65836b8e9fe93d",
++    patch_strip = 1,
++    patches = ["//ci:subako_lookup_memo.patch"],
+     remote = "https://github.com/google/subako-nlp.git",
+ )
+ 
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -32,5 +32,6 @@
+     "tcmalloc_portable.patch",
+     "tcmalloc_windows.patch",
+     "xz_emscripten.patch",
++    "subako_lookup_memo.patch",
+     "xz_decoder_callback.patch",
+ ])
+diff --git a/ci/subako_lookup_memo.patch b/ci/subako_lookup_memo.patch
+new file mode 100644
+--- /dev/null
++++ b/ci/subako_lookup_memo.patch
+@@ -0,0 +1,85 @@
++--- a/subako_nlp/structured_perceptron/feature_indexer.cc
+++++ b/subako_nlp/structured_perceptron/feature_indexer.cc
++@@ -17,6 +17,7 @@
++ #include <algorithm>
++ #include <cstddef>
++ #include <cstdint>
+++#include <cstdlib>
++ #include <iterator>
++ #include <memory>
++ #include <new>
++@@ -42,17 +43,46 @@
++ 
++ namespace {
++ 
++-// Uncached `FeatureIndexer` implementation that resolves every fingerprint
++-// directly via the Elias-Fano key decoder.
++-class FeatureIndexerImpl final : public FeatureIndexer {
+++// Cache decoder results, including misses, across calls on the same
+++// immutable indexer. Never share entries between models. The key and id
+++// are published as a single word so collisions only affect hit rate.
+++class MemoizedIndexer : public FeatureIndexer {
+++ protected:
+++  explicit MemoizedIndexer(const FeatureIndexerData* data)
+++      : FeatureIndexer(data),
+++        memo_(status().ok() && decoder_ && decoder_->size() >= 4096
+++                  ? static_cast<std::uint64_t*>(
+++                        std::calloc(1u << kBits, sizeof(std::uint64_t)))
+++                  : nullptr) {}
+++  ~MemoizedIndexer() override { std::free(memo_); }
+++  MemoizedIndexer(const MemoizedIndexer&) = delete;
+++  MemoizedIndexer& operator=(const MemoizedIndexer&) = delete;
+++
+++  std::uint32_t LookupMemo(std::uint32_t fp) const {
+++    if (!memo_ || fp == 0) return LookupDecoder(fp);
+++    auto* slot = &memo_[(fp * 0x9e3779b1u) >> (32 - kBits)];
+++    const auto entry = __atomic_load_n(slot, __ATOMIC_RELAXED);
+++    if ((entry >> 32) == fp) return static_cast<std::uint32_t>(entry);
+++    const auto id = LookupDecoder(fp);
+++    __atomic_store_n(slot, (std::uint64_t{fp} << 32) | id, __ATOMIC_RELAXED);
+++    return id;
+++  }
+++
+++ private:
+++  static constexpr int kBits = 16;
+++  std::uint64_t* const memo_;
+++};
+++
+++// Indexer without an embedded lookup table.
+++class FeatureIndexerImpl final : public MemoizedIndexer {
++  public:
++   explicit FeatureIndexerImpl(const FeatureIndexerData* feature_indexer_data)
++-      : FeatureIndexer(feature_indexer_data) {}
+++      : MemoizedIndexer(feature_indexer_data) {}
++ 
++   // Returns IndexedFloatFeature::kInvalidIndex if the key is unknown.
++   IndexedFloatFeature::IndexType idFromFingerprint(
++       IndexedFloatFeature::IndexType fp) const override {
++-    return LookupDecoder(fp);
+++    return LookupMemo(fp);
++   }
++ };
++ 
++@@ -61,11 +91,11 @@
++ // selected by Fibonacci hashing (`(fp * hash_multiplier) >> shift`). Empty
++ // slots use `fp == 0` as a sentinel, so `fp == 0` always bypasses the cache
++ // and falls through to Elias-Fano.
++-class CachedFeatureIndexerImpl final : public FeatureIndexer {
+++class CachedFeatureIndexerImpl final : public MemoizedIndexer {
++  public:
++   explicit CachedFeatureIndexerImpl(
++       const FeatureIndexerData* feature_indexer_data)
++-      : FeatureIndexer(feature_indexer_data) {
+++      : MemoizedIndexer(feature_indexer_data) {
++     if (status().ok()) {
++       const FeatureLookupCache* lookup_cache =
++           this->feature_indexer_data()->lookup_cache();
++@@ -91,7 +121,7 @@
++       if (bucket[0].fingerprint() == fp) return bucket[0].id();
++       if (bucket[1].fingerprint() == fp) return bucket[1].id();
++     }
++-    return LookupDecoder(fp);
+++    return LookupMemo(fp);
++   }
++ 
++  private:

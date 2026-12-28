@@ -188,10 +188,6 @@ def test_long_text(get_analyzer: Callable[[str], Analyzer], invariants: Invarian
 # Readings that are unambiguous.
 # --------------------------------------------------------------------------- #
 
-_FUTAHON = pytest.mark.xfail(
-    strict=True, reason="models-20261217 reads 鉛筆を二本 as ふたほん (upstream model)"
-)
-
 
 @pytest.mark.parametrize(
     ("model", "text", "expected"),
@@ -202,11 +198,9 @@ _FUTAHON = pytest.mark.xfail(
         ("readings_pitch", "今日はいい天気です", "きょう"),
         ("readings", "今日はいい天気です", "てんき"),
         ("prons", "今日はいい天気です", "てんき"),
-        # models-20261217 reads 二本 here as ふたほん (models-20261212: にほん); the same
-        # with the previous upstream code, so it comes from the model. strict: an upstream
-        # fix makes these pass, and the test then fails until the marks are removed.
-        pytest.param("readings", "鉛筆を二本ください", "にほん", marks=_FUTAHON),
-        pytest.param("prons", "鉛筆を二本ください", "にほん", marks=_FUTAHON),
+        # models-20261223 restores the official にほん reading for this context.
+        ("readings", "鉛筆を二本ください", "にほん"),
+        ("prons", "鉛筆を二本ください", "にほん"),
         ("readings", "123", "ひゃく"),
         ("prons", "123", "ひゃく"),
         ("readings", "東京都", "とうきょう"),

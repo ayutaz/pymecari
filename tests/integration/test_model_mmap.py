@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import lzma
 import shutil
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,13 @@ def _plain(results: list[Any]) -> list[dict[str, Any]]:
     return out
 
 
+def _write_xz(source: Path, destination: Path) -> Path:
+    """Create a temporary legacy XZ artifact from a verified raw model."""
+    with source.open("rb") as source_file, lzma.open(destination, "wb") as destination_file:
+        shutil.copyfileobj(source_file, destination_file)
+    return destination
+
+
 @pytest.fixture
 def needs_no_copy() -> None:
     from pymecari import _native
@@ -51,48 +59,55 @@ def private_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.usefixtures("needs_no_copy")
-def test_mmap_equals_xz(private_cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mmap_equals_raw_and_legacy_xz(
+    private_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from pymecari import Analyzer
 
     monkeypatch.setenv("PYMECARI_MMAP", "0")
     with Analyzer("prons") as a:
         assert a.model_info.path is not None
-        assert a.model_info.path.endswith(".bin.xz")
+        assert a.model_info.path.endswith(".bin")
         want = [a.analyze(t) for t in TEXTS]
-    assert not (private_cache / "mecari_prons.bin").exists()
 
     monkeypatch.delenv("PYMECARI_MMAP")
     with Analyzer("prons") as a:  # creates the .bin, then maps it
         assert a.model_info.path == str(private_cache / "mecari_prons.bin")
         assert _plain([a.analyze(t) for t in TEXTS]) == _plain(want)
         assert _plain(a.analyze_batch(TEXTS, num_threads=3)) == _plain(want)
-    assert (private_cache / "mecari_prons.bin").stat().st_size == 17444288
+    assert (private_cache / "mecari_prons.bin").stat().st_size == 17806848
     with Analyzer("prons") as a:  # reuses it
+        assert _plain([a.analyze(t) for t in TEXTS]) == _plain(want)
+
+    # Keep explicit coverage for the historical compressed model format.
+    legacy_xz = _write_xz(private_cache / "mecari_prons.bin", private_cache / "legacy_prons.bin.xz")
+    with Analyzer(model_path=legacy_xz) as a:
+        assert a.model_info.path == str(legacy_xz)
         assert _plain([a.analyze(t) for t in TEXTS]) == _plain(want)
 
 
 @pytest.mark.usefixtures("needs_no_copy")
-def test_corrupted_bin_falls_back_and_is_removed(private_cache: Path) -> None:
+def test_corrupted_raw_bin_is_rejected(private_cache: Path) -> None:
     from pymecari import Analyzer
+    from pymecari.errors import ModelIntegrityError
 
     bad = private_cache / "mecari_prons.bin"
-    bad.write_bytes(b"\0" * 17444288)  # right size, wrong content
-    with Analyzer("prons") as a:
-        assert a.model_info.path is not None
-        assert a.model_info.path.endswith(".bin.xz")
-        assert a.reading("今日はいい天気です。") == "きょーわいーてんきです"
-    assert not bad.exists()
+    bad.write_bytes(b"\0" * 17806848)  # right size, wrong content
+    with pytest.raises(ModelIntegrityError):
+        Analyzer("prons", offline=True)
+    assert bad.exists()
 
 
 @pytest.mark.usefixtures("needs_no_copy")
-def test_offline_with_only_the_bin(private_cache: Path) -> None:
+def test_offline_with_only_raw_bin(private_cache: Path) -> None:
     from pymecari import Analyzer
+    from pymecari.errors import ModelNotFoundError
 
     with Analyzer("prons", offline=True):
         pass
-    (private_cache / "mecari_prons.bin.xz").unlink()
-    with Analyzer("prons", offline=True) as a:
-        assert a.reading("今日はいい天気です。") == "きょーわいーてんきです"
+    (private_cache / "mecari_prons.bin").unlink()
+    with pytest.raises(ModelNotFoundError):
+        Analyzer("prons", offline=True)
 
 
 @pytest.mark.usefixtures("needs_no_copy")
@@ -103,8 +118,9 @@ def test_model_path_raw_bin_is_mapped(private_cache: Path, tmp_path: Path) -> No
     assert path is not None
     raw = tmp_path / "custom.bin"
     shutil.copy2(path, raw)
+    legacy_xz = _write_xz(path, private_cache / "legacy_prons.bin.xz")
     a = Analyzer(model_path=raw)
-    b = Analyzer(model_path=private_cache / "mecari_prons.bin.xz")
+    b = Analyzer(model_path=legacy_xz)
     assert _plain([a.analyze(t) for t in TEXTS]) == _plain([b.analyze(t) for t in TEXTS])
     engine = a._engine
     a.close()

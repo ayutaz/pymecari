@@ -65,7 +65,7 @@ def test_concurrent_batch_calls(
     accents = [list(analyzer.analyze(t).accent_phrases) for t in TEXTS]
     g2p = [analyzer.g2p(t) for t in TEXTS]
     jobs = ["batch", "iter", "iter-pron", "reading", "accent", "g2p", "analyze", "reading-1"]
-    barrier = threading.Barrier(len(jobs))
+    barrier = threading.Barrier(len(jobs), timeout=DEADLINE)
 
     def job(kind: str) -> None:
         barrier.wait()
@@ -104,12 +104,13 @@ def test_close_while_batch_and_iter_run() -> None:
     before = set(_pool_threads())
     analyzer = Analyzer("prons")
     kinds = ["batch", "iter", "iter-pron", "reading", "analyze", "reading-batch"]
-    started = threading.Barrier(len(kinds) + 1)
+    started = threading.Barrier(len(kinds) + 1, timeout=DEADLINE)
     unexpected: list[BaseException] = []
-    counts = dict.fromkeys(kinds, 0)
+    ready = {kind: threading.Event() for kind in kinds}
 
     def worker(kind: str) -> None:
         started.wait()
+        progress = ready[kind]
         try:
             while True:
                 if kind == "batch":
@@ -117,21 +118,21 @@ def test_close_while_batch_and_iter_run() -> None:
                 elif kind == "iter":
                     for r in analyzer.analyze_iter(itertools.cycle(TEXTS), batch_size=8):
                         assert r.text in TEXTS
-                        counts[kind] += 1
+                        progress.set()
                 elif kind == "iter-pron":
                     stream = analyzer.analyze_iter(
                         itertools.cycle(TEXTS), num_threads=2, batch_size=8, output="pron"
                     )
                     for p in stream:
                         assert isinstance(p, str)
-                        counts[kind] += 1
+                        progress.set()
                 elif kind == "reading":
                     assert isinstance(analyzer.reading(TEXTS[0]), str)
                 elif kind == "reading-batch":
                     assert len(analyzer.reading_batch(TEXTS, num_threads=3)) == len(TEXTS)
                 else:
                     assert analyzer.analyze(TEXTS[1]).text == TEXTS[1]
-                counts[kind] += 1
+                progress.set()
         except PymecariError:
             return
         except BaseException as exc:
@@ -141,13 +142,21 @@ def test_close_while_batch_and_iter_run() -> None:
     for th in threads:
         th.start()
     started.wait()
+    # A barrier only synchronizes entry. On a loaded runner, the first
+    # successful batch can take longer than the entire stress interval.
+    deadline = time.monotonic() + DEADLINE
+    stalled = [
+        kind
+        for kind, event in ready.items()
+        if not event.wait(max(0.0, deadline - time.monotonic()))
+    ]
     time.sleep(BUSY)
     analyzer.close()
     for th in threads:
         th.join(timeout=DEADLINE)
     assert not [th for th in threads if th.is_alive()], "a call hangs after close()"
     assert not unexpected, unexpected
-    assert all(counts.values()), counts
+    assert not stalled, f"no result before deadline: {stalled}"
     _wait_no_pool_threads(before)
     for call in (
         lambda: analyzer.analyze("今日"),
@@ -175,7 +184,7 @@ def test_analyze_iter_break_cancels(get_analyzer: Callable[[str], Analyzer]) -> 
         stream.close()
         _wait_no_pool_threads(before)
     # Several streams abandoned at the same time from different threads.
-    barrier = threading.Barrier(4)
+    barrier = threading.Barrier(4, timeout=DEADLINE)
 
     def abandon(n: int) -> int:
         barrier.wait()
@@ -200,7 +209,6 @@ def test_analyze_iter_keyboard_interrupt(get_analyzer: Callable[[str], Analyzer]
     seen = 0
     timer = threading.Timer(BUSY, _thread.interrupt_main)
     t0 = time.monotonic()
-    timer.start()
     interrupted = False
 
     # In a function of its own: in CPython 3.13+ an interrupt raised at the backward jump of a
@@ -209,6 +217,10 @@ def test_analyze_iter_keyboard_interrupt(get_analyzer: Callable[[str], Analyzer]
         nonlocal seen
         for _ in analyzer.analyze_iter(_endless(TEXTS), num_threads=4, batch_size=256):
             seen += 1
+            if seen == 1:
+                # This case targets cancellation during consumption. A cold
+                # first batch can take longer than BUSY on a loaded runner.
+                timer.start()
             if time.monotonic() - t0 > DEADLINE:
                 return  # the interrupt never came: fail below, not hang
 
@@ -218,7 +230,8 @@ def test_analyze_iter_keyboard_interrupt(get_analyzer: Callable[[str], Analyzer]
         interrupted = True
     finally:
         timer.cancel()
-        timer.join()
+        if timer.ident is not None:
+            timer.join()
     assert interrupted
     assert seen > 0
     assert time.monotonic() - t0 < DEADLINE
@@ -235,7 +248,7 @@ def test_shared_analyzers_across_threads() -> None:
 
     close_shared_analyzers()
     n = 8
-    barrier = threading.Barrier(n)
+    barrier = threading.Barrier(n, timeout=DEADLINE)
 
     def first(_: int) -> int:
         barrier.wait()

@@ -17,7 +17,7 @@
 //   mecari_profile --model=/path/mecari_prons_pitch.bin.xz --input=lines.txt
 //                  [--repeat=3] [--warmup=1] [--threads=1] [--no-stages]
 //                  [--create-runs=5] [--dump=out.jsonl]
-//                  [--kind=json|compact|pron] [--batch]
+//                  [--kind=json|compact|parts|pron] [--batch]
 //
 // Prints one JSON object (stdout) with the Engine::Create stage timings
 // (median over --create-runs), the AnalyzeJson stage totals and throughput.
@@ -136,6 +136,8 @@ int main(int argc, char** argv) {
     kind = pymecari::Engine::OutputKind::kJson;
   } else if (args.kind == "compact") {
     kind = pymecari::Engine::OutputKind::kCompactJson;
+  } else if (args.kind == "parts") {
+    kind = pymecari::Engine::OutputKind::kPartsJson;
   } else if (args.kind == "pron") {
     kind = pymecari::Engine::OutputKind::kPron;
   } else {

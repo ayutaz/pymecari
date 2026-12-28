@@ -29,7 +29,10 @@ from .errors import (
     NativeLibraryError,
     PymecariError,
 )
+from .foreign import ForeignToKanaConverter
+from .mapping import AnalysisMapping, map_analysis
 from .models import MODEL_RELEASE, MODELS, cache_dir, download_model, model_path
+from .tenji import EditSpan, TenjiConverter, TenjiResult, kana_to_tenji, tenji_to_hiragana
 from .types import (
     AccentPhrase,
     AnalysisResult,
@@ -55,8 +58,11 @@ __all__ = [
     "MODEL_RELEASE",
     "AccentPhrase",
     "AnalysisError",
+    "AnalysisMapping",
     "AnalysisResult",
     "Analyzer",
+    "EditSpan",
+    "ForeignToKanaConverter",
     "ModelDownloadError",
     "ModelError",
     "ModelInfo",
@@ -69,6 +75,8 @@ __all__ = [
     "PronPart",
     "PymecariError",
     "ReadingOverride",
+    "TenjiConverter",
+    "TenjiResult",
     "Token",
     "UserDictionary",
     "__version__",
@@ -81,12 +89,15 @@ __all__ = [
     "errors",
     "g2p",
     "get_shared_analyzer",
+    "kana_to_tenji",
+    "map_analysis",
     "model_path",
     "models",
     "normalize",
     "pronunciation",
     "reading",
     "split_moras",
+    "tenji_to_hiragana",
     "types",
 ]
 
@@ -114,12 +125,12 @@ def _with_shared(model: str, call: Callable[[Analyzer], _T]) -> _T:
 
 def reading(text: str) -> str:
     """Hiragana reading of ``text`` (model ``readings``), e.g. ``きょうは``."""
-    return _with_shared("readings", lambda a: a.analyze(text).pron)
+    return _with_shared("readings", lambda a: a.reading(text))
 
 
 def pronunciation(text: str) -> str:
     """Hiragana pronunciation of ``text`` (model ``prons``), e.g. ``きょーわ``."""
-    return _with_shared("prons", lambda a: a.analyze(text).pron)
+    return _with_shared("prons", lambda a: a.pronunciation(text))
 
 
 def accent(text: str) -> list[AccentPhrase]:

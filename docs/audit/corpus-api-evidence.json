@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-24",
+  "environment": {
+    "os": "WSL Ubuntu",
+    "compiler": "clang 18.1.3",
+    "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+    "model_release": "models-20261223",
+    "abi_minor": 8,
+    "icu_data": "embedded"
+  },
+  "input": "東京の23区",
+  "plain_mcorpus": "東京(^とーきょー)の(の)23(^に! じゅー ^さ!ん)区(く)\n",
+  "plain_no_options_mcorpus": "東京(^とーきょー)の(の)23(^に! じゅー ^さ!ん)区(く)\n",
+  "constrained_input": "東京{とうきょう}の{の}23区{にじゅうさんく}",
+  "constrained_mcorpus": "東京(^とーきょー)の(の)23区(にじゅうさ!んく)\n",
+  "official_cli_parity": {
+    "plain_mcorpus": "exact",
+    "plain_no_options_mcorpus": "exact",
+    "constrained_mcorpus": "exact"
+  },
+  "scope": "bounded one-line API; streaming corpus files and path-based detect remain out of scope"
+}

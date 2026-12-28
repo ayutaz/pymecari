@@ -1,0 +1,72 @@
+{
+  "schema": "pymecari-preprocess-stability-v1",
+  "measured_at": "2026-12-25",
+  "status": "verified_on_v0.5.0rc1_linux_snapshot",
+  "performance_measured": false,
+  "purpose": "single bounded 10M columnar stability and correctness run; not a release performance claim",
+  "implementation": {
+    "package_version": "0.5.0rc1",
+    "source_commit": "863d9858c3ccffdc6c0693d677fea6669ae0e049",
+    "native_sha256": "ec74a9bf083cee1f17f064937e8db911c45897e39b198f7fc9e4d9c1942f0dc5",
+    "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+    "model": "prons / models-20261223",
+    "model_sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+    "fields": ["pron"]
+  },
+  "environment": {
+    "os": "WSL2 Linux x86_64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "logical_cpus": 24,
+    "python": "CPython 3.12.16",
+    "pyarrow": "27.0.0",
+    "workers": 4,
+    "threads": 2,
+    "batch_size": 256,
+    "input_row_group_size": 1000,
+    "output_row_group_size": 10000,
+    "offline": true,
+    "isolated_model_cache": true,
+    "isolated_output_directory": true
+  },
+  "dataset": {
+    "source": "ITA corpus (mmorise/ita-corpus) repeated to 10,000,000 rows",
+    "source_revision": "994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+    "license": "Public domain according to the source README",
+    "repeated_data": true,
+    "repeat_note": "The 424 source sentences are repeated for bounded stability testing; this is not a distinct 10M-sentence corpus.",
+    "rows": 10000000,
+    "characters": 286678659,
+    "input_bytes": 299441087,
+    "input_sha256": "ff61fe6df21e0552b6a00cc02abe57e81e0321537f06d4b3c65d770b11082529"
+  },
+  "result": {
+    "wall_seconds": 1464.0728346259984,
+    "output_bytes": 182500313,
+    "output_sha256": "1ef14d9e696a97ddb56a782c7a242ae27f30cce21d0405702eef71607efee69b",
+    "records_per_second_observed": 6830.26128447669,
+    "characters_per_second_observed": 195809.0145653395,
+    "errors": 0,
+    "input_errors": 0,
+    "records_verified": true,
+    "schema_metadata_and_order_verified": true,
+    "output_digest_recorded": true,
+    "byte_identical_to_first_layout": true,
+    "independent_sequential_digest_comparison": false,
+    "peak_rss_one_process_bytes": 187101184,
+    "peak_pss_total_bytes": 578752512,
+    "peak_uss_total_bytes": 528814080,
+    "sampled_cpu_seconds": 12141.62,
+    "sampled_read_bytes": 188416,
+    "sampled_write_bytes": 4538593280
+  },
+  "interpretation": {
+    "verified": "All 10,000,000 records were emitted with zero input or processing errors. The existing columnar harness validated row count, schema metadata, nulls and ordered preserved columns.",
+    "not_verified": "This single repeated-data layout does not establish a speedup, leak-free behavior for all workloads, distinct 10M-sentence coverage, an independent sequential-output digest match, or interruption/resume behavior.",
+    "source_snapshot_note": "Evidence from the frozen 0.5.0rc1 versioned Linux checkout; not a PyPI publication or final release approval."
+  },
+  "reproduction": {
+    "command": "PYMECARI_OFFLINE=1 PYMECARI_CACHE_DIR=<isolated-cache> PYMECARI_NATIVE_LIB=<rc1-native> PYTHONPATH=src python benchmarks/bench_columnar.py --rows 10000000 --repeat 1 --workers 4 --threads 2 --batch-size 256 --row-group-size 10000 --input-row-group-size 1000 --model prons --fields pron --workdir <empty-workdir> --out <result.json>",
+    "raw_result": "local ignored artifact: .cache/v050/remaining-work/soak-10m.json"
+  }
+}

@@ -1,0 +1,18 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -17,6 +17,14 @@
+ module(
+     name = "mecari",
+     bazel_compatibility = [">=8.0.0"],
+ )
++
++# pymecari: one root dependency graph for Mecari and Google Tenji.
++bazel_dep(name = "tenji", version = "0.0.0")
++git_override(
++    module_name = "tenji",
++    commit = "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
++    remote = "https://github.com/google/tenji.git",
++)
+ 
+ bazel_dep(name = "platforms", version = "1.1.0")

@@ -167,24 +167,27 @@ def _leftovers(path: Path) -> list[str]:
 
 
 def test_models_table() -> None:
-    assert models.MODEL_RELEASE == "models-20261217"
+    assert models.MODEL_RELEASE == "models-20261223"
     assert set(models.MODELS) == {"readings", "readings_pitch", "prons", "prons_pitch", "tenji"}
     for key, spec in models.MODELS.items():
         assert spec.name == key
-        assert spec.filename == f"mecari_{key}.bin.xz"
+        assert spec.filename == f"mecari_{key}.bin"
         assert len(spec.sha256) == 64
         assert int(spec.sha256, 16) >= 0
         assert spec.size > 10_000_000
+        assert spec.size == spec.bin_size
+        assert spec.sha256 == spec.bin_sha256
+        assert spec.is_compressed is False
         assert spec.url == (
-            "https://github.com/google/mecari/releases/download/models-20261217/" + spec.filename
+            "https://github.com/google/mecari/releases/download/models-20261223/" + spec.filename
         )
         assert spec.has_pitch_accent == key.endswith("_pitch")
     assert models.MODELS["readings_pitch"].pron_type == "readings"
     assert models.MODELS["prons"].pron_type == "prons"
     assert models.MODELS["tenji"].pron_type == "tenji"
     pp = models.MODELS["prons_pitch"]
-    assert pp.size == 25312888
-    assert pp.sha256 == "661a8400f6e15a846ba435a8cb00023c32d87fa724ef3b0850cb06c93bcef3d8"
+    assert pp.size == 31335104
+    assert pp.sha256 == "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
 
 
 def test_spec_is_frozen() -> None:
@@ -193,7 +196,8 @@ def test_spec_is_frozen() -> None:
 
 
 @pytest.mark.parametrize(
-    "alias", ["prons_pitch", "mecari_prons_pitch", "mecari_prons_pitch.bin.xz"]
+    "alias",
+    ["prons_pitch", "mecari_prons_pitch", "mecari_prons_pitch.bin", "mecari_prons_pitch.bin.xz"],
 )
 def test_resolve_aliases(alias: str) -> None:
     assert models.resolve_model(alias) is models.MODELS["prons_pitch"]
@@ -248,7 +252,7 @@ def test_cache_dir_xdg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert models.cache_dir() == tmp_path / "xdg" / "pymecari"
     assert models.model_path("prons") == (
-        tmp_path / "xdg" / "pymecari" / "models" / "models-20261217" / "mecari_prons.bin.xz"
+        tmp_path / "xdg" / "pymecari" / "models" / "models-20261223" / "mecari_prons.bin"
     )
 
 
@@ -268,10 +272,27 @@ def test_cache_dir_windows_default(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_model_path_layout(env: Path) -> None:
-    expected = env / "models" / "models-20261217" / "mecari_prons_pitch.bin.xz"
+    expected = env / "models" / "models-20261223" / "mecari_prons_pitch.bin"
     assert models.model_path("prons_pitch") == expected
     assert models.model_path() == expected
+    assert models.model_path("mecari_prons_pitch.bin") == expected
     assert models.model_path("mecari_prons_pitch.bin.xz") == expected
+
+
+def test_explicit_legacy_spec_keeps_its_release_layout(env: Path) -> None:
+    legacy = ModelSpec(
+        name="legacy",
+        filename="mecari_legacy.bin.xz",
+        sha256="0" * 64,
+        size=1,
+        url="https://github.com/google/mecari/releases/download/models-20261217/mecari_legacy.bin.xz",
+        pron_type="prons",
+        has_pitch_accent=False,
+        release="models-20261217",
+    )
+    assert models.model_path(legacy) == (
+        env / "models" / "models-20261217" / "mecari_legacy.bin.xz"
+    )
     assert not models.is_cached("prons_pitch")
 
 
@@ -305,7 +326,14 @@ def test_download_success_and_reuse(server: FakeServer) -> None:
     assert _leftovers(path) == []
     marker = json.loads(path.with_name(path.name + ".verified").read_text())
     st = path.stat()
-    assert marker == {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": spec.sha256}
+    assert marker == {
+        "filename": spec.filename,
+        "release": spec.release,
+        "project": spec.project,
+        "size": st.st_size,
+        "mtime_ns": st.st_mtime_ns,
+        "sha256": spec.sha256,
+    }
     # Cached: no further request.
     assert models.ensure_model(spec) == path
     assert models.download_model(spec) == path
@@ -466,7 +494,9 @@ def test_corrupted_cache_offline(server: FakeServer) -> None:
     assert server.count(spec) == 0
 
 
-def test_verified_marker_skips_hash(server: FakeServer, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_verified_marker_never_skips_hash(
+    server: FakeServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     spec = server.spec(BODY)
     path = models.ensure_model(spec)
     marker = path.with_name(path.name + ".verified")
@@ -480,23 +510,23 @@ def test_verified_marker_skips_hash(server: FakeServer, monkeypatch: pytest.Monk
     monkeypatch.setattr(models, "_sha256_file", counting)
 
     models.ensure_model(spec)
-    assert calls == []  # marker matches -> no hashing
+    assert calls == [path]  # marker is metadata, not an integrity boundary
 
     st = path.stat()
     os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
     models.ensure_model(spec)
-    assert len(calls) == 1  # mtime changed -> re-hashed
+    assert len(calls) == 2  # mtime changed -> re-hashed
     assert json.loads(marker.read_text())["mtime_ns"] == path.stat().st_mtime_ns
     models.ensure_model(spec)
-    assert len(calls) == 1  # marker refreshed
+    assert len(calls) == 3  # marker does not suppress hashing
 
     marker.write_text("{not json")
     models.ensure_model(spec)
-    assert len(calls) == 2  # broken marker -> re-hashed
+    assert len(calls) == 4  # broken marker -> still re-hashed
 
     marker.write_text(json.dumps({**json.loads(marker.read_text()), "sha256": "0" * 64}))
     models.ensure_model(spec)
-    assert len(calls) == 3  # marker for another hash -> re-hashed
+    assert len(calls) == 5  # marker for another hash -> re-hashed
     assert server.count(spec) == 1
 
 
@@ -574,6 +604,25 @@ def test_concurrent_downloads_multiprocessing(server: FakeServer) -> None:
     assert _leftovers(path) == []
 
 
+def test_concurrent_raw_downloads_multiprocessing(server: FakeServer) -> None:
+    """The same lock contract applies to the current uncompressed release."""
+    spec = _raw_spec(server, name="concurrent_raw")
+    # Keep the fixture intentionally slow enough for spawned processes to
+    # overlap while remaining small and deterministic.
+    server.routes[f"/m/{spec.filename}"] = Route(RAW, delay=0.25)
+    ctx = multiprocessing.get_context("spawn")
+    procs = [ctx.Process(target=models.ensure_model, args=(spec,)) for _ in range(4)]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join(60)
+    assert [p.exitcode for p in procs] == [0, 0, 0, 0]
+    path = models.model_path(spec)
+    assert path.read_bytes() == RAW
+    assert server.count(spec) == 1
+    assert _leftovers(path) == []
+
+
 def _fields(spec: ModelSpec) -> dict[str, object]:
     return {f: getattr(spec, f) for f in ModelSpec.__dataclass_fields__}
 
@@ -600,14 +649,33 @@ def _xz_spec(server: FakeServer, raw: bytes = RAW, *, bin_sha256: str | None = N
     return spec
 
 
+def _raw_spec(server: FakeServer, raw: bytes = RAW, name: str = "tinyraw") -> ModelSpec:
+    """Create a release spec whose artifact is already an uncompressed .bin."""
+    digest = hashlib.sha256(raw).hexdigest()
+    spec = ModelSpec(
+        name=name,
+        filename=f"mecari_{name}.bin",
+        sha256=digest,
+        size=len(raw),
+        url=f"{server.base_url}/m/mecari_{name}.bin",
+        pron_type="prons",
+        has_pitch_accent=True,
+        bin_size=len(raw),
+        bin_sha256=digest,
+    )
+    server.add(spec, Route(raw))
+    return spec
+
+
 def test_pinned_bin_hashes_for_release_models() -> None:
     for name in ("readings", "readings_pitch", "prons", "prons_pitch"):
         spec = models.MODELS[name]
         assert spec.bin_size is not None
-        assert spec.bin_size > spec.size
+        assert spec.bin_size == spec.size
         assert spec.bin_sha256 is not None
         assert len(spec.bin_sha256) == 64
-    assert models.MODELS["tenji"].bin_sha256 is None
+    assert models.MODELS["tenji"].bin_size == models.MODELS["tenji"].size
+    assert models.MODELS["tenji"].bin_sha256 == models.MODELS["tenji"].sha256
     assert models.bin_path("prons").name == "mecari_prons.bin"
 
 
@@ -646,6 +714,75 @@ def test_ensure_model_bin_offline_missing_raises(server: FakeServer) -> None:
         models.ensure_model_bin(spec, offline=True)
 
 
+def test_uncompressed_release_model_downloads_without_self_overwrite(server: FakeServer) -> None:
+    spec = _raw_spec(server)
+    path = models.ensure_model_bin(spec)
+    assert path == models.model_path(spec) == models.bin_path(spec)
+    assert path.read_bytes() == RAW
+    assert spec.is_compressed is False
+    assert server.count(spec) == 1
+    assert not path.with_name(path.name + ".tmp").exists()
+    # A verified raw artifact is reusable in offline mode and is not passed
+    # through the XZ decompressor a second time.
+    assert models.ensure_model_bin(spec, offline=True) == path
+    assert server.count(spec) == 1
+
+
+def test_uncompressed_release_model_rejects_corruption_offline(server: FakeServer) -> None:
+    spec = _raw_spec(server)
+    path = models.model_path(spec)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x" * len(RAW))
+    with pytest.raises(ModelIntegrityError, match="corrupted"):
+        models.ensure_model_bin(spec, offline=True)
+    assert server.count(spec) == 0
+
+
+def test_uncompressed_release_model_redownloads_corruption(server: FakeServer) -> None:
+    spec = _raw_spec(server)
+    path = models.model_path(spec)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x" * len(RAW))
+    rebuilt = models.ensure_model_bin(spec)
+    assert rebuilt is not None
+    assert rebuilt.read_bytes() == RAW
+    assert server.count(spec) == 1
+
+
+def test_corrupted_uncompressed_sidecar_is_rebuilt(server: FakeServer) -> None:
+    spec = _xz_spec(server)
+    path = models.bin_path(spec)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x" * len(RAW))
+    rebuilt = models.ensure_model_bin(spec)
+    assert rebuilt is not None
+    assert rebuilt.read_bytes() == RAW
+    assert server.count(spec) == 1
+
+
+def test_truncated_xz_is_not_promoted_to_uncompressed_cache(server: FakeServer) -> None:
+    """A verified but truncated XZ stream must leave no usable .bin behind."""
+    import lzma
+
+    raw = lzma.compress(RAW, check=lzma.CHECK_CRC64)
+    spec = _xz_spec(server)
+    truncated = raw[:-8]
+    spec = ModelSpec(
+        **{
+            **_fields(spec),
+            "sha256": hashlib.sha256(truncated).hexdigest(),
+            "size": len(truncated),
+            "bin_size": len(RAW),
+            "bin_sha256": hashlib.sha256(RAW).hexdigest(),
+        }
+    )
+    server.add(spec, Route(truncated))
+    assert models.ensure_model_bin(spec) is None
+    assert models.model_path(spec).is_file()
+    assert not models.bin_path(spec).exists()
+    assert not list(models.bin_path(spec).parent.glob("*.tmp"))
+
+
 @pytest.mark.parametrize(
     "alias", ["pron_aligner", "mecari_pron_aligner", "mecari_pron_aligner.bin"]
 )
@@ -657,6 +794,23 @@ def test_resolve_aux_model(alias: str) -> None:
     assert spec.size == 556696
     assert spec.url.endswith(f"/{models.MODEL_RELEASE}/mecari_pron_aligner.bin")
     assert all(s.kind == "analyzer" for s in models.MODELS.values())
+
+
+def test_auxiliary_model_manifest_and_namespaced_cache(env: Path) -> None:
+    foreign = models.resolve_model("foreign_to_kana")
+    assert foreign.filename == "mecari_foreign_to_kana.bin"
+    assert foreign.project == "google/mecari"
+    assert foreign.release == models.MODEL_RELEASE
+    assert foreign.bin_sha256 == foreign.sha256
+
+    whitespace = models.resolve_model("tenji_whitespace")
+    assert whitespace.filename == "ja_tenji_whitespace.bin"
+    assert whitespace.project == "google/tenji"
+    assert whitespace.release == "models-20261222"
+    assert whitespace.cache_namespace == "google-tenji"
+    assert models.model_path(whitespace) == (
+        env / "models" / "google-tenji" / "models-20261222" / "ja_tenji_whitespace.bin"
+    )
 
 
 def test_analyzer_rejects_aux_model_before_loading(monkeypatch: pytest.MonkeyPatch) -> None:

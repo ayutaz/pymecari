@@ -1,0 +1,839 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "comment": "Completeness: incomplete; release evidence missing or unresolved. Source revision: b5bf693a9148a4967729d6a755d00f935b8c6a6f. Archive package contents are represented; native/Bazel closure is only represented when supplied in the component manifest. Runtime: not recorded. Tests: not recorded. Unresolved: Configured inputs only: review header-only code, toolchain and linker retention; Source archive build closure and non-commit Bazel versions require separate review.",
+    "created": "2026-12-25T23:39:46Z",
+    "creators": [
+      "Tool: pymecari-generate-sbom"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentDescribes": [
+    "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl",
+    "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl",
+    "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl",
+    "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl",
+    "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl",
+    "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl",
+    "SPDXRef-Artifact-pymecari-0.4.1.dev71.tar.gz"
+  ],
+  "documentNamespace": "https://github.com/ayutaz/pymecari/spdx/b5bf693a9148a4967729d6a755d00f935b8c6a6f",
+  "name": "pymecari-b5bf693a9148",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Component-Google-Mecari",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/google/mecari",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Google Mecari",
+      "supplier": "NOASSERTION",
+      "versionInfo": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-Google-Tenji",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/google/tenji",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Google Tenji",
+      "supplier": "NOASSERTION",
+      "versionInfo": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-Abseil-C",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/abseil/abseil-cpp",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Abseil C++",
+      "supplier": "NOASSERTION",
+      "versionInfo": "c74b5eef58a62c50fff819c69773e93ef9afd356"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-Gloop",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/abseil/gloop",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Gloop",
+      "supplier": "NOASSERTION",
+      "versionInfo": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-Subako-NLP",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/google/subako-nlp",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Subako NLP",
+      "supplier": "NOASSERTION",
+      "versionInfo": "56c1f956ba336cbff24255c93a65836b8e9fe93d"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-Protocol-Buffers",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/protocolbuffers/protobuf",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "name": "Protocol Buffers",
+      "supplier": "NOASSERTION",
+      "versionInfo": "37.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-FlatBuffers",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/google/flatbuffers",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "FlatBuffers",
+      "supplier": "NOASSERTION",
+      "versionInfo": "25.12.19.bcr.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-ICU4C",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/unicode-org/icu",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Unicode-3.0",
+      "licenseDeclared": "Unicode-3.0",
+      "name": "ICU4C",
+      "supplier": "NOASSERTION",
+      "versionInfo": "78.2.bcr.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-RE2",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/google/re2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "name": "RE2",
+      "supplier": "NOASSERTION",
+      "versionInfo": "2025-11-05.bcr.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-xxHash",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/Cyan4973/xxHash",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-2-Clause",
+      "licenseDeclared": "BSD-2-Clause",
+      "name": "xxHash",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.8.3.bcr.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-marisa-trie",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/s-yata/marisa-trie",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-2-Clause OR LGPL-2.1-or-later",
+      "licenseDeclared": "BSD-2-Clause OR LGPL-2.1-or-later",
+      "name": "marisa-trie",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.3.1.bcr.2"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-XZ-Utils-liblzma",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/tukaani-project/xz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "LicenseRef-liblzma-public-domain",
+      "licenseDeclared": "LicenseRef-liblzma-public-domain",
+      "name": "XZ Utils liblzma",
+      "supplier": "NOASSERTION",
+      "versionInfo": "5.4.5.bcr.9"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-libunibreak",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/adah1972/libunibreak",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Zlib",
+      "licenseDeclared": "Zlib",
+      "name": "libunibreak",
+      "supplier": "NOASSERTION",
+      "versionInfo": "8.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-zlib",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/madler/zlib",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Zlib",
+      "licenseDeclared": "Zlib",
+      "name": "zlib",
+      "supplier": "NOASSERTION",
+      "versionInfo": "1.3.2"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-googleapis",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/googleapis/googleapis",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "googleapis",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.0.0-20260716-3e4ab771"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-TCMalloc",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/google/tcmalloc",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "TCMalloc",
+      "supplier": "NOASSERTION",
+      "versionInfo": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684"
+    },
+    {
+      "SPDXID": "SPDXRef-Component-rules-cc",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/bazelbuild/rules_cc",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "rules_cc",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.2.31"
+    },
+    {
+      "SPDXID": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d82e90ec8ff2dfc60183e92e7f4ffcd4fd53c4dddcef43c4b64d83d38ecab8fc"
+        }
+      ],
+      "comment": "Dependency graph SHA-256: 66d7e499d933ff57657d6aeca61d310d9913a608456fec2d99e8cb1f55a8fb42",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "pymecari-0.4.1.dev71-py3-none-macosx_11_0_arm64.whl",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.4.1.dev71"
+    },
+    {
+      "SPDXID": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "9189269b8690a4f0052333624ef8e582aa26cbbaa7b65a5deb35c656907fe68e"
+        }
+      ],
+      "comment": "Dependency graph SHA-256: c048c488cb75e275c8012c63fb6fed6491fabc3cfad31ec8c9c6caabf90ee2bc",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "pymecari-0.4.1.dev71-py3-none-macosx_11_0_x86_64.whl",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.4.1.dev71"
+    },
+    {
+      "SPDXID": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "511afd0661138d5e666eba8a6accb30181b022fc1a7755d1219d5e533cacd0bb"
+        }
+      ],
+      "comment": "Dependency graph SHA-256: da09e2542a96c9c03231f2159dda609424797f4fbcfe7aed4bc46e0fb3452c47",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "pymecari-0.4.1.dev71-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.4.1.dev71"
+    },
+    {
+      "SPDXID": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "71a90132bce07a94c2407acbb20e15bfc674204b3d3b719652705e7c4c66b3e9"
+        }
+      ],
+      "comment": "Dependency graph SHA-256: 2230ebab2b7b7acec691cd603a454969a513355d76d8323b894354b9909da034",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "pymecari-0.4.1.dev71-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.4.1.dev71"
+    },
+    {
+      "SPDXID": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "1b82ef4fdc95edd59c72592b06a5c75e6fa632f78dcf614b0caa436dcb585f5d"
+        }
+      ],
+      "comment": "Dependency graph SHA-256: d7db36e71acd8c86fcb3442d61da70adcfae7fdfb2834f029dbae6d2913e5a66",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "pymecari-0.4.1.dev71-py3-none-win_amd64.whl",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.4.1.dev71"
+    },
+    {
+      "SPDXID": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "04910a9698d9dffacbc8f9ddfbfd3915ffbea3574b3845405e87f35dda86a1ac"
+        }
+      ],
+      "comment": "Dependency graph SHA-256: e3d8028a5c2d19bd11c76df6eebc2e95c83b643280bc1d0bfc2d3633c75584c6",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "pymecari-0.4.1.dev71-py3-none-win_arm64.whl",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.4.1.dev71"
+    },
+    {
+      "SPDXID": "SPDXRef-Artifact-pymecari-0.4.1.dev71.tar.gz",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d60ccd0a49c3ba4d3d241654084ba4ceb869756af2ac7b3420b9e9e030b6fb2e"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "name": "pymecari-0.4.1.dev71.tar.gz",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.4.1.dev71"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Abseil-C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-FlatBuffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Gloop",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Mecari",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Tenji",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-ICU4C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Protocol-Buffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-RE2",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Subako-NLP",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-TCMalloc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-XZ-Utils-liblzma",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-googleapis",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-libunibreak",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-marisa-trie",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-rules-cc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-xxHash",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-zlib",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Abseil-C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-FlatBuffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Gloop",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Mecari",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Tenji",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-ICU4C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Protocol-Buffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-RE2",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Subako-NLP",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-TCMalloc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-XZ-Utils-liblzma",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-googleapis",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-libunibreak",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-marisa-trie",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-rules-cc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-xxHash",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-zlib",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-macosx-11-0-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Abseil-C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-FlatBuffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Gloop",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Mecari",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Tenji",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-ICU4C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Protocol-Buffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-RE2",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Subako-NLP",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-TCMalloc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-XZ-Utils-liblzma",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-googleapis",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-libunibreak",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-marisa-trie",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-rules-cc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-xxHash",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-zlib",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-aarch64.manylinux-2-28-aarch64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Abseil-C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-FlatBuffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Gloop",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Mecari",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Tenji",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-ICU4C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Protocol-Buffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-RE2",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Subako-NLP",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-TCMalloc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-XZ-Utils-liblzma",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-googleapis",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-libunibreak",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-marisa-trie",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-rules-cc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-xxHash",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-zlib",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-manylinux-2-27-x86-64.manylinux-2-28-x86-64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Abseil-C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-FlatBuffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Gloop",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Mecari",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Tenji",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-ICU4C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Protocol-Buffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-RE2",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Subako-NLP",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-TCMalloc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-XZ-Utils-liblzma",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-googleapis",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-libunibreak",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-marisa-trie",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-rules-cc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-xxHash",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-amd64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Abseil-C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-FlatBuffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Gloop",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Mecari",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Google-Tenji",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-ICU4C",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Protocol-Buffers",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-RE2",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-Subako-NLP",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-TCMalloc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-XZ-Utils-liblzma",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-googleapis",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-libunibreak",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-marisa-trie",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-rules-cc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Component-xxHash",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Artifact-pymecari-0.4.1.dev71-py3-none-win-arm64.whl"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

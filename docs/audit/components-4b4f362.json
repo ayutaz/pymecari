@@ -1,0 +1,316 @@
+{
+  "artifact_components": {
+    "pymecari-0.4.1.dev77-py3-none-macosx_11_0_arm64.whl": {
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "Google Mecari",
+        "Google Tenji",
+        "ICU4C",
+        "Protocol Buffers",
+        "RE2",
+        "Subako NLP",
+        "TCMalloc",
+        "XZ Utils liblzma",
+        "googleapis",
+        "libunibreak",
+        "marisa-trie",
+        "rules_cc",
+        "xxHash",
+        "zlib"
+      ],
+      "graph_sha256": "7ad52e223b6fc87d0381d1cc43fc2809639cd3e0eb53c8873b0179476d7488ad",
+      "sha256": "1c385e0ba3f579807ee565fa5c0f14949d7e4dc9006b32953d664b83fafacd0f"
+    },
+    "pymecari-0.4.1.dev77-py3-none-macosx_11_0_x86_64.whl": {
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "Google Mecari",
+        "Google Tenji",
+        "ICU4C",
+        "Protocol Buffers",
+        "RE2",
+        "Subako NLP",
+        "TCMalloc",
+        "XZ Utils liblzma",
+        "googleapis",
+        "libunibreak",
+        "marisa-trie",
+        "rules_cc",
+        "xxHash",
+        "zlib"
+      ],
+      "graph_sha256": "a9a325b1589b5115d6cc7f6cfa7458aef9dbc574f6e9df30534d291b7a905837",
+      "sha256": "2fc0100ca3c1a5060e6677bba38849743592f54bfdf08fd69774313e3feb8e1e"
+    },
+    "pymecari-0.4.1.dev77-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl": {
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "Google Mecari",
+        "Google Tenji",
+        "ICU4C",
+        "Protocol Buffers",
+        "RE2",
+        "Subako NLP",
+        "TCMalloc",
+        "XZ Utils liblzma",
+        "googleapis",
+        "libunibreak",
+        "marisa-trie",
+        "rules_cc",
+        "xxHash",
+        "zlib"
+      ],
+      "graph_sha256": "0cc344c86355164b6e3045299a93162f643236be2df7a3e54a334cc4ada9c68c",
+      "sha256": "289b07e3dd7ba17ec9af1eaa6048e210bd6f4139d2387d615528488ef2880e67"
+    },
+    "pymecari-0.4.1.dev77-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": {
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "Google Mecari",
+        "Google Tenji",
+        "ICU4C",
+        "Protocol Buffers",
+        "RE2",
+        "Subako NLP",
+        "TCMalloc",
+        "XZ Utils liblzma",
+        "googleapis",
+        "libunibreak",
+        "marisa-trie",
+        "rules_cc",
+        "xxHash",
+        "zlib"
+      ],
+      "graph_sha256": "be0db939e090d1c19e934918b54dc3252b251c0bcd1bd8e045f5f8491895cbd4",
+      "sha256": "238fd06449fc11843eacab4f8cfdc8b0653f726487a72a30d79071a0c1dc5137"
+    },
+    "pymecari-0.4.1.dev77-py3-none-win_amd64.whl": {
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "Google Mecari",
+        "Google Tenji",
+        "ICU4C",
+        "Protocol Buffers",
+        "RE2",
+        "Subako NLP",
+        "TCMalloc",
+        "XZ Utils liblzma",
+        "googleapis",
+        "libunibreak",
+        "marisa-trie",
+        "rules_cc",
+        "xxHash"
+      ],
+      "graph_sha256": "6b6e0c531679f1568c7c2ffd6b888ea629294b2a658ee86ddf7698dbac2636ad",
+      "sha256": "faf365c9c91552bef1bd06eb19d8794d214170c57a8926b29e58bade9b58992a"
+    },
+    "pymecari-0.4.1.dev77-py3-none-win_arm64.whl": {
+      "components": [
+        "Abseil C++",
+        "FlatBuffers",
+        "Gloop",
+        "Google Mecari",
+        "Google Tenji",
+        "ICU4C",
+        "Protocol Buffers",
+        "RE2",
+        "Subako NLP",
+        "TCMalloc",
+        "XZ Utils liblzma",
+        "googleapis",
+        "libunibreak",
+        "marisa-trie",
+        "rules_cc",
+        "xxHash"
+      ],
+      "graph_sha256": "2b22f40418a799efa53ffbf19f7b12bde09561bce9d3bbb98ad989f3f1f79224",
+      "sha256": "61a5b50f78f4e41b07949ef350cae3aef46f6630843a0870fa5b970400b22680"
+    }
+  },
+  "components": [
+    {
+      "license": "Apache-2.0",
+      "name": "Google Mecari",
+      "source": "https://github.com/google/mecari",
+      "version": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "Google Tenji",
+      "source": "https://github.com/google/tenji",
+      "version": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "Abseil C++",
+      "source": "https://github.com/abseil/abseil-cpp",
+      "version": "c74b5eef58a62c50fff819c69773e93ef9afd356"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "Gloop",
+      "source": "https://github.com/abseil/gloop",
+      "version": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "Subako NLP",
+      "source": "https://github.com/google/subako-nlp",
+      "version": "56c1f956ba336cbff24255c93a65836b8e9fe93d"
+    },
+    {
+      "license": "BSD-3-Clause",
+      "name": "Protocol Buffers",
+      "source": "https://github.com/protocolbuffers/protobuf",
+      "upstream": {
+        "archive": "https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protobuf-37.1.bazel.tar.gz",
+        "ref": "v37.1",
+        "registry_sha256": "2aca7790dabc6c8a8337362c4eb40357ca3de62baf6a97abb277a6903c146dae",
+        "revision": "cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183"
+      },
+      "version": "37.1"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "FlatBuffers",
+      "source": "https://github.com/google/flatbuffers",
+      "upstream": {
+        "archive": "https://github.com/google/flatbuffers/archive/refs/tags/v25.12.19.tar.gz",
+        "ref": "v25.12.19",
+        "registry_sha256": "4a507d687de21eb596ad2709671eb4684d94f1604f8f3760b4c079bb0a12224e",
+        "revision": "7e163021e59cca4f8e1e35a7c828b5c6b7915953"
+      },
+      "version": "25.12.19.bcr.1"
+    },
+    {
+      "license": "Unicode-3.0",
+      "name": "ICU4C",
+      "source": "https://github.com/unicode-org/icu",
+      "upstream": {
+        "archive": "https://github.com/unicode-org/icu/archive/refs/tags/release-78.2.tar.gz",
+        "ref": "release-78.2",
+        "registry_sha256": "e93230e9641605914a8b5a4cba970ac01ceb44c7cdcacc33d413f57e47fd453d",
+        "revision": "f1b3db8ecd39d5b3a6eff4d5641b176c7f914dfb"
+      },
+      "version": "78.2.bcr.3"
+    },
+    {
+      "license": "BSD-3-Clause",
+      "name": "RE2",
+      "source": "https://github.com/google/re2",
+      "upstream": {
+        "archive": "https://github.com/google/re2/releases/download/2025-11-05/re2-2025-11-05.zip",
+        "ref": "2025-11-05",
+        "registry_sha256": "7df1394aabda1c9bc188a302f5d54b1c657924edd04ebc57d2be29dbd7efd141",
+        "revision": "927f5d53caf8111721e734cf24724686bb745f55"
+      },
+      "version": "2025-11-05.bcr.1"
+    },
+    {
+      "license": "BSD-2-Clause",
+      "name": "xxHash",
+      "source": "https://github.com/Cyan4973/xxHash",
+      "upstream": {
+        "archive": "https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.3.tar.gz",
+        "ref": "v0.8.3",
+        "registry_sha256": "2b432c0271c0420fbf84af72e27496bb2ea57b4fb68b33a1a40be13565678024",
+        "revision": "e626a72bc2321cd320e953a0ccf1584cad60f363"
+      },
+      "version": "0.8.3.bcr.1"
+    },
+    {
+      "license": "BSD-2-Clause OR LGPL-2.1-or-later",
+      "name": "marisa-trie",
+      "source": "https://github.com/s-yata/marisa-trie",
+      "upstream": {
+        "archive": "https://github.com/s-yata/marisa-trie/archive/refs/tags/v0.3.1.tar.gz",
+        "ref": "v0.3.1",
+        "registry_sha256": "72d4c66d20ab99c7ec3659683b57011fa2caa57230d3ba3c9a918d82cdab6109",
+        "revision": "3e87d53b78e15f2f43783d5e376561a8c9722051"
+      },
+      "version": "0.3.1.bcr.2"
+    },
+    {
+      "license": "LicenseRef-liblzma-public-domain",
+      "name": "XZ Utils liblzma",
+      "source": "https://github.com/tukaani-project/xz",
+      "upstream": {
+        "archive": "https://github.com/tukaani-project/xz/releases/download/v5.4.5/xz-5.4.5.tar.gz",
+        "ref": "v5.4.5",
+        "registry_sha256": "abf61f3c1630eab7b81722f710060b6f31e7c160511bcbfaad74bb4385883051",
+        "revision": "49053c0a649f4c8bd2b8d97ce915f401fbc0f3d9"
+      },
+      "version": "5.4.5.bcr.9"
+    },
+    {
+      "license": "Zlib",
+      "name": "libunibreak",
+      "source": "https://github.com/adah1972/libunibreak",
+      "upstream": {
+        "archive": "https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0/libunibreak-8.0.tar.gz",
+        "ref": "libunibreak_8_0",
+        "registry_sha256": "7700a40a289dd117ebadd43c115e9ccfb0e4467d07cb907728b1227a9f5580d1",
+        "revision": "28a2756b864c343f438cd22537d49d394d4666a5"
+      },
+      "version": "8.0"
+    },
+    {
+      "license": "Zlib",
+      "name": "zlib",
+      "source": "https://github.com/madler/zlib",
+      "upstream": {
+        "archive": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz",
+        "ref": "v1.4",
+        "registry_sha256": "3a869205fbe8067cc5f9cea1b5510d8c3576cf741ea3434af6cf03b5e1d7142e",
+        "revision": "99623ef7097352da7993ba614161fd6a311e046e"
+      },
+      "version": "1.4"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "googleapis",
+      "source": "https://github.com/googleapis/googleapis",
+      "upstream": {
+        "archive": "https://github.com/googleapis/googleapis/archive/3e4ab771a856b7fd2a837321f5ba484487e831f9.zip",
+        "ref": "3e4ab771a856b7fd2a837321f5ba484487e831f9",
+        "registry_sha256": "25ac527d2b9f4431d971e6ba2484b6c52b8f5f3d547f3577ff0aab146c30465e",
+        "revision": "3e4ab771a856b7fd2a837321f5ba484487e831f9"
+      },
+      "version": "0.0.0-20260716-3e4ab771"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "TCMalloc",
+      "source": "https://github.com/google/tcmalloc",
+      "version": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "rules_cc",
+      "source": "https://github.com/bazelbuild/rules_cc",
+      "upstream": {
+        "archive": "https://github.com/bazelbuild/rules_cc/releases/download/0.2.31/rules_cc-0.2.31.tar.gz",
+        "ref": "0.2.31",
+        "registry_sha256": "366c10422a849234fc0ed4e45f1a9797a63c94108664a7e0a3a78a4919007a17",
+        "revision": "2a851bfb270f50ecae709b33de5de95ea1b46eb3"
+      },
+      "version": "0.2.31"
+    }
+  ],
+  "native_graph_resolved": false,
+  "source_sha": "4b4f362ec88b4c383dd36757019170aa8fbf5dc0",
+  "unresolved": [
+    "Configured inputs only: review header-only code, toolchain and linker retention",
+    "Review source builds and BCR changes relative to upstream releases"
+  ]
+}

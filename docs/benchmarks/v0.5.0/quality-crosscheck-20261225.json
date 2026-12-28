@@ -1,0 +1,124 @@
+{
+  "benchmark": "quality_crosscheck",
+  "generated": "2026-12-25",
+  "purpose": "Separate model-release changes from native/wrapper changes using identical model bytes.",
+  "datasets": {
+    "ita": {
+      "n": 424,
+      "source_commit": "mmorise/ita-corpus@994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+      "accent_labels": false,
+      "legacy_model": {
+        "release": "models-20261217",
+        "sha256": {
+          "mecari_prons.bin": "c2593581e9689c17b47ec26eee2016a3fd440689b843eb66187c1b68c5623b71",
+          "mecari_prons_pitch.bin": "addba190b3e97e6076aa93fbe03a1b392c6181ea09be5232b57dd441b0ec966a"
+        },
+        "strict_sentence_exact": 0.672169811320755,
+        "strict_mora_error_rate": 0.0181209375615521,
+        "loose_sentence_exact": 0.957547169811321,
+        "loose_mora_error_rate": 0.00206815048256845
+      },
+      "new_model": {
+        "release": "models-20261223",
+        "sha256": {
+          "mecari_prons.bin": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+          "mecari_prons_pitch.bin": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
+        },
+        "strict_sentence_exact": 0.667452830188679,
+        "strict_mora_error_rate": 0.0183179042741777,
+        "loose_sentence_exact": 0.957547169811321,
+        "loose_mora_error_rate": 0.00206815048256845
+      },
+      "changed_rows": {
+        "prediction_rows": 2,
+        "old_correct_new_wrong": 2,
+        "old_wrong_new_correct": 0,
+        "old_correct_new_wrong_ids": ["EMOTION100_077", "RECITATION324_238"]
+      },
+      "native_isolation": {
+        "rc1_native_legacy_model_equals_v040_native_legacy_model": true,
+        "rc1_native_new_model_equals_v040_native_new_model": true,
+        "interpretation": "The two changed rows are model-release differences; no native/wrapper difference was observed with identical model bytes."
+      }
+    },
+    "jsut": {
+      "n": 5000,
+      "source_commit": "sarulab-speech/jsut-label@1978271ca6212e1ea742da8f149160f5679e8971",
+      "accent_labels": true,
+      "legacy_model": {
+        "release": "models-20261217",
+        "strict_sentence_exact": 0.918,
+        "strict_mora_error_rate": 0.00398073723018304,
+        "loose_sentence_exact": 0.9644,
+        "loose_mora_error_rate": 0.00222850725293851,
+        "accent_all": {
+          "boundary_f1": 0.987513771575468,
+          "nucleus_f1_distinguish": 0.819237499337186,
+          "nucleus_f1_odaka_as_heiban": 0.966007377920427,
+          "phrase_accuracy_distinguish": 0.697918453708469,
+          "phrase_accuracy_odaka_as_heiban": 0.942585920969863
+        },
+        "accent_pron_match": {
+          "sentences": 4552,
+          "boundary_f1": 0.992412978001449,
+          "nucleus_f1_distinguish": 0.819948573820487,
+          "nucleus_f1_odaka_as_heiban": 0.972942289498581,
+          "phrase_accuracy_distinguish": 0.700903007860716,
+          "phrase_accuracy_odaka_as_heiban": 0.956376274930163
+        }
+      },
+      "new_model": {
+        "release": "models-20261223",
+        "strict_sentence_exact": 0.9174,
+        "strict_mora_error_rate": 0.00404541686021556,
+        "loose_sentence_exact": 0.9638,
+        "loose_mora_error_rate": 0.00230494681570421,
+        "accent_all": {
+          "boundary_f1": 0.986761931789727,
+          "nucleus_f1_distinguish": 0.818384066671375,
+          "nucleus_f1_odaka_as_heiban": 0.964901324006995,
+          "phrase_accuracy_distinguish": 0.695345113512895,
+          "phrase_accuracy_odaka_as_heiban": 0.940212729456167
+        },
+        "accent_pron_match": {
+          "sentences": 4548,
+          "boundary_f1": 0.991442892264298,
+          "nucleus_f1_distinguish": 0.819055961458064,
+          "nucleus_f1_odaka_as_heiban": 0.971682293757823,
+          "phrase_accuracy_distinguish": 0.697947118820243,
+          "phrase_accuracy_odaka_as_heiban": 0.953452868186838
+        }
+      },
+      "changed_rows": {
+        "prediction_rows": 30,
+        "old_correct_new_wrong": 9,
+        "old_wrong_new_correct": 6,
+        "old_wrong_new_wrong": 15,
+        "old_correct_new_correct": 4581,
+        "old_correct_new_wrong_ids": [
+          "BASIC5000_0855", "BASIC5000_2081", "BASIC5000_2184", "BASIC5000_2865",
+          "BASIC5000_3982", "BASIC5000_4056", "BASIC5000_4252", "BASIC5000_4732", "BASIC5000_4917"
+        ],
+        "old_wrong_new_correct_ids": [
+          "BASIC5000_1415", "BASIC5000_3091", "BASIC5000_3362", "BASIC5000_3379",
+          "BASIC5000_3925", "BASIC5000_4185"
+        ],
+        "old_wrong_new_wrong_ids": [
+          "BASIC5000_0850", "BASIC5000_1364", "BASIC5000_2121", "BASIC5000_3165", "BASIC5000_3196",
+          "BASIC5000_3693", "BASIC5000_3740", "BASIC5000_3785", "BASIC5000_3931", "BASIC5000_4111",
+          "BASIC5000_4212", "BASIC5000_4313", "BASIC5000_4457", "BASIC5000_4486", "BASIC5000_4637"
+        ]
+      },
+      "native_isolation": {
+        "rc1_native_legacy_model_equals_v040_native_legacy_model": true,
+        "rc1_native_new_model_equals_v040_native_new_model": true,
+        "interpretation": "All measured differences are reproduced by changing model bytes while holding the native library and wrapper constant; no native/wrapper difference was observed with identical model bytes."
+      }
+    }
+  },
+  "reproducibility": {
+    "evaluator": "benchmarks/eval_accuracy.py plus explicit Analyzer(model, model_path=..., offline=True)",
+    "private_raw_artifacts": ".cache/v050/remaining-work/quality-crosscheck-*.json and quality-*/{results,jsut-results}/",
+    "tracked_artifact_policy": "This JSON contains metrics, hashes, stable row IDs, and statuses only; corpus text and references are not redistributed."
+  }
+}

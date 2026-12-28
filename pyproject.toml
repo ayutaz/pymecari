@@ -1,7 +1,9 @@
 [build-system]
 # setuptools>=77: PEP 639 license expression (`license = "Apache-2.0"` + `license-files`)
 # and `setuptools.command.bdist_wheel` (>=70.1).
-requires = ["setuptools>=77", "setuptools-scm>=8", "wheel"]
+# Keep the isolated build tools above the fixed versions for the known
+# setuptools namespace/path issues (84.1.0) and wheel archive issue (0.46.2).
+requires = ["setuptools>=84.1.0", "setuptools-scm>=8", "wheel>=0.46.2"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -46,7 +48,8 @@ zstd = ["zstandard>=0.22; python_version < '3.14'"]
 # pyarrow has no wheel for some interpreters (e.g. free-threaded 3.13t, Windows ARM64);
 # without it the tests marked `arrow` are deselected (tests/conftest.py).
 dev = [
-    "pytest>=8",
+    # CVE-2025-71176 is fixed in pytest 9.0.3.
+    "pytest>=9.0.3",
     "ruff>=0.6",
     "mypy>=1.11",
     "pyarrow>=15",

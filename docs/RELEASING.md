@@ -26,13 +26,22 @@ passed in both online (empty model cache initially) and offline phases, and
 `pymecari.reading("東京")` returned `とうきょう` ✅. The Colab quickstart remains unverified
 🚧. <!-- TODO(verify): run examples/colab/pymecari_quickstart.ipynb on Colab with 0.3.0 from PyPI. -->
 
-**2026-12-24 checkpoint:** release 0.4.0 is authorized, but is not published or
-tagged. PRs #75–#82 are merged into develop; [release PR #83](https://github.com/ayutaz/pymecari/pull/83)
-is open. Documentation consistency corrections must land before the final release
-checks. The changelog keeps an unreleased-candidate label until the release date is set. Local code, scale/recovery
-measurements and open release gates are in the [development ledger](design/v0.4.0-status.md)
-and [draft notes](release-notes/v0.4.0-draft.md). The expanded notebook's 15 code cells
-passed locally; this does not change the hosted-Colab verification status above.
+**2026-12-24 release record:** v0.4.0 was published to
+[PyPI](https://pypi.org/project/pymecari/0.4.0/) and as a public
+[GitHub Release](https://github.com/ayutaz/pymecari/releases/tag/v0.4.0).
+The release source is `96d81b5d3769f8b4b081f01579017b19441270f9`, and
+[release run 51548630087](https://github.com/ayutaz/pymecari/actions/runs/51548630087)
+completed successfully. The seven distributions (six wheels and one sdist) match
+the GitHub assets, PyPI SHA256 digests and `SHA256SUMS.txt`. A clean Windows
+CPython 3.14.7 installation from PyPI passed both online and
+`PYMECARI_OFFLINE=1` smoke tests. The expanded notebook's 15 code cells passed
+locally; hosted Colab verification remains separate.
+
+The [development ledger](design/v0.4.0-status.md) and
+[v0.4.0 release notes](release-notes/v0.4.0-draft.md) retain measurements and
+limitations. The separate [main Benchmark run 51545264075](https://github.com/ayutaz/pymecari/actions/runs/51545264075)
+could not acquire a macOS ARM64 hosted runner; its retry is a benchmark concern,
+not a failure of the published release build.
 
 ## Versioning
 
@@ -43,7 +52,7 @@ passed locally; this does not change the hosted-Colab verification status above.
 - The version comes from the git tag through setuptools-scm (`dynamic = ["version"]` in
   `pyproject.toml`; tag `v0.1.0` → `0.1.0`). There is nothing to bump by hand.
 - It is independent of the C ABI version (`MECARI_CAPI_ABI_VERSION`), the upstream Mecari
-  commit and the model release (`models-20261217`). Record all three in the release notes.
+  commit and the model release (`models-20261223` for v0.5.0). Record all three in the release notes.
 
 ## One-time setup
 
@@ -103,8 +112,8 @@ Before tagging:
    free-threaded 3.13t–3.15t (the 3.16 pre-release job is informational), and the
    compatibility tests against the official `mecari_analyze_main` CLI. Check the
    expected workflow run IDs, their exact `headSha`, `status=completed` and
-   `conclusion=success`, including all six wheel jobs (Windows ARM64 is otherwise
-   informational). A transient empty/partial PR-check list after a rerun, or
+   `conclusion=success`, including all six required wheel jobs and their
+   installation tests (including Windows ARM64). A transient empty/partial PR-check list after a rerun, or
    `mergeStateStatus=CLEAN`, is not proof that CI passed. Repeat these checks for
    the resulting main merge commit before tagging; manually dispatch compatibility
    if needed. A source change invalidates the previous release gate.
@@ -116,10 +125,13 @@ Before tagging:
      (bumped when functions were added; the function list is in
      [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi)).
    - The patches in `patches/` (list them if they changed since the last release).
-   - Upstream Mecari commit (`third_party/mecari`, currently
-     `00416d6d72baf77b68d848cb88bb68dd93cab6fe`).
-   - Model release (`MODEL_RELEASE = "models-20261217"` in `src/pymecari/models.py`) and
-     the pinned SHA256 values.
+   - Upstream Mecari commit and model release. The published v0.4.0 baseline is
+     `00416d6d72baf77b68d848cb88bb68dd93cab6fe` with `models-20261217`;
+     the v0.5.0 source pins `e6e47b6bf48fe26dff37d8eb224374674626a676`
+     with `models-20261223` and a separate Google Tenji `models-20261222`
+     whitespace model. Record the final pinned SHA256 values from the manifest.
+     Do not treat the candidate values as release evidence until the hosted
+     wheel and compatibility matrices complete.
 4. The platform table and benchmark numbers in the README contain only verified results.
 5. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the bundled license files match
    the dependencies actually linked.
@@ -185,3 +197,43 @@ model.
 ## See also
 
 [CHANGELOG.md](../CHANGELOG.md) · [BUILDING.md](BUILDING.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
+
+
+## Matching native build evidence before approval
+
+The verify job downloads the per-wheel native reports and isolated build tool
+versions alongside the sdist build record. It compares the seven archives to
+the inventory and the six native libraries and notices to the wheel records.
+The reviewed catalog in `scripts/ci/native_catalog.json` comes from the
+[configured input inventory](audit/components-129ff52.json). Review the actual
+graph and licenses before updating that catalog when a module, lockfile,
+platform repository set or notice changes.
+
+The sdist check binds the vendored files to the pinned Mecari export.
+To review a pin update, export that exact commit using `git -c core.autocrlf=false archive`
+in the submodule and compare regular files against the packaged
+`third_party/mecari/` tree. Compute the upstream and patch digests with
+`scripts.ci.source_inputs.tree_hash` over maps from POSIX paths to lowercase
+SHA-256 strings. Use paths relative to the upstream root for the export and
+include the `patches/` prefix for patch files. Review changes before replacing
+the catalog hashes. Missing registry archive digests now fail verification.
+
+Inspect the `archive-audit` artifact before approval. Check the seven individual
+SPDX documents alongside the aggregate, including the archive-specific build
+tools, system imports and the sdist's included Mecari source. The configured SPDX
+inventory is partial. Its OSV report contains the responses for exact upstream
+Git commit pins, upstream revisions for BCR archives and the three direct
+isolated Python build requirements, with a UTC query time. For each BCR
+entry, compare the catalog's source metadata digest with the matching
+`module@version` entry from the wheel build's Bazel lock. Check the archive
+URL, upstream tag resolution and downstream patches separately. Inspect
+`configured_input_summary` for the compile and archive inputs reachable
+from the native link. Counts are distinct artifacts per action category,
+with one overall count per artifact kind. The API does not give a database snapshot timestamp.
+Check each finding for applicability. A failed request or incomplete response
+fails verification. Findings require manual review. A successful workflow
+alone cannot certify header-only inputs, compiler runtimes, retained static
+code, patched sources, the sdist build closure or optional
+runtime dependencies. Keep publication on hold until the final independent
+review and complete SBOM cover these items.
+<!-- TODO(verify): run on the final distribution set and reconcile all remaining components. -->

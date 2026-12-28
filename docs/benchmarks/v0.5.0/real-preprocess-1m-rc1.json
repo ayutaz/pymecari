@@ -1,0 +1,67 @@
+{
+  "schema": "pymecari-real-preprocess-correctness-v1",
+  "measured_at": "2026-12-25",
+  "status": "verified_on_v0.5.0rc1_linux_snapshot",
+  "performance_measured": false,
+  "purpose": "distinct 1M Wikipedia Parquet correctness and controlled recovery test",
+  "implementation": {
+    "package_version": "0.5.0rc1",
+    "source_commit": "863d9858c3ccffdc6c0693d677fea6669ae0e049",
+    "native_sha256": "ec74a9bf083cee1f17f064937e8db911c45897e39b198f7fc9e4d9c1942f0dc5",
+    "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+    "model": "prons / models-20261223",
+    "model_sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63",
+    "fields": ["pron"]
+  },
+  "environment": {
+    "os": "WSL2 Linux x86_64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "python": "CPython 3.12.16",
+    "workers": 4,
+    "threads": 2,
+    "offline": true,
+    "isolated_model_cache": true,
+    "isolated_output_directory": true
+  },
+  "input": {
+    "source": "Wikimedia Wikipedia 20231101.ja",
+    "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "rows": 1000000,
+    "sha256": "31df792deb45f7db4b8f849188ef399396a2e9485059edc08f77305c0674a9cb",
+    "license": "CC-BY-SA-3.0; see dataset card"
+  },
+  "output_schema": {
+    "preserved_columns": ["id", "text", "article_id", "url", "title"],
+    "added_columns": ["pron"],
+    "rows": 1000000,
+    "output_bytes": 144448376
+  },
+  "outputs": {
+    "sequential_sha256": "a185b8c2b1882331f351741880b6e4f4c6422889bee27b0d5f2c26dc8b5ce190",
+    "parallel_sha256": "a185b8c2b1882331f351741880b6e4f4c6422889bee27b0d5f2c26dc8b5ce190",
+    "resumed_sha256": "a185b8c2b1882331f351741880b6e4f4c6422889bee27b0d5f2c26dc8b5ce190",
+    "all_outputs_byte_identical": true,
+    "errors": 0,
+    "input_errors": 0,
+    "checkpoint_files_after_resume": 0
+  },
+  "recovery": {
+    "initial_sequential_attempt": "The existing 1800-second subprocess timeout occurred after a checkpoint; the process was not treated as a successful completion.",
+    "checkpoint_records_observed_after_timeout": 841000,
+    "resume_to_sequential_completion_seconds": 690.2,
+    "controlled_parent_kill": true,
+    "owned_child_workers_terminated": true,
+    "recovery_output_sha256_matches_sequential": true
+  },
+  "timing_observed_not_benchmark_claim": {
+    "parallel_seconds": 217.6,
+    "controlled_recovery_seconds": 220.4
+  },
+  "failure_model": "The recovery harness killed its own preprocessing parent after a checkpoint and explicitly terminated its owned child workers before resume. This is a controlled recovery test, not arbitrary external-crash coverage.",
+  "source_snapshot_note": "Evidence from the frozen 0.5.0rc1 versioned Linux checkout; not a PyPI publication or final release approval.",
+  "reproduction": {
+    "input": "wiki-ja-1m-complete.parquet",
+    "working_artifacts": "local ignored scratch under .cache/v050/remaining-work/distinct-1m/",
+    "offline": true
+  }
+}

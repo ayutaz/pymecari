@@ -470,6 +470,48 @@ class _Crashed:
         pass
 
 
+@pytest.mark.parametrize("rc", [-9, 0xC0000005, 130, 143])
+def test_worker_exit_after_final_checkpoint(
+    tmp_path: Path,
+    fake: Callable[..., list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    rc: int,
+) -> None:
+    src = _numbered(tmp_path, 30)
+    fake()
+    expected = _single(src, tmp_path)
+
+    class LateExit(_parallel._InlineHandle):
+        def exitcode(self) -> int:
+            assert super().exitcode() == 0
+            return rc
+
+    def launcher(job: Any) -> Any:
+        return (LateExit if job.shard.index == 0 else _parallel._InlineHandle)(job)
+
+    monkeypatch.setattr(_parallel, "_launcher", launcher)
+    out = tmp_path / "out.jsonl"
+    args = [str(src), "-o", str(out), "--workers", "2", "--keep-checkpoint"]
+    if rc in (130, 143):
+        assert _run(*args) == 0
+    else:
+        assert _run(*args) == 1
+        assert not out.exists()
+        path = _parallel.parts_dir(out) / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        assert manifest["state"] == "failed"
+        shard = manifest["shards"][0]
+        assert shard["status"] == "failed"
+        assert shard["exit_status"] == rc
+        monkeypatch.setattr(_parallel, "_launcher", _parallel._InlineHandle)
+        assert _run(*args, "--resume") == 0
+        resumed = json.loads(path.read_text(encoding="utf-8"))["shards"][0]
+        assert resumed["status"] == "done"
+        assert resumed["error"] is None
+        assert "exit_status" not in resumed
+    assert out.read_bytes() == expected
+
+
 def test_crashed_worker_then_resume(
     tmp_path: Path,
     fake: Callable[..., list[str]],
@@ -737,6 +779,38 @@ def test_processes_same_output(
         assert out.read_bytes() == expected
 
 
+def test_processes_text_to_arrow_same_output(
+    tmp_path: Path,
+    fake: Callable[..., list[str]],
+    spawned: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The frozen schema is transported to real spawn workers, not just inline workers."""
+    pytest.importorskip("pyarrow")
+    fake()
+    src = _numbered(tmp_path, 24)
+    expected = _single(src, tmp_path, "--output-format", "parquet", "--fields", "pron")
+    monkeypatch.setattr(_parallel, "_launcher", _parallel._ProcessHandle)
+    out = tmp_path / "out.parquet"
+    assert (
+        _run(
+            str(src),
+            "-o",
+            str(out),
+            "--output-format",
+            "parquet",
+            "--fields",
+            "pron",
+            "--workers",
+            "2",
+            "-t",
+            "1",
+        )
+        == 0
+    )
+    assert out.read_bytes() == expected
+
+
 def test_processes_stop_on_signal_then_resume(
     tmp_path: Path, fake: Callable[..., list[str]], spawned: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -848,7 +922,7 @@ def test_processes_stop_when_the_parent_is_killed(
 
 
 @pytest.mark.parametrize("explicit", [False, True])
-def test_compressed_input_is_refused(
+def test_compressed_input_is_staged_for_parallel_workers(
     tmp_path: Path,
     fake: Callable[..., list[str]],
     capsys: pytest.CaptureFixture[str],
@@ -861,44 +935,405 @@ def test_compressed_input_is_refused(
     src.write_bytes(gzip.compress("あ\nい\n".encode()))
     out = tmp_path / "out.jsonl"
     extra = ["--compression", "gzip"] if explicit else []  # auto: detected from the bytes
-    assert _run(str(src), "-o", str(out), "--workers", "2", *extra) == 2
-    err = capsys.readouterr().err
-    assert "gzip-compressed" in err
-    assert "byte ranges" in err
-    assert not out.exists()
+    expected = tmp_path / "expected.jsonl"
+    assert _run(str(src), "-o", str(expected), *extra) == 0
+    assert _run(str(src), "-o", str(out), "--workers", "2", *extra) == 0
+    capsys.readouterr()
+    assert out.read_bytes() == expected.read_bytes()
     assert not _parallel.parts_dir(out).exists()
-    assert _run(str(src), "-o", str(out), *extra) == 0  # without --workers it works
 
 
-@pytest.mark.parametrize(
-    ("in_fmt", "out_fmt", "what"),
-    [
-        ("txt", "parquet", "parquet output"),
-        ("csv", "arrow", "arrow output"),
-    ],
-)
-def test_text_to_arrow_formats_are_refused(
-    tmp_path: Path, in_fmt: str, out_fmt: str, what: str
+def test_compressed_staging_disk_error_cleans_temporary_input(
+    tmp_path: Path,
+    fake: Callable[..., list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    import errno
+    import gzip
+
+    fake()
+    src = tmp_path / "in.txt.gz"
+    src.write_bytes(gzip.compress("文0\n文1\n".encode()))
+    out = tmp_path / "out.jsonl"
+
+    def no_space(*_: Any) -> Path:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(_parallel, "_stage_compressed_input", no_space)
+    assert _run(str(src), "-o", str(out), "--workers", "2") == 1
+    assert "No space left on device" in capsys.readouterr().err
+    assert not out.exists()
+    assert not list(tmp_path.glob("pymecari-workers-*"))
+
+
+def test_compressed_resume_rejects_changed_source(
+    tmp_path: Path,
+    fake: Callable[..., list[str]],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import gzip
+
+    fake(interrupt_at="文1")
+    src = tmp_path / "in.txt.gz"
+    src.write_bytes(gzip.compress("文0\n文1\n文2\n文3\n".encode()))
+    out = tmp_path / "out.jsonl"
+    assert _run(str(src), "-o", str(out), "--workers", "2") == 130
+    src.write_bytes(src.read_bytes() + gzip.compress("追加\n".encode()))
+    fake()
+    capsys.readouterr()
+    assert _run(str(src), "-o", str(out), "--workers", "2", "--resume") == 2
+    assert "input.size" in capsys.readouterr().err
+    assert not list(tmp_path.glob("pymecari-workers-*"))
+
+
+def test_compressed_resume_matches_uninterrupted_output(
+    tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    import gzip
+
+    src = tmp_path / "in.txt.gz"
+    src.write_bytes(gzip.compress("".join(f"文{i}\n" for i in range(40)).encode()))
+    fake()
+    expected = tmp_path / "expected.jsonl"
+    assert _run(str(src), "-o", str(expected)) == 0
+    out = tmp_path / "resumed.jsonl"
+    fake(interrupt_at="文25")
+    assert _run(str(src), "-o", str(out), "--workers", "2") == 130
+    fake()
+    capsys.readouterr()
+    assert _run(str(src), "-o", str(out), "--workers", "2", "--resume") == 0
+    assert out.read_bytes() == expected.read_bytes()
+    assert not list(tmp_path.glob("pymecari-workers-*"))
+
+
+def test_ordered_multiple_inputs_and_glob_are_byte_stable(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    fake()
+    first = tmp_path / "first.txt"
+    first.write_text("文0\n", encoding="utf-8")
+    (tmp_path / "part-b.txt").write_text("文1\n", encoding="utf-8")
+    (tmp_path / "part-a.txt").write_text("文2\n", encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+    assert (
+        _run(
+            str(first),
+            "--input-file",
+            str(tmp_path / "part-*.txt"),
+            "-o",
+            str(out),
+            "--workers",
+            "2",
+        )
+        == 0
+    )
+    rows = [json.loads(line)["text"] for line in out.read_text(encoding="utf-8").splitlines()]
+    assert rows == ["文0", "文2", "文1"]
+
+
+def test_multiple_csv_inputs_require_matching_headers_and_keep_multiline_header(
+    tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake()
+    first = tmp_path / "first.csv"
+    second = tmp_path / "second.csv"
+    first.write_text('"id","note\nlabel","text"\n1,"注","文0"\n', encoding="utf-8")
+    second.write_text('"id","note\nlabel","text"\n2,"注","文1"\n', encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+    assert (
+        _run(
+            str(first),
+            "--input-file",
+            str(second),
+            "-o",
+            str(out),
+            "--workers",
+            "2",
+        )
+        == 0
+    )
+    assert [json.loads(line)["text"] for line in out.read_text("utf-8").splitlines()] == [
+        "文0",
+        "文1",
+    ]
+    bad = tmp_path / "bad.csv"
+    bad.write_text("other,text\n3,文2\n", encoding="utf-8")
+    assert (
+        _run(
+            str(first),
+            "--input-file",
+            str(bad),
+            "-o",
+            str(tmp_path / "bad.jsonl"),
+            "--workers",
+            "2",
+        )
+        == 2
+    )
+    assert "different headers" in capsys.readouterr().err
+
+
+def test_multiple_inputs_reject_mixed_compression(
+    tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    import gzip
+
+    fake()
+    first = tmp_path / "first.txt.gz"
+    second = tmp_path / "second.txt"
+    first.write_bytes(gzip.compress("文0\n".encode()))
+    second.write_text("文1\n", encoding="utf-8")
+    assert (
+        _run(
+            str(first),
+            "--input-file",
+            str(second),
+            "-o",
+            str(tmp_path / "out.jsonl"),
+            "--workers",
+            "2",
+        )
+        == 2
+    )
+    assert "same compression" in capsys.readouterr().err
+
+
+def test_text_to_arrow_is_not_rejected_by_parallel_preflight(tmp_path: Path) -> None:
     import argparse
 
     args = argparse.Namespace(limit=None)
     settings = {"input": {"compression": "none"}}
-    message = _parallel._unsupported(
-        args, tmp_path / "in", tmp_path / "out", in_fmt, out_fmt, settings
+    assert (
+        _parallel._unsupported(args, tmp_path / "in", tmp_path / "out", "txt", "parquet", settings)
+        is None
     )
-    assert message is not None
-    assert what in message
 
 
-def test_parquet_output_is_refused_by_the_cli(
+@pytest.mark.parametrize("kind", ["txt", "jsonl", "csv", "tsv"])
+@pytest.mark.parametrize("out_fmt", ["parquet", "arrow"])
+def test_text_to_arrow_parallel_matches_single_process(
+    tmp_path: Path, fake: Callable[..., list[str]], kind: str, out_fmt: str
+) -> None:
+    pytest.importorskip("pyarrow")
+    fake()
+    if kind == "txt":
+        src = tmp_path / "input.txt"
+        src.write_text("文0\n文1\n文2\n文3\n", encoding="utf-8")
+    elif kind == "jsonl":
+        src = tmp_path / "input.jsonl"
+        src.write_text(
+            "\n".join(
+                [
+                    json.dumps({"id": 0, "text": "文0"}, ensure_ascii=False),
+                    json.dumps({"id": 1, "text": "文1", "extra": None}, ensure_ascii=False),
+                    json.dumps({"id": 2, "text": "文2"}, ensure_ascii=False),
+                    json.dumps({"id": 3, "text": "文3"}, ensure_ascii=False),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    else:
+        src = tmp_path / f"input.{kind}"
+        delimiter = "," if kind == "csv" else "\t"
+        src.write_text(
+            delimiter.join(("id", "text"))
+            + "\n"
+            + "\n".join(delimiter.join((str(i), f"文{i}")) for i in range(4))
+            + "\n",
+            encoding="utf-8",
+        )
+    expected = tmp_path / f"single.{out_fmt}"
+    parallel = tmp_path / f"parallel.{out_fmt}"
+    common = ("--output-format", out_fmt, "--fields", "pron")
+    assert _run(str(src), "-o", str(expected), *common) == 0
+    assert _run(str(src), "-o", str(parallel), *common, "--workers", "2") == 0
+    assert parallel.read_bytes() == expected.read_bytes()
+
+
+def test_text_to_arrow_parallel_resume_matches_uninterrupted(
     tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    pytest.importorskip("pyarrow")
+    src = _numbered(tmp_path, 40)
+    expected = tmp_path / "expected.parquet"
+    fake()
+    assert _run(str(src), "-o", str(expected), "--output-format", "parquet") == 0
+    out = tmp_path / "resumed.parquet"
+    fake(interrupt_at="文31")
+    assert (
+        _run(
+            str(src),
+            "-o",
+            str(out),
+            "--output-format",
+            "parquet",
+            "--workers",
+            "2",
+        )
+        == 130
+    )
+    capsys.readouterr()
+    fake()
+    assert (
+        _run(
+            str(src),
+            "-o",
+            str(out),
+            "--output-format",
+            "parquet",
+            "--workers",
+            "2",
+            "--resume",
+        )
+        == 0
+    )
+    assert out.read_bytes() == expected.read_bytes()
+
+
+def test_text_to_arrow_schema_fingerprint_is_part_of_resume_settings(
+    tmp_path: Path, fake: Callable[..., list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    pytest.importorskip("pyarrow")
+    fake()
+    src = _numbered(tmp_path, 8)
+    out = tmp_path / "out.parquet"
+    assert (
+        _run(
+            str(src),
+            "-o",
+            str(out),
+            "--output-format",
+            "parquet",
+            "--workers",
+            "2",
+            "--keep-checkpoint",
+        )
+        == 0
+    )
+    manifest_path = _parallel.parts_dir(out) / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["settings"]["output"]["arrow_schema_sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert (
+        _run(
+            str(src),
+            "-o",
+            str(out),
+            "--output-format",
+            "parquet",
+            "--workers",
+            "2",
+            "--resume",
+        )
+        == 2
+    )
+    assert "output.arrow_schema_sha256" in capsys.readouterr().err
+
+
+def test_jsonl_late_key_uses_parent_schema_in_all_workers(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    pytest.importorskip("pyarrow")
+    fake()
+    src = tmp_path / "input.jsonl"
+    rows = [{"id": i, "text": f"文{i}"} for i in range(1002)]
+    rows[1001]["late"] = True
+    src.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), "utf-8")
+    expected = tmp_path / "single.parquet"
+    parallel = tmp_path / "parallel.parquet"
+    common = (
+        "--output-format",
+        "parquet",
+        "--fields",
+        "pron",
+        "--on-input-error",
+        "skip",
+    )
+    assert _run(str(src), "-o", str(expected), *common) == 0
+    assert _run(str(src), "-o", str(parallel), *common, "--workers", "2") == 0
+    assert parallel.read_bytes() == expected.read_bytes()
+
+
+def test_parquet_output_is_supported_by_the_cli(
+    tmp_path: Path, fake: Callable[..., list[str]]
 ) -> None:
     fake()
     src = _numbered(tmp_path, 5)
     out = tmp_path / "out.parquet"
-    assert _run(str(src), "-o", str(out), "--workers", "2") == 2
-    err = capsys.readouterr().err
-    # without pyarrow the run stops earlier, at the common check
-    assert "parquet output" in err or "pyarrow" in err
-    assert not _parallel.parts_dir(out).exists()
+    assert _run(str(src), "-o", str(out), "--workers", "2") == 0
+    assert out.exists()
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_resume_checks_extra_input_bytes(
+    tmp_path: Path, fake: Callable[..., list[str]], compressed: bool
+) -> None:
+    import gzip
+
+    paths = [tmp_path / (name + (".txt.gz" if compressed else ".txt")) for name in ("a", "b")]
+
+    def write(path: Path, value: bytes) -> None:
+        path.write_bytes(gzip.compress(value, compresslevel=0, mtime=0) if compressed else value)
+
+    write(paths[0], b"ok\n" * 15)
+    write(paths[1], b"old\n" * 10 + b"stop\n")
+    out = tmp_path / "result.jsonl"
+    args = [str(paths[0]), "--input-file", str(paths[1]), "-o", str(out), "--workers", "2"]
+    fake(interrupt_at="stop")
+    assert _run(*args) == 130
+    before = paths[1].stat()
+    write(paths[1], b"new\n" * 10 + b"stop\n")
+    os.utime(paths[1], ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert paths[1].stat().st_size == before.st_size
+    seen = fake()
+    assert _run(*args, "--resume") == 2
+    assert not seen
+    assert not out.exists()
+
+
+def test_stale_stage_reclaimed_only_under_run_lock(
+    tmp_path: Path, fake: Callable[..., list[str]]
+) -> None:
+    import gzip
+
+    src = tmp_path / "source.txt.gz"
+    src.write_bytes(gzip.compress(b"hello\n" * 12))
+    out = tmp_path / "out.jsonl"
+    args = [str(src), "-o", str(out), "--workers", "2"]
+    fake()
+    parts = _parallel.parts_dir(out)
+    parts.mkdir()
+    stale = _parallel._new_stage(parts)
+    marker = parts / ".pymecari-stage-other.tmp"
+    marker.write_bytes(b"keep")
+    with _parallel._lock(parts / _parallel.RUN_LOCK, 0) as locked:
+        assert locked
+        assert _run(*args) == 2
+        assert stale.exists()
+    assert _run(*args) == 2
+    assert marker.read_bytes() == b"keep"
+    assert not stale.exists()
+    marker.unlink()
+    assert _run(*args) == 0
+    assert not parts.exists()
+
+
+def test_source_replaced_before_merge(
+    tmp_path: Path, fake: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake()
+    src = _numbered(tmp_path)
+    out = tmp_path / "out.jsonl"
+    original = _parallel._Run._merge
+
+    def replace(run: _parallel._Run) -> tuple[int, int, int]:
+        before = src.stat()
+        src.write_bytes(src.read_bytes().replace(b"1", b"2"))
+        os.utime(src, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return original(run)
+
+    monkeypatch.setattr(_parallel._Run, "_merge", replace)
+    assert _run(str(src), "-o", str(out), "--workers", "2") == 1
+    assert not out.exists()

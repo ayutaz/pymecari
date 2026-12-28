@@ -1,0 +1,1182 @@
+{
+  "source_sha": "2b7c65d1f887c3d44d6c67c4297a0938f3e70f05",
+  "development_only": true,
+  "build_run": 52087600233,
+  "ci_run": 52087675364,
+  "compatibility_run": 52087679526,
+  "lief": "1.0.0-d05b3499b",
+  "wheels": {
+    "linux-aarch64": {
+      "name": "pymecari-0.4.1.dev81-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "870e203fdc8b7745fada5986d7369e7b4cc472974ca8a518bbbca5a03bef7358",
+      "native_sha256": "93e362ba3b6920cc0ec09338b854f60ff3e78784dc517c98163e4b467ffaec05",
+      "binary": "pymecari/_lib/libmecari_capi.so",
+      "architecture": "ARCH.AARCH64",
+      "record_members": 50,
+      "matched_api_exports": 37,
+      "dynamic_dependencies": [
+        "ld-linux-aarch64.so.1",
+        "libc.so.6",
+        "libdl.so.2",
+        "libm.so.6",
+        "libpthread.so.0"
+      ],
+      "native_inputs_sha256": "fbe75955613ae484091fe1e97922823f4ffec699285afe022b23a71418a8ddf6",
+      "configured_notices_matched": 17,
+      "configured_inputs": 981,
+      "mapped_archive_members": 0,
+      "map_origins_outside_configured_matches": {
+        "crtbegins.o": 1,
+        "crtends.o": 1,
+        "crti.o": 1,
+        "crtn.o": 1,
+        "libgcc.a": 32,
+        "libgcc_eh.a": 5,
+        "libstdc++.a": 111
+      },
+      "configured_spdx_packages": 18,
+      "configured_spdx_sha256": "72ccf40f79d6cabaa954271180747c238b9f54c6f862705d436a27be990b3a2d",
+      "ambiguous": 0,
+      "configured_headers": {
+        "abseil-cpp+": 287,
+        "flatbuffers+": 148,
+        "gloop+": 101,
+        "googleapis+": 1,
+        "icu+": 508,
+        "libunibreak+": 6,
+        "marisa-trie+": 64,
+        "protobuf+": 327,
+        "re2+": 17,
+        "rules_cc+": 2,
+        "subako_nlp+": 46,
+        "tcmalloc+": 6,
+        "tenji+": 24,
+        "workspace": 141,
+        "xxhash+": 4,
+        "xz+": 161,
+        "zlib+": 22
+      },
+      "library_sha256": "93e362ba3b6920cc0ec09338b854f60ff3e78784dc517c98163e4b467ffaec05",
+      "map_sha256": "3ee2b0c826a7e436c68d6f452cc186149d6023b22066cfcecb721ba478860a95",
+      "observation": "nonempty_sections",
+      "observed_inputs": {
+        "abseil-cpp+": 99,
+        "gloop+": 14,
+        "googleapis+": 1,
+        "icu+": 144,
+        "libunibreak+": 3,
+        "marisa-trie+": 9,
+        "protobuf+": 54,
+        "re2+": 16,
+        "rules_cc+": 1,
+        "subako_nlp+": 16,
+        "tenji+": 14,
+        "workspace": 72,
+        "xxhash+": 1,
+        "xz+": 33
+      },
+      "unattributed": 152
+    },
+    "linux-x86_64": {
+      "name": "pymecari-0.4.1.dev81-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "3e8c5447e304127da2818034a4b5b286f8dd7e3beea86dc38f67cf0f1b465a16",
+      "native_sha256": "7faf504dbc2ca7dcc09b777ba630dbc96d3d2bbdc9f73664280bc7cf351f84f0",
+      "binary": "pymecari/_lib/libmecari_capi.so",
+      "architecture": "ARCH.X86_64",
+      "record_members": 50,
+      "matched_api_exports": 37,
+      "dynamic_dependencies": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libdl.so.2",
+        "libm.so.6",
+        "libpthread.so.0"
+      ],
+      "native_inputs_sha256": "66662ff0e923de121a567b883808eb9add0d5fe6f60d4ff8d49648272d37b966",
+      "configured_notices_matched": 17,
+      "configured_inputs": 982,
+      "mapped_archive_members": 0,
+      "map_origins_outside_configured_matches": {
+        "crtbegins.o": 1,
+        "crtends.o": 1,
+        "crti.o": 1,
+        "crtn.o": 1,
+        "libgcc.a": 9,
+        "libgcc_eh.a": 2,
+        "libstdc++.a": 112
+      },
+      "configured_spdx_packages": 18,
+      "configured_spdx_sha256": "4f856d61f4d5d0b7dba66814a3074b3583a949eb0fc28a842452abed1fcdea48",
+      "ambiguous": 0,
+      "configured_headers": {
+        "abseil-cpp+": 287,
+        "flatbuffers+": 148,
+        "gloop+": 101,
+        "googleapis+": 1,
+        "icu+": 508,
+        "libunibreak+": 6,
+        "marisa-trie+": 64,
+        "protobuf+": 327,
+        "re2+": 17,
+        "rules_cc+": 2,
+        "subako_nlp+": 46,
+        "tcmalloc+": 6,
+        "tenji+": 24,
+        "workspace": 141,
+        "xxhash+": 6,
+        "xz+": 161,
+        "zlib+": 22
+      },
+      "library_sha256": "7faf504dbc2ca7dcc09b777ba630dbc96d3d2bbdc9f73664280bc7cf351f84f0",
+      "map_sha256": "e76f676c0152a7243ecd3de0eae03f885b16166689ab003c057c768916acc1c8",
+      "observation": "nonempty_sections",
+      "observed_inputs": {
+        "abseil-cpp+": 99,
+        "gloop+": 14,
+        "googleapis+": 1,
+        "icu+": 144,
+        "libunibreak+": 3,
+        "marisa-trie+": 9,
+        "protobuf+": 54,
+        "re2+": 16,
+        "rules_cc+": 1,
+        "subako_nlp+": 16,
+        "tenji+": 14,
+        "workspace": 72,
+        "xxhash+": 1,
+        "xz+": 33
+      },
+      "unattributed": 127
+    },
+    "macos-arm64": {
+      "name": "pymecari-0.4.1.dev81-py3-none-macosx_11_0_arm64.whl",
+      "sha256": "120b549c4790fe0e9cd09cac03d43525da7c60008141e8da13c0572bebd52555",
+      "native_sha256": "5caf70a80368f7f6d0a89f90bfed0d522d281934a16b1e0f786fca2237e9e085",
+      "binary": "pymecari/_lib/libmecari_capi.dylib",
+      "architecture": "CPU_TYPE.ARM64",
+      "record_members": 50,
+      "matched_api_exports": 37,
+      "dynamic_dependencies": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libobjc.A.dylib"
+      ],
+      "native_inputs_sha256": "4ec74715795d2b0fc70cde3ed79bba0ddd775e036b8dab2bdf929cf83868d3d7",
+      "configured_notices_matched": 17,
+      "configured_inputs": 273,
+      "mapped_archive_members": 495,
+      "map_origins_outside_configured_matches": {
+        "hashed": 9
+      },
+      "configured_spdx_packages": 18,
+      "configured_spdx_sha256": "73cca25d8ceb28cc4d1ea7b2c673708d410e46beb939a05436e55bc7dd4f4a04",
+      "ambiguous": 0,
+      "configured_headers": {
+        "abseil-cpp+": 287,
+        "flatbuffers+": 148,
+        "gloop+": 101,
+        "googleapis+": 1,
+        "icu+": 508,
+        "libunibreak+": 6,
+        "marisa-trie+": 64,
+        "protobuf+": 327,
+        "re2+": 17,
+        "rules_cc+": 2,
+        "subako_nlp+": 46,
+        "tcmalloc+": 6,
+        "tenji+": 24,
+        "workspace": 141,
+        "xxhash+": 4,
+        "xz+": 161,
+        "zlib+": 22
+      },
+      "library_sha256": "5caf70a80368f7f6d0a89f90bfed0d522d281934a16b1e0f786fca2237e9e085",
+      "map_sha256": "0254568a2aaf9ede2d572adc4702c3dcc5a1dc084025870f92ab323f75573500",
+      "observation": "live_symbols",
+      "observed_inputs": {
+        "abseil-cpp+": 54,
+        "gloop+": 10,
+        "googleapis+": 1,
+        "icu+": 3,
+        "libunibreak+": 3,
+        "marisa-trie+": 1,
+        "protobuf+": 12,
+        "re2+": 1,
+        "rules_cc+": 1,
+        "subako_nlp+": 17,
+        "tenji+": 14,
+        "workspace": 72,
+        "xxhash+": 1,
+        "xz+": 1
+      },
+      "unattributed": 9
+    },
+    "macos-x86_64": {
+      "name": "pymecari-0.4.1.dev81-py3-none-macosx_11_0_x86_64.whl",
+      "sha256": "a3d5cfa0b0023349a6fb0defe25f75c165807efb2a660fb9b51dc8fb4c59a13e",
+      "native_sha256": "6c6a7979e29293c5db2031b3b342e34f6100378b29b11b7241b57c981f54fde3",
+      "binary": "pymecari/_lib/libmecari_capi.dylib",
+      "architecture": "CPU_TYPE.X86_64",
+      "record_members": 50,
+      "matched_api_exports": 37,
+      "dynamic_dependencies": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libobjc.A.dylib"
+      ],
+      "native_inputs_sha256": "484a0188eb8fd39864ba954f247b3376d74f403fcbf4d63fe470c18a3405ec0f",
+      "configured_notices_matched": 17,
+      "configured_inputs": 273,
+      "mapped_archive_members": 500,
+      "map_origins_outside_configured_matches": {
+        "hashed": 10
+      },
+      "configured_spdx_packages": 18,
+      "configured_spdx_sha256": "56d66c7849d3045289a97a7c05e3f60d677bbc2f86ad73be84d09b80a35f80b0",
+      "ambiguous": 0,
+      "configured_headers": {
+        "abseil-cpp+": 287,
+        "flatbuffers+": 148,
+        "gloop+": 101,
+        "googleapis+": 1,
+        "icu+": 508,
+        "libunibreak+": 6,
+        "marisa-trie+": 64,
+        "protobuf+": 327,
+        "re2+": 17,
+        "rules_cc+": 2,
+        "subako_nlp+": 46,
+        "tcmalloc+": 6,
+        "tenji+": 24,
+        "workspace": 141,
+        "xxhash+": 6,
+        "xz+": 161,
+        "zlib+": 22
+      },
+      "library_sha256": "6c6a7979e29293c5db2031b3b342e34f6100378b29b11b7241b57c981f54fde3",
+      "map_sha256": "4415b675ff1b97138e530e257b52d221491f6f6ae3d89783cd09d0d97e8c1120",
+      "observation": "live_symbols",
+      "observed_inputs": {
+        "abseil-cpp+": 55,
+        "gloop+": 10,
+        "googleapis+": 1,
+        "icu+": 3,
+        "libunibreak+": 3,
+        "marisa-trie+": 1,
+        "protobuf+": 12,
+        "re2+": 1,
+        "rules_cc+": 1,
+        "subako_nlp+": 17,
+        "tenji+": 14,
+        "workspace": 72,
+        "xxhash+": 1,
+        "xz+": 1
+      },
+      "unattributed": 10
+    },
+    "windows-arm64": {
+      "name": "pymecari-0.4.1.dev81-py3-none-win_arm64.whl",
+      "sha256": "c169c7c33fe8d8450b463a36101233438f9fec8e6b21a3c9ae61b2d76e3e2fca",
+      "native_sha256": "066d5640177b87f05a3243c55b8457f2074e37d57c8ff7d90a3da43d9c41aec3",
+      "binary": "pymecari/_lib/mecari_capi.dll",
+      "architecture": "MACHINE_TYPES.ARM64",
+      "record_members": 50,
+      "matched_api_exports": 37,
+      "dynamic_dependencies": [
+        "KERNEL32.dll",
+        "dbghelp.dll"
+      ],
+      "native_inputs_sha256": "3b1079182d110e7b5b51bc534138ea5e8eb26b31ad127fd15218e402d6309def",
+      "configured_notices_matched": 16,
+      "configured_inputs": 271,
+      "mapped_archive_members": 443,
+      "map_origins_outside_configured_matches": {
+        "libcmt.lib": 49,
+        "libcpmt.lib": 31,
+        "libucrt.lib": 198,
+        "libvcruntime.lib": 35
+      },
+      "configured_spdx_packages": 17,
+      "configured_spdx_sha256": "2957b1a795d0c031e20f5b00737b7f2aaf3f739ddc8e494ba534159e9bc2653c",
+      "ambiguous": 14,
+      "configured_headers": {
+        "abseil-cpp+": 288,
+        "flatbuffers+": 148,
+        "gloop+": 100,
+        "googleapis+": 1,
+        "icu+": 508,
+        "libunibreak+": 6,
+        "marisa-trie+": 64,
+        "protobuf+": 327,
+        "re2+": 17,
+        "rules_cc+": 2,
+        "subako_nlp+": 46,
+        "tcmalloc+": 6,
+        "tenji+": 24,
+        "workspace": 141,
+        "xxhash+": 4,
+        "xz+": 161
+      },
+      "library_sha256": "066d5640177b87f05a3243c55b8457f2074e37d57c8ff7d90a3da43d9c41aec3",
+      "map_sha256": "e3b8984cbdf1cd3d2b5ea2bde8dd400aff90b3eb768b86d2b8eb43e7d1c79f48",
+      "observation": "mapped_symbols",
+      "observed_inputs": {
+        "abseil-cpp+": 45,
+        "gloop+": 5,
+        "icu+": 3,
+        "libunibreak+": 3,
+        "marisa-trie+": 1,
+        "protobuf+": 12,
+        "re2+": 1,
+        "rules_cc+": 1,
+        "subako_nlp+": 17,
+        "tenji+": 13,
+        "workspace": 71,
+        "xxhash+": 1,
+        "xz+": 1
+      },
+      "unattributed": 313
+    },
+    "windows-x64": {
+      "name": "pymecari-0.4.1.dev81-py3-none-win_amd64.whl",
+      "sha256": "f39221cff525ba98fb6101bcac67b5d2f4c2d27ca893813f0295cdbc77eafec2",
+      "native_sha256": "052c4cd2523c58a6e22561b7887d17151175d63955eb29ee38efc0e3c0eccdc3",
+      "binary": "pymecari/_lib/mecari_capi.dll",
+      "architecture": "MACHINE_TYPES.AMD64",
+      "record_members": 50,
+      "matched_api_exports": 37,
+      "dynamic_dependencies": [
+        "ADVAPI32.dll",
+        "KERNEL32.dll",
+        "dbghelp.dll"
+      ],
+      "native_inputs_sha256": "dbd832b40f99d7bf0a9311855c6f294497f63a2b982d399614b381b2505e4e9b",
+      "configured_notices_matched": 16,
+      "configured_inputs": 271,
+      "mapped_archive_members": 444,
+      "map_origins_outside_configured_matches": {
+        "libcmt.lib": 50,
+        "libcpmt.lib": 31,
+        "libucrt.lib": 211,
+        "libvcruntime.lib": 46
+      },
+      "configured_spdx_packages": 17,
+      "configured_spdx_sha256": "69856fe0f5b00fb5114fe60f39b5cc56a215be2d8ef110fff59b7eff43894ab4",
+      "ambiguous": 14,
+      "configured_headers": {
+        "abseil-cpp+": 288,
+        "flatbuffers+": 148,
+        "gloop+": 100,
+        "googleapis+": 1,
+        "icu+": 508,
+        "libunibreak+": 6,
+        "marisa-trie+": 64,
+        "protobuf+": 327,
+        "re2+": 17,
+        "rules_cc+": 2,
+        "subako_nlp+": 46,
+        "tcmalloc+": 6,
+        "tenji+": 24,
+        "workspace": 141,
+        "xxhash+": 6,
+        "xz+": 161
+      },
+      "library_sha256": "052c4cd2523c58a6e22561b7887d17151175d63955eb29ee38efc0e3c0eccdc3",
+      "map_sha256": "e2b78e1b0238e7ecb9bb21b5a1f7950209fd7deefe33ab809a5f6cb920293877",
+      "observation": "mapped_symbols",
+      "observed_inputs": {
+        "abseil-cpp+": 46,
+        "gloop+": 5,
+        "icu+": 3,
+        "libunibreak+": 3,
+        "marisa-trie+": 1,
+        "protobuf+": 12,
+        "re2+": 1,
+        "rules_cc+": 1,
+        "subako_nlp+": 17,
+        "tenji+": 13,
+        "workspace": 71,
+        "xxhash+": 1,
+        "xz+": 1
+      },
+      "unattributed": 338
+    }
+  },
+  "native_graph_resolved": false,
+  "registry_replay": {
+    "scope": "Local Linux workspace only. Ordinary files expected after replay, excluding symlinks and additional generated files.",
+    "modules": {
+      "protobuf+": {
+        "archive_sha256": "d2ebd05d3f24a2cd1bb6bacabbfce39661a0b850465edb8eed76d3ea612e192e",
+        "workspace_patches": {},
+        "locked_module": null,
+        "regular_files": 3706,
+        "after_replay": 3706,
+        "patches": 0,
+        "overlays": 0,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "1b5e1d87aab81f6779a158579612626259abdb6d0b81f2ba2160593d30dcdfba",
+        "version": "37.1",
+        "registry_sha256": "2aca7790dabc6c8a8337362c4eb40357ca3de62baf6a97abb277a6903c146dae"
+      },
+      "flatbuffers+": {
+        "archive_sha256": "f81c3162b1046fe8b84b9a0dbdd383e24fdbcf88583b9cb6028f90d04d90696a",
+        "workspace_patches": {},
+        "locked_module": null,
+        "regular_files": 1903,
+        "after_replay": 1903,
+        "patches": 1,
+        "overlays": 0,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "75af05f87aaa0934a2bdf77e63d52e8ef3428bdd0d7dff6fd05cfb6afe2bd6a0",
+        "version": "25.12.19.bcr.1",
+        "registry_sha256": "4a507d687de21eb596ad2709671eb4684d94f1604f8f3760b4c079bb0a12224e"
+      },
+      "icu+": {
+        "archive_sha256": "45cfa1a4abe98db9732d19fa3cdb87f4f0ffb17012fab6afbb38b5de3b8771f7",
+        "workspace_patches": {
+          "icu_asan_odr.patch": "6c7994afd68867a464dec1aa50092983c4953e11a418b4416c3a152b65801e95",
+          "icu_data_override.patch": "417e9fdff7a3d2f9ff4f97be4d3928e54679288c6e0490a2d4db110c39d293de"
+        },
+        "locked_module": null,
+        "regular_files": 14101,
+        "after_replay": 14105,
+        "patches": 6,
+        "overlays": 4,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "6ebf432d5975641ad805e3d33c9674c563024951c320004086578813fc93857c",
+        "version": "78.2.bcr.3",
+        "registry_sha256": "e93230e9641605914a8b5a4cba970ac01ceb44c7cdcacc33d413f57e47fd453d"
+      },
+      "re2+": {
+        "archive_sha256": "c7b1a7a7c68d2d7cf8d343dc56655c1b5a8c8aadedc017db453d4c1d8913b844",
+        "workspace_patches": {},
+        "locked_module": "3d9d4995833fc0334fc5c88b56a05288dd25d651544cd7b2233bbd6357bbeba0",
+        "regular_files": 138,
+        "after_replay": 138,
+        "patches": 0,
+        "overlays": 0,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "095889f20c7735190e7da3cb85ca23799eebe57d16f77a2e3f2506b7270d2f13",
+        "version": "2025-11-05.bcr.1",
+        "registry_sha256": "7df1394aabda1c9bc188a302f5d54b1c657924edd04ebc57d2be29dbd7efd141"
+      },
+      "xxhash+": {
+        "archive_sha256": "aae608dfe8213dfd05d909a57718ef82f30722c392344583d3f39050c7f29a80",
+        "workspace_patches": {},
+        "locked_module": null,
+        "regular_files": 87,
+        "after_replay": 89,
+        "patches": 0,
+        "overlays": 2,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "6b86a0f64ab107add1889e6736f89c250858dbc802cd710e7424bd3b9e76f2ed",
+        "version": "0.8.3.bcr.1",
+        "registry_sha256": "2b432c0271c0420fbf84af72e27496bb2ea57b4fb68b33a1a40be13565678024"
+      },
+      "marisa-trie+": {
+        "archive_sha256": "986ed5e2967435e3a3932a8c95980993ae5a196111e377721f0849cad4e807f3",
+        "workspace_patches": {},
+        "locked_module": null,
+        "regular_files": 110,
+        "after_replay": 111,
+        "patches": 2,
+        "overlays": 2,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "7b762530503dc98fe6004b9b14608d3c60ec9bb41c4cecb5789c4073e51bf61e",
+        "version": "0.3.1.bcr.2",
+        "registry_sha256": "72d4c66d20ab99c7ec3659683b57011fa2caa57230d3ba3c9a918d82cdab6109"
+      },
+      "xz+": {
+        "archive_sha256": "135c90b934aee8fbc0d467de87a05cb70d627da36abe518c357a873709e5b7d6",
+        "workspace_patches": {
+          "xz_emscripten.patch": "e7cca46c94c74a09b569611c7958f6f1e970575b637539012b4bbd2e8b0ec2b8",
+          "xz_decoder_callback.patch": "48554630a7659e807f462c519223db3e3e39fc9dbcc830add99ed51ac1f1c418"
+        },
+        "locked_module": null,
+        "regular_files": 686,
+        "after_replay": 700,
+        "patches": 1,
+        "overlays": 14,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "752c602bc7873687acd7c2d369830e0eef5644ca30a82418a54d36d440ecead4",
+        "version": "5.4.5.bcr.9",
+        "registry_sha256": "abf61f3c1630eab7b81722f710060b6f31e7c160511bcbfaad74bb4385883051"
+      },
+      "libunibreak+": {
+        "archive_sha256": "9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4",
+        "workspace_patches": {},
+        "locked_module": null,
+        "regular_files": 410,
+        "after_replay": 415,
+        "patches": 0,
+        "overlays": 5,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "b88adbc69b9616b8bc8be6e8600f7e064d4e406f919dea517e3b2cc48f10c9da",
+        "version": "8.0",
+        "registry_sha256": "7700a40a289dd117ebadd43c115e9ccfb0e4467d07cb907728b1227a9f5580d1"
+      },
+      "zlib+": {
+        "archive_sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+        "workspace_patches": {},
+        "locked_module": null,
+        "regular_files": 263,
+        "after_replay": 268,
+        "patches": 0,
+        "overlays": 6,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "318bd5dcde7166c0414e75a0c42a95c56ecd83ecc0f33baaccc462a35dec55b9",
+        "version": "1.4",
+        "registry_sha256": "3a869205fbe8067cc5f9cea1b5510d8c3576cf741ea3434af6cf03b5e1d7142e"
+      },
+      "googleapis+": {
+        "archive_sha256": "88f5c3a0862f7afd31cbbb7ec8f86bd30522d25d72399717dd3a4037ab20bde1",
+        "workspace_patches": {},
+        "locked_module": "d2ea4eff862650d5c0f25aa6010f6f919efb5aa9ceb8865fea7ab7f64ceb1350",
+        "regular_files": 9189,
+        "after_replay": 9195,
+        "patches": 1,
+        "overlays": 6,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "28bcfbccc858631cb08a3c1580d826f7c7b63dbf96c03fdd9a129a60d42d4a2b",
+        "version": "0.0.0-20260716-3e4ab771",
+        "registry_sha256": "25ac527d2b9f4431d971e6ba2484b6c52b8f5f3d547f3577ff0aab146c30465e"
+      },
+      "rules_cc+": {
+        "archive_sha256": "e1922c18da2a3b8514a45d9c086ed840468c93b8ff1449f25bb837006733729e",
+        "workspace_patches": {},
+        "locked_module": null,
+        "regular_files": 618,
+        "after_replay": 618,
+        "patches": 1,
+        "overlays": 0,
+        "missing": [],
+        "mismatch": [],
+        "expected_manifest_sha256": "24a46e69613ae055cbde77310244e7c760ca9898b181106564d0334129e5b4f2",
+        "version": "0.2.31",
+        "registry_sha256": "366c10422a849234fc0ed4e45f1a9797a63c94108664a7e0a3a78a4919007a17"
+      }
+    }
+  },
+  "advisory_queries": {
+    "checked_at": "2026-12-27T11:11:10.635264+00:00",
+    "endpoint": "https://api.osv.dev/v1/querybatch",
+    "pages": [
+      {
+        "query": {
+          "commit": "e6e47b6bf48fe26dff37d8eb224374674626a676"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "18dbfae69ce89557cf8c4c9a14490e8ce2849590"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "c74b5eef58a62c50fff819c69773e93ef9afd356"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "56c1f956ba336cbff24255c93a65836b8e9fe93d"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "7e163021e59cca4f8e1e35a7c828b5c6b7915953"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "f1b3db8ecd39d5b3a6eff4d5641b176c7f914dfb"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "927f5d53caf8111721e734cf24724686bb745f55"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "3e87d53b78e15f2f43783d5e376561a8c9722051"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "49053c0a649f4c8bd2b8d97ce915f401fbc0f3d9"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "28a2756b864c343f438cd22537d49d394d4666a5"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "99623ef7097352da7993ba614161fd6a311e046e"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "3e4ab771a856b7fd2a837321f5ba484487e831f9"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "5cdc16a61ceb97d4e06a4fa6f8957f8aca353684"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "commit": "2a851bfb270f50ecae709b33de5de95ea1b46eb3"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "setuptools"
+          },
+          "version": "84.2.1"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "setuptools-scm"
+          },
+          "version": "10.3.4"
+        },
+        "result": {}
+      },
+      {
+        "query": {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "wheel"
+          },
+          "version": "0.48.0"
+        },
+        "result": {}
+      }
+    ],
+    "scope": "Python build tools, Git pins and upstream BCR references. Excludes patches and toolchains.",
+    "source_sha": "2b7c65d1f887c3d44d6c67c4297a0938f3e70f05"
+  },
+  "backend_versions": {
+    "native-inputs-linux-aarch64": {
+      "setuptools": "84.2.1",
+      "setuptools-scm": "10.3.4",
+      "wheel": "0.48.0"
+    },
+    "native-inputs-linux-x86_64": {
+      "setuptools": "84.2.1",
+      "setuptools-scm": "10.3.4",
+      "wheel": "0.48.0"
+    },
+    "native-inputs-macos-arm64": {
+      "setuptools": "84.2.1",
+      "setuptools-scm": "10.3.4",
+      "wheel": "0.48.0"
+    },
+    "native-inputs-macos-x86_64": {
+      "setuptools": "84.2.1",
+      "setuptools-scm": "10.3.4",
+      "wheel": "0.48.0"
+    },
+    "native-inputs-windows-arm64": {
+      "setuptools": "84.2.1",
+      "setuptools-scm": "10.3.4",
+      "wheel": "0.48.0"
+    },
+    "native-inputs-windows-x64": {
+      "setuptools": "84.2.1",
+      "setuptools-scm": "10.3.4",
+      "wheel": "0.48.0"
+    },
+    "sdist-inputs": {
+      "setuptools": "84.2.1",
+      "setuptools-scm": "10.3.4",
+      "wheel": "0.48.0"
+    }
+  },
+  "artifact_digests": {
+    "worker-comparisons-linux-aarch64": "sha256:471ff5492b7c06b8d497c03ce5ff51e164b1317af9372fc69490bb2ceaeb5ea0",
+    "worker-comparisons-linux-x86_64": "sha256:8ba679bd91f3ba8018ce08705ae0c71843f83c855e86bfea85b3b6f11b04d68a",
+    "worker-comparisons-macos-x86_64": "sha256:81be017b79674bc3b6c613ad468b8efd9550bf0d88b21753d559862383690475",
+    "worker-comparisons-macos-arm64": "sha256:33e020284bb54609cb87cc8d26841a400f4199d7deaa1244b357b5574e0c97fb",
+    "worker-comparisons-windows-x64": "sha256:25df773e980ab7ac335e770a4b698380313b6fbd73fa7551a3a2841e84866055",
+    "lookup-linux-aarch64": "sha256:35debf4440f71c09266f8f267641544f7bba550a45044abdd31bb4bfe0a794fc",
+    "native-inputs-macos-x86_64": "sha256:e5f8108680cec77d37847c11b2c2e71755446d2d61ffeb89b9734b6655feca62",
+    "wheel-linux-x86_64": "sha256:a752eb7181a05896febf61b3cb380ed15dd69d58cf85e620584b5cdbf6ce1bd6",
+    "wheel-macos-x86_64": "sha256:3af2be241075160e6a214236c404b95cfaba921acd8e47f4ca740a26b8f4cced",
+    "wheel-linux-aarch64": "sha256:81cb19d24c7784fcf2c2516fdb13548ca6623e313361808544120a297c5d374c",
+    "lookup-linux-x86_64": "sha256:d771ebcc3e7cf0c7c38184373ba35cea730c4bd07b883eff85c5375973820e53",
+    "native-inputs-windows-arm64": "sha256:dae80cf01eb77c038d66e0a7d808a143976a6a3591e7ff737b18be557d296bb3",
+    "native-inputs-windows-x64": "sha256:1147c322d00b29d53888173455d558aa21345ec77c46a105522604111394e25c",
+    "native-inputs-linux-x86_64": "sha256:14f9137546d631e8d2065f8d7b58f8177f38e21d8a9bae1038c0ab1c2684cf9d",
+    "wheel-windows-x64": "sha256:1e26f8b48fecd014a1af68623cab3894ab34ab6fb42a5a6e4c8727e2fafe5326",
+    "wheel-windows-arm64": "sha256:bcd4e1fce50aab655d49852e38f71bb7fe557ac4fe92eebe8dad977e57350f12",
+    "native-inputs-macos-arm64": "sha256:3ea63cac9de3223c2f5ab4d0fd6b97d9806c679cb139ac9f7970e72e8234f888",
+    "wheel-macos-arm64": "sha256:1520795d1e497a0ed6d40e4866a5deb1432141f9936349473e1ba930ef37c24e",
+    "native-inputs-linux-aarch64": "sha256:bea25715425b8b57c8b1c4e8e35c4c118185b1b8b1c2c5f29399aaac790b0a27"
+  },
+  "ci_workers": {
+    "linux-aarch64-core": {
+      "platform": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+      "python": "3.12.16",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1
+      ],
+      "debug_allocator": false,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "linux-x86_64-core": {
+      "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+      "python": "3.12.16",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1
+      ],
+      "debug_allocator": false,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "macos-arm64-core": {
+      "platform": "macOS-15.8.3-arm64-64bit",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1
+      ],
+      "debug_allocator": false,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "macos-x86_64-core": {
+      "platform": "macOS-15.8.3-x86_64-64bit",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 1,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1
+      ],
+      "debug_allocator": false,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "windows-x64-core": {
+      "platform": "Windows-2025Server-10.0.26100-SP0",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 10,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8,
+        1,
+        2
+      ],
+      "debug_allocator": true,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "windows-x64-pandas": {
+      "platform": "Windows-2025Server-10.0.26100-SP0",
+      "python": "3.12.10",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow"
+      ],
+      "outputs": [
+        "arrow"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 0,
+      "matrix_cases": 5,
+      "ipc_repetitions": 10,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8,
+        1,
+        2
+      ],
+      "debug_allocator": true,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "skipped",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    }
+  },
+  "local_windows": {
+    "cpu": "Ryzen 9 5900X",
+    "pyarrow": "27.0.0",
+    "zstandard": "0.26.0",
+    "pandas_variant": "3.1.2",
+    "wheel_sha256": "f39221cff525ba98fb6101bcac67b5d2f4c2d27ca893813f0295cdbc77eafec2",
+    "plain": {
+      "platform": "Windows-11-10.0.22631-SP0",
+      "python": "3.12.13",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 12,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8
+      ],
+      "debug_allocator": true,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    },
+    "pandas": {
+      "platform": "Windows-11-10.0.22631-SP0",
+      "python": "3.12.13",
+      "pymecari_model": "prons",
+      "rows": 81,
+      "inputs": [
+        "arrow",
+        "arrows",
+        "csv",
+        "jsonl",
+        "jsonl.gz",
+        "jsonl.xz",
+        "jsonl.zst",
+        "parquet",
+        "tsv",
+        "txt"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 100000,
+      "matrix_cases": 250,
+      "ipc_repetitions": 12,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8
+      ],
+      "debug_allocator": true,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "passed",
+        "ipc_arrow_arrow": "passed"
+      },
+      "failures": []
+    }
+  },
+  "macos_arm64_313t": {
+    "job": 161059200596,
+    "gil_enabled": false,
+    "integration_passed": 738,
+    "integration_deselected": 15,
+    "thread_suite_per_process": [
+      41,
+      41,
+      41,
+      41,
+      41
+    ]
+  }
+}

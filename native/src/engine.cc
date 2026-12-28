@@ -21,11 +21,15 @@
 #include "pymecari_native/src/engine.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <optional>
 #include <sstream>
@@ -34,7 +38,6 @@
 #include <variant>
 #include <vector>
 
-#include "absl/base/call_once.h"
 #include "absl/base/log_severity.h"
 #include "absl/functional/overload.h"
 #include "absl/log/globals.h"
@@ -52,9 +55,11 @@
 #include "lzma.h"
 #include "mecari/corpus.pb.h"
 #include "mecari/corpus_to_ltsv.h"
+#include "mecari/analyzer_diagnostics.h"
 #include "mecari/detokenizer.h"
 #include "mecari/foreign_script/foreign_to_kana/foreign_to_kana.h"
 #include "mecari/input_normalization.h"
+#include "mecari/io.h"
 #include "mecari/japanese_analyzer_linear.h"
 #include "mecari/japanese_analyzer_linear_pron_only.h"
 #include "mecari/japanese_analyzer_linear_pron_only_resources.h"
@@ -79,7 +84,9 @@
 #include "mecari/pron_type.h"
 #include "mecari/special_prons.h"
 #include "mecari/util.h"
+#include "gloop/util/coding/elias_fano/coding.h"
 #include "subako_nlp/unicode/utf8_decode.h"
+#include "subako_nlp/structured_perceptron/feature_indexer.h"
 #include "unicode/edits.h"
 #include "unicode/putil.h"
 #include "unicode/uchar.h"
@@ -156,6 +163,11 @@ LibraryInitState InitLibraryOnce() {
   std::memcpy(state.icu_data, decoded->data(), size);
   udata_setCommonData(state.icu_data, &icu_error);
   if (U_FAILURE(icu_error)) {
+    // ICU documents the common-data pointer as retained only after a
+    // successful registration.  Do not leak the aligned temporary when
+    // registration fails before the process can use it.
+    ::operator delete(state.icu_data, std::align_val_t{16});
+    state.icu_data = nullptr;
     state.status = absl::InternalError(
         absl::StrCat("udata_setCommonData: ", u_errorName(icu_error)));
     return state;
@@ -202,17 +214,19 @@ int64_t* Slot(P* profile, int64_t P::* member) {
 // Buffers / XZ / FlatBuffer validation.
 // ---------------------------------------------------------------------------
 
-// Owns an 8-byte aligned copy of the model so FlatBuffers fields marked with
-// `(force_align: 8)` stay aligned.
+// Owns a 16-byte aligned copy of the model.  The current Subako feature lookup
+// cache contains a vector of 16-byte aligned structs.  FlatBuffers aligns that
+// vector relative to the start of the buffer, so a raw model loaded at an
+// address that is only 8-byte aligned must be copied before it is accessed.
 class AlignedByteBuffer {
  public:
-  // Owning copy of `bytes`, 8-byte aligned.
+  // Owning copy of `bytes`, 16-byte aligned.
   explicit AlignedByteBuffer(absl::string_view bytes) : size_(bytes.size()) {
     data_ = static_cast<uint8_t*>(
-        ::operator new(size_ == 0 ? 8 : size_, std::align_val_t{8}));
+        ::operator new(size_ == 0 ? 16 : size_, std::align_val_t{16}));
     if (size_ > 0) std::memcpy(data_, bytes.data(), size_);
   }
-  // Non-owning view of `bytes` (already 8-byte aligned; kept alive by the
+  // Non-owning view of `bytes` (already 16-byte aligned; kept alive by the
   // caller of Engine::Create).
   static std::unique_ptr<AlignedByteBuffer> Borrow(absl::string_view bytes) {
     return std::unique_ptr<AlignedByteBuffer>(new AlignedByteBuffer(
@@ -220,7 +234,7 @@ class AlignedByteBuffer {
   }
   ~AlignedByteBuffer() {
     if (owned_ && data_ != nullptr) {
-      ::operator delete(data_, std::align_val_t{8});
+      ::operator delete(data_, std::align_val_t{16});
     }
   }
   bool owned() const { return owned_; }
@@ -255,6 +269,9 @@ absl::Status ValidateLatticePopulatorData(
   return absl::OkStatus();
 }
 
+absl::Status ValidateFeatureIndexerDataImpl(
+    const subako_nlp::FeatureIndexerData* indexer);
+
 absl::Status ValidateNodeScorerData(
     const mecari::JapaneseFeatureExtractorData* node_scorer) {
   if (node_scorer == nullptr || node_scorer->config() == nullptr ||
@@ -262,7 +279,7 @@ absl::Status ValidateNodeScorerData(
     return absl::InvalidArgumentError(
         "Model FlatBuffer is missing required node scorer tables.");
   }
-  return absl::OkStatus();
+  return ValidateFeatureIndexerDataImpl(node_scorer->indexer());
 }
 
 absl::Status ValidateAccentScorerData(
@@ -271,6 +288,185 @@ absl::Status ValidateAccentScorerData(
       accent_scorer->indexer() == nullptr) {
     return absl::InvalidArgumentError(
         "Model FlatBuffer is missing required accent scorer tables.");
+  }
+  return ValidateFeatureIndexerDataImpl(accent_scorer->indexer());
+}
+
+// Validate the optional static Subako feature lookup cache before any
+// upstream code can reinterpret its 16-byte entries.  FlatBuffers' structural
+// verifier checks bounds and table offsets, but it does not enforce the cache
+// invariants documented in feature_indexer.fbs.  In particular, malformed
+// ids would later be used as weight indexes and a malformed bucket layout can
+// make the fast path read an entry outside the intended bucket.
+absl::Status ValidateFeatureIndexerDataImpl(
+    const subako_nlp::FeatureIndexerData* indexer) {
+  if (indexer == nullptr) {
+    return absl::InvalidArgumentError("Model is missing a feature indexer.");
+  }
+  const auto hash_fn = indexer->hash_fn();
+  if (hash_fn != subako_nlp::FeatureIndexerHashFunction::FARMHASH32 &&
+      hash_fn != subako_nlp::FeatureIndexerHashFunction::XXHASH32 &&
+      hash_fn != subako_nlp::FeatureIndexerHashFunction::XXHASH3_32) {
+    return absl::InvalidArgumentError(
+        "Model contains an unsupported feature hash function.");
+  }
+
+  const subako_nlp::FeatureLookupCache* cache = indexer->lookup_cache();
+  // FeatureIndexer::New performs the same structural checks as the upstream
+  // loader and is safe to use after the enclosing model FlatBuffer verifier.
+  // Keep this validation independent of the optional lookup cache: models
+  // without a cache still need their keys and weight tables checked.
+  std::unique_ptr<subako_nlp::FeatureIndexer> feature_indexer =
+      subako_nlp::FeatureIndexer::New(indexer);
+  if (!feature_indexer->status().ok()) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Invalid model feature indexer: ", feature_indexer->status().message()));
+  }
+  const size_t num_keys = feature_indexer->size();
+  const auto* keys = indexer->keys();
+  if (keys == nullptr) {
+    return absl::InvalidArgumentError(
+        "Model feature indexer is missing Elias--Fano keys.");
+  }
+  absl::StatusOr<elias_fano::Decoder> decoder =
+      elias_fano::Decoder::Make(absl::MakeConstSpan(
+          reinterpret_cast<const char*>(keys->data()), keys->size()));
+  if (!decoder.ok()) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Invalid model feature indexer keys: ", decoder.status().message()));
+  }
+  if (decoder->size() != num_keys) {
+    return absl::InvalidArgumentError(
+        "Model feature indexer key count is inconsistent.");
+  }
+
+  // FeatureIndexer::Load validates the vector lengths, but the generated
+  // FlatBuffer does not constrain every quantized weight index to the
+  // codebook.  A structurally valid model with an out-of-range index would
+  // otherwise reach Dot()/GetWeight() and read past the codebook.  Check the
+  // references while the model is still in the validated, read-only buffer.
+  switch (indexer->weights_type()) {
+    case subako_nlp::FeatureWeightsData::FeatureWeightsFloats: {
+      const auto* weights = indexer->weights_as_FeatureWeightsFloats();
+      if (weights == nullptr || weights->weights() == nullptr ||
+          weights->weights()->size() != num_keys) {
+        return absl::InvalidArgumentError(
+            "Model has invalid floating-point feature weights.");
+      }
+      for (uint32_t i = 0; i < weights->weights()->size(); ++i) {
+        if (!std::isfinite(weights->weights()->Get(i))) {
+          return absl::InvalidArgumentError(
+              "Model has a non-finite feature weight.");
+        }
+      }
+      break;
+    }
+    case subako_nlp::FeatureWeightsData::FeatureWeightsQuantizedFixed8: {
+      const auto* weights =
+          indexer->weights_as_FeatureWeightsQuantizedFixed8();
+      if (weights == nullptr || weights->codebook() == nullptr ||
+          weights->weight_indices() == nullptr ||
+          weights->codebook()->size() != (1u << 8) ||
+          weights->weight_indices()->size() != num_keys) {
+        return absl::InvalidArgumentError(
+            "Model has invalid quantized 8-bit feature weights.");
+      }
+      for (uint32_t i = 0; i < weights->codebook()->size(); ++i) {
+        if (!std::isfinite(weights->codebook()->Get(i))) {
+          return absl::InvalidArgumentError(
+              "Model has a non-finite weight codebook entry.");
+        }
+      }
+      for (uint32_t i = 0; i < weights->weight_indices()->size(); ++i) {
+        if (weights->weight_indices()->Get(i) >= weights->codebook()->size()) {
+          return absl::InvalidArgumentError(
+              "Model has an out-of-range 8-bit weight codebook index.");
+        }
+      }
+      break;
+    }
+    case subako_nlp::FeatureWeightsData::FeatureWeightsQuantizedFixed16: {
+      const auto* weights =
+          indexer->weights_as_FeatureWeightsQuantizedFixed16();
+      if (weights == nullptr || weights->codebook() == nullptr ||
+          weights->weight_indices() == nullptr ||
+          weights->codebook()->size() != (1u << 16) ||
+          weights->weight_indices()->size() != num_keys) {
+        return absl::InvalidArgumentError(
+            "Model has invalid quantized 16-bit feature weights.");
+      }
+      for (uint32_t i = 0; i < weights->codebook()->size(); ++i) {
+        if (!std::isfinite(weights->codebook()->Get(i))) {
+          return absl::InvalidArgumentError(
+              "Model has a non-finite weight codebook entry.");
+        }
+      }
+      for (uint32_t i = 0; i < weights->weight_indices()->size(); ++i) {
+        if (weights->weight_indices()->Get(i) >= weights->codebook()->size()) {
+          return absl::InvalidArgumentError(
+              "Model has an out-of-range 16-bit weight codebook index.");
+        }
+      }
+      break;
+    }
+    case subako_nlp::FeatureWeightsData::NONE:
+      return absl::InvalidArgumentError("Model has no feature weights.");
+  }
+
+  if (cache == nullptr) return absl::OkStatus();
+  const auto* entries = cache->entries();
+  if (entries == nullptr || entries->size() == 0 ||
+      (entries->size() & 1u) != 0) {
+    return absl::InvalidArgumentError(
+        "Model feature lookup cache has an invalid entry count.");
+  }
+  if (cache->hash_multiplier() == 0) {
+    return absl::InvalidArgumentError(
+        "Model feature lookup cache has a zero hash multiplier.");
+  }
+  const size_t num_buckets = entries->size() / 2;
+  if (!std::has_single_bit(num_buckets) || num_buckets > (size_t{1} << 26)) {
+    return absl::InvalidArgumentError(
+        "Model feature lookup cache has an invalid bucket count.");
+  }
+  if ((reinterpret_cast<uintptr_t>(entries->Data()) & 0x0Fu) != 0) {
+    return absl::InvalidArgumentError(
+        "Model feature lookup cache entries are not 16-byte aligned.");
+  }
+
+  const auto* raw_entries = reinterpret_cast<
+      const subako_nlp::FeatureLookupCacheEntry*>(entries->Data());
+  const uint32_t invalid_id = std::numeric_limits<uint32_t>::max();
+  const uint32_t multiplier = cache->hash_multiplier();
+  const int shift = 32 - std::countr_zero(num_buckets);
+  for (size_t i = 0; i < entries->size(); ++i) {
+    const uint32_t fp = raw_entries[i].fingerprint();
+    const uint32_t id = raw_entries[i].id();
+    if (fp == 0) {
+      if (id != 0) {
+        return absl::InvalidArgumentError(
+            "Model feature lookup cache has a non-empty id in an empty slot.");
+      }
+      continue;
+    }
+    if (id >= num_keys && id != invalid_id) {
+      return absl::InvalidArgumentError(
+          "Model feature lookup cache contains an out-of-range feature id.");
+    }
+    const size_t expected_id = decoder->Find(fp);
+    if ((id == invalid_id && expected_id != num_keys) ||
+        (id != invalid_id &&
+         (expected_id == num_keys || id != expected_id))) {
+      return absl::InvalidArgumentError(
+          "Model feature lookup cache does not match the feature keys.");
+    }
+    const uint32_t hashed = fp * multiplier;
+    const size_t bucket =
+        static_cast<size_t>(static_cast<uint64_t>(hashed) >> shift);
+    if (bucket != i / 2) {
+      return absl::InvalidArgumentError(
+          "Model feature lookup cache contains an entry in the wrong bucket.");
+    }
   }
   return absl::OkStatus();
 }
@@ -574,6 +770,51 @@ std::string SerializeJson(const AnalysisOut& a, bool has_pitch_accent,
   return out;
 }
 
+void AppendCompactPart(std::string& out, const PronPart& p) {
+  const bool special = mecari::IsSpecialPron(p.pron);
+  out.push_back('[');
+  AppendJsonString(&out, p.pron);
+  absl::StrAppend(&out, ",",
+                  (special ? 1 : 0) | (p.is_foreign_script ? 2 : 0) |
+                      (p.has_accent ? 4 : 0) | (p.phrase_start ? 8 : 0),
+                  ",", p.accent_type, ",[");
+  if (!special && !p.pron.empty()) {
+    bool first = true;
+    for (mecari::MoraIterator it(
+             p.pron,
+             mecari::MoraIterator::kYieldNonMoraAsIndividualCodePoints);
+         !it.AtEnd(); ++it) {
+      if (!first) out.push_back(',');
+      first = false;
+      AppendJsonString(&out, *it);
+    }
+  }
+  out.append("]]");
+}
+
+// Projections that only consume pronunciation parts need no character
+// offset tables, surface strings or token metadata.
+std::string SerializePartsJson(const AnalysisOut& a, bool has_pitch_accent) {
+  std::string out;
+  out.reserve(32 + a.normalized_text.size() * 2);
+  out.push_back('[');
+  AppendJsonString(&out, a.normalized_text);
+  absl::StrAppend(&out, ",",
+                  (a.has_normalization_changes ? 1 : 0) |
+                      (has_pitch_accent ? 2 : 0),
+                  ",[");
+  bool first = true;
+  for (const TokenOut& t : a.tokens) {
+    for (const PronPart& p : t.pron_parts) {
+      if (!first) out.push_back(',');
+      first = false;
+      AppendCompactPart(out, p);
+    }
+  }
+  out.append("]]");
+  return out;
+}
+
 // Compact JSON (mecari_capi.h, MECARI_OUTPUT_COMPACT_JSON): arrays instead of
 // objects, code point offsets and moras precomputed.
 std::string SerializeCompactJson(const AnalysisOut& a, bool has_pitch_accent,
@@ -614,26 +855,8 @@ std::string SerializeCompactJson(const AnalysisOut& a, bool has_pitch_accent,
     out.append(",[");
     for (size_t j = 0; j < t.pron_parts.size(); ++j) {
       const PronPart& p = t.pron_parts[j];
-      const bool special = mecari::IsSpecialPron(p.pron);
       if (j > 0) out.push_back(',');
-      out.push_back('[');
-      AppendJsonString(&out, p.pron);
-      absl::StrAppend(&out, ",",
-                      (special ? 1 : 0) | (p.is_foreign_script ? 2 : 0) |
-                          (p.has_accent ? 4 : 0) | (p.phrase_start ? 8 : 0),
-                      ",", p.accent_type, ",[");
-      if (!special && !p.pron.empty()) {
-        bool first = true;
-        for (mecari::MoraIterator it(
-                 p.pron,
-                 mecari::MoraIterator::kYieldNonMoraAsIndividualCodePoints);
-             !it.AtEnd(); ++it) {
-          if (!first) out.push_back(',');
-          first = false;
-          AppendJsonString(&out, *it);
-        }
-      }
-      out.append("]]");
+      AppendCompactPart(out, p);
     }
     out.append("]]");
   }
@@ -669,6 +892,11 @@ absl::string_view PronTypeName(PronType t) {
 // ---------------------------------------------------------------------------
 // Free functions.
 // ---------------------------------------------------------------------------
+
+absl::Status ValidateFeatureIndexerData(
+    const subako_nlp::FeatureIndexerData* indexer) {
+  return ValidateFeatureIndexerDataImpl(indexer);
+}
 
 bool IcuDataEmbedded() {
 #ifdef PYMECARI_EMBED_ICU_DATA
@@ -847,7 +1075,7 @@ struct Engine::Impl {
   std::variant<std::monostate, LinearAnalyzer, PronOnlyAnalyzer> analyzer;
   // foreign_to_kana converter over the embedded model data, built on first use
   // by ForeignToKanaJson().
-  mutable absl::once_flag foreign_to_kana_once;
+  mutable std::mutex foreign_to_kana_mutex;
   mutable std::optional<
       absl::StatusOr<mecari::foreign_to_kana::ForeignToKanaConverter>>
       foreign_to_kana;
@@ -900,7 +1128,7 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
   {
     ScopedStageTimer timer(Slot(profile, &CreateProfile::copy_ns));
     if (borrow && decompressed.empty() &&
-        reinterpret_cast<uintptr_t>(raw.data()) % 8 == 0) {
+        reinterpret_cast<uintptr_t>(raw.data()) % 16 == 0) {
       impl->buffer = AlignedByteBuffer::Borrow(raw);
     } else {
       impl->buffer = std::make_unique<AlignedByteBuffer>(raw);
@@ -1010,11 +1238,93 @@ absl::StatusOr<std::string> Engine::AnalyzeJson(
   return Analyze(raw_input, OutputKind::kJson, profile);
 }
 
+absl::StatusOr<std::string> Engine::AnalyzeDiagnostics(
+    absl::string_view raw_input, uint64_t max_output_bytes) const {
+  constexpr uint64_t kDefaultMaxOutputBytes = 1ULL << 20;
+  constexpr uint64_t kMaxInputBytes = 4ULL << 20;
+  const uint64_t output_limit = max_output_bytes == 0
+                                    ? kDefaultMaxOutputBytes
+                                    : max_output_bytes;
+  if (output_limit == 0 || output_limit > (16ULL << 20)) {
+    return absl::InvalidArgumentError(
+        "diagnostics output limit must be between 1 and 16777216 bytes");
+  }
+  if (raw_input.size() > kMaxInputBytes) {
+    return absl::ResourceExhaustedError(
+        "diagnostics input exceeds the 4 MiB limit");
+  }
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(raw_input));
+
+  icu::Edits edits;
+  ABSL_ASSIGN_OR_RETURN(
+      std::string normalized,
+      mecari::NormalizeAndRewrite(
+          mecari::NormalizeTextOptions{.for_braille =
+                                           (pron_type_ == PronType::kTenji)},
+          raw_input, &edits));
+  const absl::string_view lattice_input =
+      ::mecari_util::StripTrailingWhitespace(normalized);
+  mecari::AnalyzerDiagnostics diagnostics;
+  if (!lattice_input.empty()) {
+    ABSL_RETURN_IF_ERROR(std::visit(
+        absl::Overload{
+            [&](const std::monostate&) -> absl::Status {
+              return absl::FailedPreconditionError("Engine is not loaded.");
+            },
+            [&](const LinearAnalyzer& analyzer) -> absl::Status {
+              JapaneseLatticeMecari lattice;
+              ABSL_ASSIGN_OR_RETURN(
+                  std::vector<JapaneseNodeMecari*> best_path,
+                  analyzer.Analyze(lattice_input, &lattice, &diagnostics));
+              return analyzer.PredictAccents(&lattice, best_path, &diagnostics);
+            },
+            [&](const PronOnlyAnalyzer& analyzer) -> absl::Status {
+              JapaneseLatticeMecariPronOnly lattice;
+              ABSL_ASSIGN_OR_RETURN(
+                  std::vector<JapaneseNodeMecariPronOnly*> best_path,
+                  analyzer.Analyze(lattice_input, &lattice, &diagnostics));
+              (void)best_path;
+              return absl::OkStatus();
+            },
+        },
+        impl_->analyzer));
+  }
+
+  // Keep this schema deliberately limited to upstream diagnostic messages.
+  // It does not relabel model scores as probabilities or expose unstable
+  // internal lattice node identities.
+  std::string out = "{\"normalized_text\":";
+  AppendJsonString(&out, normalized);
+  out.append(",\"has_normalization_changes\":");
+  AppendBool(&out, static_cast<bool>(edits.hasChanges()));
+  out.append(",\"sections\":[");
+  for (size_t section_index = 0; section_index < diagnostics.sections.size();
+       ++section_index) {
+    if (section_index != 0) out.push_back(',');
+    const auto& section = diagnostics.sections[section_index];
+    out.append("{\"title\":");
+    AppendJsonString(&out, section.title);
+    out.append(",\"messages\":[");
+    for (size_t message_index = 0; message_index < section.messages.size();
+         ++message_index) {
+      if (message_index != 0) out.push_back(',');
+      AppendJsonString(&out, section.messages[message_index].message);
+    }
+    out.append("]}");
+  }
+  out.append("]}");
+  if (out.size() > output_limit) {
+    return absl::ResourceExhaustedError(
+        "diagnostics output exceeds the configured limit");
+  }
+  return out;
+}
+
 absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
                                             OutputKind kind,
                                             AnalyzeProfile* profile) const {
   if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
-      kind != OutputKind::kPron) {
+      kind != OutputKind::kPartsJson && kind != OutputKind::kPron) {
     return absl::InvalidArgumentError("Unknown output kind.");
   }
   if (profile != nullptr) ++profile->calls;
@@ -1097,12 +1407,16 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
   ScopedStageTimer serialize_timer(
       Slot(profile, &AnalyzeProfile::serialize_ns));
   switch (kind) {
+    case OutputKind::kPartsJson:
+      return SerializePartsJson(a, has_pitch_accent());
     case OutputKind::kCompactJson:
       return SerializeCompactJson(a, has_pitch_accent(), raw_input);
     case OutputKind::kPron:
       return SerializePron(a);
     case OutputKind::kJson:
       break;
+    default:
+      return absl::InvalidArgumentError("Unknown output kind.");
   }
   return SerializeJson(a, has_pitch_accent(), raw_input.size());
 }
@@ -1131,6 +1445,281 @@ absl::StatusOr<std::string> WriteCorpusSentence(
 }
 
 }  // namespace
+
+absl::StatusOr<std::string> Engine::AnalyzeEx(
+    absl::string_view text, InputKind input_kind, OutputKind kind,
+    uint32_t flags) const {
+  constexpr uint32_t kKnownFlags = kNormalizeInput | kPredictAccents |
+                                   kApplyMarkupConstraints |
+                                   kIgnoreMarkupPitchAccent;
+  if ((flags & ~kKnownFlags) != 0) {
+    return absl::InvalidArgumentError("Unknown analyze flags.");
+  }
+  if (input_kind != InputKind::kPlain && input_kind != InputKind::kCorpus &&
+      input_kind != InputKind::kLtsv) {
+    return absl::InvalidArgumentError("Unknown input kind.");
+  }
+  if (input_kind == InputKind::kLtsv && kind != OutputKind::kMcorpus &&
+      kind != OutputKind::kLtsv) {
+    return absl::InvalidArgumentError(
+        "LTSV input supports only mcorpus or ltsv output.");
+  }
+  if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
+      kind != OutputKind::kPartsJson && kind != OutputKind::kPron &&
+      kind != OutputKind::kMcorpus &&
+      kind != OutputKind::kLtsv) {
+    return absl::InvalidArgumentError("Unknown output kind.");
+  }
+  if (input_kind == InputKind::kPlain &&
+      (flags & kIgnoreMarkupPitchAccent) != 0) {
+    return absl::InvalidArgumentError(
+        "ignore_markup_pitch_accent requires corpus input.");
+  }
+  if (input_kind == InputKind::kPlain &&
+      (flags & kApplyMarkupConstraints) != 0) {
+    return absl::InvalidArgumentError(
+        "apply_markup_constraints requires corpus input.");
+  }
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(text));
+
+  const bool normalize = (flags & kNormalizeInput) != 0;
+  const bool predict = (flags & kPredictAccents) != 0;
+  const bool constraints = (flags & kApplyMarkupConstraints) != 0;
+  const bool ignore_accent = (flags & kIgnoreMarkupPitchAccent) != 0;
+
+  auto analyze_plain = [&](absl::string_view raw)
+      -> absl::StatusOr<std::string> {
+    AnalysisOut a;
+    icu::Edits edits;
+    if (normalize) {
+      ABSL_ASSIGN_OR_RETURN(
+          a.normalized_text,
+          mecari::NormalizeAndRewrite(
+              mecari::NormalizeTextOptions{.for_braille =
+                                               (pron_type_ == PronType::kTenji)},
+              raw, &edits));
+    } else {
+      a.normalized_text = std::string(raw);
+    }
+    const absl::string_view lattice_input =
+        ::mecari_util::StripTrailingWhitespace(a.normalized_text);
+    if (lattice_input.empty()) {
+      a.trailing_whitespace = std::string(raw);
+    } else {
+      ABSL_RETURN_IF_ERROR(std::visit(
+          absl::Overload{
+              [&](const std::monostate&) -> absl::Status {
+                return absl::FailedPreconditionError("Engine is not loaded.");
+              },
+              [&](const LinearAnalyzer& analyzer) -> absl::Status {
+                JapaneseLatticeMecari lattice;
+                ABSL_ASSIGN_OR_RETURN(
+                    const auto nodes,
+                    analyzer.Analyze(lattice_input, &lattice,
+                                     /*diagnostics=*/nullptr));
+                if (predict)
+                  ABSL_RETURN_IF_ERROR(analyzer.PredictAccents(
+                      &lattice, nodes, /*diagnostics=*/nullptr));
+                return ExtractTokens<JapaneseNodeMecari,
+                                     /*kIncludeAccents=*/true>(
+                    raw, a.normalized_text, edits, lattice,
+                    absl::MakeConstSpan(nodes), &a.tokens,
+                    &a.trailing_whitespace);
+              },
+              [&](const PronOnlyAnalyzer& analyzer) -> absl::Status {
+                JapaneseLatticeMecariPronOnly lattice;
+                ABSL_ASSIGN_OR_RETURN(
+                    const auto nodes,
+                    analyzer.Analyze(lattice_input, &lattice,
+                                     /*diagnostics=*/nullptr));
+                return ExtractTokens<JapaneseNodeMecariPronOnly,
+                                     /*kIncludeAccents=*/false>(
+                    raw, a.normalized_text, edits, lattice,
+                    absl::MakeConstSpan(nodes), &a.tokens,
+                    &a.trailing_whitespace);
+              },
+          },
+          impl_->analyzer));
+    }
+    a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
+    switch (kind) {
+      case OutputKind::kPartsJson:
+        return SerializePartsJson(a, has_pitch_accent());
+      case OutputKind::kCompactJson:
+        return SerializeCompactJson(a, has_pitch_accent(), raw);
+      case OutputKind::kPron:
+        return SerializePron(a);
+      case OutputKind::kJson:
+        return SerializeJson(a, has_pitch_accent(), raw.size());
+      default:
+        return absl::InvalidArgumentError("Unsupported plain output kind.");
+    }
+  };
+
+  // The corpus serializers operate on AnnotatedSentence.  Keep this path
+  // separate from the JSON serializers so their output remains byte-for-byte
+  // compatible with the upstream CLI.
+  if (kind == OutputKind::kMcorpus || kind == OutputKind::kLtsv) {
+    mecari::AnnotatedSentence input;
+    std::string line(text);
+    if (input_kind == InputKind::kCorpus) {
+      ABSL_RETURN_IF_ERROR(mecari::ParseMcorpusSentence(text, &input));
+    } else if (input_kind == InputKind::kLtsv) {
+      mecari::TrainingCorpus corpus;
+      // Parser diagnostics can contain entire input lines.
+      if (!mecari::io::LoadTrainingCorpusFromLTSVString(text, &corpus).ok()) {
+        return absl::InvalidArgumentError("Invalid LTSV corpus input.");
+      }
+      if (corpus.sentences_size() != 1) {
+        return absl::InvalidArgumentError(
+            "LTSV input must contain exactly one complete sentence block.");
+      }
+      input = corpus.sentences(0);
+    }
+    if (input_kind == InputKind::kCorpus || input_kind == InputKind::kLtsv) {
+      if (constraints) {
+        // ProcessLineWithMarkupConstraints normalizes before removing accents.
+        if (normalize || ignore_accent) {
+          for (auto& token : *input.mutable_tokens()) {
+            ABSL_ASSIGN_OR_RETURN(std::string normalized,
+                                  mecari::NormalizeAndRewrite(token.surface()));
+            token.set_surface(std::move(normalized));
+          }
+        }
+        if (ignore_accent) {
+          for (auto& token : *input.mutable_tokens())
+            for (auto& part : *token.mutable_pron_parts()) part.clear_accent();
+        }
+      } else {
+        line = mecari::Detokenize(input);
+      }
+    }
+    mecari::AnnotatedSentence output;
+    ABSL_RETURN_IF_ERROR(std::visit(
+        absl::Overload{
+            [&](const std::monostate&) -> absl::Status {
+              return absl::FailedPreconditionError("Engine is not loaded.");
+            },
+            [&](const auto& analyzer) -> absl::Status {
+              typename std::decay_t<decltype(analyzer)>::lattice_type lattice;
+              if ((input_kind == InputKind::kCorpus ||
+                   input_kind == InputKind::kLtsv) &&
+                  constraints) {
+                ABSL_ASSIGN_OR_RETURN(
+                    const auto nodes,
+                    analyzer.Analyze(input, &lattice, /*diagnostics=*/nullptr));
+                if (predict)
+                  ABSL_RETURN_IF_ERROR(analyzer.PredictAccents(
+                      &lattice, nodes, /*diagnostics=*/nullptr));
+                return mecari::PopulateAnalyzerResult(
+                    lattice.text(), nodes, &output,
+                    /*use_oracle_accent=*/!ignore_accent);
+              }
+              // ProcessLine uses ordinary normalization even for the Tenji
+              // model. Braille normalization belongs to the JSON/API path.
+              if (normalize) {
+                ABSL_ASSIGN_OR_RETURN(line, mecari::NormalizeAndRewrite(line));
+              }
+              ABSL_ASSIGN_OR_RETURN(
+                  const auto nodes,
+                  analyzer.Analyze(line, &lattice, /*diagnostics=*/nullptr));
+              if (predict)
+                ABSL_RETURN_IF_ERROR(analyzer.PredictAccents(
+                    &lattice, nodes, /*diagnostics=*/nullptr));
+              return mecari::PopulateAnalyzerResult(lattice.text(), nodes,
+                                                    &output);
+            },
+        },
+        impl_->analyzer));
+    return WriteCorpusSentence(output, kind == OutputKind::kLtsv);
+  }
+
+  // For JSON/compact/pron, retain the established serializer and support the
+  // option combinations that affect plain input. Corpus constraints use the
+  // same constrained analyzer path as the dedicated markup API.
+  if (input_kind == InputKind::kCorpus) {
+    mecari::AnnotatedSentence input;
+    ABSL_RETURN_IF_ERROR(mecari::ParseMcorpusSentence(text, &input));
+    if (constraints) {
+      const std::string raw = mecari::Detokenize(input);
+      if (normalize) {
+        for (auto& token : *input.mutable_tokens()) {
+          ABSL_ASSIGN_OR_RETURN(std::string normalized,
+                                mecari::NormalizeAndRewrite(token.surface()));
+          token.set_surface(std::move(normalized));
+        }
+      }
+      if (ignore_accent) {
+        for (auto& token : *input.mutable_tokens())
+          for (auto& part : *token.mutable_pron_parts()) part.clear_accent();
+      }
+      AnalysisOut a;
+      icu::Edits edits;
+      if (normalize) {
+        ABSL_ASSIGN_OR_RETURN(
+            a.normalized_text,
+            mecari::NormalizeAndRewrite(
+                mecari::NormalizeTextOptions{.for_braille =
+                                                 (pron_type_ == PronType::kTenji)},
+                raw, &edits));
+        if (mecari::Detokenize(input) != a.normalized_text) {
+          return absl::InvalidArgumentError(
+              "The annotated spans normalize differently from the whole text.");
+        }
+      } else {
+        a.normalized_text = raw;
+      }
+      ABSL_RETURN_IF_ERROR(std::visit(
+          absl::Overload{
+              [&](const std::monostate&) -> absl::Status {
+                return absl::FailedPreconditionError("Engine is not loaded.");
+              },
+              [&](const LinearAnalyzer& analyzer) -> absl::Status {
+                JapaneseLatticeMecari lattice;
+                ABSL_ASSIGN_OR_RETURN(
+                    const auto nodes,
+                    analyzer.Analyze(input, &lattice, /*diagnostics=*/nullptr));
+                if (predict)
+                  ABSL_RETURN_IF_ERROR(analyzer.PredictAccents(
+                      &lattice, nodes, /*diagnostics=*/nullptr));
+                return ExtractTokens<JapaneseNodeMecari,
+                                     /*kIncludeAccents=*/true>(
+                    raw, a.normalized_text, edits, lattice,
+                    absl::MakeConstSpan(nodes), &a.tokens,
+                    &a.trailing_whitespace);
+              },
+              [&](const PronOnlyAnalyzer& analyzer) -> absl::Status {
+                JapaneseLatticeMecariPronOnly lattice;
+                ABSL_ASSIGN_OR_RETURN(
+                    const auto nodes,
+                    analyzer.Analyze(input, &lattice, /*diagnostics=*/nullptr));
+                return ExtractTokens<JapaneseNodeMecariPronOnly,
+                                     /*kIncludeAccents=*/false>(
+                    raw, a.normalized_text, edits, lattice,
+                    absl::MakeConstSpan(nodes), &a.tokens,
+                    &a.trailing_whitespace);
+              },
+          },
+          impl_->analyzer));
+      a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
+      switch (kind) {
+        case OutputKind::kPartsJson:
+          return SerializePartsJson(a, has_pitch_accent());
+        case OutputKind::kCompactJson:
+          return SerializeCompactJson(a, has_pitch_accent(), raw);
+        case OutputKind::kPron:
+          return SerializePron(a);
+        case OutputKind::kJson:
+          return SerializeJson(a, has_pitch_accent(), raw.size());
+        default:
+          return absl::InvalidArgumentError("Unsupported corpus output kind.");
+      }
+    }
+    return analyze_plain(mecari::Detokenize(input));
+  }
+
+  return analyze_plain(text);
+}
 
 absl::StatusOr<std::string> Engine::AnalyzeCorpus(
     absl::string_view text, absl::string_view format) const {
@@ -1252,7 +1841,7 @@ absl::StatusOr<std::string> Engine::AnalyzeMarkup(
     absl::string_view markup, OutputKind kind,
     bool ignore_markup_accent) const {
   if (kind != OutputKind::kJson && kind != OutputKind::kCompactJson &&
-      kind != OutputKind::kPron) {
+      kind != OutputKind::kPartsJson && kind != OutputKind::kPron) {
     return absl::InvalidArgumentError("Unknown output kind.");
   }
   mecari::AnnotatedSentence input;
@@ -1311,12 +1900,16 @@ absl::StatusOr<std::string> Engine::AnalyzeMarkup(
   }
   a.has_normalization_changes = static_cast<bool>(edits.hasChanges());
   switch (kind) {
+    case OutputKind::kPartsJson:
+      return SerializePartsJson(a, has_pitch_accent());
     case OutputKind::kCompactJson:
       return SerializeCompactJson(a, has_pitch_accent(), raw);
     case OutputKind::kPron:
       return SerializePron(a);
     case OutputKind::kJson:
       break;
+    default:
+      return absl::InvalidArgumentError("Unknown output kind.");
   }
   return SerializeJson(a, has_pitch_accent(), raw.size());
 }
@@ -1347,17 +1940,24 @@ const mecari::foreign_to_kana::ForeignToKanaModelData* EmbeddedForeignToKana(
 absl::StatusOr<std::string> Engine::ForeignToKanaJson(
     absl::string_view text) const {
   ABSL_RETURN_IF_ERROR(ValidateUtf8(text));
-  absl::call_once(impl_->foreign_to_kana_once, [this] {
-    const auto* data = EmbeddedForeignToKana(kind_, impl_->buffer->data());
-    if (data == nullptr) {
-      impl_->foreign_to_kana.emplace(absl::NotFoundError(
-          "This model has no embedded foreign_to_kana data."));
-      return;
+  // Publish both success and failure under the same lock. The cached
+  // result is immutable for the rest of the engine lifetime, so Convert
+  // itself can still run concurrently.
+  const auto& converter = [this]() -> const auto& {
+    std::lock_guard<std::mutex> lock(impl_->foreign_to_kana_mutex);
+    auto& cached = impl_->foreign_to_kana;
+    if (!cached) {
+      const auto* data = EmbeddedForeignToKana(kind_, impl_->buffer->data());
+      if (data == nullptr) {
+        cached.emplace(absl::NotFoundError(
+            "This model has no embedded foreign_to_kana data."));
+      } else {
+        cached.emplace(
+            mecari::foreign_to_kana::ForeignToKanaConverter::Create(data));
+      }
     }
-    impl_->foreign_to_kana.emplace(
-        mecari::foreign_to_kana::ForeignToKanaConverter::Create(data));
-  });
-  const auto& converter = *impl_->foreign_to_kana;
+    return *cached;
+  }();
   if (!converter.ok()) return converter.status();
   ABSL_ASSIGN_OR_RETURN(std::vector<mecari::foreign_to_kana::WordResult> words,
                         converter->Convert(text));
@@ -1418,7 +2018,7 @@ absl::StatusOr<std::unique_ptr<PronAligner>> PronAligner::Create(
   }
   auto impl = std::make_unique<Impl>();
   if (borrow && decompressed.empty() &&
-      reinterpret_cast<uintptr_t>(raw.data()) % 8 == 0) {
+      reinterpret_cast<uintptr_t>(raw.data()) % 16 == 0) {
     impl->buffer = AlignedByteBuffer::Borrow(raw);
   } else {
     impl->buffer = std::make_unique<AlignedByteBuffer>(raw);

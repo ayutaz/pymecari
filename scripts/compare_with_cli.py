@@ -28,6 +28,11 @@ Usage::
         --model .cache/models/models-20261217/mecari_prons_pitch.bin.xz \
         --input tests/data/test_sentences.tsv --report out.md --json out.json
 
+For pronunciation-only models such as Tenji, pass ``--no-predict-accents
+--no-accent-metrics``. This compares the plain corpus output with the official
+CLI's explicit ``--predict_accents=false`` mode and leaves pitch fields
+undefined.
+
 ``--self-check`` runs without the CLI (it only builds on Linux): pymecari's own
 CLI-format output stands in for the CLI, so the byte metrics are skipped and the
 structural metrics compare pymecari's two code paths.
@@ -480,7 +485,14 @@ def _cli_env(cli: str) -> dict[str, str]:
 
 
 def _run_cli_once(
-    cli: str, model: str, fmt: str, texts: Sequence[str], workdir: Path, timeout: float
+    cli: str,
+    model: str,
+    fmt: str,
+    texts: Sequence[str],
+    workdir: Path,
+    timeout: float,
+    *,
+    predict_accents: bool = True,
 ) -> tuple[int, str, str, list[str]]:
     fd, in_path = tempfile.mkstemp(prefix="in_", suffix=".txt", dir=workdir)
     with os.fdopen(fd, "wb") as f:
@@ -491,6 +503,7 @@ def _run_cli_once(
         f"--model={model}",
         f"--input={in_path}",
         "--input_format=plain",
+        f"--predict_accents={'true' if predict_accents else 'false'}",
         f"--output={out_path}",
         f"--output_format={fmt}",
     ]
@@ -511,7 +524,9 @@ class CliUnusableError(RuntimeError):
     """The official CLI fails even on a trivial sentence (broken build or environment)."""
 
 
-def preflight_cli(cli: str, model: str, timeout: float) -> None:
+def preflight_cli(
+    cli: str, model: str, timeout: float, *, predict_accents: bool = True
+) -> None:
     """Runs the CLI once on a trivial sentence before the real comparison.
 
     run_cli() bisects a failing batch to isolate bad lines; if the CLI cannot run at
@@ -519,7 +534,15 @@ def preflight_cli(cli: str, model: str, timeout: float) -> None:
     """
     with tempfile.TemporaryDirectory(prefix="mecari_cli_preflight_") as td:
         for fmt in ("mcorpus", "ltsv"):
-            rc, out, stderr, cmd = _run_cli_once(cli, model, fmt, ["テスト"], Path(td), timeout)
+            rc, out, stderr, cmd = _run_cli_once(
+                cli,
+                model,
+                fmt,
+                ["テスト"],
+                Path(td),
+                timeout,
+                predict_accents=predict_accents,
+            )
             if rc != 0 or not out.strip():
                 raise CliUnusableError(
                     f"the official CLI fails on a trivial sentence ({fmt}): exit code {rc}\n"
@@ -528,7 +551,14 @@ def preflight_cli(cli: str, model: str, timeout: float) -> None:
 
 
 def run_cli(
-    cli: str, model: str, fmt: str, units: Sequence[Unit], workdir: Path, timeout: float
+    cli: str,
+    model: str,
+    fmt: str,
+    units: Sequence[Unit],
+    workdir: Path,
+    timeout: float,
+    *,
+    predict_accents: bool = True,
 ) -> CliRun:
     """Runs the CLI once over all units; bisects on failure to isolate bad lines."""
     splitter = split_mcorpus if fmt == "mcorpus" else split_ltsv
@@ -538,7 +568,13 @@ def run_cli(
         if not batch:
             return
         rc, out, stderr, cmd = _run_cli_once(
-            cli, model, fmt, [u.text for u in batch], workdir, timeout
+            cli,
+            model,
+            fmt,
+            [u.text for u in batch],
+            workdir,
+            timeout,
+            predict_accents=predict_accents,
         )
         result.invocations += 1
         if len(result.commands) < 3:
@@ -708,7 +744,11 @@ def reconstruct_text(toks: Sequence[Tok]) -> str:
 
 
 def compare_structure(
-    cli: Sequence[Tok], py: Sequence[Tok], py_norm: str
+    cli: Sequence[Tok],
+    py: Sequence[Tok],
+    py_norm: str,
+    *,
+    compare_accents: bool = True,
 ) -> dict[str, bool | None]:
     """Structural comparison of CLI tokens and JSON tokens.
 
@@ -730,10 +770,16 @@ def compare_structure(
     cp = [p for t in cli for p in t.parts]
     pp = [p for t in py for p in t.parts]
     r["pron"] = [p.pron for p in cp] == [p.pron for p in pp]
-    r["accent_nucleus"] = [(p.has_accent, p.accent_type) for p in cp] == [
-        (p.has_accent, p.accent_type) for p in pp
-    ]
-    r["phrase_boundary"] = [p.phrase_start for p in cp] == [p.phrase_start for p in pp]
+    if compare_accents:
+        r["accent_nucleus"] = [(p.has_accent, p.accent_type) for p in cp] == [
+            (p.has_accent, p.accent_type) for p in pp
+        ]
+        r["phrase_boundary"] = [p.phrase_start for p in cp] == [p.phrase_start for p in pp]
+    else:
+        # Tenji is pronunciation-only. Its contract is the plain corpus
+        # output; pitch metrics are deliberately not fabricated or required.
+        r["accent_nucleus"] = None
+        r["phrase_boundary"] = None
     r["normalized_text"] = reconstruct_text(cli) == py_norm
     return r
 
@@ -838,6 +884,8 @@ def run_compare(
     timeout: float = 1800.0,
     threads: int = 8,
     categories: Iterable[str] | None = None,
+    predict_accents: bool = True,
+    compare_accents: bool = True,
     log: Callable[[str], None] = lambda s: print(s, file=sys.stderr),
 ) -> CompareResult:
     sentences = load_sentences(input_path)
@@ -847,15 +895,36 @@ def run_compare(
     units, skipped = build_units(sentences)
     model_bytes = Path(model).read_bytes()
     be = make_backend(backend, native_lib, model_bytes)
+    engine_info = be.info()
+    build_info = be.build_info()
+    # The Tenji JSON/web-demo path uses NormalizeTextOptions{for_braille=true}
+    # so circled numbers and other braille-sensitive compatibility characters
+    # are preserved.  mecari_analyze_main's plain corpus/LTSV path has no
+    # for_braille flag and uses the ordinary normalization.  Detect this from
+    # the loaded model capability, rather than from a filename supplied by a
+    # caller. Its byte outputs remain directly comparable; JSON structural
+    # normalization is not.
+    is_tenji_model = engine_info.get("pron_type") == "tenji"
     log(f"[compare] backend={be.name} model={model} units={len(units)} skipped={len(skipped)}")
     if cli is not None:
-        preflight_cli(cli, model, timeout=min(timeout, 300.0))
+        preflight_cli(
+            cli, model, timeout=min(timeout, 300.0), predict_accents=predict_accents
+        )
     try:
         with tempfile.TemporaryDirectory(prefix="mecari_cli_") as td:
             with concurrent.futures.ThreadPoolExecutor(max_workers=2 + threads) as pool:
                 cli_futs = (
                     {
-                        fmt: pool.submit(run_cli, cli, model, fmt, units, Path(td), timeout)
+                        fmt: pool.submit(
+                            run_cli,
+                            cli,
+                            model,
+                            fmt,
+                            units,
+                            Path(td),
+                            timeout,
+                            predict_accents=predict_accents,
+                        )
                         for fmt in ("mcorpus", "ltsv")
                     }
                     if cli is not None
@@ -892,9 +961,6 @@ def run_compare(
                 cli_res[fmt] = CliRun(
                     {u.uid: r[fmt] for u, r in zip(units, py_res, strict=True) if fmt in r}, {}
                 )
-        engine_info = be.info()
-        build_info = be.build_info()
-
         extra_errors = []
         for s, r in zip(extra_texts, extra_res):
             errs = {k: v for k, v in r.items() if k.endswith("_error")}
@@ -935,11 +1001,23 @@ def run_compare(
             if "json_error" in pr:
                 errors["pymecari_json"] = pr["json_error"]
             c_ltsv = cli_res["ltsv"].outputs.get(u.uid)
-            if c_ltsv is not None and "json" in pr:
+            if is_tenji_model:
+                for k in STRUCT_METRICS:
+                    m[k] = None
+                details["structure"] = {
+                    "skipped": "Tenji JSON uses braille-specific normalization; "
+                    "official CLI corpus/LTSV has no equivalent flag"
+                }
+            elif c_ltsv is not None and "json" in pr:
                 try:
                     ct = parse_cli_ltsv(c_ltsv, be.split_moras)
                     pt = json_tokens(pr["json"])
-                    sm = compare_structure(ct, pt, pr["json"].get("normalized_text", ""))
+                    sm = compare_structure(
+                        ct,
+                        pt,
+                        pr["json"].get("normalized_text", ""),
+                        compare_accents=compare_accents,
+                    )
                     m.update(sm)
                     if not all(v is not False for v in sm.values()):
                         details["structure"] = {
@@ -986,6 +1064,9 @@ def run_compare(
             "input": str(input_path),
             "backend": be.name,
             "engine_info": engine_info,
+            "json_structure_comparison": (
+                "not_comparable_braille_normalization" if is_tenji_model else "comparable"
+            ),
             "build_info": build_info,
             "python": sys.version.split()[0],
             "platform": platform.platform(),
@@ -1214,6 +1295,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--timeout", type=float, default=1800.0, help="timeout per CLI invocation (s)")
     ap.add_argument(
+        "--no-predict-accents",
+        action="store_true",
+        help="pass --predict_accents=false to the official CLI (for pronunciation-only models)",
+    )
+    ap.add_argument(
+        "--no-accent-metrics",
+        action="store_true",
+        help="do not evaluate pitch-accent JSON metrics (for pronunciation-only models)",
+    )
+    ap.add_argument(
         "--allow-diff", action="store_true", help="exit 0 even if differences are found"
     )
     args = ap.parse_args(argv)
@@ -1238,6 +1329,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             timeout=args.timeout,
             threads=args.threads,
             categories=args.category,
+            predict_accents=not args.no_predict_accents,
+            compare_accents=not args.no_accent_metrics,
         )
     except (RuntimeError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)

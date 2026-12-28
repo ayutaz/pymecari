@@ -40,16 +40,23 @@ struct BatchResult {
 // Upper bound for num_threads (larger requests are clamped).
 inline constexpr int kMaxBatchThreads = 256;
 
+// Bound the caller-controlled metadata allocation made before workers start.
+// A million entries still permits large dataset shards while preventing a
+// hostile size_t from turning this API into an unbounded vector allocation.
+inline constexpr std::size_t kMaxBatchItems = std::size_t{1} << 20;
+
 // Analyzes every text with engine.Analyze(text, kind) on up to `num_threads`
 // threads (0 = std::thread::hardware_concurrency(); never more threads than
 // texts; 1 = only the calling thread, no thread is created). Items are taken
 // from a shared counter, so long and short texts balance across threads.
-// `cancel` (optional): polled before each item; once it is non-zero, items
-// that have not started get CANCELLED with the message "Cancelled.".
+// `cancel_flag` (optional): points to caller-owned int32_t storage that is
+// updated with atomic stores; it is polled before each item. Once it is
+// non-zero, items that have not started get CANCELLED with the message
+// "Cancelled.".
 // One bad item (e.g. invalid UTF-8) does not stop the others.
 void AnalyzeBatch(const Engine& engine, absl::Span<const absl::string_view> texts,
                   Engine::OutputKind kind, int num_threads,
-                  const std::atomic<int32_t>* cancel, BatchResult* out);
+                  const int32_t* cancel_flag, BatchResult* out);
 
 }  // namespace pymecari
 

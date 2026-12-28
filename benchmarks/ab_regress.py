@@ -18,7 +18,8 @@ differences are reported. Use ``--report-only`` on shared runners: a measured
 regression is still recorded, but timing alone does not fail the command. Input
 and measurement failures remain errors in that mode.
 
-Each build uses the model release it pins (``pymecari.models.MODEL_RELEASE``): the
+With --model-path both builds use one offline model and compare output digests.
+By default each build uses the model release it pins (``pymecari.models.MODEL_RELEASE``): the
 unmeasured first run of each build may download it, even with ``PYMECARI_OFFLINE=1``.
 When the two releases differ (a model update), the report says so: the ratios then
 include the effect of the new model, not only of the code.
@@ -32,6 +33,7 @@ Standard library only. Exit status: 0 ok, 1 regression, 2 usage / setup error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import statistics
@@ -51,13 +53,15 @@ METRICS = ("single", "batch")
 
 # Runs inside each venv; prints one JSON line. argv: sentences file, model, repeat, threads.
 _WORKER = r"""
-import json, sys, time
+import hashlib, json, sys, time
+from pathlib import Path
 import pymecari
 from pymecari import models
 path, model, repeat, threads = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 single_repeat = int(sys.argv[5])
 texts = [t for t in open(path, encoding="utf-8").read().split("\n") if t]
-a = pymecari.Analyzer(model)
+shared = sys.argv[6]
+a = pymecari.Analyzer(model, model_path=shared, offline=True) if shared else pymecari.Analyzer(model)
 if hasattr(a, "reading_batch"):
     readings = lambda xs: a.reading_batch(xs, num_threads=threads)
     batch_api = "reading_batch"
@@ -67,24 +71,43 @@ else:  # builds before reading_batch: the closest equivalent
 for t in texts[:50]:
     a.analyze(t)
 readings(texts)
+cpu_start = time.process_time()
 t0 = time.perf_counter()
 for _ in range(single_repeat):
     for t in texts:
         a.analyze(t)
 single = time.perf_counter() - t0
+single_cpu = time.process_time() - cpu_start
 many = texts * repeat
+cpu_start = time.process_time()
 t0 = time.perf_counter()
 out = readings(many)
 batch = time.perf_counter() - t0
-assert len(out) == len(many)
-print(json.dumps({"single": single, "batch": batch, "version": pymecari.__version__,
+batch_cpu = time.process_time() - cpu_start
+if not many or len(out) != len(many):
+    raise ValueError("missing batch output")
+memory = {}
+rollup = Path("/proc/self/smaps_rollup")
+if rollup.is_file():
+    for line in rollup.read_text().splitlines():
+        key, _, value = line.partition(":")
+        if key in ("Rss", "Pss"):
+            memory[key.lower() + "_kib"] = int(value.split()[0])
+output_digest = hashlib.sha256(json.dumps(out, ensure_ascii=False).encode()).hexdigest()
+model_digest = None
+if shared:
+    with open(shared, "rb") as stream:
+        model_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+print(json.dumps({"single_cpu_s": single_cpu, "batch_cpu_s": batch_cpu,
+                  "single": single, "model_sha256": model_digest,
+                  "output_sha256": output_digest, **memory, "batch": batch, "version": pymecari.__version__,
                   "model_release": models.MODEL_RELEASE,
                   "texts": len(texts), "batch_texts": len(many), "batch_api": batch_api}))
 """
 
 
 def load_sentences(path: Path) -> list[str]:
-    """Texts of tests/data/test_sentences.tsv (escapes not decoded: any text will do)."""
+    """Texts of tests/data/test_sentences.tsv (omit empty texts as in the timed worker)."""
     out: list[str] = []
     header = False
     for line in path.read_text(encoding="utf-8").split("\n"):
@@ -94,7 +117,7 @@ def load_sentences(path: Path) -> list[str]:
             header = True
             continue
         cols = line.split("\t")
-        if len(cols) >= 3 and "\\" not in cols[2]:  # noqa: PLR2004
+        if len(cols) >= 3 and cols[2] and "\\" not in cols[2]:  # noqa: PLR2004
             out.append(cols[2])
     return out
 
@@ -137,6 +160,7 @@ def run_once(
             str(args.batch_repeat),
             str(args.batch_threads),
             str(args.single_repeat),
+            str(args.model_path.resolve()) if args.model_path else "",
         ],
         capture_output=True,
         text=True,
@@ -150,11 +174,17 @@ def run_once(
     return result
 
 
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--baseline", type=Path, required=True, help="baseline wheel (.whl)")
     ap.add_argument("--candidate", type=Path, required=True, help="candidate wheel (.whl)")
     ap.add_argument("--model", default="prons_pitch")
+    ap.add_argument("--model-path", type=Path, help="one trusted model shared by both builds")
     ap.add_argument("--rounds", type=int, default=6, help="rounds (each measures both builds)")
     ap.add_argument("--single-repeat", type=int, default=3, help="passes over the texts (single)")
     ap.add_argument("--batch-repeat", type=int, default=20, help="copies of the texts (batch)")
@@ -190,7 +220,7 @@ def main() -> int:
         name: run_once(py, texts_file, args, allow_download=True)["model_release"]
         for name, py in builds.items()
     }
-    same_model = releases["baseline"] == releases["candidate"]
+    same_model = bool(args.model_path) or releases["baseline"] == releases["candidate"]
     if not same_model:
         print(
             f"ab_regress: note: the model releases differ ({releases['baseline']} -> "
@@ -210,6 +240,11 @@ def main() -> int:
             flush=True,
         )
 
+    if args.model_path:
+        for key in ("model_sha256", "output_sha256"):
+            digests = {r[name].get(key) for r in rounds for name in builds}
+            if len(digests) != 1 or not all(digests):
+                raise ValueError(f"missing or inconsistent {key} in paired measurements")
     verdict: dict[str, Any] = {}
     failed = []
     for m in METRICS:
@@ -218,6 +253,7 @@ def main() -> int:
         bad = med > 1 + args.threshold
         verdict[m] = {
             "median_ratio": med,
+            "mad_ratio": statistics.median(abs(ratio - med) for ratio in ratios),
             "min_ratio": min(ratios),
             "max_ratio": max(ratios),
             "baseline_median_s": statistics.median(r["baseline"][m] for r in rounds),
@@ -238,6 +274,13 @@ def main() -> int:
             "batch_threads": args.batch_threads,
             "threshold": args.threshold,
             "report_only": args.report_only,
+            "shared_model": bool(args.model_path),
+            "baseline_sha256": file_sha256(args.baseline),
+            "candidate_sha256": file_sha256(args.candidate),
+            "input_sha256": file_sha256(texts_file),
+            "affinity": sorted(os.sched_getaffinity(0))
+            if hasattr(os, "sched_getaffinity")
+            else None,
             "baseline_wheel": args.baseline.name,
             "candidate_wheel": args.candidate.name,
             "baseline_model_release": releases["baseline"],
@@ -266,6 +309,27 @@ def main() -> int:
             f"Model releases differ: baseline `{releases['baseline']}`, candidate "
             f"`{releases['candidate']}`. The ratios include the effect of the new model.",
         ]
+    if args.model_path:
+        lines.extend(["", "Model and batch output digests match across all measured runs."])
+    for metric in METRICS:
+        cpu = metric + "_cpu_s"
+        if all(cpu in r[name] for r in rounds for name in builds):
+            times = [
+                statistics.median(r[name][cpu] for r in rounds)
+                for name in ("baseline", "candidate")
+            ]
+            lines.extend(
+                [
+                    "",
+                    f"Median {metric} process CPU seconds (baseline / candidate) {times[0]:.4f} / {times[1]:.4f}",
+                ]
+            )
+    for key in ("rss_kib", "pss_kib"):
+        if all(r[side].get(key) for r in rounds for side in builds):
+            values = [statistics.median(r[side][key] for r in rounds) for side in builds]
+            lines.extend(
+                ["", f"Retained batch {key} (baseline / candidate) {values[0]} / {values[1]}"]
+            )
     md = "\n".join(lines) + "\n"
     print(md)
     if args.out:

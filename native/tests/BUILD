@@ -19,6 +19,17 @@
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 cc_test(
+    name = "tenji_test",
+    size = "large",
+    srcs = ["tenji_test.cc"],
+    linkstatic = True,
+    deps = [
+        "//pymecari_native:tenji",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "capi_test",
     size = "large",
     srcs = ["capi_test.cc"],
