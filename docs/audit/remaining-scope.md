@@ -6,10 +6,30 @@ release announcement. No 0.5 tag or publication is authorized by this work.
 ## 残課題と実施順（2026-12-28 JST）
 
 [台帳](v0.5.0-ledger.json) の35項目中、**30項目を開発版の範囲で検証済み**。残る5項目はすべて P0。
-最新の検証対象は [PR #102](https://github.com/ayutaz/pymecari/pull/102) を統合した `develop` の `795ad4d`（`0.4.1.dev85`）。
+最新の検証対象は [PR #104](https://github.com/ayutaz/pymecari/pull/104) を統合した `develop` の `93422ce`（`0.4.1.dev90`）。
 0.5.0 の公開可否は公開用のソースと配布物で別途判定する。
 
 ### 開発ブランチの確認
+
+- `93422ce` で [CI](https://github.com/ayutaz/pymecari/actions/runs/52200623166)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/52200627263)、[6環境の wheel ビルドとインストール](https://github.com/ayutaz/pymecari/actions/runs/52200571576)、[文書](https://github.com/ayutaz/pymecari/actions/runs/52200571686)が成功。開発版の検証記録と配布物を独立レビューした。
+- [前処理](dataset-matrix.md)は5環境で各250ケースと10万行の復旧を確認。Windows x64 は pandas の有無を分けて実施。Arrow 入力からテキスト出力する場合も処理前に配列変換を初期化するよう変更した。[ローカル試験](windows-93422ce.json)には時間切れや PR 版の終了異常も記録した。過去のアクセス違反との関連は未確認。
+- [macOS ARM64 の 3.13t](https://github.com/ayutaz/pymecari/actions/runs/52200571576/job/161422766339) では GIL 無効で統合試験738件に成功。点字・並行処理41件を別プロセスで5回確認し、スレッド数を1と4に設定した並行バッチ試験も時間制限付きで実施した。過去の停止原因は未特定。
+- [依存関係](dependency-security.md)と[配布物](wheel-audit-93422ce.json)を照合し、6 wheel とローカル sdist、集約版の計8件で SPDX の形式検証に成功。依存アーカイブ延べ64件のハッシュが一致した。リンクされたコードの帰属と実行環境の調査は継続する。
+- [ネイティブ検証](native-93422ce.json)では Git とローカル sdist の双方で通常・ASan・TSan 各63件と時間制限付きのファズ試験2種類に成功。Git の TSan は初回に45分で時間切れとなり、同じバイナリで制限を延長して再試験した。公開 API・モデル・パッチを照合し、Linux x86_64 の CI 版と再ビルド版で日英 README の例、オフライン利用と移行手順を確認した。
+
+#### 公開版 0.4.0 との比較
+
+[GitHub Actions](https://github.com/ayutaz/pymecari/actions/runs/52218418103) の共有環境で PyPI の 0.4.0 と開発版の wheel をハッシュで固定し、実行順を交互に入れ替えて各12組を計測した。[全試行](paired-93422ce.json)で入力、実際に使用したモデルとバッチ出力のハッシュが一致した。Linux、CPython 3.12.16、`prons_pitch` で343文を1件ずつ3周、バッチは20周分をまとめて2スレッドで処理した。
+
+| CPU | 1件ずつの時間比 | バッチ時間比 | 0.4.0 の PSS (KiB) | 開発版の PSS (KiB) |
+|---|---:|---:|---:|---:|
+| AMD EPYC 9V74 | 0.998 | 1.029 | 67,537.5 | 64,443 |
+| ARM64（機種未取得） | 0.999 | 0.995 | 66,874.5 | 64,302 |
+
+時間比は各組の経過時間（開発版 ÷ 0.4.0）の中央値。PSS はバッチ後の中央値で、ピークは未計測。x86_64 ではバッチの時間比が 1 を上回った。専用機を確保できていないため、性能の合否は保留している。
+<!-- TODO(verify): 専用機での性能判定、過去の異常の原因調査、公開版の依存関係と最終監査を完了する。 -->
+
+### 以前の開発版 `795ad4d`
 
 - `795ad4d` で [CI](https://github.com/ayutaz/pymecari/actions/runs/52159995451)、[公式 CLI 比較](https://github.com/ayutaz/pymecari/actions/runs/52160001451)、[6環境の wheel ビルドとインストール](https://github.com/ayutaz/pymecari/actions/runs/52159938648) が成功。
 - [配布物の監査](wheel-audit-795ad4d.json)では各 wheel の RECORD、対象 CPU、C API 37件、動的依存先と同梱ライセンスを照合。依存アーカイブは延べ64件のハッシュが一致した。[依存関係の調査](dependency-security.md)で、Windows の同名ライブラリと macOS の SDK 由来の入力を識別した。
@@ -79,10 +99,10 @@ PR #87 の `da69a3b` で[配布物](https://github.com/ayutaz/pymecari/actions/r
 
 | 優先度 | 作業 | 台帳 ID | 次の確認 |
 |---|---|---|---|
-| P0 | 実リンクとライセンス | DEP-01 | [6環境のリンクマップ](wheel-audit-795ad4d.json)を踏まえ、最終版でヘッダー由来のコード、複数のライブラリが定義するシンボル、ランタイムとツールチェーンの寄与を確認する。 |
+| P0 | 実リンクとライセンス | DEP-01 | [6環境のリンクマップ](wheel-audit-93422ce.json)を踏まえ、最終版でヘッダー由来のコード、複数のライブラリが定義するシンボル、ランタイムとツールチェーンの寄与を確認する。 |
 | P0 | SBOM と脆弱性 | SAFE-02 | [wheel 別の部分的な SPDX 一覧](dependency-security.md)に未確定の入力を反映し、パッチと実行環境の差を含めて最終配布物ごとにライセンスと脆弱性を再照合する。 |
 | P0 | 前処理と復旧 | DATA-01 | [5環境の組み合わせ試験](dataset-matrix.md)は成功。[Windows のアクセス違反](security-audit.md)の原因を特定し、最終版で修正を確認する。 |
-| P0 | 性能と省メモリ | PERF-01 | [同一モデルの実測](paired-2b7c65d.json)を専用の x86_64 と ARM64 で繰り返し、速度とメモリの変化を判定する。 |
+| P0 | 性能と省メモリ | PERF-01 | [同一モデルの実測](paired-93422ce.json)を専用の x86_64 と ARM64 で繰り返し、速度とメモリの変化を判定する。 |
 | P0 | 最終監査 | FINAL-01 | macOS ARM64 の Python 3.13t で過去に発生した停止の原因を調査する。公開用のソースと配布物を固定し、サニタイザー・ファズ試験、CI、API・上流・モデルの差分、再ビルド、利用・復旧手順とハッシュを再確認し、独立レビューを受ける。 |
 
 ### 確認済みの範囲

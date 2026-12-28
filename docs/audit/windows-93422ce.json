@@ -1,0 +1,194 @@
+{
+  "source_sha": "93422ce4de2c37c3c832ff2913f1264102752845",
+  "release_artifact": false,
+  "build_run": 52200571576,
+  "wheel_sha256": "3a9d864210988afe687b8ad6b2207ac0fbf9017db8aeb8cd07beb46a1b2637e2",
+  "cpu": "AMD Ryzen 9 5900X",
+  "pyarrow": "27.0.0",
+  "local_probes": [
+    {
+      "platform": "Windows-11-10.0.22631-SP0",
+      "python": "3.12.13",
+      "pymecari_model": "prons",
+      "rows": 801,
+      "inputs": [
+        "arrow"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 0,
+      "matrix_cases": 18,
+      "ipc_repetitions": 12,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8
+      ],
+      "debug_allocator": false,
+      "checks": {
+        "matrix": "failed",
+        "recovery": "skipped",
+        "ipc_arrow_arrow": "failed"
+      },
+      "duration_seconds": 4636.672,
+      "pandas": null,
+      "priority": "lowered",
+      "matrix_timeout_seconds": 180,
+      "ipc_timeout_seconds": 300,
+      "exit_code": 1,
+      "timeouts": [
+        "input.arrow->4->arrow",
+        "input.arrow->1->csv",
+        "input.arrow->4->parquet",
+        "input.arrow->8->parquet",
+        "input.arrow->1->tsv",
+        "input.arrow->2->tsv",
+        "input.arrow->4->tsv",
+        "ipc-arrow-arrow-8",
+        "ipc-arrow-arrow-9"
+      ]
+    },
+    {
+      "platform": "Windows-11-10.0.22631-SP0",
+      "python": "3.12.13",
+      "pymecari_model": "prons",
+      "rows": 801,
+      "inputs": [
+        "arrow"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 0,
+      "matrix_cases": 25,
+      "ipc_repetitions": 12,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8
+      ],
+      "debug_allocator": false,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "skipped",
+        "ipc_arrow_arrow": "passed"
+      },
+      "duration_seconds": 345.39,
+      "pandas": null,
+      "priority": "normal",
+      "matrix_timeout_seconds": 900,
+      "ipc_timeout_seconds": 900,
+      "exit_code": 0
+    },
+    {
+      "platform": "Windows-11-10.0.22631-SP0",
+      "python": "3.12.13",
+      "pymecari_model": "prons",
+      "rows": 801,
+      "inputs": [
+        "arrow"
+      ],
+      "outputs": [
+        "arrow",
+        "csv",
+        "jsonl",
+        "parquet",
+        "tsv"
+      ],
+      "workers": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "recovery_rows": 0,
+      "matrix_cases": 25,
+      "ipc_repetitions": 12,
+      "ipc_rows": 801,
+      "ipc_workers": [
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8,
+        1,
+        2,
+        4,
+        8
+      ],
+      "debug_allocator": false,
+      "checks": {
+        "matrix": "passed",
+        "recovery": "skipped",
+        "ipc_arrow_arrow": "passed"
+      },
+      "duration_seconds": 1817.594,
+      "pandas": "3.1.2",
+      "priority": "normal",
+      "matrix_timeout_seconds": 900,
+      "ipc_timeout_seconds": 900,
+      "exit_code": 0
+    }
+  ],
+  "pyarrow_only_control": {
+    "python": "3.12.13",
+    "pandas": "3.1.2",
+    "mecari_dll_present_at_start_or_end": false,
+    "cold_zoneinfo_exit_zero": 12,
+    "preloaded_zoneinfo_exit_zero": 12
+  },
+  "earlier_pr_probe": {
+    "merge_ref_sha": "b49b99746b60ab1c756ed2e47cb24e406cb1df04",
+    "build_run": 52189579239,
+    "third_probe": "Reported successful comparisons but failed on exit. Numeric status unavailable. Excluded from passes.",
+    "repeat_exit_codes": [
+      0,
+      0
+    ]
+  },
+  "historical_access_violation_root_cause": null
+}

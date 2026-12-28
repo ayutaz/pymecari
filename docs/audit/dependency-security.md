@@ -10,6 +10,34 @@ the final wheels or of the Bazel-resolved native graph. The subsequent Linux con
 verification remains open.
 
 
+## Development artifacts at `93422ce`
+
+The [development audit](wheel-audit-93422ce.json) covers the six CI
+wheels and an sdist built locally from their source revision. Validation
+with spdx-tools 0.8.5 passed for all seven individual SPDX documents and
+the aggregate. It previously failed on the undefined liblzma LicenseRef.
+Each document now includes the applicable backend versions. The sdist
+records the contained Mecari source separately from the dependencies of
+a native build. We verified the 590 vendored files, 11 patches and 17
+license files against the reviewed hashes.
+
+All 64 registry archive occurrences matched the declared SHA-256 digests.
+An empty inventory or missing digest now stops the audit. The recorded OSV
+queries cover the pinned revisions and direct Python backend versions.
+They do not determine the effects of local patches or compiler runtimes.
+
+The linker maps leave three repositories without separately identified
+objects on Linux and macOS (FlatBuffers, TCMalloc and zlib). Windows has
+the first two. Independent inspection found FlatBuffers names in the code
+sections of both ELF files (78 symbols each) and both Mach-O files (93
+each). Both Windows binaries contained type-name strings, weaker evidence
+than a symbol in a code section. Absence of a symbol cannot exclude
+inlining. Keep all configured notices. Windows runtime archives are
+identified by name only.
+
+The SPDX files passed format validation. The inventory is still partial.
+<!-- TODO(verify): Review the retained code, toolchain binaries, patched sources and runtime licenses on the release set. -->
+
 ## Development artifacts at `795ad4d`
 
 The [wheel audit](wheel-audit-795ad4d.json) covers six wheels from the
