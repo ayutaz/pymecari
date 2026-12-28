@@ -6,6 +6,48 @@ an entry marked `not run` is not a support claim.  The matrix is deliberately
 separate from benchmark results because a format combination can be correct
 without being fast.
 
+## Windows investigation at `93422ce`
+
+Both historical dumps showed an access violation at the same offset in
+`ntdll.dll` during module loading. PyArrow, pandas extensions and
+`_zoneinfo.pyd` were present in both module lists. The second dump had
+no `mecari_capi.dll` in its loaded or unloaded module list. This limits
+what can be attributed to native inference. It does not identify the
+component responsible for the invalid heap access.
+
+A control on Windows 11 x64 (Ryzen 9 5900X, CPython 3.12.13, PyArrow 27.0.0,
+pandas 3.1.2) started 24 fresh interpreters without importing pymecari.
+The native library was absent before and after the test. In 12 processes,
+the first array conversion loaded `_zoneinfo`. In the other 12, importing
+`zoneinfo` first had already loaded the extension. All 24 exited normally.
+The control did not exercise a full worker or reproduce the fault.
+
+Windows workers now initialize Arrow conversion before analysis for
+columnar input as well as output. A local check of the PR wheel used
+801-row Arrow IPC input, all five output formats and 1, 2, 4 and 8 workers
+without pandas or the debug allocator. On the third invocation all
+comparisons reported success but the probe process exited unsuccessfully.
+The numeric status was not captured. Two repeats with explicit exit-code
+capture both returned zero. This does not establish a recurrence of the
+historical access violation. The anomalous invocation is excluded from
+the successful results.
+
+On the [develop wheel](windows-93422ce.json) the first local run without
+pandas used reduced process priority under heavy CPU load. Seven matrix
+cases and two IPC repetitions timed out. The run failed. We repeated the
+test at normal priority with only the subprocess deadlines in the local
+test script extended from 180 and 300 seconds to 900 seconds. Both the
+core and pandas configurations exited with status zero after 25 cases
+(including five serial baselines) and 12 IPC repetitions each. These
+runs skipped recovery and did not use the debug allocator. The change of
+conditions prevents attributing the timeouts to any single cause.
+
+In [CI](wheel-audit-93422ce.json), all five platforms with PyArrow
+completed 250 cases and a 100,000-row recovery. Windows x64 ran both
+with and without pandas under the debug allocator, including 12 IPC
+repetitions per configuration. Windows ARM64 was outside this matrix.
+<!-- TODO(verify): Explain both the historical heap fault and the separate probe exit. -->
+
 ## Installed wheels at `795ad4d`
 
 The [worker reports](wheel-audit-795ad4d.json) cover five targets. Each

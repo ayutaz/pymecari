@@ -1,0 +1,183 @@
+{
+  "source_sha": "93422ce4de2c37c3c832ff2913f1264102752845",
+  "release_artifact": false,
+  "platform": "Ubuntu WSL2 x86_64, Ryzen 9 5900X, Clang 18, CPython 3.12.16",
+  "sdist": "pymecari-0.4.1.dev90.tar.gz",
+  "sdist_sha256": "e1bd882d8bf85a6315a113d699a119945627cbde90b01fc22d504805dcf57bbc",
+  "matching_sdist_files": [
+    "native/BUILD",
+    "native/exported_symbols_macos.txt",
+    "native/mecari_capi.def",
+    "native/mecari_capi.lds",
+    "native/pymecari.bazelrc",
+    "native/UPSTREAM_COMMIT",
+    "native/fuzz/BUILD",
+    "native/fuzz/mecari_capi_fuzz.cc",
+    "native/src/batch.cc",
+    "native/src/batch.h",
+    "native/src/build_info.h",
+    "native/src/engine.cc",
+    "native/src/engine.h",
+    "native/src/foreign.cc",
+    "native/src/foreign.h",
+    "native/src/mecari_capi.cc",
+    "native/src/tenji.cc",
+    "native/src/tenji.h",
+    "native/tests/BUILD",
+    "native/tests/capi_test.cc",
+    "native/tests/tenji_test.cc",
+    "native/tools/BUILD",
+    "native/tools/mecari_profile.cc",
+    "native/include/pymecari/mecari_capi.h",
+    "patches/0001-portable-module-overrides.patch",
+    "patches/0002-platform-specific-bazelrc.patch",
+    "patches/0004-gloop-android-bionic.patch",
+    "patches/0007-tenji-dependency.patch",
+    "patches/0008-tenji-portability.patch",
+    "patches/0009-windows-filesystem.patch",
+    "patches/0010-windows-dependency-portability.patch",
+    "patches/0011-ltsv-reader.patch",
+    "patches/0012-xz-decoder-callback.patch",
+    "patches/0013-subako-lookup-memo.patch",
+    "patches/0014-zlib-version.patch",
+    "patches/README.md",
+    "src/pymecari/aligner.py",
+    "src/pymecari/analyzer.py",
+    "src/pymecari/cli.py",
+    "src/pymecari/errors.py",
+    "src/pymecari/foreign.py",
+    "src/pymecari/mapping.py",
+    "src/pymecari/models.py",
+    "src/pymecari/phonemes.py",
+    "src/pymecari/py.typed",
+    "src/pymecari/tenji.py",
+    "src/pymecari/types.py",
+    "src/pymecari/_arrow_io.py",
+    "src/pymecari/_compression.py",
+    "src/pymecari/_convert.py",
+    "src/pymecari/_cpu.py",
+    "src/pymecari/_input_set.py",
+    "src/pymecari/_markup.py",
+    "src/pymecari/_memory.py",
+    "src/pymecari/_native.py",
+    "src/pymecari/_parallel.py",
+    "src/pymecari/_result_cache.py",
+    "src/pymecari/_tenji_preprocess.py",
+    "src/pymecari/_version.py",
+    "src/pymecari/__init__.py",
+    "src/pymecari/__main__.py",
+    "src/pymecari/_lib/.gitkeep"
+  ],
+  "checks": {
+    "git": {
+      "opt": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "685fc8c2f721528e236cfc27d125eb7f7d0f9e0dc33f1e1a778086d97bf089f0"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "6ffcd810d2e5147d10f55f015021a2e94f91de79b2c23f665d3d11253e836adf"
+        }
+      },
+      "asan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "3528102f2300189462fc64f7451567440c6bbf093fb6a3440a7186b11735903d"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "84b89c36fda60528a3ac232172d3b62acdc88a40d6ab11ae2e3afad2785a55d2"
+        }
+      },
+      "tsan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "2b39a088fbe61b2be1dbc394ec5647af043224daabd62dd0a4d202241bcd0c58"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "d44f642177fad062665eae8f5b07f3d56aa1a6a20d41de390eaa3442bd4fe2f8"
+        }
+      },
+      "fuzz": {
+        "default": {
+          "executions": 256091,
+          "elapsed_seconds": 91
+        },
+        "model": {
+          "executions": 762,
+          "elapsed_seconds": 91
+        }
+      }
+    },
+    "sdist": {
+      "opt": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "b0f9e121ef4c6e35c38a2a2b0059314f03b7ff9e4662e6125618dfffd715ab37"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "3fc165d70868fcc58b5c31d2d3d74604b904f2b6b34783a256aeb896e3e65974"
+        }
+      },
+      "asan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "77308657a93103a621a48694b543e066780d36b9a1909e282bba459612732e2b"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "2f4b3d668c783fa395a7ccdefd9b2f2021e3d05072433b20d2a9c18a2013de1c"
+        }
+      },
+      "tsan": {
+        "capi_test": {
+          "completed": 57,
+          "xml_sha256": "34167fee675efd623069d343b66b692d4d360720b41b5c7b5b2e9f971edb5800"
+        },
+        "tenji_test": {
+          "completed": 6,
+          "xml_sha256": "2fd45220f7ded08ffee512a6eec6a85d2039c8882f5222ab667f064b743024bd"
+        }
+      },
+      "fuzz": {
+        "default": {
+          "executions": 312118,
+          "elapsed_seconds": 91
+        },
+        "model": {
+          "executions": 1619,
+          "elapsed_seconds": 91
+        }
+      }
+    }
+  },
+  "tsan_note": "Initial Git run exceeded its 2700-second test limit. Repeated the same instrumented binaries with a longer limit.",
+  "upstream": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+  "compared_with": "2b7c65d1f887c3d44d6c67c4297a0938f3e70f05",
+  "model_sizes_and_hashes_matched": true,
+  "public_surfaces": {
+    "c_exports": 37,
+    "python_exports": 45,
+    "models": 8,
+    "patch_blobs": 11
+  },
+  "examples": {
+    "CI Linux x86_64": {
+      "wheel_sha256": "08b6b538950f2c5d8ea58e01928f9ba7b5ec7e1b862a502ff2ae94026a2f47d5",
+      "offline_smoke": "passed",
+      "python_per_readme": 7,
+      "commands_per_readme": 7,
+      "migration": "passed"
+    },
+    "local sdist rebuild": {
+      "wheel_sha256": "ec4e0d3f733dac6c42f2cab54d2f56dc5535995f2fe195674d36bff89824f3dd",
+      "offline_smoke": "passed",
+      "python_per_readme": 7,
+      "commands_per_readme": 7,
+      "migration": "passed"
+    }
+  }
+}
