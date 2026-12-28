@@ -2,7 +2,7 @@
 """Compare the Python Tenji binding with direct upstream references.
 
 The reference executable is built from the pinned ``google/tenji`` checkout at
-``.cache/v050/tenji``.  It calls ``KanaToTenji``, ``TenjiToHiragana`` and
+``.cache/v051/tenji``.  It calls ``KanaToTenji``, ``TenjiToHiragana`` and
 ``JapaneseToTenjiConverter`` directly; it never loads pymecari's shared
 library.  Each result includes the official ICU ``Edits`` stream, whose
 coordinates are UTF-8 byte offsets.
@@ -10,7 +10,7 @@ coordinates are UTF-8 byte offsets.
 Examples::
 
     python scripts/compare_tenji.py --build --stage all
-    python scripts/compare_tenji.py --reference .cache/v050/reference/tenji_reference \\
+    python scripts/compare_tenji.py --reference .cache/v051/reference/tenji_reference \\
       --stage analyzer
 
 The command exits 0 only when every requested case has an equal output and an
@@ -149,6 +149,9 @@ cc_binary(
     REFERENCE_ROOT.mkdir(parents=True, exist_ok=True)
     destination = REFERENCE_ROOT / binary.name
     shutil.copy2(binary, destination)
+    data = Path(f"{binary}.runfiles") / "mecari+" / "mecari" / "bazel"
+    for archive in data.glob("icudt*.dat"):
+        shutil.copy2(archive, destination.parent)
     return destination
 
 
@@ -182,12 +185,18 @@ def run_reference(
         if args.aligner_model:
             command.extend(["--aligner-model", str(args.aligner_model)])
     payload = ("\n".join(texts) + "\n").encode("utf-8")
+    env = {**os.environ, "LC_ALL": "C.UTF-8"}
+    runfiles = Path(f"{reference}.runfiles") / "mecari+" / "mecari" / "bazel"
+    for directory in (runfiles, reference.parent):
+        if any(directory.glob("icudt*.dat")):
+            env.setdefault("ICU_DATA", str(directory.resolve()))
+            break
     process = subprocess.run(
         command,
         input=payload,
         capture_output=True,
         check=False,
-        env={**os.environ, "LC_ALL": "C.UTF-8"},
+        env=env,
     )
     if process.returncode != 0:
         detail = process.stderr.decode("utf-8", "replace").strip()
@@ -211,6 +220,10 @@ def _analyzer_projection(result: Any) -> dict[str, Any]:
             {
                 "surface": token.surface,
                 "normalized_surface": token.normalized_surface,
+                "orig_byte_begin": token.byte_start,
+                "orig_byte_end": token.byte_end,
+                "norm_byte_begin": token.norm_byte_start,
+                "norm_byte_end": token.norm_byte_end,
                 "pron_parts": [
                     {"pronunciation": part.pron, "has_accent": part.has_accent}
                     for part in token.pron_parts
@@ -311,10 +324,6 @@ def main() -> int:  # noqa: PLR0911
     if not args.reference.is_file():
         print(f"setup error: reference executable is missing: {args.reference}", file=sys.stderr)
         return 2
-    if args.stage == "analyzer" and args.text is None:
-        from compare_with_cli import build_units, load_sentences  # noqa: PLC0415
-
-        args.text = [unit.text for unit in build_units(load_sentences(ANALYZER_INPUT))[0]]
     stages = list(CASES) if args.stage == "all" else [args.stage]
     if any(stage.startswith("japanese_") for stage in stages):
         for name, path in (("mecari", args.mecari_model), ("whitespace", args.whitespace_model)):
@@ -333,6 +342,10 @@ def main() -> int:  # noqa: PLR0911
     try:
         for stage in stages:
             texts = args.text if args.text is not None else CASES[stage]
+            if stage == "analyzer" and args.text is None:
+                from compare_with_cli import build_units, load_sentences  # noqa: PLC0415
+
+                texts = [unit.text for unit in build_units(load_sentences(ANALYZER_INPUT))[0]]
             report["stages"].append(compare_stage(stage, args.reference, texts, args))
     except (OSError, RuntimeError, ValueError, ImportError) as exc:
         print(f"comparison error: {exc}", file=sys.stderr)
