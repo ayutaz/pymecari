@@ -1,0 +1,28 @@
+diff --git a/mecari/japanese_lattice_populator.h b/mecari/japanese_lattice_populator.h
+--- a/mecari/japanese_lattice_populator.h
++++ b/mecari/japanese_lattice_populator.h
+@@ -312,7 +312,13 @@
+       // Include leading whitespace:
+       span.begin = lattice_->SkipWhitespaces(span.begin_ws);
+       if (span.begin_ws != 0) {
+-        span.begin_ws = lattice_->FindLastPrecedingSpace(span.begin_ws);
++        // A preceding node can already cover whitespace after a ZWJ.
++        // Do not move a connected start back across a forbidden boundary.
++        const auto before_space =
++            lattice_->FindLastPrecedingSpace(span.begin_ws);
++        if (valid_boundaries_[before_space] && reachable_end[before_space]) {
++          span.begin_ws = before_space;
++        }
+       }
+       span.end = std::max(span.end, span.begin + 1);
+ 
+@@ -322,7 +328,8 @@
+       }
+       // Expand beyond trailing whitespace:
+       if (span.end != lattice_->size()) {
+-        span.end = lattice_->SkipWhitespaces(span.end);
++        const auto after_space = lattice_->SkipWhitespaces(span.end);
++        if (valid_boundaries_[after_space]) span.end = after_space;
+       }
+ 
+       if (!IsValidNode(span)) {

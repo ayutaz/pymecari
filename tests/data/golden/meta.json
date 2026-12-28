@@ -1,22 +1,22 @@
 {
   "format_version": 1,
-  "model_release": "models-20261223",
+  "model_release": "models-20261226",
   "models": {
     "readings": {
       "file": "mecari_readings.bin",
-      "sha256": "136fd0e0f759f86e44c90d97f07d3d6694405985ef401460b34ff13cc86068b3"
+      "sha256": "f27181e30c80ef637a30b93ea8798fbf1c177a093d57d45ee5718c17f879efae"
     },
     "readings_pitch": {
       "file": "mecari_readings_pitch.bin",
-      "sha256": "dd09fba8916d40eff1c0690c7c7e76ed352d993841f28f48bd176e2d527f61ea"
+      "sha256": "ab6f1b6d61d362bbdb27c9246b246cfa21e18d7fee9145b623e8c945528da239"
     },
     "prons": {
       "file": "mecari_prons.bin",
-      "sha256": "f9f5d9151098537258e5b6f6f7287a9bba045c537b25f6841f155aab254cea63"
+      "sha256": "0333f30d7d34e0abae4aee0edbc48625f4ce13db8449ad460f5cdd0d4dbc5091"
     },
     "prons_pitch": {
       "file": "mecari_prons_pitch.bin",
-      "sha256": "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
+      "sha256": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a"
     }
   },
   "generated_on": {
@@ -24,8 +24,8 @@
     "python": "3.12.16",
     "build_info": {
       "abi_version": 1,
-      "pymecari_native_version": "0.4.1.dev1+g0c0592e86.d20261224",
-      "upstream_commit": "e6e47b6bf48fe26dff37d8eb224374674626a676",
+      "pymecari_native_version": "0.5.1",
+      "upstream_commit": "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1",
       "compiler": "clang 18.1.3",
       "cxx_stdlib": "libstdc++ 20240904",
       "icu_data": "embedded"

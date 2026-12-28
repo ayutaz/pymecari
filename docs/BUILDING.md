@@ -47,7 +47,7 @@ python -c "import pymecari; print(pymecari.__version__)"
 - The first call that needs a model downloads it (about 15–26 MB per model) to
   the cache directory. To stay offline, see [MODELS.md](MODELS.md).
 - `third_party/mecari` is pinned to upstream commit
-  `e6e47b6bf48fe26dff37d8eb224374674626a676`. Do not move it as part of an
+  `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1`. Do not move it as part of an
   unrelated change.
 
 ## What `build_native.py` does
@@ -62,7 +62,12 @@ python -c "import pymecari; print(pymecari.__version__)"
 5. Copies the shared library to `src/pymecari/_lib/` (and, with `--with-cli`,
    the official CLI to `build/bin/`).
 
-### Patch audit (2026-12-25)
+### Patch audit
+
+For 0.5.1, patches 0001, 0002, 0004, 0007 and 0009 through 0015 apply to
+`651b2de`. See the [overlay list](../patches/README.md).
+
+#### Historical check (2026-12-25)
 
 The ten tracked overlay patches (`0001`, `0002`, `0004`, `0007`–`0013`)
 apply to a clean Mecari archive at

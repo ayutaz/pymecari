@@ -263,3 +263,30 @@ def test_token_with_multiple_pron_parts(
     assert found, f"no token with >1 pron_parts among {MULTI_PART_CANDIDATES}"
     for text, _surface, _parts in found:
         invariants(analyzer.analyze(text), text)
+
+
+@pytest.mark.model("readings")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Mecari models-20261226 splits 目下 into もく + か in this context",
+)
+def test_mokka_reading(get_analyzer: Callable[[str], Analyzer]) -> None:
+    assert get_analyzer("readings").reading("目下の課題は人手不足だ。").startswith("もっか")
+
+
+@pytest.mark.model("readings")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("3品", "さんぴん"),
+        ("3柱", "みはしら"),
+        ("一億二千万円", "いちおくにせんまんえん"),
+        ("3.5ドル", "さんどるごじゅっせんと"),
+        ("六十六・五", "ろくじゅうろくてんご"),
+    ],
+)
+def test_numeral_readings(
+    get_analyzer: Callable[[str], Analyzer], text: str, expected: str
+) -> None:
+    assert get_analyzer("readings").reading(text) == expected

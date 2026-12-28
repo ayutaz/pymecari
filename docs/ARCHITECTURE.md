@@ -27,7 +27,7 @@ is built *inside* the pinned upstream source tree with Bazel, with the portabili
         |
         |  C++20, no exceptions
         v
- Mecari C++ core     third_party/mecari (git submodule, pinned e6e47b6bf48fe26dff37d8eb224374674626a676)
+ Mecari C++ core     third_party/mecari (git submodule, pinned 651b2de4fb15f51c9ceccc2aceebbc10442ab7a1)
                      + statically linked deps: abseil, gloop, subako_nlp, flatbuffers,
                        ICU (+ embedded data slice), xz/liblzma, re2, xxhash, marisa-trie,
                        libunibreak, libstdc++/libgcc (Linux), ...
@@ -394,7 +394,7 @@ Model files come from the internet, so the loader treats them as untrusted:
 
 1. **Integrity first.** For named models, the Python layer checks size and
    SHA256 against the values of the official release
-   (`https://github.com/google/mecari/releases/download/models-20261223/SHA256SUMS.txt`)
+   (`https://github.com/google/mecari/releases/download/models-20261226/SHA256SUMS.txt`)
    before the bytes reach the native library. See [MODELS.md](MODELS.md).
    `Analyzer(model_path=...)` skips this check.
 2. **Bounded XZ decompression.** `.bin.xz` input is detected by magic bytes.
@@ -434,7 +434,7 @@ pymecari 0.2.0 or later loads named models through a verified raw cache and a
 memory mapping. This needs a library with ABI minor 2 or later and is on by
 default.
 
-1. **Prepare the `.bin`.** Current `models-20261223` releases provide raw
+1. **Prepare the `.bin`.** Current `models-20261226` releases provide raw
    `.bin` artifacts and use them directly after verification. For legacy
    `.bin.xz` artifacts, the first load decompresses the verified file with
    Python's `lzma` into `mecari_<name>.bin` (`ensure_model_bin()`). Its size and
