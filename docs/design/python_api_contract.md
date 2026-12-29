@@ -1,5 +1,16 @@
 # Python API contract (internal, v0)
 
+### Open JTalk migration (0.6 development)
+
+`pymecari.compat.pyopenjtalk.g2p(text, kana=False, join=True)` uses
+`prons_pitch` and returns a string when joined, otherwise a list of strings.
+The kana units are Mecari tokens with punctuation. Phone mode uses the
+existing devoicing heuristic. `pymecari.g2p` remains list-valued and returns
+moras in kana mode. `import_user_dictionary(path)` validates a 15-field
+UTF-8 CSV into an in-memory `DictionaryImport(dictionary, accepted, warnings)`.
+It has no global effect and writes nothing. See [migration](../OPENJTALK.md).
+
+
 Shared by every module owner. Change only by agreement (update this file in the same change).
 
 ## Native layer: `pymecari._native`

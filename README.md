@@ -9,12 +9,15 @@
 Get **readings, pronunciations, pitch accents and braille** from Japanese text.
 pymecari is an unofficial, community-maintained Python binding to the [Google Mecari](https://github.com/google/mecari) C++ engine.
 
+[Migrating from pyopenjtalk (0.6 development)](docs/OPENJTALK.md)
+
 ## Quick start
 
 Install with Python 3.11 or later.
 
 ```bash
 pip install pymecari
+# uv add pymecari
 ```
 
 ```python

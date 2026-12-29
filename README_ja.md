@@ -9,12 +9,15 @@
 日本語の文章から、**読み・発音・ピッチアクセント・点字**を取得できる Python ライブラリです。
 [Google Mecari](https://github.com/google/mecari) の C++ 実装を使った、コミュニティによる非公式バインディングです。
 
+[pyopenjtalk からの移行（0.6 開発版）](docs/OPENJTALK.md)
+
 ## まずは一文を変換
 
 Python 3.11 以上でインストールします。
 
 ```bash
 pip install pymecari
+# uv add pymecari
 ```
 
 ```python

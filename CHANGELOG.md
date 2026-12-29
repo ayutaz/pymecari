@@ -12,6 +12,8 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- Offer opt-in pyopenjtalk-style return types and Open JTalk pronunciation CSV
+  previews in `pymecari.compat.pyopenjtalk`. The native G2P API is unchanged.
 - Map pitch phrases to original and normalized text, mora and phoneme
   ranges with `map_analysis(..., include_accent=True)`.
 - Add literal context rules for pronunciation and pitch overrides with

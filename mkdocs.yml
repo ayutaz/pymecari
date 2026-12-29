@@ -60,6 +60,7 @@ nav:
   - Home: index.md
   - Guide:
       - API overview: API.md
+      - Open JTalk migration: OPENJTALK.md
       - Dataset preprocessing (Japanese): DATASET_PREPROCESSING.md
       - Models: MODELS.md
       - piper-plus (Japanese): PIPER_PLUS.md
