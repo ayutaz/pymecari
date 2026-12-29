@@ -11,6 +11,8 @@
 
 [pyopenjtalk からの移行（0.6 開発版）](docs/OPENJTALK.md)
 
+[実測と比較](docs/benchmarks/v0.6.0.md) · 0.5.1 の JVS nonpara kana 評価では句読点などを除いたカタカナが 3,000 件中 2,801 件で一致しました（Windows 11 x64、Ryzen 9 5900X、Python 3.12.13、`prons`）。
+
 ## まずは一文を変換
 
 Python 3.11 以上でインストールします。

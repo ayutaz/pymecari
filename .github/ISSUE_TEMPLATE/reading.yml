@@ -1,0 +1,33 @@
+name: Reading, pronunciation or alignment issue
+description: Report a minimal reproducible Japanese text example.
+title: "[G2P] "
+body:
+  - type: markdown
+    attributes:
+      value: Please use synthetic text. Remove names, private utterances, file paths and access tokens.
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal input and Python or CLI command
+      description: Include dictionary overrides only if you can share them.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Actual and expected outputs
+      description: Distinguish reading, pronunciation, accent, braille and original character offsets.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: pymecari, Python, OS, CPU architecture and model release
+      description: Include the model name and whether the Python build is free-threaded.
+    validations:
+      required: true
+  - type: textarea
+    id: comparison
+    attributes:
+      label: Optional upstream or previous release comparison
+      description: State the exact model if you compared the same text elsewhere.

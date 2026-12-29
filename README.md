@@ -11,6 +11,8 @@ pymecari is an unofficial, community-maintained Python binding to the [Google Me
 
 [Migrating from pyopenjtalk (0.6 development)](docs/OPENJTALK.md)
 
+[Measured results](docs/benchmarks/v0.6.0.md) · On JVS nonpara kana, 0.5.1 matched 2,801 of 3,000 katakana references after punctuation removal (Windows 11 x64, Ryzen 9 5900X, Python 3.12.13, `prons`).
+
 ## Quick start
 
 Install with Python 3.11 or later.

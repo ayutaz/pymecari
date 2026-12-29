@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Please cite this community binding and the upstream Mecari project separately."
+title: "pymecari"
+type: software
+authors:
+  - name: "pymecari contributors"
+repository-code: "https://github.com/ayutaz/pymecari"
+license: Apache-2.0
