@@ -11,7 +11,7 @@ diff --git a/MODULE.bazel b/MODULE.bazel
 +bazel_dep(name = "tenji", version = "0.0.0")
 +git_override(
 +    module_name = "tenji",
-+    commit = "18dbfae69ce89557cf8c4c9a14490e8ce2849590",
++    commit = "26ff4c953eceb3d5200496da91abebb0b4b26d7b",
 +    remote = "https://github.com/google/tenji.git",
 +)
  

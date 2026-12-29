@@ -167,6 +167,19 @@ def test_analyze_markup_bad_input_does_not_crash(analyzer: Analyzer, markup: str
         analyzer.analyze_markup(markup)
 
 
+@pytest.mark.model("prons_pitch")
+def test_inline_constraint_bounds(get_analyzer: Callable[[str], Analyzer]) -> None:
+    from pymecari import AnalysisError
+
+    analyzer = get_analyzer("prons_pitch")
+    # Pronunciation length is in UTF-8 bytes. Phrase starts reserve one label.
+    for invalid in ("/", "/あ", "^/あ", "あ" * 21846, "^" + "あ" * 127 + "!", "あ" * 128 + "!"):
+        with pytest.raises(AnalysisError, match="INVALID_ARGUMENT"):
+            analyzer.analyze_markup(f"亜({invalid})")
+    for valid in ("あ" * 21845, "^" + "あ" * 126 + "!", "あ" * 127 + "!"):
+        analyzer.analyze_markup(f"亜({valid})")
+
+
 def test_self_override_keeps_pronunciation(analyzer: Analyzer, invariants: Invariants) -> None:
     """Overriding a token with its own pronunciation keeps the whole pronunciation.
 

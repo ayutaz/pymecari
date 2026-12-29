@@ -27,24 +27,32 @@ already exists) instead of patching gloop twice.
 |---|---|---|
 | `0001-portable-module-overrides.patch` | `MODULE.bazel`: (a) expose `@local_config_cc` (`cc_configure_extension`) so `.bazelrc` can pick the clang-cl toolchain; (b) gloop `git_override`: drop the `sed -i` `patch_cmds` and use the patch files `ci/gloop_emscripten.patch` (upstream), `ci/gloop_sysinfo_wasm.patch`, `ci/gloop_portable.patch`, `ci/gloop_windows.patch`, `ci/gloop_linux_old_headers.patch`; (c) tcmalloc `git_override`: same, with `ci/tcmalloc_emscripten.patch` and `ci/tcmalloc_portable.patch` (`patch_strip = 1`). Adds those files to `ci/` and `ci/BUILD` `exports_files`. | GNU `sed -i` fails with BSD sed (macOS) and needs a shell on Windows; `*_sysinfo_wasm` / `tcmalloc_emscripten` are the same edits as patch files. `gloop_portable`: `enforce_gloop_support.h` rejects anything but Clang >= 22 / Linux >= 6.6 / glibc >= 2.39 / libc++ >= 22; with `-DGLOOP_PORTABLE_BUILD=1` the version/OS checks are skipped (C++20, 64-bit, unsigned char and no-exceptions checks remain; libstdc++ is acknowledged). `tcmalloc_portable`: `config.h` rejects non-Linux, and Gloop needs tcmalloc's `malloc_extension`; with the define it compiles (no weak stubs on `_WIN32`), the allocator itself is never linked. `gloop_windows`: what the Windows exec tools need (`__gnu_cxx::hash` fallback for MSVC STL in `hash.h` / `strong_int.h`, `_aligned_malloc` in `port.h`, includes in `sysinfo.cc` / `user_name.cc`, no nsscache dependency, `uint` -> `unsigned int` in `status_builder.cc`, `filewrapper.cc` (cc_embed_data) ported with `std::filesystem`, `_stricmp`). `gloop_linux_old_headers`: ioprio fallback for old kernel headers (manylinux, needed by the CLI). |
 | `0002-platform-specific-bazelrc.patch` | `.bazelrc`: move GCC-driver flags under `build:gcc_like` (Linux/macOS via `--enable_platform_specific_config`), add `build:windows` / `build:windows_arm64` for clang-cl, define `GLOOP_PORTABLE_BUILD=1` globally, `-Wno-error` for tcmalloc. | Windows (clang-cl) needs MSVC-style flags; every platform needs the portable define. |
-| `0008-tenji-portability.patch` | Adds the Tenji dependency's `tenji_portable.patch` through the root Bzlmod override. | Clang 18 with libstdc++ requires the standard `std::nullptr_t` spelling for the iterator pointer alias; this keeps the official Tenji source portable without changing its behavior. |
 | `0004-gloop-android-bionic.patch` | On top of 0001: adds `ci/gloop_android.patch` as the last entry of the gloop `git_override` `patches` (after `gloop_windows.patch`, which also touches `gloop/base/port.h`, but only `aligned_malloc` near line 573) and to `ci/BUILD` `exports_files`. The gloop patch adds `defined(__BIONIC__)` to the `<byteswap.h>` branch of `gloop/base/port.h` (around line 269). | Android's Bionic libc provides `<byteswap.h>`; without `__BIONIC__` gloop also defines its own `bswap_16/32/64` fallback and the Android NDK build fails. pymecari does not build for Android: the patch is collected from uMecari, which verified it with an arm64-v8a build with NDK 28.2 / API 24 and an emulator smoke test (see uMecari `docs/design/UPSTREAM_PROPOSALS.md`). The condition is never true on the platforms pymecari builds. |
-| `0009-windows-filesystem.patch` | Use C++ filesystem status queries and write the upstream protobuf test fixture in binary mode. | The Windows CRT lacks POSIX file-type macros and text mode rewrites serialized newline bytes. |
+| `0007-tenji-dependency.patch` | Pin Google Tenji at `26ff4c9`. | Resolve the converter against the same Mecari graph as the binding. |
+| `0009-windows-filesystem.patch` | Write the upstream protobuf test fixture in binary mode. | The Windows CRT rewrites serialized newline bytes in text mode. |
 | `0010-windows-dependency-portability.patch` | Apply follow-up Gloop and TCMalloc patches after their existing portability patches. | Give macOS `init_google` its required `process_state` dependency; keep Linux CPU-set headers and the cpu_utils dependency out of macOS and Windows sysinfo. macOS and Windows use `std::thread::hardware_concurrency` with a minimum of one. Use Windows synchronization, allocation and CRT APIs for the dependency subset built by the binding. The Gloop callback worker uses a process-lifetime Win32 semaphore and closes its thread handle after startup. |
 | `0011-ltsv-reader.patch` | Build the in-memory upstream LTSV reader as a separate target. | A target-local define excludes file, corpus writer and parallel loader code from this translation unit. The upstream CLI still builds the full reader. |
 | `0012-xz-decoder-callback.patch` | Adapt XZ's decoder lookup to the exact common callback signature. | Avoid calling through an incompatible function pointer during XZ decoding. |
 | `0013-subako-lookup-memo.patch` | Memoize decoder lookups on large, immutable feature indexers after embedded-cache misses. | Each slot publishes a complete fingerprint and ID with one relaxed atomic operation. A zero fingerprint or failed allocation uses the original decoder. |
 | `0014-zlib-version.patch` | Require zlib 1.4 in the Bazel graph. | Supersedes the transitive 1.3.2 pin affected by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091). |
+| `0015-connected-whitespace.patch` | Keep valid, reachable starts and valid ends when extending a fallback span across whitespace. | Moving the start back over the space after a zero-width joiner can disconnect a valid input. |
 
 The portability patches are rebased against the v0.5 Mecari candidate
-(`e6e47b6bf48fe26dff37d8eb224374674626a676`).  The tracked files are generated
+(`651b2de4fb15f51c9ceccc2aceebbc10442ab7a1`).  The tracked files are generated
 from the clean upstream tree and are applied in lexical order.  Patches 0003,
 0005, and 0006 were removed because their fixes are already present in the
 selected upstream/Subako/Gloop revisions; carrying them would duplicate or
 conflict with upstream changes. The table entries for those patch numbers are
 historical records only; no file with those names is applied now.
 
-## Clean-tree re-audit (2026-12-25)
+## 0.5.1 overlay (2026-12-29)
+
+The eleven files 0001, 0002, 0004, 0007 and 0009 through 0015 applied in order
+to Mecari `651b2de` on Linux x86_64. The Tenji pin includes the portable
+iterator declaration, so 0008 is retired. Mecari now provides the filesystem
+status checks previously carried in 0009.
+
+## Historical clean-tree re-audit (2026-12-25)
 
 The eight tracked overlays (`0001`, `0002`, `0004`, `0007`--`0011`) apply in
 lexical order to a clean Mecari archive at the pinned commit. The nested

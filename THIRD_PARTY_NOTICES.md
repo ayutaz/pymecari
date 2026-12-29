@@ -8,10 +8,10 @@ The native library shipped in pymecari wheels (`libmecari_capi.so`, `libmecari_c
 third-party components listed below. This file lists each component, the version pinned by the
 build, its license and where the license text comes from.
 
-Status of this document: the v0.5 RC1 list is derived from the resolved
-Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676` overlay and the pinned
-license files, checked on 2026-12-25. The candidate also pins Google Tenji at
-`18dbfae69ce89557cf8c4c9a14490e8ce2849590`. The Linux x86_64 candidate
+The v0.5.1 build uses the
+Mecari `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1` overlay and the pinned
+license files. It pins Google Tenji at
+`26ff4c953eceb3d5200496da91abebb0b4b26d7b`. The historical Linux x86_64 RC1
 dependency graph was checked with target-specific Bazel `cquery` closures and
 the native ELF `readelf`/`ldd` result; the latter reports only system runtime
 libraries because the Mecari/Tenji stack is statically represented in the
@@ -29,7 +29,7 @@ Every wheel ships the full license texts: see section 4.
 | | |
 |---|---|
 | Component | Mecari C++ core |
-| Version | git commit `e6e47b6bf48fe26dff37d8eb224374674626a676` (v0.5 RC1 overlay; repository submodule remains separately pinned) |
+| Version | git commit `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1` |
 | Copyright | Copyright Google LLC |
 | License | Apache-2.0 |
 | Source | <https://github.com/google/mecari> |
@@ -44,7 +44,7 @@ The patched files are those of the components named here; the upstream source in
 ### Mecari models (not redistributed)
 
 The models (`mecari_*.bin` in the current release, with legacy `.bin.xz` accepted; release
-[`models-20261223`](https://github.com/google/mecari/releases/tag/models-20261223)) are published by
+[`models-20261226`](https://github.com/google/mecari/releases/tag/models-20261226)) are published by
 Google under the Apache License 2.0. pymecari does **not** bundle them; they are downloaded from the
 official release at runtime and verified with SHA256.
 
@@ -52,9 +52,9 @@ official release at runtime and verified with SHA256.
 
 The optional Tenji converter follows the separate [google/tenji](https://github.com/google/tenji)
 project. Its source is pinned for the v0.5 candidate at commit
-`18dbfae69ce89557cf8c4c9a14490e8ce2849590` and its license text is retained in
+`26ff4c953eceb3d5200496da91abebb0b4b26d7b` and its license text is retained in
 `licenses/tenji-LICENSE`. The whitespace model `ja_tenji_whitespace.bin` is downloaded from the
-Tenji `models-20261222` release and is not redistributed. The Linux x86_64 candidate graph includes
+Tenji `models-20261227` release and is not redistributed. The Linux x86_64 candidate graph includes
 the Tenji path; other platform link scans remain unverified and are not implied by this notice.
 
 ## 2. Statically linked into the native library
