@@ -373,3 +373,20 @@ def test_cgroup_cpu_limit_parsing(monkeypatch: pytest.MonkeyPatch, tmp_path: Any
     monkeypatch.delenv("PYMECARI_NUM_THREADS", raising=False)
     monkeypatch.setattr(analyzer_mod, "_cgroup_cpu_limit", lambda: 1)
     assert analyzer_mod.usable_cpu_count() == 1
+
+
+@pytest.mark.parametrize("kana", [False, True])
+def test_stream_g2p(make_analyzer: Callable[..., Any], kana: bool) -> None:
+    a = make_analyzer()
+    texts = ["東京", "京都へ。", "", "東京"] * 7
+    expected = [a.g2p(t, kana=kana) for t in texts]
+    assert a.g2p_batch(iter(texts), kana=kana, num_threads=2) == expected
+    it = iter(texts)
+    stream = a.g2p_iter(it, kana=kana, batch_size=3, num_threads=2)
+    assert next(stream) == expected[0]
+    assert list(stream) == expected[1:]
+    assert list(a.g2p_iter([])) == []
+    with pytest.raises(TypeError, match=r"texts\[3\]"):
+        a.g2p_batch([*texts[:3], None], num_threads=2)
+    with pytest.raises(ValueError, match="batch_size"):
+        list(a.g2p_iter(texts, batch_size=0))

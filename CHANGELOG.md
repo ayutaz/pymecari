@@ -12,6 +12,8 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- Stream phonemes with `Analyzer.g2p_iter` and reduce the number of live
+  analysis objects during native `g2p_batch` calls.
 - Offer opt-in pyopenjtalk-style return types and Open JTalk pronunciation CSV
   previews in `pymecari.compat.pyopenjtalk`. The native G2P API is unchanged.
 - Map pitch phrases to original and normalized text, mora and phoneme

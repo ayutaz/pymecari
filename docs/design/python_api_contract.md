@@ -1,5 +1,13 @@
 # Python API contract (internal, v0)
 
+### Ordered phone streams (0.6 development)
+
+`Analyzer.g2p_iter` inherits lazy consumption, batch limits and first-error
+ordering from `analyze_iter`. Each element matches `g2p` on the same text.
+`g2p_batch` validates every input before inference and returns a list.
+The native GIL-enabled path now consumes structured results as they arrive.
+The free-threaded batch path retains parallel Python result construction.
+
 ### Open JTalk migration (0.6 development)
 
 `pymecari.compat.pyopenjtalk.g2p(text, kana=False, join=True)` uses

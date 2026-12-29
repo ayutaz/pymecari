@@ -738,6 +738,13 @@ class Analyzer:
         build the results in parallel; otherwise on native threads, with the
         results built by the calling thread. The results are the same.
         """
+        results = self._batch_results(texts, num_threads)
+        return results if isinstance(results, list) else list(results)
+
+    def _batch_results(
+        self, texts: Iterable[str], num_threads: int | None
+    ) -> list[AnalysisResult] | Iterator[AnalysisResult]:
+        """Validate the entire input before invoking any parallel batch backend."""
         items = list(texts)
         for i, t in enumerate(items):
             if not isinstance(t, str):
@@ -754,7 +761,7 @@ class Analyzer:
             return self._batch_python_threads(items, num_threads)
         if self._fast:
             size = _pipeline_batch_size(len(items))
-            return list(self._iter_native(iter(items), num_threads, size, "result", "raise"))
+            return self._iter_native(iter(items), num_threads, size, "result", "raise")
         if num_threads == 1:
             return [self.analyze(t) for t in items]
         with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
@@ -952,12 +959,31 @@ class Analyzer:
         self, texts: Iterable[str], *, kana: bool = False, num_threads: int | None = None
     ) -> list[list[str]]:
         """:meth:`g2p` of many texts (in input order)."""
+        return list(self._phones(self._batch_results(texts, num_threads), kana))
+
+    @staticmethod
+    def _phones(results: Iterable[AnalysisResult], kana: bool) -> Iterator[list[str]]:
         from .phonemes import to_phonemes  # noqa: PLC0415
 
-        out: list[list[str]] = []
-        for r in self.analyze_batch(texts, num_threads=num_threads):
-            out.append([_to_katakana(m) for m in r.moras] if kana else list(to_phonemes(r)))
-        return out
+        for result in results:
+            yield [_to_katakana(m) for m in result.moras] if kana else to_phonemes(result)
+
+    def g2p_iter(
+        self,
+        texts: Iterable[str],
+        *,
+        kana: bool = False,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+    ) -> Iterator[list[str]]:
+        """Yield phones or katakana moras in order, buffering at most two input batches.
+
+        Like analyze_iter, this consumes the input lazily and raises at the
+        first failing text. Keep the analyzer open while consuming the stream.
+        """
+        return self._phones(
+            self.analyze_iter(texts, num_threads=num_threads, batch_size=batch_size), kana
+        )
 
     def reading(self, text: str) -> str:
         """Hiragana reading/pronunciation of ``text`` (depends on the model type)."""
