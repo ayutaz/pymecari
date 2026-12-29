@@ -12,6 +12,8 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- Map pitch phrases to original and normalized text, mora and phoneme
+  ranges with `map_analysis(..., include_accent=True)`.
 - Add literal context rules for pronunciation and pitch overrides with
   `ContextRule`, `ContextDictionary` and `ContextMatch`. The CLI accepts
   `--user-dict words.context.json` for analysis and preprocessing.

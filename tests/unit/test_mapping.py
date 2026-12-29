@@ -371,3 +371,50 @@ def test_aligner_keeps_normalized_coordinates_coarse_when_text_differs() -> None
     assert mapped.moras[0].original.text == "東"
     assert mapped.moras[0].normalized.text == "東"
     assert mapped.moras[0].granularity == "aligned"
+
+
+def test_accent_ranges_split_one_token_at_pron_part_boundaries() -> None:
+    from dataclasses import replace
+
+    from pymecari._convert import build_accent_phrases
+
+    text = " 京 "
+    first = replace(_part("きょ"), phrase_start=True, has_accent=True, accent_type=1)
+    second = replace(_part("う"), phrase_start=True, has_accent=True, accent_type=0)
+    token = _token(text, "京", (1, 2), (0, 1), (first, second))
+    phrases = build_accent_phrases(text, (token,))
+    r = replace(_result(text, "京", token), has_pitch_accent=True, accent_phrases=phrases)
+    assert "accent_phrases" not in map_analysis(r).to_dict()
+    mapped = map_analysis(r, include_accent=True)
+    assert mapped.accent_phrases is not None
+    a, b = mapped.accent_phrases
+    assert a.original == b.original == mapped.tokens[0].original
+    assert (a.original.start, a.original.byte_end, a.normalized.start) == (1, 4, 0)
+    assert (a.mora_start, a.mora_end, b.mora_start, b.mora_end) == (0, 1, 1, 2)
+    assert a.phoneme_end == b.phoneme_start
+    assert a.phoneme_start == 0
+    assert b.phoneme_end == len(mapped.phonemes)
+    assert a.nucleus_mora_index == 0
+    assert b.nucleus_mora_index is None
+    assert b.accent_type == 0
+    assert mapped.to_dict()["accent_phrases"][0]["pron"] == "きょ"
+
+
+def test_accent_mapping_omits_nucleus_for_unknown_and_rejects_bad_spans() -> None:
+    from dataclasses import replace
+
+    from pymecari._convert import build_accent_phrases
+
+    text = "彼"
+    token = _token(text, text, (0, 1), (0, 1), (_part("かれ"),))
+    r = _result(text, text, token)
+    assert map_analysis(r, include_accent=True).to_dict()["accent_phrases"] == []
+    (phrase,) = build_accent_phrases(text, (token,))
+    valid = replace(r, has_pitch_accent=True, accent_phrases=(phrase,))
+    mapped = map_analysis(valid, include_accent=True)
+    assert mapped.accent_phrases
+    assert mapped.accent_phrases[0].accent_type is None
+    assert mapped.accent_phrases[0].nucleus_mora_index is None
+    invalid = replace(valid, accent_phrases=(replace(phrase, end=0),))
+    with pytest.raises(ValueError, match="does not match"):
+        map_analysis(invalid, include_accent=True)

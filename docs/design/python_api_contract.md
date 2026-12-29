@@ -286,7 +286,17 @@ Unknown fields, duplicate keys, identical duplicate rules and invalid readings
 are rejected. Output is atomic UTF-8 JSON with LF line endings. Input accepts
 a UTF-8 BOM. Checkpoints use the SHA-256 of the original file bytes.
 
-`pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` returns an
+When requested, `include_accent=True` returns the original and normalized
+token envelopes and half-open indices into the flattened mora and phoneme
+sequences for each phrase. The mapper reuses the converter's grouping by
+pronunciation part. Two phrases can cover the same token without duplicating
+output units. The nucleus is a global zero-based mora index only when the
+kana sequence agrees and the accent has a known fall. The mapping preserves
+the original accent type including 0 and None. No phrases gives an empty tuple.
+Without the option, `AnalysisMapping.accent_phrases` is None and serialization
+retains its previous keys.
+
+`pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False, include_accent=False)` returns an
 `AnalysisMapping` containing token, mora, phoneme, and uncovered-text records. `TextSpan.start`
 and `end` are Python code-point offsets; `byte_start` and `byte_end` are UTF-8 byte offsets.
 Without `aligner`, mora and phoneme spans are deliberately token-granular (`exact=False`). An

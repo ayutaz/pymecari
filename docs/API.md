@@ -587,7 +587,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 - `UserDictionary` matches surfaces as plain substrings, leftmost first and then longest, without
   overlaps; it does not look at word boundaries (`京都` also matches inside `東京都`). Where an
   explicit override and a dictionary match cover the same characters, the override wins.
-- `pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` exposes token,
+- `pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False, include_accent=False)` exposes token,
   mora, phoneme, and uncovered-text records. Python `start`/`end` and UTF-8 `byte_start`/`byte_end`
   are separate coordinates. Without an explicit `PronAligner`, unit spans are token-granular and
   `exact` is false. A supplied aligner may narrow a unit to an aligner source chunk, marked
@@ -604,6 +604,30 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
   `今日(^こ!んにち)`, see `third_party/mecari/mecari/mcorpus/README.md`). Unannotated text is
   analyzed around the annotated spans. `result.text` is the text of the markup (annotations and
   escapes removed, whitespace before an annotated span reduced to one space).
+
+### Mapping pitch accents to output units (0.6 development)
+
+```python
+from pymecari import Analyzer, map_analysis
+
+with Analyzer("prons_pitch") as analyzer:
+    mapped = map_analysis(analyzer.analyze("今日は晴れ。"), include_accent=True)
+moras, phones = mapped.moras, mapped.phonemes
+for phrase in mapped.accent_phrases or ():
+    units = phones[phrase.phoneme_start:phrase.phoneme_end]
+    nucleus = phrase.nucleus_mora_index
+    print(phrase.original.text, [unit.value for unit in units],
+          moras[nucleus].value if nucleus is not None else None)
+```
+
+The original and normalized spans cover whole tokens. If two phrases share
+one token their text may overlap. Use the half-open mora and phoneme ranges
+to select the output units of each phrase. Indices start at zero and refer to
+the flattened mapping, which records pauses separately as gaps. The phrase
+`accent_type` is one-based for a nucleus, zero for flat, and `None` if unknown.
+When the mapped kana and the source phrase disagree, `moras_match` is false
+and the nucleus index is omitted (`None`). The default mapping still omits
+the `accent_phrases` key from `to_dict()`.
 
 ### Context-dependent dictionaries (0.6 development)
 
