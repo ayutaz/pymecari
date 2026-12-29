@@ -22,6 +22,11 @@ python scripts/run_native_fuzz.py \
   --corpus /tmp/pymecari-text-corpus
 ```
 
+The launcher selects the mode from its arguments. It clears an inherited
+`PYMECARI_FUZZ_MODEL` when `--model` is absent. A digest requires an explicit
+model. If a selected file cannot be loaded by the C API, the harness exits
+with an error during initialization, even before the first input.
+
 The fixed model is never mutated in this mode; the separate default mode is
 for model-byte mutations. Both modes reject a missing or oversized model
 before starting Bazel.

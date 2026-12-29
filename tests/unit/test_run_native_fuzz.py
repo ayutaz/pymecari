@@ -96,3 +96,23 @@ def test_model_digest_mismatch_is_rejected_before_workspace_creation(tmp_path, m
         )
     assert error.value.code == 2
     prepare.assert_not_called()
+
+
+def test_digest_without_model_rejected(tmp_path, monkeypatch):
+    module = _load_script()
+    prepare = Mock()
+    monkeypatch.setattr(module.build_native, "prepare_workspace", prepare)
+    with pytest.raises(SystemExit) as error:
+        module.main(["--model-sha256", "0" * 64, "--ws-dir", str(tmp_path / "ws")])
+    assert error.value.code == 2
+    prepare.assert_not_called()
+
+
+def test_default_mode_does_not_inherit_fixed_model(tmp_path, monkeypatch):
+    module = _load_script()
+    monkeypatch.setenv("PYMECARI_FUZZ_MODEL", "stale.bin")
+    monkeypatch.setattr(module.build_native, "prepare_workspace", Mock())
+    run = Mock(return_value=Mock(returncode=0))
+    monkeypatch.setattr(module.subprocess, "run", run)
+    assert module.main(["--ws-dir", str(tmp_path / "ws")]) == 0
+    assert "PYMECARI_FUZZ_MODEL" not in run.call_args.kwargs["env"]
