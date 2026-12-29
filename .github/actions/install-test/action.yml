@@ -2,7 +2,7 @@ name: Install test (Python 3.11–3.15, 3.13t–3.15t)
 description: >-
   Install a built pymecari wheel into a clean venv for every supported Python in turn and
   run the integration tests without any compiler on PATH (scripts/ci/install_test.py).
-  Only tests/, scripts/ci/ and pyproject.toml are checked out (into _tests); the package
+  Only tests, their two example adapters, CI scripts and pyproject.toml go into _tests. The package
   itself comes from the wheel. Used by the wheel build job on host runners (macOS,
   Windows), so that the wheel is tested on the runner that built it without waiting for a
   second runner, and by the install-test job for the Linux wheels built in containers.
@@ -31,6 +31,8 @@ runs:
         sparse-checkout-cone-mode: false
         sparse-checkout: |
           /tests/
+          /examples/yomi_arena_reader.py
+          /examples/mecari_vv_backend.py
           /scripts/ci/
           /pyproject.toml
 
