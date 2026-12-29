@@ -13,7 +13,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from pymecari import AnalysisResult, Analyzer, UserDictionary
+from pymecari import AnalysisResult, Analyzer, ContextDictionary, UserDictionary
 
 CASES = Path(__file__).with_name("data") / "adaptation.tsv"
 
@@ -72,27 +72,40 @@ def snapshot(result: AnalysisResult) -> dict:
     }
 
 
-def evaluate(rows: list[dict[str, str]], base: Analyzer, candidate: Analyzer) -> dict:
+def evaluate(
+    rows: list[dict[str, str]],
+    base: Analyzer,
+    candidate: Analyzer,
+    context: ContextDictionary | None = None,
+) -> dict:
     dictionary = UserDictionary(FIXED)
     matches = dict.fromkeys(("base", "fixed", "candidate"), 0)
+    if context is not None:
+        matches["context"] = 0
     unaligned = matches.copy()
-    targets, controls = [], []
+    targets, controls, changed_by_context = [], [], []
     for row in rows:
         text = row["text"]
         before, after = base.analyze(text), candidate.analyze(text)
+        contextual = base.analyze_with(text, dictionary=context) if context is not None else None
         if row["group"] == "control":
+            if contextual is not None and snapshot(before) != snapshot(contextual):
+                changed_by_context.append(row["id"])
             controls.append(
                 {"id": row["id"], "base": snapshot(before), "candidate": snapshot(after)}
             )
             continue
         fixed = base.analyze_with(text, dictionary=dictionary)
         outputs = {"base": before, "fixed": fixed, "candidate": after}
+        if contextual is not None:
+            outputs["context"] = contextual
         readings = {key: target_pron(r, row["target"]) for key, r in outputs.items()}
         for key, reading in readings.items():
             matches[key] += reading == row["pron"]
             unaligned[key] += reading is None
         targets.append({"id": row["id"], "expected": row["pron"], "readings": readings})
     return {
+        "changed_context_controls": changed_by_context if context is not None else None,
         "matches": matches,
         "unaligned": unaligned,
         "changed_controls": [r["id"] for r in controls if r["base"] != r["candidate"]],
@@ -153,7 +166,9 @@ def main() -> None:
         action="store_true",
         help="evaluate the reserved set and require all targets and controls to pass",
     )
+    parser.add_argument("--context-dict", type=Path, help="compare explicit context rules")
     args = parser.parse_args()
+    context = ContextDictionary.load(args.context_dict) if args.context_dict else None
     path = RELEASE_CASES if args.release_check else CASES
     if args.release_check:
         try:
@@ -167,7 +182,7 @@ def main() -> None:
     ):
         if not (base.model_info.has_pitch_accent and candidate.model_info.has_pitch_accent):
             parser.error("both models must include pitch accents")
-        report = evaluate(rows, base, candidate)
+        report = evaluate(rows, base, candidate, context)
         if args.regression:
             targets = {r["target"] for r in rows if r["group"] == "target"}
             report["regression"] = regression(args.regression, base, candidate, targets)
@@ -178,11 +193,15 @@ def main() -> None:
     }
     if args.regression:
         report["sha256"]["regression"] = sha256(args.regression)
+    if args.context_dict:
+        report["sha256"]["context"] = sha256(args.context_dict)
     report["cases"] = path.name
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.release_check and report["matches"]["candidate"] != len(report["targets"]):
         raise SystemExit(1)
-    if (args.release_check or args.check_controls) and report["changed_controls"]:
+    if (args.release_check or args.check_controls) and (
+        report["changed_controls"] or report["changed_context_controls"]
+    ):
         raise SystemExit(1)
 
 

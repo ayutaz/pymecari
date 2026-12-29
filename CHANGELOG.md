@@ -10,6 +10,12 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Added
+
+- Add literal context rules for pronunciation and pitch overrides with
+  `ContextRule`, `ContextDictionary` and `ContextMatch`. The CLI accepts
+  `--user-dict words.context.json` for analysis and preprocessing.
+
 ## [0.5.1] - 2026-12-29
 
 Pin `pymecari==0.5.0` to reproduce old readings, accents and braille or resume

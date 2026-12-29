@@ -45,6 +45,7 @@ from typing import IO, Any, Literal, cast
 
 from . import _arrow_io, _cpu, _memory, models
 from ._compression import open_xz
+from ._context import ContextDictionary
 from ._input_set import InputSetError, expand_inputs, identities
 from ._markup import UserDictionary
 from ._result_cache import ResultCache, text_key
@@ -727,17 +728,21 @@ def _differences(old: Any, new: Any, prefix: str = "") -> list[str]:
 # --------------------------------------------------------------------------- preprocess
 
 
-def _load_user_dict(path: str | None) -> tuple[UserDictionary | None, str | None]:
+def _load_user_dict(
+    path: str | None,
+) -> tuple[UserDictionary | ContextDictionary | None, str | None]:
     """The --user-dict file and its SHA-256 (part of the checkpoint fingerprint)."""
     if not path:
         return None, None
     data = Path(path).read_bytes()
+    if path.lower().endswith(".context.json"):
+        return ContextDictionary._from_bytes(data), hashlib.sha256(data).hexdigest()
     return UserDictionary.load(path), hashlib.sha256(data).hexdigest()
 
 
 def _with_user_dict(
     analyzer: Analyzer | TenjiPreprocessAnalyzer,
-    user_dict: UserDictionary | None,
+    user_dict: UserDictionary | ContextDictionary | None,
     text: str,
     result: AnalysisResult | str | AnalysisError,
 ) -> AnalysisResult | str | AnalysisError:
@@ -2265,8 +2270,8 @@ def _add_model_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--user-dict",
         default=None,
-        metavar="TSV",
-        help="user dictionary: surface<TAB>pron[<TAB>accent_type] per line (UTF-8)",
+        metavar="FILE",
+        help="UTF-8 user dictionary (TSV, CSV or *.context.json for contextual rules)",
     )
     p.add_argument("-m", "--model", default="prons_pitch", help="model name (default: prons_pitch)")
     p.add_argument("--model-path", default=None, help="use this model file instead of the cache")

@@ -243,6 +243,9 @@ Public:
 ```python
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)  # types
 pymecari.UserDictionary(entries=())            # pymecari._markup; .add(), .load(path), .save(path), .find(text)
+pymecari.ContextRule(surface, pron, left="", right="", accent_type=None)
+pymecari.ContextMatch(start, end, rules, override)
+pymecari.ContextDictionary(rules)
 Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 Analyzer.to_markup(text, overrides=(), *, dictionary=None) -> str
 Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
@@ -264,6 +267,24 @@ Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
 atomic replacement. `copy()`, `snapshot()`, `with_entry()`, `updated()`, `without()`, and
 `remove()` return independent dictionaries and do not mutate the source. A dictionary snapshot is
 used for one analysis configuration, so concurrent updates cannot change an in-flight lookup.
+
+ContextDictionary is a separate, read-only snapshot of ContextRule values.
+It exposes iteration in input order, find(text), explain(text), save(path)
+and load(path). Matching uses unnormalized Python str offsets. Scan left to
+right, skip ineligible surfaces, prefer the longest surface, then the largest
+combined length of immediately adjacent literal left and right contexts.
+Reserve the matched span even for ties. Equal (pron, accent_type) outputs
+collapse to one ReadingOverride. Distinct outputs mean no override at this
+span. ContextMatch.rules records the top-ranked rules in input order and
+ContextMatch.override records the choice before explicit overrides are applied.
+
+The CLI recognizes the case-insensitive suffix `.context.json` for `--user-dict`.
+The object has exactly `format` (`"pymecari-context-v1"`) and `rules` (array).
+Each rule requires `surface` and `pron`, with optional `left`, `right`
+(single-line strings defaulting to empty) and `accent_type` (integer >= 0 or null).
+Unknown fields, duplicate keys, identical duplicate rules and invalid readings
+are rejected. Output is atomic UTF-8 JSON with LF line endings. Input accepts
+a UTF-8 BOM. Checkpoints use the SHA-256 of the original file bytes.
 
 `pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` returns an
 `AnalysisMapping` containing token, mora, phoneme, and uncovered-text records. `TextSpan.start`
@@ -341,7 +362,7 @@ pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arr
 pymecari analyze [TEXT ...] [--fields full] <model args>
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
-<model args>: [--user-dict TSV] [-m/--model prons_pitch] [--model-path PATH] [--offline] [-t/--threads 0]
+<model args>: [--user-dict FILE] [-m/--model prons_pitch] [--model-path PATH] [--offline] [-t/--threads 0]
 ```
 
 - `--fields`: comma-separated `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,

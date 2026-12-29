@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
 from . import _cpu, _markup, _native, models
+from ._context import ContextDictionary
 from ._convert import build_result, build_result_compact, select_parts, select_tokens
 from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
@@ -553,13 +554,13 @@ class Analyzer:
         text: str,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
         *,
-        dictionary: _markup.UserDictionary | None = None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None = None,
     ) -> AnalysisResult:
         """Analyze ``text`` with pronunciations forced on some spans.
 
         ``overrides`` are :class:`ReadingOverride` (or ``(start, end, pron[,
         accent_type])`` tuples) with ``str`` offsets into ``text``; ``dictionary``
-        adds the matches of a :class:`UserDictionary` (an explicit override wins
+        adds matches from a UserDictionary or ContextDictionary (an explicit override wins
         where both cover the same characters). Every other token keeps the
         pronunciation of the ordinary analysis, and accents (pitch models) are
         predicted again around the forced spans. Without any override this is
@@ -579,7 +580,7 @@ class Analyzer:
         text: str,
         base: AnalysisResult,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
-        dictionary: _markup.UserDictionary | None = None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None = None,
         *,
         matches: list[ReadingOverride] | None = None,
     ) -> AnalysisResult:
@@ -627,7 +628,7 @@ class Analyzer:
         text: str,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
         *,
-        dictionary: _markup.UserDictionary | None = None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None = None,
     ) -> str:
         """The mcorpus markup line :meth:`analyze_with` analyzes for these arguments.
 
@@ -648,7 +649,7 @@ class Analyzer:
         text: str,
         base: AnalysisResult,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]],
-        dictionary: _markup.UserDictionary | None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None,
         *,
         require_spans: bool = True,
         matches: list[ReadingOverride] | None = None,

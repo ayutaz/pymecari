@@ -49,6 +49,7 @@ pymecari.close_shared_analyzers() -> None
 Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
+pymecari.ContextDictionary(rules) / ContextDictionary.load(path)
 
 # Auxiliary models and Tenji conversion (C ABI v1 minors 4--10)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
@@ -604,6 +605,50 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
   analyzed around the annotated spans. `result.text` is the text of the markup (annotations and
   escapes removed, whitespace before an annotated span reduced to one space).
 
+### Context-dependent dictionaries (0.6 development)
+
+Use `ContextDictionary` to limit an override to a particular phrase. The left and
+right strings are literal, case-sensitive neighbours in the original text. They
+are outside the overridden span. No word boundaries, normalization or regular
+expressions are inferred.
+
+```python
+from pymecari import Analyzer, ContextDictionary, ContextRule
+
+rules = ContextDictionary([
+    ContextRule("目下", "もっか", right="の課題"),
+    ContextRule("目下", "めした", right="の人"),
+    ContextRule("人気", "ひとけ", left="夜道に", right="がない"),
+])
+rules.save("words.context.json")
+with Analyzer("prons_pitch") as analyzer:
+    result = analyzer.analyze_with("目下の人", dictionary=rules)
+    print(result.pron)  # めしたのひと
+```
+
+`ContextRule(surface, pron, left="", right="", accent_type=None)` accepts
+the same pronunciation and accent values as `UserDictionary.add`. Supply both
+neighbours to require both, or leave both empty for a fallback. A rule with
+`accent_type=0` forces a flat accent on a pitch model. `None` lets the model predict it.
+
+At each position the longest matching surface wins. For the same surface,
+the most surrounding characters (`len(left) + len(right)`) win. A tie that
+disagrees on the pronunciation or accent leaves the whole span unforced.
+No shorter match is retried inside that span. Inspect `rules.explain(text)`
+for the winning rules and unresolved ties. Each `ContextMatch` has original
+Python string offsets `start` and `end`, a tuple of top-ranked `rules`, and
+an `override` that is `None` on conflict. `rules.find(text)` returns only
+resolved overrides. As with the flat dictionary, explicit overrides passed to
+`analyze_with` or `to_markup` take precedence over overlapping matches.
+
+Save one file per use case. `ContextDictionary.load(path)` reads UTF-8 JSON.
+Use the suffix `.context.json` to select this format with the CLI.
+
+```sh
+pymecari analyze --user-dict words.context.json "目下の課題"
+pymecari preprocess input.txt -o result.jsonl --user-dict words.context.json --workers 2
+```
+
 ## Auxiliary models
 
 Auxiliary Mecari/Tenji models and the explicit analysis/diagnostics entry points are available
@@ -690,10 +735,10 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
-`--user-dict TSV` (a [user dictionary](#forced-readings-and-user-dictionaries) file,
-`surface<TAB>pron[<TAB>accent_type]` per line: texts with a match are analyzed again with
-`analyze_with`, the others take the normal batch path; for `preprocess`, the dictionary's SHA-256
-is part of the checkpoint settings).
+`--user-dict FILE` (a [user dictionary](#forced-readings-and-user-dictionaries) in TSV or CSV,
+or a `.context.json` file with literal context rules). Texts with a match are analyzed again with
+`analyze_with`, the others take the normal batch path. For `preprocess`, the dictionary's SHA-256
+is part of the checkpoint settings.
 
 `preprocess` options:
 
