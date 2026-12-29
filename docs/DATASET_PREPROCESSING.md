@@ -351,6 +351,34 @@ pymecari preprocess changed.jsonl -o updated.jsonl --user-dict after.context.jso
 - 出力はそれぞれ拡張子を `.parquet` にすると Parquet にできます。Parquet では PyArrow が必要です。出力先はハードリンクを作成できるファイルシステムに限ります。照合用のメモリは一意の ID 数に応じて増えます。
 - この方法は、同一の入力、モデル、設定で、変更点が辞書だけの場合に使えます。本文やモデルを変更した場合は全件を再計算します。辞書の内容を変更した後は古いチェックポイントから再開できません。
 
+### 3.4 確認済みの訂正を辞書に追加する（0.6 開発版）
+
+「目下の人」を「めしたのひと」と読ませる例です。前節の `before.context.json` を使い、次の 2 行を `input.jsonl` に保存します。
+
+```jsonl
+{"id":"a","text":"目下の人"}
+{"id":"b","text":"目下の課題"}
+```
+
+人が確認した訂正だけを `approved.jsonl` に記録します。元の行 ID と全文を残し、訂正の根拠を `reason` に書きます。
+
+```jsonl
+{"id":"a","text":"目下の人","start":0,"end":2,"surface":"目下","pron":"めした","right":"の人","approved":true,"reason":"上下関係を表す名詞"}
+```
+
+- `start` と `end` は正規化前の Python 文字位置です。`text[start:end]` が `surface` と一致することを確認します。
+- `left` と `right` は直前・直後の文字列です。少なくとも片方を指定します。使わない側は空文字にするか列ごと省略します。
+- `pron` はひらがなで指定します。`accent_type` は省略または `null` で指定なし、`0` で平板です。
+- 入力と訂正履歴はそれぞれ Parquet でも渡せます。行 ID は元データで一意にします。同じ行の複数箇所を訂正するときは範囲ごとに履歴を作ります。
+
+```sh
+python examples/apply_corrections.py input.jsonl approved.jsonl before.context.json reviewed.context.json
+python examples/review_readings.py input.jsonl before.context.json reviewed.context.json \
+  --report decisions.jsonl --changed selected.jsonl
+```
+
+未承認の訂正、本文の変更、該当 ID の欠落、競合などで訂正が適用できない場合は、新しい辞書を作らずに終了します。元の辞書と履歴は残ります。新しい辞書に保存するのは規則だけです。訂正した行以外にも同じ文脈の規則が適用されるため、`decisions.jsonl` で影響範囲を確認してください。この例では `selected.jsonl` に行 `a` だけが入ります。
+
 ## 4. 複数プロセス
 
 **まず 1 プロセスで `analyze_iter`（または `pymecari preprocess`）を試す。** この節の計測では、1 プロセス × 24 スレッドでも、

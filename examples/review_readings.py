@@ -25,17 +25,27 @@ from pymecari import ContextDictionary, ContextMatch
 Row = dict[str, Any]
 
 
-def read_rows(path: Path) -> Iterator[Row]:
+def unique_fields(items: list[tuple[str, Any]]) -> Row:
+    fields = dict(items)
+    if len(fields) != len(items):
+        raise ValueError("duplicate JSON field")
+    return fields
+
+
+def read_rows(path: Path, *, all_columns: bool = False) -> Iterator[Row]:
     if path.suffix.lower() == ".parquet":
         import pyarrow.parquet as pq  # noqa: PLC0415 - optional Parquet support
 
         with pq.ParquetFile(path) as source:
-            for batch in source.iter_batches(columns=["id", "text"]):
+            columns = None if all_columns else ["id", "text"]
+            if len(set(source.schema_arrow.names)) != len(source.schema_arrow.names):
+                raise ValueError("duplicate Parquet field")
+            for batch in source.iter_batches(columns=columns):
                 yield from batch.to_pylist()
     else:
         with path.open(encoding="utf-8-sig") as stream:
             for line in stream:
-                yield json.loads(line)
+                yield json.loads(line, object_pairs_hook=unique_fields)
 
 
 def decisions(matches: list[ContextMatch]) -> str:
