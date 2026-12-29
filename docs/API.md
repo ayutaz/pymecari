@@ -21,7 +21,7 @@ Supported platforms and what was tested where: [PLATFORMS.md](PLATFORMS.md) (sta
 - [Errors](#errors-pymecarierrors)
 - [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
 - [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`, Tenji conversion
-- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `tenji`, `download`, `info`
+- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `tenji`, `download`, `info`, `train`
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
 - [Thread safety](#thread-safety)
@@ -757,6 +757,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari diagnostics [TEXT ...]` | Print bounded upstream diagnostic JSON for the arguments (or stdin lines), including normalized text and available diagnostic sections/messages. It does not claim probabilities or N-best scores. |
 | `pymecari tenji OPERATION [TEXT ...]` | Convert Japanese text, kana, or Unicode braille. Operations are `japanese-to-kana`, `japanese-to-tenji`, `kana-to-tenji`, and `tenji-to-hiragana`; omitted text reads UTF-8 lines from stdin. |
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner`, `foreign_to_kana`, and `tenji_whitespace` when named). `-q/--quiet` hides the progress output. |
+| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6 development. Use `--check` to validate approved JSONL without a model, or `--tools KIT --output NEW_DIRECTORY` to adapt `prons_pitch` on Linux x86_64 or WSL2. See [training options, outputs and exit codes](TRAINING.md). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),

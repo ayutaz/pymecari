@@ -11,6 +11,10 @@
 
 [pyopenjtalk からの移行（0.6 開発版）](docs/OPENJTALK.md)
 
+**0.6 開発版**では、[訂正を確認して文脈付き辞書に再利用](docs/DATASET_PREPROCESSING.md)できます。
+別配布の Linux x86_64 用ツール（WSL2 を含む）を使った[発音の追加学習](docs/TRAINING.md)は任意です。
+公開版 0.5.1 にはこれらのコマンドは含まれません。[公開前の検証](docs/audit/v060.md)を進めています。
+
 [実測と比較](docs/benchmarks/v0.6.0.md) · 0.5.1 の JVS nonpara kana 評価では句読点などを除いたカタカナが 3,000 件中 2,801 件で一致しました（Windows 11 x64、Ryzen 9 5900X、Python 3.12.13、`prons`）。
 
 ## まずは一文を変換

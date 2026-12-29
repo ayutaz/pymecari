@@ -1,5 +1,15 @@
 # Python API contract (internal, v0)
 
+### Pronunciation adaptation (0.6 development)
+
+The public interface is the [train command](../TRAINING.md). The module
+`_training` is private. It consumes approved character spans in disjoint
+UTF-8 JSONL inputs. Validation never invokes the tools. A successful fit writes
+a `pymecari-training-v1` report and publishes the fixed8 candidate last.
+The optional pre-quantization file is for diagnostics. The holdout is checked
+for overlap and excluded from optimizer input and model selection.
+Loading a candidate requires an explicit `Analyzer(model_path=...)`.
+
 ### Speech feature alignment (0.6 development)
 
 `pymecari.tts.speech_features` requires a `prons_pitch` analysis. It returns

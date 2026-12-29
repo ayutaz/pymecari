@@ -4,6 +4,25 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 `.github/workflows/release.yml`, using [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC, no API tokens).
 
+## 0.6 development checks
+
+Keep the [training kit](TRAINING.md) separate from the six wheels and sdist.
+The Linux CI job stages the two executables, ICU data and notices as
+`training-kit-linux-x86_64`. A second job verifies the archive and runs
+`scripts/ci/check_training.py` offline. Check the exact commit, the resolved
+link dependencies and notices, then repeat with the same archive and wheel on WSL2.
+Record both digests. A CI artifact is temporary. For the final release, attach
+the verified archive and its checksum to the draft GitHub Release separately
+from the PyPI files. Recheck the downloaded bytes before publication.
+
+Before opening the release PR, review the [quality decision](audit/v060.md)
+against the [release criteria](design/v0.6.0-plan.md). Freeze the configuration,
+model digest and independent test set before running the comparison. Reject
+a candidate that misses a required reading or changes a protected control.
+Use a fresh holdout for further tuning. Keep the tag and PyPI approval pending
+until the quality, installation and final main checks all pass.
+<!-- TODO(verify): Record final SHA, Linux and WSL2 kit evidence and release assets. -->
+
 ## 0.5.1 publication record
 
 [PyPI](https://pypi.org/project/pymecari/0.5.1/) and the
