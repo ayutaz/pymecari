@@ -6,6 +6,26 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+## v0.5.1 release evidence
+
+The [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52457614139)
+for `1d6aba14b0e800b41540cf39a4d3fad8f0c82ae1` built six wheels and passed
+all 48 installation checks. Each platform ran CPython 3.11 through 3.15
+and free-threaded 3.13t through 3.15t. Each interpreter passed online
+model retrieval, offline reuse and the empty-cache error check. The
+free-threaded checks also verified that the GIL stayed disabled.
+
+| Platform | x86_64 job | Arm64 job |
+|---|---|---|
+| Linux | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162320641931) | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162320641932) |
+| macOS | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189999) | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189940) |
+| Windows | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189946) | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189927) |
+
+[CI](https://github.com/ayutaz/pymecari/actions/runs/52417739837)
+and the [five-model CLI comparison](https://github.com/ayutaz/pymecari/actions/runs/52417739771)
+on Linux x86_64 and aarch64 passed on the same revision.
+See the [publication record](RELEASING.md#051-publication-record) for the PyPI checks.
+
 ## v0.5.0 release evidence
 
 The [tagged Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52296159070)

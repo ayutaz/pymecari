@@ -27,9 +27,9 @@ downloads it from the official Mecari release (SHA256-checked) and caches it, so
 request is slower.
 
 The released demo exposes four stable analyzer models (`readings`,
-`readings_pitch`, `prons`, `prons_pitch`). The 0.5 candidate's Tenji conversion
-is demonstrated separately in `examples/tenji.py` and is not presented as a
-hosted feature until its native build and official vectors pass.
+`readings_pitch`, `prons`, `prons_pitch`). For Tenji conversion, see
+`examples/tenji.py` or the Colab notebook. This demo focuses on the four
+reading and pronunciation models.
 Shared analyzers are reused. A request is limited to 1,000 characters total and
 16 non-empty lines; oversized requests are rejected, never silently truncated.
 Both submission events share one concurrency group (one request at a time),
@@ -40,8 +40,8 @@ with at most 16 queued requests. Native threads follow the usable CPU budget
 4 モデルを切り替えられます。空行は省略し、長すぎる入力は省略せずに拒否します。
 非公式のコミュニティ製デモであり、Google 公式ではありません。
 
-The demo pins the released `pymecari==0.4.0` and Gradio version for reproducibility;
-update the pin only after the next package is actually published. Local validation
+The demo pins the released `pymecari==0.5.1` and Gradio version for reproducibility.
+Update the pin only after the next package is actually published. Local validation
 and hosted Space verification are separate. No Space has been published by this change.
 <!-- TODO(verify): deploy to an approved CPU Space and check the hosted UI/cold start. -->
 
@@ -55,8 +55,8 @@ python app.py   # http://127.0.0.1:7860
 
 From the repository, `python scripts/verify_examples.py --spaces --out .cache/examples`
 checks all four models, rejected inputs and simultaneous requests through a local
-HTTP queue. It starts only a loopback server, with no public share. A local RC
-check on 2026-12-25 passed on Windows 11 / CPython 3.12.13 with the candidate
-source, a prepared offline model cache and Gradio 6.34.0. This validates the
-local source path only; the 0.4.0 wheel, hosted UI, cold start and hosted
-resource limits remain separate checks. JSON excludes the server's model cache path.
+HTTP queue. It starts only a loopback server, with no public share. On 2026-12-29
+the local checks passed with the released 0.5.1 wheel, Gradio 6.34.0 and a
+prepared offline model cache on Windows 11 x64 (Ryzen 9 5900X, CPython 3.12.13).
+Hosted UI, cold start and resource limits remain unverified.
+The JSON report excludes the server's model cache path.
