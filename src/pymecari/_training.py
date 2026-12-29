@@ -25,6 +25,8 @@ _UPSTREAM = "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1"
 _TOOLS = ("mecari_train_main", "quantize_model_main")
 _MODEL = "prons_pitch"
 _MAX_EPOCHS = 100
+_MIN_PARAMETER = 1e-8
+_MAX_PARAMETER = 1e4
 
 
 def _hash(path: Path) -> str:
@@ -59,7 +61,7 @@ def _sample(row: dict[str, Any]) -> Sample:
         raise ValueError("invalid start/end character range")
     if text[start:end] != row["surface"]:
         raise ValueError("surface differs from the source span")
-    if text != text.strip() or re.search(r"[\[\]{}\\\x00-\x1f]", text):
+    if text != text.strip() or re.search(r"[\[\]{}()<>#\\\x00-\x1f\x7f-\x9f]", text):
         raise ValueError("reserved markup, controls or edge whitespace in text")
     if not re.fullmatch("[ぁ-ゖー]+", row["pron"]):
         raise ValueError("expected hiragana pronunciation")
@@ -91,6 +93,8 @@ def _tools(root: Path) -> dict[str, str]:
     data = json.loads((root / "tools.json").read_bytes(), object_pairs_hook=_unique_object)
     if not isinstance(data, dict) or data.get("upstream") != _UPSTREAM:
         raise ValueError("unexpected training kit revision")
+    if data.get("format") != "pymecari-training-kit-v1":
+        raise ValueError("unexpected training kit format")
     digests = {}
     for tool in _TOOLS:
         binary = root / "bin" / tool
@@ -100,24 +104,45 @@ def _tools(root: Path) -> dict[str, str]:
             raise ValueError(f"training tool verification failed: {tool}")
         digests[tool] = digest
     icu = root / "runfiles/_main/mecari/bazel/icudt78l.dat"
-    if _hash(icu) != "2800bb8bade5c348481133a99b1b23dde77835d91f769a9e0b584b3c3a0dc259":
+    expected = "2800bb8bade5c348481133a99b1b23dde77835d91f769a9e0b584b3c3a0dc259"
+    if data.get("icu_sha256") != expected or _hash(icu) != expected:
         raise ValueError("unexpected training kit ICU data")
     return digests
 
 
-def _fit(folder: Path, tools: Path, base: Path, epochs: int) -> Path:
+def _check_candidates(folder: Path, args: argparse.Namespace) -> None:
+    """Reject unmatched labels before quantization. Avoid echoing private sentences."""
+    for split, source in (("train", args.train), ("test", args.dev)):
+        unknown = folder / f"user_{split}.unknown_tokens"
+        if not unknown.stat().st_size:
+            continue
+        samples = _load(source, set(), set())
+        for entry in unknown.read_text(encoding="utf-8").splitlines():
+            fields = dict(field.split(":", 1) for field in entry.split("\t") if ":" in field)
+            for line, sample in enumerate(samples, 1):
+                if sample.surface == fields.get("surface") and sample.pron == fields.get("pron"):
+                    raise ValueError(
+                        f"{source.name}:{line}: missing candidate, check the surface and pron "
+                        "or add this reading in a different training sentence"
+                    )
+        raise ValueError(f"{source.name}: unmatched candidates, check surface and pron")
+
+
+def _fit(folder: Path, tools: Path, base: Path, args: argparse.Namespace) -> Path:
     env = {**os.environ, "RUNFILES_DIR": str(tools / "runfiles")}
     commands = [
         [
             str(tools / "bin" / _TOOLS[0]),
+            "--logtostderr",
             f"--initial_model={base}",
             "--dictionary=dictionary.ltsv",
             "--training_data=train.mcorpus",
             "--test_data=dev.mcorpus",
             "--model_prefix=user",
-            "--optimizer_arow_fobos_r=5.0",
-            "--optimizer_arow_fobos_c=0.0001",
-            f"--max_epochs={epochs}",
+            f"--optimizer_arow_fobos_r={args.arow_r}",
+            f"--optimizer_arow_fobos_c={args.arow_c}",
+            f"--margin_bonus={args.margin_bonus}",
+            f"--max_epochs={args.epochs}",
             "--best_tolerant_epochs=5",
             "--lattice_builder_threads=2",
         ],
@@ -129,11 +154,47 @@ def _fit(folder: Path, tools: Path, base: Path, epochs: int) -> Path:
         ],
     ]
     with (folder / "train.log").open("wb") as log:
-        for cmd in commands:
+        for index, cmd in enumerate(commands):
             subprocess.run(
                 cmd, cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT, check=True
             )
+            if index == 0:
+                _check_candidates(folder, args)
     return folder / "candidate.bin"
+
+
+def _snapshot(analyzer: Analyzer, samples: list[Sample]) -> list[tuple[str, tuple[Any, ...]]]:
+    results = []
+    for sample in samples:
+        analysis = analyzer.analyze(sample.text)
+        phrases = tuple((p.start, p.end, p.pron, p.accent_type) for p in analysis.accent_phrases)
+        results.append((analysis.pron, phrases))
+    return results
+
+
+def _publish(folder: Path, dest: Path, result: Path, summary: dict[str, Any]) -> None:
+    (folder / "report.json").write_bytes((json.dumps(summary, indent=2) + "\n").encode())
+    created = []
+    try:
+        for name in ("report.json", "unquantized.bin"):
+            if name == "unquantized.bin" and not summary.get("keep_unquantized"):
+                continue
+            source = "user.model" if name == "unquantized.bin" else name
+            os.link(folder / source, dest / name)
+            created.append(dest / name)
+        os.link(result, dest / "candidate.bin")
+    except BaseException:
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
+
+
+def _settings(args: argparse.Namespace) -> dict[str, float]:
+    settings = {"arow_r": args.arow_r, "arow_c": args.arow_c, "margin_bonus": args.margin_bonus}
+    for name, value in settings.items():
+        if not _MIN_PARAMETER <= value <= _MAX_PARAMETER:
+            raise ValueError(f"--{name.replace('_', '-')} must be finite in 1e-8..1e4")
+    return settings
 
 
 def _train(args: argparse.Namespace) -> None:
@@ -141,17 +202,24 @@ def _train(args: argparse.Namespace) -> None:
     texts: set[str] = set()
     train = _load(args.train, keys, texts)
     dev = _load(args.dev, keys, texts)
-    if args.holdout:
-        _load(args.holdout, keys, texts)
+    held = _load(args.holdout, keys, texts) if args.holdout else []
     if not 1 <= args.epochs <= _MAX_EPOCHS:
         raise ValueError("epochs must be in 1..100")
     summary: dict[str, Any] = {
         "format": "pymecari-training-v1",
         "train": len(train),
         "dev": len(dev),
+        "holdout": len(held),
         "upstream": _UPSTREAM,
         "model": _MODEL,
         "epochs": args.epochs,
+        "optimizer": _settings(args),
+        "keep_unquantized": args.keep_unquantized,
+        "inputs": {
+            key: _hash(source)
+            for key, source in (("train", args.train), ("dev", args.dev), ("holdout", args.holdout))
+            if source is not None
+        },
     }
     if args.check:
         print(json.dumps(summary))
@@ -181,17 +249,23 @@ def _train(args: argparse.Namespace) -> None:
                 summary["base_sha256"] = _hash(base)
                 if summary["base_sha256"] != models.resolve_model(_MODEL).bin_sha256:
                     raise ValueError("expected pinned, expanded prons_pitch model")
-                before = standard.reading_batch([x.text for x in dev], num_threads=1)
-            result = _fit(folder, tools, base, args.epochs)
-            with Analyzer(_MODEL, model_path=result) as candidate:
-                after = candidate.reading_batch([x.text for x in dev], num_threads=1)
-            summary["changed_ids"] = [
-                x.key for x, b, a in zip(dev, before, after, strict=True) if a != b
-            ]
+                before = _snapshot(standard, dev)
+            result = _fit(folder, tools, base, args)
+            raw = folder / "user.model"
+            summary["unquantized_sha256"] = _hash(raw)
+            with Analyzer(_MODEL, model_path=raw, offline=True) as unquantized:
+                intermediate = _snapshot(unquantized, dev)
+            with Analyzer(_MODEL, model_path=result, offline=True) as candidate:
+                after = _snapshot(candidate, dev)
+            for label, baseline in [("", before), ("quantization_", intermediate)]:
+                summary[label + "changed_ids"] = [
+                    x.key for x, b, a in zip(dev, baseline, after, strict=True) if a[0] != b[0]
+                ]
+                summary[label + "phrase_changed_ids"] = [
+                    x.key for x, b, a in zip(dev, baseline, after, strict=True) if a[1] != b[1]
+                ]
             summary["sha256"] = _hash(result)
-            (folder / "report.json").write_bytes((json.dumps(summary, indent=2) + "\n").encode())
-            os.link(folder / "report.json", dest / "report.json")
-            os.link(result, dest / "candidate.bin")
+            _publish(folder, dest, result, summary)
     except BaseException:
         with contextlib.suppress(OSError):
             dest.rmdir()
@@ -215,7 +289,15 @@ def register(parser: argparse.ArgumentParser) -> None:
         "--holdout", type=Path, help="check overlap only, never passed to the trainer"
     )
     parser.add_argument("--check", action="store_true", help="validate input only")
+    parser.add_argument(
+        "--keep-unquantized", action="store_true", help="also save unquantized.bin for comparison"
+    )
     parser.add_argument("--tools", type=Path, help="trusted local Linux x86_64 training kit")
     parser.add_argument("--output", type=Path, help="new private directory for the candidate")
     parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--arow-r", type=float, default=5.0, help="AROW regularization parameter")
+    parser.add_argument(
+        "--arow-c", type=float, default=0.0001, help="FOBOS regularization parameter"
+    )
+    parser.add_argument("--margin-bonus", type=float, default=0.25, help="structured SVM margin")
     parser.set_defaults(func=command)

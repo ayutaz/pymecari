@@ -39,9 +39,16 @@ def test_target_rejects_partial_spans(bench, tokens):
 def test_control_includes_missing_vs_flat_accent(bench):
     rows = [{"id": "c1", "group": "control", "text": "仮名"}]
     base = SimpleNamespace(analyze=lambda t: result(t, [(0, 2, "かな")]))
+    base.analyze_with = lambda t, dictionary: base.analyze(t)
     other = SimpleNamespace(analyze=lambda t: result(t, [(0, 2, "かな")], accent=None))
     assert bench.evaluate(rows, base, base)["changed_controls"] == []
     assert bench.evaluate(rows, base, other)["changed_controls"] == ["c1"]
+    changes = bench.quantization_changes(
+        bench.evaluate(rows, base, base), bench.evaluate(rows, base, other)
+    )
+    assert changes == {"pron": [], "phrases": ["c1"], "targets": []}
+    base.analyze_with = lambda t, dictionary: other.analyze(t)
+    assert bench.evaluate(rows, base, base)["changed_fixed_controls"] == ["c1"]
 
 
 def test_sample_cases_and_duplicate_rejection(bench, tmp_path):
@@ -54,6 +61,25 @@ def test_sample_cases_and_duplicate_rejection(bench, tmp_path):
         bench.load_cases(path)
 
 
+def test_review_counts_missed_errors_and_unnecessary_changes(bench):
+    rows = [
+        {"id": str(i), "group": "target", "text": "人気", "target": "人気", "pron": p}
+        for i, p in enumerate(["ひとけ", "にんき", "ひとけ", "にんき"])
+    ]
+    context = object()
+    suggestions = iter(["ひとけ", "ひとけ", "にんき", "にんき"])
+    base = SimpleNamespace(analyze=lambda t: result(t, [(0, 2, "にんき")]))
+    base.analyze_with = lambda t, dictionary: (
+        result(t, [(0, 2, next(suggestions))]) if dictionary is context else base.analyze(t)
+    )
+    assert bench.evaluate(rows, base, base, context)["context_review"] == {
+        "true_positive": ["0"],
+        "false_positive": ["1"],
+        "false_negative": ["2"],
+        "true_negative": ["3"],
+    }
+
+
 def test_regression_separates_changes_outside_targets(bench, tmp_path):
     corpus = tmp_path / "examples.jsonl"
     corpus.write_text('{"id":"a","text":"人気"}\n{"id":"b","text":"名前"}\n', encoding="utf-8")
@@ -62,6 +88,8 @@ def test_regression_separates_changes_outside_targets(bench, tmp_path):
     report = bench.regression(corpus, base, other, {"人気"})
     assert report["total"] == report["pron_changed"] == 2
     assert report["other_pron_changed"] == 1
+    assert report["other_total"] == 1
+    assert report["other_phrases_changed"] == report["phrases_changed"] == 0
     assert [row["id"] for row in report["changes"]] == ["a", "b"]
 
 
@@ -99,3 +127,11 @@ def test_release_input_hashes(bench, tmp_path, monkeypatch):
     monkeypatch.setattr(bench, "sha256", lambda p: digest)
     with pytest.raises(ValueError, match="reserved evaluation set"):
         bench.validate_release_inputs(base, path)
+
+
+def test_holdouts_are_separate_and_unchanged(bench, tmp_path, monkeypatch):
+    bench.validate_splits()
+    assert len(bench.load_cases(bench.SECOND_CASES)) == len(bench.load_cases(bench.RELEASE_CASES))
+    monkeypatch.setattr(bench, "SECOND_CASES", bench.CASES)
+    with pytest.raises(ValueError, match="across splits"):
+        bench.validate_splits()
