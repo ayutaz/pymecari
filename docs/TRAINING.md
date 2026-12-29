@@ -111,4 +111,4 @@ with Analyzer("prons_pitch", model_path="my-run/candidate.bin") as custom:
 モデルを別環境へ移すときは両ファイルを保持してハッシュを確認します。
 `model_path` を省くと標準モデルに戻ります。候補は既定で有効になりません。
 [比較方法](design/v0.6.0-uptraining.md)に従って対象外の文も調べてから採否を決めます。
-[今回の評価](audit/v060.md)では対象外の出力が変わり、候補は公開条件を満たしませんでした。
+[第2回の評価](benchmarks/v0.6.0.md)では指定の読みと対照の条件を満たしました。一般文では対象外の出力も変わりました。
