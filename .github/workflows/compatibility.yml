@@ -235,7 +235,7 @@ jobs:
           args=()
           for flag in "${flags[@]}"; do args+=("--bazel-arg=$flag"); done
           model() { python scripts/ci/fetch_models.py --cache-dir .model-cache --print-path "$1"; }
-          python scripts/compare_tenji.py --build "${args[@]}" --report out/tenji.json \
+          python scripts/compare_tenji.py --build "${args[@]}" --include-corpus --report out/tenji.json \
             --mecari-model "$(model tenji)" --whitespace-model "$(model tenji_whitespace)" \
             --aligner-model "$(model pron_aligner)" > /dev/null
           cd .cache/v051/tenji
