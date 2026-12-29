@@ -40,8 +40,11 @@ def test_scoring(external, tmp_path):
 
 @pytest.mark.arrow
 def test_order_and_count(tmp_path, monkeypatch):
+    import sys
+
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
     pa = pytest.importorskip("pyarrow")
+    monkeypatch.setitem(sys.modules, "psutil", None)
     import bench_cli_parquet as bench
     import pyarrow.parquet as pq
 

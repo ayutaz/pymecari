@@ -12,7 +12,6 @@ import time
 from itertools import zip_longest
 from pathlib import Path
 
-import psutil
 import pyarrow.parquet as pq
 
 
@@ -37,6 +36,8 @@ def verify(source: Path, output: Path) -> tuple[int, int, int]:
 
 
 def main() -> None:
+    import psutil
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
