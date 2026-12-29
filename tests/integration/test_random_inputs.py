@@ -88,6 +88,16 @@ _TEXTS = _random_texts(
 )
 
 
+def test_joiner_next_to_whitespace(analyzer: Analyzer, invariants: Invariants) -> None:
+    # MakeTraversable must retain a connected boundary when a ZWJ prevents
+    # splitting before or after the whitespace.
+    texts = ["\u200d\u3000裹", "裹 \u200d裹", "裹\u200d  裹", "👩\u200d💻 裹"]
+    singles = [analyzer.analyze(text) for text in texts]
+    for result, text in zip(singles, texts, strict=True):
+        invariants(result, text)
+    assert analyzer.analyze_batch(texts, num_threads=2) == singles
+
+
 def test_random_texts(analyzer: Analyzer, invariants: Invariants) -> None:
     singles = []
     for text in _TEXTS:
