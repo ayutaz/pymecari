@@ -1,0 +1,366 @@
+{
+  "environment": "WSL2 Ubuntu 24.04 x86_64, AMD Ryzen 9 5900X, CPython 3.12.16, models-20261226",
+  "source": "ab365c0",
+  "holdout_commit": "4136965",
+  "holdout_sha256": "e31c1ff2c64918a66016bd005df6cf31100d253faecc377da21a7914f3d23228",
+  "context_sha256": "d8caee12d7b17a380d318ebd71c090da29eff7a9b860eb2fb6fd65241054782f",
+  "archive_sha256": "8cf613abe9bd46747c6cb3fd141fc5f9b7ec3585f4aefab4ce8e584a76e7e287",
+  "candidate": {
+    "format": "pymecari-training-v1",
+    "train": 80,
+    "dev": 4,
+    "holdout": 0,
+    "upstream": "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1",
+    "model": "prons_pitch",
+    "epochs": 10,
+    "optimizer": {
+      "arow_r": 200.0,
+      "arow_c": 0.0001,
+      "margin_bonus": 0.25
+    },
+    "keep_unquantized": true,
+    "inputs": {
+      "train": "fe348e5c9e270ca46ca12719debfc3728f7c6ff3539777a6b1a37ad01fa3a3c5",
+      "dev": "25fd643aaab9dd83061ffb26b012e982ef1c969f11561bddcb4bf84c1e6247c7"
+    },
+    "tools": {
+      "mecari_train_main": "f5d55dc83d2982e02f5817f25abbc6f508861a799e6caee147d350804bc1a243",
+      "quantize_model_main": "a17643344ea14959687224dbdb8cdd018f091866332e79c5bedd905ef69577ad"
+    },
+    "train_sha256": "839d0e4f4bb85ae9d8b3c8df324a306d25bc35ac3cbb36920a11bcd8054da85c",
+    "dev_sha256": "5421b4d4b9f43e7a56b36b02ec5a97bfa85ed7975996aac81891e245b56e3657",
+    "base_sha256": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+    "unquantized_sha256": "9e73198b19f44d1ce617e669e07bad7d333e9fb56f041fba5ae27baab13be253",
+    "changed_ids": [
+      "dev0",
+      "dev1"
+    ],
+    "phrase_changed_ids": [
+      "dev0",
+      "dev1"
+    ],
+    "quantization_changed_ids": [],
+    "quantization_phrase_changed_ids": [],
+    "sha256": "876d5c006c610f49264b7202778ea303220ba0408be762d1327f49155917a3c4"
+  },
+  "selection": "zero changed controls, then maximize correct, then minimize other, then quant_diff",
+  "targets": 20,
+  "controls": 12,
+  "regression": "tests/data/golden/prons_pitch.jsonl",
+  "extra_training_sentences": [
+    {
+      "text": "私の目下の関心は交通費です。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "目下の関心は子育てにある。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "地区の目下の課題を発表した。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "今年の目下の目標を語った。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "経営者が目下の難題について語る。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "目下の問題は予算の確保である。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "目下の状況では出発できない。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "目下の心配事は天気だ。",
+      "surface": "目下",
+      "pron": "もっか"
+    },
+    {
+      "text": "その漫画は人気を集めた。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "この映画は人気がないのです。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "その小説は若者には人気がない。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "新しい漫画には人気がある。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "この本は人気がなかった。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "最近はあの漫画に人気がない。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "あの店はあまり人気がないようだ。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "この選手は人気が高い。",
+      "surface": "人気",
+      "pron": "にんき"
+    },
+    {
+      "text": "目下の人には丁寧に話す。",
+      "surface": "目下",
+      "pron": "めした"
+    },
+    {
+      "text": "私は目下の者に配慮する。",
+      "surface": "目下",
+      "pron": "めした"
+    },
+    {
+      "text": "目上と目下の違いを説明した。",
+      "surface": "目下",
+      "pron": "めした"
+    },
+    {
+      "text": "自分より目下の相手に伝える。",
+      "surface": "目下",
+      "pron": "めした"
+    },
+    {
+      "text": "浜辺に人気がない。",
+      "surface": "人気",
+      "pron": "ひとけ"
+    },
+    {
+      "text": "深夜の校庭に人気がない。",
+      "surface": "人気",
+      "pron": "ひとけ"
+    },
+    {
+      "text": "外を歩くと人気が消えていた。",
+      "surface": "人気",
+      "pron": "ひとけ"
+    },
+    {
+      "text": "人気のない森に迷い込んだ。",
+      "surface": "人気",
+      "pron": "ひとけ"
+    }
+  ],
+  "trials": [
+    {
+      "train": 80,
+      "r": 5,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 17,
+      "controls": 1,
+      "other": 20,
+      "quant_diff": 1,
+      "sha256": "9d3d810469ee673faff7b90c2a163345dd4eced8124d14ea37a8650a3fc4e0e0"
+    },
+    {
+      "train": 80,
+      "r": 0.5,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 17,
+      "controls": 1,
+      "other": 22,
+      "quant_diff": 9,
+      "sha256": "94e39712d4d80046dc023b34b871e2b7b7be66ff4494f0f97065f1c77fff5442"
+    },
+    {
+      "train": 80,
+      "r": 50,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 18,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 16,
+      "quant_diff": 13,
+      "sha256": "53c666f762514709ae95c540ac2824c2a62a4cb61c3de9a92d6b88a15fc8cc1c"
+    },
+    {
+      "train": 80,
+      "r": 5,
+      "c": 0.0001,
+      "margin": 0.05,
+      "correct": 16,
+      "before_quant": 16,
+      "controls": 1,
+      "other": 20,
+      "quant_diff": 0,
+      "sha256": "527262f0ffe8faa9431b2e5d1bfd48fe3cce85a725709fb21d9d70d685326780"
+    },
+    {
+      "train": 80,
+      "r": 5,
+      "c": 0.01,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 17,
+      "controls": 1,
+      "other": 20,
+      "quant_diff": 14,
+      "sha256": "88b157b8f817db669009bc92e63d9d3f213fb64d2dbfff842c6f831a4ea43eb8"
+    },
+    {
+      "train": 80,
+      "r": 5,
+      "c": 0.0001,
+      "margin": 0.5,
+      "correct": 18,
+      "before_quant": 18,
+      "controls": 1,
+      "other": 20,
+      "quant_diff": 1,
+      "sha256": "acd896a848cd03d2d1f4ea3c6bc558c4317a7458caa3241e0ca15c069a4ed0db"
+    },
+    {
+      "train": 80,
+      "r": 200,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 18,
+      "before_quant": 18,
+      "controls": 0,
+      "other": 3,
+      "quant_diff": 15,
+      "sha256": "876d5c006c610f49264b7202778ea303220ba0408be762d1327f49155917a3c4"
+    },
+    {
+      "train": 80,
+      "r": 100,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 18,
+      "controls": 0,
+      "other": 17,
+      "quant_diff": 0,
+      "sha256": "9a783e30a4e6c3344455362e4a5dccb9ccb174dfaeec56a80a737cebc0a4fa40"
+    },
+    {
+      "train": 80,
+      "r": 50,
+      "c": 1e-05,
+      "margin": 0.25,
+      "correct": 18,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 16,
+      "quant_diff": 13,
+      "sha256": "bdfc2450c77b7e2e2439011c0974512331c7a257fb3ba5107efbec1f01ae102c"
+    },
+    {
+      "train": 80,
+      "r": 500,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 16,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 17,
+      "quant_diff": 1,
+      "sha256": "982e9056db09706677833b4860f2cc4d5f6c1eb704935fd406fab730a8083343"
+    },
+    {
+      "train": 104,
+      "r": 200,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 4,
+      "quant_diff": 1,
+      "sha256": "77e25b8b9fad2fbb33c29d42a403901678ebaab0fdad6e137358e51b5b36f936"
+    },
+    {
+      "train": 104,
+      "r": 150,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 18,
+      "before_quant": 18,
+      "controls": 0,
+      "other": 4,
+      "quant_diff": 1,
+      "sha256": "1865574c9f397c9319d2f9f41c7ce6c362bdb05f2f995a3611bbc1d31fc7195c"
+    },
+    {
+      "train": 104,
+      "r": 250,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 4,
+      "quant_diff": 1,
+      "sha256": "ba8f61f44b49216eac20a27b46947e20e66f3bace7ff8b10ea4ea1ac2fdda44b"
+    },
+    {
+      "train": 104,
+      "r": 100,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 4,
+      "quant_diff": 0,
+      "sha256": "41e5abb5b5e4d3efb7bbaf17f6844957c0c6c145b9949048eb0cdd32c1566762"
+    },
+    {
+      "train": 104,
+      "r": 300,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 15,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 4,
+      "quant_diff": 1,
+      "sha256": "d736edf4d226540d94d67b7a325da326712658015762def17dac9b54788ba284"
+    },
+    {
+      "train": 104,
+      "r": 50,
+      "c": 0.0001,
+      "margin": 0.25,
+      "correct": 17,
+      "before_quant": 17,
+      "controls": 0,
+      "other": 4,
+      "quant_diff": 0,
+      "sha256": "6ff4d3248d557527531a6af9e845b719b72bcaa12cd2292ef087f7890236019a"
+    }
+  ]
+}
