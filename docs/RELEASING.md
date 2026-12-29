@@ -4,6 +4,27 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 `.github/workflows/release.yml`, using [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC, no API tokens).
 
+## 0.5.1 publication record
+
+[PyPI](https://pypi.org/project/pymecari/0.5.1/) and the
+[GitHub Release](https://github.com/ayutaz/pymecari/releases/tag/v0.5.1)
+went live on 2026-12-29. The annotated tag points to
+`1d6aba14b0e800b41540cf39a4d3fad8f0c82ae1`. We downloaded all six wheels
+and the source archive from PyPI and matched their SHA-256 hashes against
+the [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52457614139)
+artifacts, GitHub assets and
+[SHA256SUMS.txt](https://github.com/ayutaz/pymecari/releases/download/v0.5.1/SHA256SUMS.txt).
+See [platform checks](PLATFORMS.md#v051-release-evidence) for the installation matrix.
+
+A clean Windows 11 x64 environment (Ryzen 9 5900X, CPython 3.12.13)
+passed online model retrieval, offline reuse and the empty-cache error
+check with the PyPI wheel. We also checked the reading of 東京 and kana
+to braille conversion. A second environment on the same machine passed
+33 Tenji tests and the updated examples pinned to 0.5.1. All 16 notebook
+code cells ran locally, including the package install and Tenji conversions.
+The local Gradio queue passed checks with all four demo models.
+<!-- TODO(verify): Run the pinned examples on hosted Colab and Spaces. -->
+
 ## 0.5.0 publication record
 
 [PyPI](https://pypi.org/project/pymecari/0.5.0/) and the
@@ -25,8 +46,7 @@ The [platform record](PLATFORMS.md) lists the release jobs and limits.
 The 16 notebook code cells and local Gradio queue checks passed with
 `scripts/verify_examples.py --notebook --notebook-installed --spaces`.
 The installed-package mode replaces the install cell in the execution
-copy. The published example sources still pin 0.4.0.
-<!-- TODO(verify): Update example pins and test hosted Colab and Spaces separately. -->
+copy. The example sources at the 0.5.0 tag pinned 0.4.0.
 
 The seven archive SPDX documents and the aggregate passed format
 validation. The 20 scoped OSV lookups returned no matches. Static code
