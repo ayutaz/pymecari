@@ -54,3 +54,11 @@ def test_order_and_count(tmp_path, monkeypatch):
         pq.write_table(pa.table({"id": ids, "pron": ["x"] * len(ids)}), out)
         with pytest.raises(ValueError, match="mismatch"):
             bench.verify(src, out)
+
+
+def test_hard_cases_partition(external):
+    categories = []
+    source = Path(__file__).resolve().parents[2] / "benchmarks/data/hard_readings.tsv"
+    examples = external.load("hard", source, categories=categories)
+    assert len(examples) == len(categories) == external.SOURCES["hard"][1]
+    assert {"numeral", "homograph", "kanji_rare"} <= set(categories)

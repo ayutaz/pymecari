@@ -17,6 +17,7 @@ import _common as C
 from rapidfuzz.distance import Levenshtein
 
 SOURCES = {
+    "hard": ("80fce7ec7f6641a23adb2d600742720e7ac8273afe38e7c557b6677551a07b59", 165, "prons"),
     "joyo": ("32a843f662c55f1876baf64f8dc3475cc7b777c576a8fea6b43a2343ff46e897", 13095, "prons"),
     "parakeet": (
         "95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863",
@@ -27,12 +28,21 @@ SOURCES = {
 }
 
 
-def load(name, path):
+def load(name, path, *, categories=None):
     digest, expected, _ = SOURCES[name]
-    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+    payload = path.read_bytes()
+    if name == "hard":
+        payload = payload.replace(b"\r\n", b"\n")
+    if hashlib.sha256(payload).hexdigest() != digest:
         raise ValueError("unexpected dataset hash")
     with path.open(encoding="utf-8-sig", newline="") as stream:
-        if name == "jvs":
+        if name == "hard":
+            lines = (line for line in stream if not line.startswith("#"))
+            entries = list(csv.DictReader(lines, delimiter="\t"))
+            data = [(entry["text"], entry["pron"]) for entry in entries]
+            if categories is not None:
+                categories.extend(entry["category"] for entry in entries)
+        elif name == "jvs":
             data = [(r["text"], r["kana"]) for r in csv.DictReader(stream)]
         else:
             keys = (
@@ -110,13 +120,23 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument(
         "--engine",
-        choices=["pymecari", "pyopenjtalk", "pyopenjtalk-plus", "haqumei", "yomogi"],
+        choices=[
+            "pymecari",
+            "pyopenjtalk",
+            "pyopenjtalk-plus",
+            "haqumei",
+            "yomogi",
+            "unidic-lite",
+            "sudachi",
+        ],
         default="pymecari",
     )
     args = parser.parse_args()
     digest, _, model = SOURCES[args.dataset]
-    data = load(args.dataset, args.file)
+    categories = []
+    data = load(args.dataset, args.file, categories=categories)
     texts = [t for t, _ in data]
+    settings = {}
     if args.engine == "pymecari":
         import pymecari  # noqa: PLC0415 - isolated backend or timed import
 
@@ -131,6 +151,33 @@ def main():
         version = importlib.metadata.version(args.engine)
         h = Haqumei()
         predictions = [h.g2k(t) for t in texts]
+    elif args.engine == "unidic-lite":
+        import fugashi
+        import unidic_lite
+
+        version = importlib.metadata.version("unidic-lite")
+        tagger = fugashi.Tagger(f'-d "{unidic_lite.DICDIR}"')
+        field = "kana" if model == "readings" else "pron"
+        predictions = [
+            "".join(getattr(word.feature, field) or word.surface for word in tagger(t))
+            for t in texts
+        ]
+        settings = {
+            "dictionary": unidic_lite.VERSION,
+            "fugashi": importlib.metadata.version("fugashi"),
+            "field": field,
+            "fallback": "surface",
+        }
+    elif args.engine == "sudachi":
+        if model != "readings":
+            parser.error("Sudachi supplies dictionary readings")
+        from sudachipy import dictionary, tokenizer
+
+        version = importlib.metadata.version("sudachipy")
+        reader = dictionary.Dictionary(dict="core").tokenizer()
+        mode = tokenizer.Tokenizer.SplitMode.C
+        predictions = ["".join(w.reading_form() for w in reader.tokenize(t, mode)) for t in texts]
+        settings = {"mode": "C", "core": importlib.metadata.version("sudachidict-core")}
     elif args.engine == "yomogi":
         if model != "readings":
             parser.error("Yomogi provides readings")
@@ -155,8 +202,15 @@ def main():
         python=platform.python_version(),
         os=platform.platform(),
         model=model,
+        **({"settings": settings} if settings else {}),
         **score(data, predictions),
     )
+    if categories:
+        groups = {}
+        for category in sorted(set(categories)):
+            indices = [i for i, c in enumerate(categories) if c == category]
+            groups[category] = score([data[i] for i in indices], [predictions[i] for i in indices])
+        result["categories"] = groups
     with args.out.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2)
         stream.write("\n")

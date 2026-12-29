@@ -1,0 +1,28 @@
+{
+  "dataset": "parakeet",
+  "sha256": "95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863",
+  "engine": "unidic-lite",
+  "version": "1.0.8",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "readings",
+  "settings": {
+    "dictionary": "2.1.2",
+    "fugashi": "1.5.2",
+    "field": "kana",
+    "fallback": "surface"
+  },
+  "rows": 13536,
+  "nonempty": 13536,
+  "empty": 0,
+  "strict_hits": 4015,
+  "loose_hits": 4095,
+  "chars": 326546,
+  "edits": 13352,
+  "cer": 0.04088857312599144,
+  "moras": 314556,
+  "mora_edits": 13199,
+  "mer": 0.04196073195233917,
+  "marked": 13536,
+  "target_hits": 13089
+}

@@ -34,15 +34,26 @@ def main():
     parser.add_argument(
         "--engine",
         default="pymecari",
-        choices=["pymecari", "pyopenjtalk", "pyopenjtalk-plus", "haqumei", "yomogi"],
+        choices=[
+            "pymecari",
+            "pyopenjtalk",
+            "pyopenjtalk-plus",
+            "haqumei",
+            "yomogi",
+            "unidic-lite",
+            "sudachi",
+        ],
     )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         for name, url in URLS.items():
-            if args.engine == "yomogi" and name != "parakeet":
+            if args.engine in {"yomogi", "sudachi"} and name != "parakeet":
                 continue
-            if args.engine not in {"pymecari", "yomogi"} and name == "parakeet":
+            if (
+                args.engine not in {"pymecari", "yomogi", "sudachi", "unidic-lite"}
+                and name == "parakeet"
+            ):
                 continue
             with urlopen(url, timeout=90) as stream:
                 data = stream.read(64 * 1024 * 1024)
