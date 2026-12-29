@@ -325,6 +325,32 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
   速度は形式によらずほぼ同じ（解析が大半を占める）。Parquet を使うと pyarrow の分だけ RSS が 78〜155 MiB 増え、
   出力は JSONL の約 1/7 になる（Parquet の既定の snappy 圧縮）。
 
+### 3.3 文脈付き辞書の差分を確認する（0.6 開発版）
+
+辞書を更新するときは、前の版を残して[文脈付き辞書](API.md#context-dependent-dictionaries-06-development)の新しい版を保存します。例えば「目下の人」の「目下」だけを「めした」にするには、次のように指定します。
+
+```python
+from pymecari import ContextDictionary, ContextRule
+
+before = ContextDictionary([ContextRule("目下", "もっか")])
+after = ContextDictionary([*before, ContextRule("目下", "めした", right="の人")])
+before.save("before.context.json")
+after.save("after.context.json")
+```
+
+リポジトリの `examples/review_readings.py` はモデルを読み込まず、辞書を変更したときの適用規則を比較します。入力は一意の空でない文字列 `id` と文字列 `text` を含む JSONL または Parquet です。出力先は新しいファイルを指定します。
+
+```sh
+python examples/review_readings.py input.jsonl before.context.json after.context.json \
+  --report review.jsonl --changed changed.jsonl
+pymecari preprocess changed.jsonl -o updated.jsonl --user-dict after.context.json
+```
+
+- `review.jsonl` には規則が変わった行と競合が残る行が入ります。`before` と `after` は、原文上の位置（Python の文字位置）、選ばれた規則と読み指定を収めた JSON 文字列です。`conflict` が真の場合は規則の優先度が同じで読みかアクセントが異なり、その範囲を辞書で強制しません。
+- `changed.jsonl` は有効な読み指定またはアクセント指定が変わった行（`reprocess` が真）の `id` と `text` だけを含みます。行 ID で元データに対応付け、再計算結果を確認してください。入力や元の解析結果は上書きしません。
+- 出力はそれぞれ拡張子を `.parquet` にすると Parquet にできます。Parquet では PyArrow が必要です。出力先はハードリンクを作成できるファイルシステムに限ります。照合用のメモリは一意の ID 数に応じて増えます。
+- この方法は、同一の入力、モデル、設定で、変更点が辞書だけの場合に使えます。本文やモデルを変更した場合は全件を再計算します。辞書の内容を変更した後は古いチェックポイントから再開できません。
+
 ## 4. 複数プロセス
 
 **まず 1 プロセスで `analyze_iter`（または `pymecari preprocess`）を試す。** この節の計測では、1 プロセス × 24 スレッドでも、
