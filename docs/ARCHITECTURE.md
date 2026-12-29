@@ -33,10 +33,10 @@ is built *inside* the pinned upstream source tree with Bazel, with the portabili
                        libunibreak, libstdc++/libgcc (Linux), ...
 ```
 
-The exact list of statically linked libraries and their licenses is kept in
-[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-The Linux dependency-graph/symbol audit is recorded in that notice; equivalent
-macOS/Windows component audits remain unverified.
+See [third-party notices](../THIRD_PARTY_NOTICES.md) for dependencies and licenses.
+The [release review](RELEASING.md#matching-native-build-evidence-before-approval)
+reconciles each archive with the configured inputs, observed link evidence and
+bundled notices. The generated inventory alone is partial.
 
 This page describes the code as it is and the design decisions behind it.
 Which platforms and Python versions are verified is tracked in
@@ -423,10 +423,8 @@ recommended for production use, and reading from bytes lets the checks above
 run before anything else touches the data.
 
 The `tenji` model and Google Tenji converter are community binding features. The Python and C ABI
-paths are implemented and the local Linux native build has matched the independent upstream
-reference cases (29 conversion cases and 411 structured-analysis cases). The final installed-wheel
-matrix remains 🚧, so this does not claim that 0.5.0 is published. Model-free kana/Unicode-braille
-conversion does not require a model.
+paths have separate [reference comparisons](audit/v060.md) and
+[versioned wheel checks](PLATFORMS.md). Kana/Unicode-braille conversion requires no model.
 
 ### Memory-mapped model cache
 

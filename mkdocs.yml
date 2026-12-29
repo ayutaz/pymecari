@@ -60,6 +60,7 @@ nav:
   - Home: index.md
   - Guide:
       - API overview: API.md
+      - Upgrading from 0.5.1: MIGRATING_0_6.md
       - Open JTalk migration: OPENJTALK.md
       - Pronunciation training (Japanese): TRAINING.md
       - Dataset preprocessing (Japanese): DATASET_PREPROCESSING.md

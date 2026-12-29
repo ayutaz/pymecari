@@ -5,13 +5,12 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import hashlib
-import itertools
 import json
 import mmap
 import os
+import re
 import sys
 import threading
-from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as _FutureTimeout
@@ -26,6 +25,47 @@ from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
 
 __all__ = ["Analyzer"]
+
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
+
+def _stream_chunks(
+    it: Iterator[object], size: int, on_error: str
+) -> Iterator[list[str] | AnalysisError]:
+    """Split at invalid rows so one UTF-8 error cannot abort a native batch."""
+    chunk: list[str] = []
+    index = 0
+    while True:
+        try:
+            text = next(it)
+        except StopIteration:
+            if chunk:
+                yield chunk
+            return
+        except Exception:
+            if chunk:
+                yield chunk
+            raise
+        if not isinstance(text, str):
+            if chunk:
+                yield chunk
+            raise TypeError(f"texts[{index}] must be str, not {type(text).__name__}")
+        if _SURROGATE.search(text):
+            if chunk:
+                yield chunk
+                chunk = []
+            error = AnalysisError(
+                f"text is not valid Unicode (cannot be encoded as UTF-8) at texts[{index}]"
+            )
+            if on_error == "raise":
+                raise error
+            yield error
+        else:
+            chunk.append(text)
+            if len(chunk) == size:
+                yield chunk
+                chunk = []
+        index += 1
 
 
 class _Engine(Protocol):
@@ -851,21 +891,28 @@ class Analyzer:
         self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
     ) -> Iterator[Any]:
         """analyze_iter() without the native batch API (older library / test fakes)."""
-        while chunk := list(itertools.islice(it, batch_size)):
-            for i, t in enumerate(chunk):
-                if not isinstance(t, str):
-                    raise TypeError(f"texts[{i}] must be str, not {type(t).__name__}")
-            if on_error == "raise":
-                results: list[Any] = self.analyze_batch(chunk, num_threads=num_threads)
-            else:
-                results = []
-                for t in chunk:
-                    try:
-                        results.append(self.analyze(t))
-                    except AnalysisError as exc:
-                        results.append(exc)
-            for r in results:
-                yield r.pron if output == "pron" and isinstance(r, AnalysisResult) else r
+
+        def analyze(text: str) -> AnalysisResult | AnalysisError:
+            try:
+                return self.analyze(text)
+            except AnalysisError as exc:
+                if on_error == "raise":
+                    raise
+                return exc
+
+        with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
+            for chunk in _stream_chunks(it, batch_size, on_error):
+                if isinstance(chunk, AnalysisError):
+                    yield chunk
+                    continue
+                # The CLI's return mode buffers a complete chunk before checkpointing.
+                results: Iterable[AnalysisResult | AnalysisError]
+                if on_error == "return":
+                    results = [analyze(text) for text in chunk]
+                else:
+                    results = map(analyze, chunk) if num_threads == 1 else pool.map(analyze, chunk)
+                for r in results:
+                    yield r.pron if output == "pron" and isinstance(r, AnalysisResult) else r
 
     def _iter_native(  # noqa: PLR0912, PLR0913
         self,
@@ -885,14 +932,7 @@ class Analyzer:
             fmt = _native.OUTPUT_PARTS_JSON
         info = self._model_info
         cancel = ctypes.c_int32(0)
-        offset = 0  # index of the first text of the next chunk (for messages)
-
-        def next_chunk() -> list[str]:
-            chunk = list(itertools.islice(it, batch_size))
-            for i, t in enumerate(chunk):
-                if not isinstance(t, str):
-                    raise TypeError(f"texts[{offset + i}] must be str, not {type(t).__name__}")
-            return chunk
+        chunks = _stream_chunks(it, batch_size, on_error)
 
         def run(chunk: list[str]) -> tuple[list[int], list[bytes]]:
             return cast(_BatchEngine, engine).analyze_many(
@@ -902,17 +942,24 @@ class Analyzer:
         # One Python worker thread calls the library (the GIL is released for the
         # whole native batch); this thread builds results of the previous batch.
         pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pymecari-batch")
-        pending: deque[tuple[list[str], Future[tuple[list[int], list[bytes]]]]] = deque()
+        pending: Future[tuple[list[int], list[bytes]]] | None = None
         try:
-            chunk = next_chunk()
-            if chunk:
-                pending.append((chunk, pool.submit(run, chunk)))
-            while pending:
-                texts_c, fut = pending.popleft()
-                offset += len(texts_c)
-                nxt = next_chunk()
-                if nxt:
-                    pending.append((nxt, pool.submit(run, nxt)))
+            chunk = next(chunks, None)
+            while chunk is not None:
+                if isinstance(chunk, AnalysisError):
+                    yield chunk
+                    chunk = next(chunks, None)
+                    continue
+                texts_c = chunk
+                fut = pending if pending is not None else pool.submit(run, texts_c)
+                # A failure while prefetching must not overtake the current batch.
+                failure = None
+                try:
+                    chunk = next(chunks, None)
+                except Exception as exc:
+                    failure = exc
+                    chunk = None
+                pending = pool.submit(run, chunk) if isinstance(chunk, list) else None
                 statuses, items = _wait(fut)
                 for t, st, raw in zip(texts_c, statuses, items, strict=True):
                     if st != 0:
@@ -928,10 +975,12 @@ class Analyzer:
                         yield select_parts(json.loads(raw), selected)
                     else:
                         yield build_result_compact(json.loads(raw), t, info)
+                if failure is not None:
+                    raise failure
         finally:
             _set_cancel_flag(engine, cancel)
-            for _, fut in pending:
-                fut.cancel()
+            if pending is not None:
+                pending.cancel()
             pool.shutdown(wait=True)
 
     # -- shortcuts ------------------------------------------------------------------
@@ -965,8 +1014,13 @@ class Analyzer:
     def _phones(results: Iterable[AnalysisResult], kana: bool) -> Iterator[list[str]]:
         from .phonemes import to_phonemes  # noqa: PLC0415
 
-        for result in results:
-            yield [_to_katakana(m) for m in result.moras] if kana else to_phonemes(result)
+        try:
+            for result in results:
+                yield [_to_katakana(m) for m in result.moras] if kana else to_phonemes(result)
+        finally:
+            close = getattr(results, "close", None)
+            if close is not None:
+                close()
 
     def g2p_iter(
         self,

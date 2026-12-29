@@ -390,3 +390,22 @@ def test_stream_g2p(make_analyzer: Callable[..., Any], kana: bool) -> None:
         a.g2p_batch([*texts[:3], None], num_threads=2)
     with pytest.raises(ValueError, match="batch_size"):
         list(a.g2p_iter(texts, batch_size=0))
+
+
+def test_g2p_close_propagates_with_retained_inner_stream(make_analyzer, monkeypatch):
+    a = make_analyzer()
+    closed = []
+
+    def results():
+        try:
+            yield a.analyze("東京")
+            yield a.analyze("大阪")
+        finally:
+            closed.append(True)
+
+    inner = results()
+    monkeypatch.setattr(a, "analyze_iter", lambda *args, **kwargs: inner)
+    stream = a.g2p_iter(["東京", "大阪"])
+    assert next(stream) == a.g2p("東京")
+    stream.close()
+    assert closed == [True]

@@ -21,6 +21,7 @@ CASES = Path(__file__).with_name("data") / "adaptation.tsv"
 RELEASE_CASES = CASES.with_name("adaptation_release.tsv")
 SECOND_CASES = CASES.with_name("adaptation_holdout_v2.tsv")
 VALIDATION_CASES = CASES.with_name("adaptation_validation.tsv")
+FROZEN = CASES.parents[2] / "docs/benchmarks/v0.6.0"
 FIXED = {"目下": "もっか", "人気": "にんき"}
 
 
@@ -197,6 +198,45 @@ def validate_release_inputs(base: Path, path: Path) -> None:
         raise ValueError("reserved evaluation set has changed")
 
 
+def validate_frozen_candidate(args: argparse.Namespace) -> None:
+    """Only replay the second holdout with the selected inputs, never tune on it."""
+    selection = json.loads((FROZEN / "adapt-selection-v2.json").read_bytes())
+    chosen = selection["candidate"]
+    # This corpus digest was recorded during the reproducible regression rerun.
+    regression = "201a73db745fee60d4d194ee17def0550cb69d8717a0e75b7922275435f7edba"
+    files = {
+        "base": (args.base, chosen["base_sha256"]),
+        "candidate": (args.candidate, chosen["sha256"]),
+        "unquantized": (args.unquantized, chosen["unquantized_sha256"]),
+        "context-dict": (args.context_dict, selection["context_sha256"]),
+        "regression": (args.regression, regression),
+        "train": (CASES.with_name("adaptation_train.jsonl"), chosen["inputs"]["train"]),
+        "dev": (CASES.with_name("adaptation_dev.jsonl"), chosen["inputs"]["dev"]),
+    }
+    for name, (path, expected) in files.items():
+        if path is None or sha256(path) != expected:
+            raise ValueError(f"second holdout requires the frozen {name} file")
+    report = json.loads(args.candidate.with_name("report.json").read_bytes())
+    # Tool builds can differ across hosts. Both resulting models must be byte-identical.
+    for key in (
+        "format",
+        "upstream",
+        "model",
+        "train",
+        "dev",
+        "epochs",
+        "optimizer",
+        "inputs",
+        "train_sha256",
+        "dev_sha256",
+        "base_sha256",
+        "unquantized_sha256",
+        "sha256",
+    ):
+        if not isinstance(report, dict) or report.get(key) != chosen[key]:
+            raise ValueError(f"training report differs from the frozen {key}")
+
+
 def validate_splits() -> None:
     """Check IDs and original sentences across training, selection and evaluation."""
     seen_ids = set()
@@ -235,7 +275,6 @@ def main() -> None:
     )
     parser.add_argument("--context-dict", type=Path, help="compare explicit context rules")
     args = parser.parse_args()
-    context = ContextDictionary.load(args.context_dict) if args.context_dict else None
     if args.second_holdout and not args.release_check:
         parser.error("--second-holdout requires --release-check")
     reserved = SECOND_CASES if args.second_holdout else RELEASE_CASES
@@ -243,9 +282,12 @@ def main() -> None:
     if args.release_check:
         try:
             validate_release_inputs(args.base, path)
+            if args.second_holdout:
+                validate_frozen_candidate(args)
             validate_splits()
-        except ValueError as exc:
+        except (OSError, ValueError) as exc:
             parser.error(str(exc))
+    context = ContextDictionary.load(args.context_dict) if args.context_dict else None
     rows = load_cases(path)
     with (
         Analyzer(model_path=args.base, offline=True) as base,

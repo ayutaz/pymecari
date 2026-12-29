@@ -21,6 +21,12 @@ Notebook and demo sources: the [Colab quickstart](https://colab.research.google.
 (🚧 not yet run on Colab) or the [Hugging Face Spaces demo](../examples/spaces/) (files for a Gradio Space; 🚧 not yet deployed).
 Changes per version: [CHANGELOG](../CHANGELOG.md). Plans and open work: [GitHub issues](https://github.com/ayutaz/pymecari/issues).
 
+## Upgrading to 0.6.0
+
+Phoneme mapping and braille output can change. Finish existing 0.5.1 jobs
+with `pymecari==0.5.1`. See the [migration guide](MIGRATING_0_6.md) for
+reprocessing, context rules, streaming errors and optional pronunciation training.
+
 ## Upgrading to 0.5.0
 
 Version 0.5.0 adds Japanese Braille conversion, selected output fields and

@@ -9,12 +9,12 @@
 Get **readings, pronunciations, pitch accents and braille** from Japanese text.
 pymecari is an unofficial, community-maintained Python binding to the [Google Mecari](https://github.com/google/mecari) C++ engine.
 
-[Migrating from pyopenjtalk (0.6 development)](docs/OPENJTALK.md)
+[Migrating from pyopenjtalk](docs/OPENJTALK.md)
 
-**0.6 development** · [Review corrections and reuse context rules](docs/DATASET_PREPROCESSING.md)
+**In 0.6** you can [review corrections and reuse context rules](docs/DATASET_PREPROCESSING.md)
 or [train a pronunciation model](docs/TRAINING.md) with a separate Linux x86_64
-kit (including WSL2). Training is optional. The published 0.5.1 package does
-not include these commands. [Release checks](docs/audit/v060.md) are pending.
+kit (including WSL2). Training is optional and leaves the default model intact.
+See the [tested configurations and limitations](docs/audit/v060.md).
 
 [Measured results](docs/benchmarks/v0.6.0.md) · On JVS nonpara kana, 0.5.1 matched 2,801 of 3,000 katakana references after punctuation removal (Windows 11 x64, Ryzen 9 5900X, Python 3.12.13, `prons`).
 
@@ -118,7 +118,8 @@ For Parquet or Arrow IPC, install the optional dependencies with `pip install "p
 ## Compatibility and upgrades
 
 - Wheels are available for Linux (x86_64 / aarch64), macOS (arm64 / x86_64) and Windows (x64 / arm64). See [test results by Python version](docs/PLATFORMS.md#python-versions).
-- **0.5.1 can change readings, accents and braille output.** Pin `pymecari==0.5.0` to reproduce results or resume a 0.5.0 job. See [output changes and workarounds](docs/MODELS.md#051-output-changes).
+- **0.6.0 can change phoneme mapping and braille output.** Pin `pymecari==0.5.1` to reproduce results or resume a 0.5.1 job. [Upgrade from 0.5.1](docs/MIGRATING_0_6.md).
+- To resume a 0.5.0 job, pin `pymecari==0.5.0`. See [0.5.1 output changes](docs/MODELS.md#051-output-changes).
 - Models target Tokyo Standard Japanese. They do not provide parts of speech or lemmas.
 
 ## Learn more

@@ -189,7 +189,9 @@ Notes:
   result. Results are identical to the original path, which is still used with older libraries.
 - `analyze_iter` keeps at most two batches (`batch_size`, default 1024) in memory. With
   `on_error="raise"` the first failing text raises after the results before it; with
-  `on_error="return"` an `AnalysisError` is yielded in its place. Closing the generator cancels
+  `on_error="return"` an `AnalysisError` is yielded in its place. This includes lone
+  surrogates. Invalid types and input iterator errors stop the stream after
+  preceding results. Closing the generator cancels
   work that has not started.
 - The `*_fields` methods project the same `AnalysisResult` contract into a small dictionary.
   `fields="pron"` or `fields=("pron",)` uses the native pronunciation-only path and avoids
@@ -606,7 +608,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
   analyzed around the annotated spans. `result.text` is the text of the markup (annotations and
   escapes removed, whitespace before an annotated span reduced to one space).
 
-### Mapping pitch accents to output units (0.6 development)
+### Mapping pitch accents to output units (0.6)
 
 ```python
 from pymecari import Analyzer, map_analysis
@@ -630,7 +632,7 @@ When the mapped kana and the source phrase disagree, `moras_match` is false
 and the nucleus index is omitted (`None`). The default mapping still omits
 the `accent_phrases` key from `to_dict()`.
 
-### Context-dependent dictionaries (0.6 development)
+### Context-dependent dictionaries (0.6)
 
 Use `ContextDictionary` to limit an override to a particular phrase. The left and
 right strings are literal, case-sensitive neighbours in the original text. They
@@ -757,7 +759,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari diagnostics [TEXT ...]` | Print bounded upstream diagnostic JSON for the arguments (or stdin lines), including normalized text and available diagnostic sections/messages. It does not claim probabilities or N-best scores. |
 | `pymecari tenji OPERATION [TEXT ...]` | Convert Japanese text, kana, or Unicode braille. Operations are `japanese-to-kana`, `japanese-to-tenji`, `kana-to-tenji`, and `tenji-to-hiragana`; omitted text reads UTF-8 lines from stdin. |
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner`, `foreign_to_kana`, and `tenji_whitespace` when named). `-q/--quiet` hides the progress output. |
-| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6 development. Use `--check` to validate approved JSONL without a model, or `--tools KIT --output NEW_DIRECTORY` to adapt `prons_pitch` on Linux x86_64 or WSL2. See [training options, outputs and exit codes](TRAINING.md). |
+| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL without a model, or `--tools KIT --output NEW_DIRECTORY` to adapt `prons_pitch` on Linux x86_64 or WSL2. See [training options, outputs and exit codes](TRAINING.md). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
@@ -1123,7 +1125,7 @@ Use the public API above instead. See [ARCHITECTURE.md](ARCHITECTURE.md) for the
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [piper-plus integration](PIPER_PLUS.md)
 
-## Speech features (0.6 development)
+## Speech features (0.6)
 
 ```python
 from pymecari import analyze

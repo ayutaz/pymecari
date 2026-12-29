@@ -135,3 +135,40 @@ def test_holdouts_are_separate_and_unchanged(bench, tmp_path, monkeypatch):
     monkeypatch.setattr(bench, "SECOND_CASES", bench.CASES)
     with pytest.raises(ValueError, match="across splits"):
         bench.validate_splits()
+
+
+def test_second_holdout_binds_all_inputs(bench, tmp_path, monkeypatch):
+    import json
+
+    selected = json.loads((bench.FROZEN / "adapt-selection-v2.json").read_bytes())["candidate"]
+    args = SimpleNamespace(
+        base=tmp_path / "base.bin",
+        candidate=tmp_path / "candidate.bin",
+        unquantized=tmp_path / "unquantized.bin",
+        context_dict=bench.CASES.with_name("adaptation.context.json"),
+        regression=bench.CASES.parents[2] / "tests/data/golden/prons_pitch.jsonl",
+    )
+    models = {
+        args.base: selected["base_sha256"],
+        args.candidate: selected["sha256"],
+        args.unquantized: selected["unquantized_sha256"],
+    }
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps(selected), encoding="utf-8")
+    real = bench.sha256
+    monkeypatch.setattr(bench, "sha256", lambda p: models[p] if p in models else real(p))
+    bench.validate_frozen_candidate(args)
+    for path in [
+        *models,
+        args.context_dict,
+        args.regression,
+        bench.CASES.with_name("adaptation_train.jsonl"),
+        bench.CASES.with_name("adaptation_dev.jsonl"),
+    ]:
+        with monkeypatch.context() as patch:
+            patch.setitem(models, path, "wrong")
+            with pytest.raises(ValueError, match="requires the frozen"):
+                bench.validate_frozen_candidate(args)
+    report.write_text(json.dumps({**selected, "optimizer": {}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="optimizer"):
+        bench.validate_frozen_candidate(args)

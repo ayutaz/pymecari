@@ -18,6 +18,31 @@ v0.4.0 で外部 piper-plus への新規統合や、その最新版との互換�
 - [Mecari が予測しないので作らない情報](#mecari-が予測しないので作らない情報)
 - [実測（pyopenjtalk との一致）](#実測pyopenjtalk-との一致)
 
+## 0.6 の実モデルでの確認
+
+Windows 11 x64、Ryzen 9 5900X、CPython 3.13.13、ONNX Runtime 1.32.0 の
+CPU 実行で、piper-plus `5f5c9ca` とローカルの
+`tsukuyomi-chan-6lang-fp16.onnx` を使用しました。Mecari `651b2de` の
+`prons_pitch`（`models-20261226`）から得た3文の韻律記号を変換し、
+語彙に欠けた記号がないこと、全件で 22,050 Hz の空でない非定数の PCM が
+得られることを確認しました。話者埋め込みは指定していません。
+音質や読みの正しさ、他のモデルとの互換性は未評価です。
+
+使用したモデルの SHA-256 は
+`5289e9b6eaf21080803b7fe1c4dc85b5491d4c216121207a41df18dd5f68e5d7`、
+隣接する `.onnx.json` は
+`7f95b801651714290cf18877fcca38cdee46e25ad11c39f91ee77845621dda66` です。
+モデルと音声は同梱しません。利用条件を確認したモデル、設定、piper-plus と
+キャッシュ済みの Mecari モデルがある環境で次を実行します。
+
+```sh
+python scripts/ci/check_speech_frontends.py --piper-model /path/to/model.onnx
+```
+
+検査は `speech_features` のトークン別音素数も照合します。合成には
+`to_prosody_symbols` の文頭・文末記号を除いた列を渡し、piper-plus 側で
+複合音素の符号化、文頭・文末記号の付加とパディングを行います。
+
 ## 使い方
 
 ```python

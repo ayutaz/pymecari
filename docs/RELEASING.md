@@ -4,13 +4,23 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 `.github/workflows/release.yml`, using [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC, no API tokens).
 
-## 0.6 development checks
+## 0.6 candidate checks
+
+On the exact candidate SHA, run the compatibility workflow with
+`tenji-reference=true` and inspect its comparison artifact and upstream test.
+Ordinary push and pull request runs skip this job. Check the two Linux
+install-test jobs separately from the six wheel builds and verify the
+eight interpreters on every platform.
 
 Keep the [training kit](TRAINING.md) separate from the six wheels and sdist.
 The Linux CI job stages the two executables, ICU data and notices as
 `training-kit-linux-x86_64`. A second job verifies the archive and runs
 `scripts/ci/check_training.py` offline. Check the exact commit, the resolved
 link dependencies and notices, then repeat with the same archive and wheel on WSL2.
+Run `python scripts/ci/check_training.py /path/to/pymecari-training` from
+the matching checkout with the installed wheel, a populated model cache and
+no `PYTHONPATH` or `PYMECARI_NATIVE_LIB` overrides. This checks the frozen
+model pair and the full reference report. Repeat with the tag-built wheel.
 Record both digests. A CI artifact is temporary. For the final release, attach
 the verified archive and its checksum to the draft GitHub Release separately
 from the PyPI files. Recheck the downloaded bytes before publication.

@@ -22,6 +22,8 @@ def observe(model=None):
 
 def check(kit: Path, folder: Path) -> None:
     base = observe()
+    with Analyzer("prons_pitch", offline=True) as analyzer:
+        base_path = Path(analyzer.model_info.path).resolve()
     args = [
         sys.executable,
         "-m",
@@ -50,9 +52,10 @@ def check(kit: Path, folder: Path) -> None:
         or report["sha256"] != hashlib.sha256(model.read_bytes()).hexdigest()
     ):
         raise ValueError("invalid training report or candidate")
-    if report["unquantized_sha256"] != hashlib.sha256(
-        (output / "unquantized.bin").read_bytes()
-    ).hexdigest():
+    if (
+        report["unquantized_sha256"]
+        != hashlib.sha256((output / "unquantized.bin").read_bytes()).hexdigest()
+    ):
         raise ValueError("invalid pre-quantization digest")
     if report["train"] != 80 or report["dev"] != 4:
         raise ValueError("unexpected fixture counts")
@@ -61,6 +64,32 @@ def check(kit: Path, folder: Path) -> None:
         raise ValueError("adaptation had no effect or changed after relocation")
     if observe() != base:
         raise ValueError("base model changed")
+    root = DATA.parents[1]
+    comparison = subprocess.run(
+        [
+            sys.executable,
+            str(root / "benchmarks/eval_adaptation.py"),
+            "--release-check",
+            "--second-holdout",
+            "--base",
+            str(base_path),
+            "--candidate",
+            str(model),
+            "--unquantized",
+            str(output / "unquantized.bin"),
+            "--context-dict",
+            str(DATA / "adaptation.context.json"),
+            "--regression",
+            str(root / "tests/data/golden/prons_pitch.jsonl"),
+        ],
+        check=True,
+        stdout=subprocess.PIPE,
+        env=env,
+        cwd=folder,
+    )
+    expected = root / "docs/benchmarks/v0.6.0/adapt-holdout-v2.json"
+    if json.loads(comparison.stdout) != json.loads(expected.read_bytes()):
+        raise ValueError("frozen readings, controls or quantization regression changed")
     print("Offline training smoke passed", report["sha256"])
 
 
