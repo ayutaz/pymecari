@@ -12,6 +12,7 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- Export aligned speech phones, pitch flags and token counts from `pymecari.tts`.
 - Add the local `pymecari train` validation, pronunciation training and fixed8
   quantization workflow for separately provisioned Linux x86_64 tools.
 - Stream phonemes with `Analyzer.g2p_iter` and reduce the number of live

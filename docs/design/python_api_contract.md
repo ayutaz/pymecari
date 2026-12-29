@@ -1,5 +1,12 @@
 # Python API contract (internal, v0)
 
+### Speech feature alignment (0.6 development)
+
+`pymecari.tts.speech_features` requires a `prons_pitch` analysis. It returns
+immutable phone and pitch tuples, pause offsets, token counts and the original
+`AnalysisMapping`. Phone count equals pitch count and the sum of token counts.
+An inconsistent mapping or a consumer span that splits a spoken token fails.
+
 ### Ordered phone streams (0.6 development)
 
 `Analyzer.g2p_iter` inherits lazy consumption, batch limits and first-error

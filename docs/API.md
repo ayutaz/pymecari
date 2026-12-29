@@ -1121,3 +1121,24 @@ Use the public API above instead. See [ARCHITECTURE.md](ARCHITECTURE.md) for the
 - [Architecture](ARCHITECTURE.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [piper-plus integration](PIPER_PLUS.md)
+
+## Speech features (0.6 development)
+
+```python
+from pymecari import analyze
+from pymecari.tts import speech_features
+
+features = speech_features(analyze("東京へ、行く。"))
+assert len(features.phones) == len(features.high) == sum(features.word2ph)
+print(features.counts_for_spans([(0, 3), (4, 6)]))
+print(features.pause_before, features.mapping.accent_phrases)
+```
+
+`word2ph` counts speech phones for **Mecari tokens**, including zero for
+silent tokens. `high` repeats each mora's predicted pitch across its phones.
+An unknown value is `None`. Pause offsets are stored separately. No boundary
+phones, devoicing or TTS-specific IDs are inserted. `counts_for_spans`
+takes ordered, nonoverlapping Python character spans in the original text.
+Splitting or omitting a spoken token raises `ValueError`. It never distributes
+phones over subword tokens by guessing. Check the model's training inventory,
+normalization, punctuation and padding policy before using these arrays.
