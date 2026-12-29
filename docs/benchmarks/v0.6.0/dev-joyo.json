@@ -1,0 +1,22 @@
+{
+  "dataset": "joyo",
+  "sha256": "32a843f662c55f1876baf64f8dc3475cc7b777c576a8fea6b43a2343ff46e897",
+  "engine": "pymecari",
+  "version": "0.5.1.dev12+g2797de699.d20261229",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "prons",
+  "rows": 13095,
+  "nonempty": 13095,
+  "empty": 0,
+  "strict_hits": 9649,
+  "loose_hits": 11986,
+  "chars": 317427,
+  "edits": 4916,
+  "cer": 0.01548702536331188,
+  "moras": 305682,
+  "mora_edits": 4879,
+  "mer": 0.015961031398643036,
+  "marked": 13088,
+  "target_hits": 12695
+}

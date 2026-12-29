@@ -1,0 +1,22 @@
+{
+  "dataset": "jvs",
+  "sha256": "b637aa3cebf702f221321dd4b1c2b3a259e7f02fc42d1a7c3ce0a3228236d399",
+  "engine": "pyopenjtalk-plus",
+  "version": "0.4.1.post11",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "prons",
+  "rows": 3000,
+  "nonempty": 3000,
+  "empty": 0,
+  "strict_hits": 1412,
+  "loose_hits": 2738,
+  "chars": 87456,
+  "edits": 2474,
+  "cer": 0.02828851079399927,
+  "moras": 84690,
+  "mora_edits": 2449,
+  "mer": 0.028917227535718504,
+  "marked": 0,
+  "target_hits": null
+}

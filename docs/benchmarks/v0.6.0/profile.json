@@ -1,0 +1,25 @@
+{
+  "model": "prons_pitch",
+  "output_format": "compact",
+  "init_s": 0.3482379000633955,
+  "n_texts": 165,
+  "chars": 1731,
+  "repeat": 3,
+  "warmup": 1,
+  "per_call_us": {
+    "encode": 1.4587848757704098,
+    "native": 1304.3175768953831,
+    "decode": 62.17757014162613,
+    "build": 186.24424807388675,
+    "phonemes": 86.439996393341,
+    "wall": 1671.6999996622856
+  },
+  "share_pct": {
+    "encode": 0.08891569736534788,
+    "native": 79.50062333507927,
+    "decode": 3.789840504554031,
+    "build": 11.35193918776327,
+    "phonemes": 5.268681275238083
+  },
+  "json_bytes_per_call": 539.0363636363636
+}
