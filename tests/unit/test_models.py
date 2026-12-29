@@ -167,7 +167,7 @@ def _leftovers(path: Path) -> list[str]:
 
 
 def test_models_table() -> None:
-    assert models.MODEL_RELEASE == "models-20261223"
+    assert models.MODEL_RELEASE == "models-20261226"
     assert set(models.MODELS) == {"readings", "readings_pitch", "prons", "prons_pitch", "tenji"}
     for key, spec in models.MODELS.items():
         assert spec.name == key
@@ -179,15 +179,15 @@ def test_models_table() -> None:
         assert spec.sha256 == spec.bin_sha256
         assert spec.is_compressed is False
         assert spec.url == (
-            "https://github.com/google/mecari/releases/download/models-20261223/" + spec.filename
+            "https://github.com/google/mecari/releases/download/models-20261226/" + spec.filename
         )
         assert spec.has_pitch_accent == key.endswith("_pitch")
     assert models.MODELS["readings_pitch"].pron_type == "readings"
     assert models.MODELS["prons"].pron_type == "prons"
     assert models.MODELS["tenji"].pron_type == "tenji"
     pp = models.MODELS["prons_pitch"]
-    assert pp.size == 31335104
-    assert pp.sha256 == "68955f7727927082857a9aa70e67cd40dfe916f0de6379a8996146db7a1031b9"
+    assert pp.size == 30247472
+    assert pp.sha256 == "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a"
 
 
 def test_spec_is_frozen() -> None:
@@ -252,7 +252,7 @@ def test_cache_dir_xdg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert models.cache_dir() == tmp_path / "xdg" / "pymecari"
     assert models.model_path("prons") == (
-        tmp_path / "xdg" / "pymecari" / "models" / "models-20261223" / "mecari_prons.bin"
+        tmp_path / "xdg" / "pymecari" / "models" / "models-20261226" / "mecari_prons.bin"
     )
 
 
@@ -272,7 +272,7 @@ def test_cache_dir_windows_default(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_model_path_layout(env: Path) -> None:
-    expected = env / "models" / "models-20261223" / "mecari_prons_pitch.bin"
+    expected = env / "models" / "models-20261226" / "mecari_prons_pitch.bin"
     assert models.model_path("prons_pitch") == expected
     assert models.model_path() == expected
     assert models.model_path("mecari_prons_pitch.bin") == expected
@@ -806,10 +806,10 @@ def test_auxiliary_model_manifest_and_namespaced_cache(env: Path) -> None:
     whitespace = models.resolve_model("tenji_whitespace")
     assert whitespace.filename == "ja_tenji_whitespace.bin"
     assert whitespace.project == "google/tenji"
-    assert whitespace.release == "models-20261222"
+    assert whitespace.release == "models-20261227"
     assert whitespace.cache_namespace == "google-tenji"
     assert models.model_path(whitespace) == (
-        env / "models" / "google-tenji" / "models-20261222" / "ja_tenji_whitespace.bin"
+        env / "models" / "google-tenji" / "models-20261227" / "ja_tenji_whitespace.bin"
     )
 
 

@@ -10,6 +10,41 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-29
+
+Pin `pymecari==0.5.0` to reproduce old readings, accents and braille or resume
+unfinished 0.5.0 jobs. The Python API, output schema and C ABI 1 minor 10
+are unchanged.
+
+### Changed
+
+- Update Mecari to `651b2de` with `models-20261226` and Tenji to `26ff4c9`
+  with the `models-20261227` whitespace model. The two auxiliary Mecari
+  model files retain their previous digests.
+- Adopt the upstream PronAligner CPU update. Retire patch 0008 and narrow
+  patch 0009 to binary test fixture writes on Windows.
+
+### Fixed
+
+- Keep connected lattice boundaries when whitespace touches a zero-width
+  joiner (patch 0015). This prevents a new upstream analysis error on
+  valid Unicode input.
+- Include upstream dictionary checks and validation of empty pronunciation
+  parts, oversized readings and out-of-range accent positions in mcorpus.
+- Incorporate upstream numeral reading updates and Tenji handling of
+  decimal numbers written in kanji.
+
+### Output changes
+
+- Compared with 0.5.0, the 391 golden records changed in 37 cases for
+  `readings`, 100 for `readings_pitch`, 48 for `prons` and 116 for
+  `prons_pitch`. These counts include token and accent changes.
+- The `readings` model now reads 各務原 in 各務原の航空博物館に行った。
+  as かかみがはら instead of かがみはら. Tenji renders 六十六・五 as 66.5.
+  The pitch boundary in 東京へ行きます changed. See [Piper](docs/PIPER_PLUS.md).
+- Known regression in `readings` for 目下の課題は人手不足だ。 The model now
+  splits 目下 into もく + か, previously もっか. See [the workaround](docs/MODELS.md#051-output-changes).
+
 ## [0.5.0] - 2026-12-28
 
 **Readings and pitch accents can change.** Pin `pymecari==0.4.0` to
@@ -460,7 +495,8 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.5.0...develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.5.1...develop
+[0.5.1]: https://github.com/ayutaz/pymecari/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ayutaz/pymecari/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ayutaz/pymecari/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ayutaz/pymecari/compare/v0.2.1...v0.3.0

@@ -97,7 +97,7 @@ Building from source on Alpine with Bazel 9 from Alpine's `edge/testing` reposit
 
 ### `ModelDownloadError`
 
-Models are downloaded from `https://github.com/google/mecari/releases/download/models-20261223/`.
+Models are downloaded from `https://github.com/google/mecari/releases/download/models-20261226/`.
 
 | Cause | Fix |
 |---|---|
@@ -113,7 +113,7 @@ Models are downloaded from `https://github.com/google/mecari/releases/download/m
 **Cause.** `PYMECARI_OFFLINE=1` (or `offline=True`) is set and the model is not in the cache.
 
 **Fix.** Download it first while online (`pymecari.download_model("prons_pitch")`), or place the
-file at `<cache>/models/models-20261223/<file>`.
+file at `<cache>/models/models-20261226/<file>`.
 
 ### `ModelIntegrityError`
 
@@ -137,7 +137,7 @@ the error persists right after a fresh download from the official release, pleas
 
 If the failure concerns a legacy `.bin.xz` cache, remove only the incomplete `.bin` sidecar and
 leave the verified `.bin.xz` in place; pymecari will expand it again. A truncated XZ stream is
-rejected and is never used as a raw model. For the current `models-20261223` release, remove the
+rejected and is never used as a raw model. For the current `models-20261226` release, remove the
 corrupt raw `.bin` and re-run `download_model()`; there is no XZ fallback in that release.
 
 ### `ModelLoadError`
@@ -176,7 +176,7 @@ print(pymecari.model_path("prons_pitch"))
 ```
 
 Set `PYMECARI_CACHE_DIR` to move it. The layout is described in [MODELS.md](MODELS.md#cache).
-The current `models-20261223` cache contains verified raw `.bin` artifacts. Legacy `.bin.xz`
+The current `models-20261226` cache contains verified raw `.bin` artifacts. Legacy `.bin.xz`
 files may produce a raw `.bin` sidecar (17–31 MB, see [MODELS.md](MODELS.md#sizes));
 `PYMECARI_MMAP=0` selects the copy-based path.
 

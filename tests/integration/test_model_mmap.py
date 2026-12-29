@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from pymecari.models import MODELS
+
 TEXTS = [
     "今日はいい天気です。",
     "東京都千代田区丸の内1-1-1",
@@ -75,7 +77,7 @@ def test_mmap_equals_raw_and_legacy_xz(
         assert a.model_info.path == str(private_cache / "mecari_prons.bin")
         assert _plain([a.analyze(t) for t in TEXTS]) == _plain(want)
         assert _plain(a.analyze_batch(TEXTS, num_threads=3)) == _plain(want)
-    assert (private_cache / "mecari_prons.bin").stat().st_size == 17806848
+    assert (private_cache / "mecari_prons.bin").stat().st_size == MODELS["prons"].size
     with Analyzer("prons") as a:  # reuses it
         assert _plain([a.analyze(t) for t in TEXTS]) == _plain(want)
 
@@ -92,7 +94,7 @@ def test_corrupted_raw_bin_is_rejected(private_cache: Path) -> None:
     from pymecari.errors import ModelIntegrityError
 
     bad = private_cache / "mecari_prons.bin"
-    bad.write_bytes(b"\0" * 17806848)  # right size, wrong content
+    bad.write_bytes(b"\0" * MODELS["prons"].size)  # right size, wrong content
     with pytest.raises(ModelIntegrityError):
         Analyzer("prons", offline=True)
     assert bad.exists()

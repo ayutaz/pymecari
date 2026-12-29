@@ -118,6 +118,22 @@ def tenji_converter() -> Iterable[TenjiConverter]:
 
 
 @pytest.mark.model("tenji", "tenji_whitespace")
+@pytest.mark.parametrize(
+    ("text", "decimal", "braille"),
+    [("一・五", "1.5", "⠼⠁⠂⠑"), ("六十六・五", "66.5", "⠼⠋⠋⠂⠑")],
+)
+def test_kanji_decimal(
+    tenji_converter: TenjiConverter, text: str, decimal: str, braille: str
+) -> None:
+    kana = tenji_converter.japanese_to_kana_for_tenji(text)
+    result = tenji_converter.japanese_to_tenji(text)
+    assert kana.output == decimal
+    assert result.output == braille
+    _complete_spans(kana)
+    _complete_spans(result)
+
+
+@pytest.mark.model("tenji", "tenji_whitespace")
 def test_japanese_acceptance_example(tenji_converter: TenjiConverter) -> None:
     kana = tenji_converter.japanese_to_kana_for_tenji("東京の23区")
     assert kana.output == "とーきょーの 23く"

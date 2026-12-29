@@ -35,9 +35,25 @@ a model or when you call `pymecari.download_model()`.
 | `PYMECARI_MODEL_BASE_URL` | Download from a mirror instead of the official release (see [below](#download-and-verification)). |
 | `PYMECARI_MMAP` | `0` / `false` / `no` / `off` disables the uncompressed `.bin` cache and memory-mapped loading (see [Cache](#cache)). |
 
+## 0.5.1 output changes
+
+To reproduce 0.5.0 results or resume a 0.5.0 job, pin `pymecari==0.5.0`.
+The `readings` model now returns もくか for 目下 in 目下の課題は人手不足だ。
+The same sentence returned もっか with the 0.5.0 model. Swapping the two
+model files on each native build reproduced the change with the new model
+on both builds. For this use of 目下, specify the reading for its exact span.
+
+```python
+from pymecari import Analyzer, ReadingOverride
+
+with Analyzer("readings") as analyzer:
+    result = analyzer.analyze_with("目下の課題は人手不足だ。", [ReadingOverride(0, 2, "もっか")])
+    assert result.pron.startswith("もっか")
+```
+
 ## Available models
 
-Default upstream release: [`models-20261223`](https://github.com/google/mecari/releases/tag/models-20261223).
+Default upstream release: [`models-20261226`](https://github.com/google/mecari/releases/tag/models-20261226).
 License of the models: Apache License 2.0. From the upstream README: *"The training data for
 these models is not open-source but the trained models are available under the Apache 2
 license."* All models target Tokyo Standard Japanese (標準語).
@@ -102,7 +118,7 @@ The following auxiliary models are available in 0.5.0.
 |---|---|---:|---|---|
 | `pron_aligner` | `mecari_pron_aligner.bin` (raw FlatBuffer, not XZ) | 556,696 | `f6a09e04b7f64de71424ea3ba7734a7b0a1ebd7dbe18495ff9d0befc42463918` | `pymecari.PronAligner`, downloaded on first use |
 | `foreign_to_kana` | `mecari_foreign_to_kana.bin` | 1,885,512 | `1e84189d…` | standalone foreign-script conversion; embedded in analysis models other than `tenji` |
-| `tenji_whitespace` | `ja_tenji_whitespace.bin` | 2,392,672 | `8affe6b4…` | Google Tenji whitespace insertion; separate `google/tenji` release |
+| `tenji_whitespace` | `ja_tenji_whitespace.bin` | 2,315,808 | `ad845095…` | Google Tenji whitespace insertion; separate `google/tenji` release |
 
 `pymecari.models.AUX_MODELS` lists all three entries; `pymecari download NAME` fetches the selected
 artifact. The foreign-to-kana model is explicit in v0.5 and is never silently added to a Tenji
@@ -111,8 +127,8 @@ conversion.
 ## Download and verification
 
 - Models are downloaded over HTTPS from
-  `https://github.com/google/mecari/releases/download/models-20261223/` (Tenji whitespace uses
-  `https://github.com/google/tenji/releases/download/models-20261222/`).
+  `https://github.com/google/mecari/releases/download/models-20261226/` (Tenji whitespace uses
+  `https://github.com/google/tenji/releases/download/models-20261227/`).
 - pymecari pins the expected size and SHA256 of every model in `ModelSpec`
   (`pymecari.models.MODELS` and `AUX_MODELS`) and checks every downloaded or cached file against them. A
   mismatch raises `ModelIntegrityError`.
@@ -140,10 +156,10 @@ conversion.
 
 The SHA256 of the downloaded files is not copied into this document (it is pinned in
 `pymecari.models.MODELS`). The authoritative list is the official
-[`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261223/SHA256SUMS.txt).
+[`SHA256SUMS.txt`](https://github.com/google/mecari/releases/download/models-20261226/SHA256SUMS.txt).
 
 ```bash
-curl -LO https://github.com/google/mecari/releases/download/models-20261223/SHA256SUMS.txt
+curl -LO https://github.com/google/mecari/releases/download/models-20261226/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt      # Linux
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt  # macOS
 ```
@@ -165,7 +181,7 @@ Layout:
 ```
 <cache>/
   models/
-    models-20261223/
+    models-20261226/
       mecari_prons_pitch.bin
       mecari_prons_pitch.bin.verified
       mecari_prons_pitch.bin.lock
@@ -175,7 +191,7 @@ Layout:
 
 For legacy compressed releases, the uncompressed `mecari_<name>.bin` is made from the verified
 `.bin.xz` the first time a model is loaded by name, and memory-mapped from then on. For the current
-`models-20261223` release the published artifacts are already raw `.bin` files and are verified and
+`models-20261226` release the published artifacts are already raw `.bin` files and are verified and
 used directly. Every raw file is checked against its pinned SHA256 on access and is replaced when
 it does not match. To copy a cache
 to an offline machine, copying the `.bin` files is enough; legacy `.bin.xz` files are also accepted.
@@ -209,7 +225,7 @@ export PYMECARI_CACHE_DIR=/path/to/cache PYMECARI_OFFLINE=1
 ```
 
 You can also place the file downloaded from the release page at
-`<cache>/models/models-20261223/<file>` yourself. It is still verified against the pinned SHA256.
+`<cache>/models/models-20261226/<file>` yourself. It is still verified against the pinned SHA256.
 
 **2. Point an `Analyzer` at a model file.**
 
@@ -244,19 +260,19 @@ resume a run with another model.
 
 ## Sizes
 
-Sizes and hashes below are the locally verified raw assets from `models-20261223`; the complete
-manifest, source URLs and auxiliary assets are in [model-assets.json](audit/model-assets.json).
+The table lists verified Mecari `models-20261226` and Google Tenji `models-20261227` (whitespace) assets.
+The [model registry](../src/pymecari/models.py) contains the full digests.
 
 | File | Size (bytes) | SHA256 |
 |---|---:|---|
-| `mecari_readings.bin` | 17,814,192 | `136fd0e0…c86068b3` |
-| `mecari_readings_pitch.bin` | 29,896,240 | `dd09fba8…527f61ea` |
-| `mecari_prons.bin` | 17,806,848 | `f9f5d915…254cea63` |
-| `mecari_prons_pitch.bin` | 31,335,104 | `68955f77…7a1031b9` |
-| `mecari_tenji.bin` | 15,419,296 | `bffd8bcc…eb28a712` |
+| `mecari_readings.bin` | 17,483,248 | `f27181e3…f879efae` |
+| `mecari_readings_pitch.bin` | 30,226,832 | `ab6f1b6d…528da239` |
+| `mecari_prons.bin` | 17,490,816 | `0333f30d…4dbc5091` |
+| `mecari_prons_pitch.bin` | 30,247,472 | `63efecd5…ebcb309a` |
+| `mecari_tenji.bin` | 14,978,208 | `51e8a456…0d575f74` |
 | `mecari_pron_aligner.bin` | 556,696 | `f6a09e04…c42463918` |
 | `mecari_foreign_to_kana.bin` | 1,885,512 | `1e84189d…c6d758a` |
-| `ja_tenji_whitespace.bin` | 2,392,672 | `8affe6b4…f494ed` |
+| `ja_tenji_whitespace.bin` | 2,315,808 | `ad845095…0dbfabc4` |
 
 Load time and memory per model: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み込みとメモリ) (Japanese).
 
