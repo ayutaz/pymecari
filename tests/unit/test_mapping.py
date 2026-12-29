@@ -418,3 +418,15 @@ def test_accent_mapping_omits_nucleus_for_unknown_and_rejects_bad_spans() -> Non
     invalid = replace(valid, accent_phrases=(replace(phrase, end=0),))
     with pytest.raises(ValueError, match="does not match"):
         map_analysis(invalid, include_accent=True)
+
+
+@pytest.mark.parametrize("special", ["∅", "*", "sil-m", "sil-s"])
+def test_long_mark_across_token_boundary(special: str) -> None:
+    text = "か、ー"
+    first = _token(text, text, (0, 1), (0, 1), (_part("か"),))
+    gap = _token(text, text, (1, 2), (1, 2), (_special(special),))
+    last = _token(text, text, (2, 3), (2, 3), (_part("ー"),))
+    mapped = map_analysis(_result(text, text, first, gap, last))
+    assert [p.value for p in mapped.phonemes] == (["k", "a", "a"] if special == "∅" else ["k", "a"])
+    adjacent = map_analysis(_result(text, text, first, last))
+    assert [p.value for p in adjacent.phonemes] == ["k", "a", "a"]

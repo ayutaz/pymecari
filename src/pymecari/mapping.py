@@ -456,11 +456,11 @@ def _map_token(  # noqa: PLR0913, PLR0917
     normalized: TextSpan,
     extended: bool,
     aligned_spans: list[TextSpan | tuple[TextSpan, TextSpan] | None] | None = None,
-) -> tuple[TokenMapping, tuple[GapMapping, ...]]:
+    previous_phoneme: str | None = None,
+) -> tuple[TokenMapping, tuple[GapMapping, ...], str | None]:
     mapped_moras: list[MoraMapping] = []
     special_gaps: list[GapMapping] = []
     mora_index = 0
-    previous_phoneme: str | None = None
     for part_index, part in enumerate(token.pron_parts):
         if part.is_special:
             # A pause, unknown, or omitted pronunciation has no mora or
@@ -476,7 +476,8 @@ def _map_token(  # noqa: PLR0913, PLR0917
                     pron=part.pron,
                 )
             )
-            previous_phoneme = None
+            if phonemes._is_pause_pron(part.pron):
+                previous_phoneme = None
             continue
         for mora in _part_moras(part.pron):
             if mora == "ー":
@@ -535,6 +536,7 @@ def _map_token(  # noqa: PLR0913, PLR0917
             moras=tuple(mapped_moras),
         ),
         tuple(special_gaps),
+        previous_phoneme,
     )
 
 
@@ -640,6 +642,8 @@ def map_analysis(
         raise TypeError("result text and normalized_text must be str")
     original_index = _TextIndex.build(original_text)
     normalized_index = _TextIndex.build(normalized_text)
+    # A long mark can begin a token. Only an actual pause resets the preceding phone.
+    previous_phoneme: str | None = None
 
     mapped_tokens: list[TokenMapping] = []
     gaps: list[GapMapping] = []
@@ -670,13 +674,14 @@ def map_analysis(
             gaps.append(gap)
 
         aligned_spans = _aligned_mora_spans(token, original, normalized, aligner, robust=robust)
-        mapped_token, special_gaps = _map_token(
+        mapped_token, special_gaps, previous_phoneme = _map_token(
             token,
             token_index,
             original,
             normalized,
             extended,
             aligned_spans,
+            previous_phoneme,
         )
         mapped_tokens.append(mapped_token)
         gaps.extend(special_gaps)

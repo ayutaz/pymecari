@@ -10,6 +10,7 @@ def test_shape(get_analyzer):
     engine = get_analyzer("prons_pitch")
     for text in [
         "東京へ、行く。",
+        "ーーー１２３ーーー",
         "㈱と3.5ドル",
         "𠮷野家",
         "は\u3099ら",
