@@ -107,7 +107,13 @@ class ResultCache:
                 (self.ns, *part),
             )
             for key, value in rows:
-                found[bytes(key)] = json.loads(value)
+                try:
+                    record = json.loads(value)
+                except (ValueError, TypeError, RecursionError) as exc:
+                    raise sqlite3.DatabaseError("invalid JSON in a cached result") from exc
+                if not isinstance(record, dict):
+                    raise sqlite3.DatabaseError("expected an object in a cached result")
+                found[bytes(key)] = record
         return found
 
     def count(self, hits: int, misses: int) -> None:

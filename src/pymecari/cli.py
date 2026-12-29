@@ -1909,6 +1909,9 @@ def _cmd_preprocess(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912,
     except (_InputError, _arrow_io.ArrowInputError) as exc:
         _err(f"{input_path}: {exc}")
         return 2
+    except sqlite3.Error as exc:
+        _err(f"--cache {args.cache}: {exc}. Retry without --cache or choose a new cache file.")
+        return 1
     except _decompression_errors() as exc:
         _err(f"{input_path}: damaged compressed input: {exc}")
         return 2

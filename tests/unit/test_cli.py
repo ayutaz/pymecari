@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -342,6 +343,23 @@ def test_cache_reuses_results(
     plain = (tmp_path / "plain.jsonl").read_bytes()
     assert (tmp_path / "cold.jsonl").read_bytes() == plain
     assert (tmp_path / "warm.jsonl").read_bytes() == plain
+
+
+@pytest.mark.parametrize("damaged", ["{bad", "[]", "null"])
+def test_corrupt_cache_has_recovery_advice(tmp_path, counting_fake, capsys, damaged):
+    import sqlite3
+
+    src, cache = tmp_path / "in.txt", tmp_path / "cache.sqlite"
+    src.write_text("東京\n", encoding="utf-8")
+    assert _run(src, tmp_path / "first.jsonl", "--cache", str(cache)) == 0
+    with contextlib.closing(sqlite3.connect(cache)) as db, db:
+        assert db.execute("UPDATE entries SET value = ?", (damaged,)).rowcount == 1
+    assert _run(src, tmp_path / "bad.jsonl", "--cache", str(cache)) == 1
+    message = capsys.readouterr().err
+    assert "without --cache" in message
+    assert "Traceback" not in message
+    assert cache.exists()
+    assert _run(src, tmp_path / "recovered.jsonl") == 0
 
 
 def test_cache_namespaces_and_errors(tmp_path: Path, counting_fake: list[str]) -> None:

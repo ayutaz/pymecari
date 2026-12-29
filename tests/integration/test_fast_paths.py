@@ -118,6 +118,87 @@ def test_iter_errors(analyzer: Analyzer, legacy: Callable[[Callable[[], Any]], A
         list(analyzer.analyze_iter(["ok", 1]))  # type: ignore[list-item]
 
 
+@pytest.mark.parametrize("size", [1, 2, 3, 1024])
+def test_row_errors_do_not_discard_valid_neighbors(analyzer, legacy, size):
+    from pymecari.errors import AnalysisError
+
+    rows = ["東京", "大阪", "\ud800", "神戸"]
+    expected = [analyzer.analyze(t) for t in ("東京", "大阪", "神戸")]
+
+    def check():
+        items = list(analyzer.analyze_iter(rows, batch_size=size, on_error="return"))
+        assert items[:2] == expected[:2]
+        assert isinstance(items[2], AnalysisError)
+        assert items[2].status is None
+        assert items[3:] == expected[2:]
+        stream = analyzer.g2p_iter(rows, batch_size=size)
+        assert next(stream) == analyzer.g2p("東京")
+        assert next(stream) == analyzer.g2p("大阪")
+        with pytest.raises(AnalysisError, match=r"texts\[2\]"):
+            next(stream)
+
+    check()
+    legacy(check)
+
+
+@pytest.mark.parametrize("size", [1, 2, 3])
+def test_stream_error_after_valid_prefix(analyzer, legacy, size):
+    def source():
+        yield "東京"
+        yield "大阪"
+        raise OSError("reading row 3")
+
+    def check():
+        for rows, error, match in [
+            (source(), OSError, "reading row 3"),
+            (["東京", "大阪", None], TypeError, r"texts\[2\]"),
+        ]:
+            stream = analyzer.g2p_iter(rows, batch_size=size)
+            assert next(stream) == analyzer.g2p("東京")
+            assert next(stream) == analyzer.g2p("大阪")
+            with pytest.raises(error, match=match):
+                next(stream)
+
+    check()
+    legacy(check)
+
+
+@pytest.mark.model("prons_pitch")
+@pytest.mark.parametrize("mode", ["skip", "record"])
+@pytest.mark.parametrize("cached", [False, True])
+def test_preprocess_bad_utf8_with_native_batch(tmp_path, mode, cached, get_analyzer):
+    import json
+
+    from pymecari import cli
+
+    src, dest = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
+    src.write_bytes(
+        b'{"id":1,"text":"a"}\n{"id":2,"text":"\\ud800"}\n'
+        b'{"id":3,"text":"\xff"}\n{"id":4,"text":"b"}\n'
+    )
+    args = [
+        "preprocess",
+        str(src),
+        "-o",
+        str(dest),
+        "--on-error",
+        mode,
+        "--model",
+        "prons_pitch",
+        "--model-path",
+        str(get_analyzer("prons_pitch").model_info.path),
+    ]
+    if cached:
+        args += ["--cache", str(tmp_path / "cache.db")]
+    assert cli.main(args) == 0
+    rows = [
+        json.loads(line.decode("utf-8", "surrogateescape"))
+        for line in dest.read_bytes().splitlines()
+    ]
+    assert [row["id"] for row in rows if "pron" in row] == [1, 4]
+    assert [row["id"] for row in rows if row.get("error")] == ([2, 3] if mode == "record" else [])
+
+
 def test_iter_is_lazy_and_closes(
     analyzer: Analyzer, legacy: Callable[[Callable[[], Any]], Any]
 ) -> None:

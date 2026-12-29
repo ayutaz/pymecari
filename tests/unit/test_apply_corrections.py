@@ -77,11 +77,38 @@ def test_import_and_review(corrections, tmp_path, suffix):
         {"left": "別"},
         {"accent_type": False},
         {"accent_type": -1},
+        {"accent_type": 4},
+        {"pron": "めした1"},
+        {"pron": "メシタ"},
     ],
 )
 def test_invalid_corrections(corrections, changes):
     with pytest.raises(ValueError, match="correction 1"):
         corrections.build(ContextDictionary([]), [entry(**changes)], [entry()])
+
+
+@pytest.mark.parametrize("suffix", [".jsonl", pytest.param(".parquet", marks=pytest.mark.arrow)])
+@pytest.mark.parametrize("accent", [None, 0, 2, 3])
+def test_accent_counts_moras_before_publication(tmp_path, corrections, suffix, accent):
+    source, history = tmp_path / "input.jsonl", tmp_path / ("corrections" + suffix)
+    base, dest = tmp_path / "old.context.json", tmp_path / "new.context.json"
+    ContextDictionary([]).save(base)
+    row = entry(pron="きょー", accent_type=accent)
+    source.write_text(json.dumps(row), encoding="utf-8")
+    if suffix == ".parquet":
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        pq.write_table(pa.Table.from_pylist([row]), history)
+    else:
+        history.write_text(json.dumps(row), encoding="utf-8")
+    if accent == 3:
+        with pytest.raises(ValueError, match=r"correction 1.*id 'a'.*mora"):
+            corrections.run(source, history, base, dest)
+        assert not dest.exists()
+    else:
+        corrections.run(source, history, base, dest)
+        assert ContextDictionary.load(dest).find(row["text"])[0].accent_type == accent
 
 
 @pytest.mark.parametrize(

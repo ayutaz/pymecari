@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 from review_readings import Row, read_rows
 
 from pymecari import ContextDictionary, ContextRule, ReadingOverride
+from pymecari.phonemes import split_moras
 
 
 def correction(row: Row) -> tuple[str, str, ContextRule, ReadingOverride]:
@@ -33,6 +35,10 @@ def correction(row: Row) -> tuple[str, str, ContextRule, ReadingOverride]:
     accent = row.get("accent_type")
     if accent is not None and type(accent) is not int:
         raise ValueError("expected an integer or null accent_type")
+    if not re.fullmatch("[ぁ-ゖー]+", row["pron"]):
+        raise ValueError("expected a hiragana pronunciation")
+    if accent is not None and not 0 <= accent <= len(split_moras(row["pron"])):
+        raise ValueError("accent_type must be between zero and the mora count")
     rule = ContextRule(row["surface"], row["pron"], left, right, accent)
     if not (left or right):
         raise ValueError("specify left or right to avoid an unconditional rule")
@@ -51,7 +57,8 @@ def build(
         try:
             key, text, rule, override = correction(entry)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"correction {number}: {exc}") from exc
+            key = entry.get("id") if isinstance(entry, dict) else None
+            raise ValueError(f"correction {number} (id {key!r}): {exc}") from exc
         saved, spans = expected.setdefault(key, (text, set()))
         if saved != text:
             raise ValueError(f"inconsistent text for id {key!r}")

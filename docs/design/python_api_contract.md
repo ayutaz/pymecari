@@ -1,6 +1,6 @@
 # Python API contract (internal, v0)
 
-### Pronunciation adaptation (0.6 development)
+### Pronunciation adaptation (0.6)
 
 The public interface is the [train command](../TRAINING.md). The module
 `_training` is private. It consumes approved character spans in disjoint
@@ -10,14 +10,14 @@ The optional pre-quantization file is for diagnostics. The holdout is checked
 for overlap and excluded from optimizer input and model selection.
 Loading a candidate requires an explicit `Analyzer(model_path=...)`.
 
-### Speech feature alignment (0.6 development)
+### Speech feature alignment (0.6)
 
 `pymecari.tts.speech_features` requires a `prons_pitch` analysis. It returns
 immutable phone and pitch tuples, pause offsets, token counts and the original
 `AnalysisMapping`. Phone count equals pitch count and the sum of token counts.
 An inconsistent mapping or a consumer span that splits a spoken token fails.
 
-### Ordered phone streams (0.6 development)
+### Ordered phone streams (0.6)
 
 `Analyzer.g2p_iter` inherits lazy consumption, batch limits and first-error
 ordering from `analyze_iter`. Each element matches `g2p` on the same text.
@@ -25,7 +25,7 @@ ordering from `analyze_iter`. Each element matches `g2p` on the same text.
 The native GIL-enabled path now consumes structured results as they arrive.
 The free-threaded batch path retains parallel Python result construction.
 
-### Open JTalk migration (0.6 development)
+### Open JTalk migration (0.6)
 
 `pymecari.compat.pyopenjtalk.g2p(text, kana=False, join=True)` uses
 `prons_pitch` and returns a string when joined, otherwise a list of strings.
@@ -238,6 +238,9 @@ pymecari.analyzer.usable_cpu_count() -> int  # PYMECARI_NUM_THREADS, affinity, c
   `split_moras` passed to `Analyzer._from_engine` keeps the original path.
 - `analyze_iter()` keeps at most two batches in memory, raises (or yields, with `on_error="return"`)
   per-text errors, and cancels pending work when closed or interrupted.
+  Lone surrogates are per-text AnalysisError values with no native status.
+  Type errors and input iterator exceptions surface after the valid prefix.
+  They are terminal even in return mode. Stream indices count from zero across batches.
 - `num_threads=None` now follows `usable_cpu_count()` (still capped at 32); before it ignored cgroup quotas.
 
 ## Additions for memory-mapped model loading (2026-12-17, ABI v1 minor 2)
