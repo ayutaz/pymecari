@@ -8,10 +8,10 @@ The native library shipped in pymecari wheels (`libmecari_capi.so`, `libmecari_c
 third-party components listed below. This file lists each component, the version pinned by the
 build, its license and where the license text comes from.
 
-The v0.5.1 build uses the
+The 0.6 development build uses the
 Mecari `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1` overlay and the pinned
 license files. It pins Google Tenji at
-`26ff4c953eceb3d5200496da91abebb0b4b26d7b`. The historical Linux x86_64 RC1
+`0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2`. The historical Linux x86_64 RC1
 dependency graph was checked with target-specific Bazel `cquery` closures and
 the native ELF `readelf`/`ldd` result; the latter reports only system runtime
 libraries because the Mecari/Tenji stack is statically represented in the
@@ -52,7 +52,7 @@ official release at runtime and verified with SHA256.
 
 The optional Tenji converter follows the separate [google/tenji](https://github.com/google/tenji)
 project. Its source is pinned for the v0.5 candidate at commit
-`26ff4c953eceb3d5200496da91abebb0b4b26d7b` and its license text is retained in
+`0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2` and its license text is retained in
 `licenses/tenji-LICENSE`. The whitespace model `ja_tenji_whitespace.bin` is downloaded from the
 Tenji `models-20261227` release and is not redistributed. The Linux x86_64 candidate graph includes
 the Tenji path; other platform link scans remain unverified and are not implied by this notice.

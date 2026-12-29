@@ -21,6 +21,12 @@ on:
   pull_request:
     paths: *compat-paths
   workflow_dispatch:
+    inputs:
+      tenji-reference:
+        description: Also build the independent upstream Tenji reference
+        required: false
+        type: boolean
+        default: false
   schedule:
     - cron: "17 3 * * 1" # weekly, Monday 03:17 UTC
 
@@ -187,4 +193,56 @@ jobs:
           name: compatibility-report-${{ matrix.arch }}
           path: out/
           if-no-files-found: warn
+          retention-days: 30
+
+  tenji-reference:
+    name: Google Tenji reference (Linux x86_64)
+    if: github.event_name == 'workflow_dispatch' && inputs.tenji-reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
+      USE_BAZEL_VERSION: "9.4.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/build-native
+        with:
+          toolchain: apt-llvm
+          llvm-version: "22"
+          cache: "false"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: google/tenji
+          ref: 0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2
+          path: .cache/v051/tenji
+          persist-credentials: false
+      - name: Download pinned model data
+        run: python scripts/ci/fetch_models.py --cache-dir .model-cache tenji tenji_whitespace pron_aligner
+      - name: Compare all converter stages and test upstream whitespace candidates
+        env:
+          PYMECARI_OFFLINE: "1"
+          PYTHONPATH: ${{ github.workspace }}/src
+          CC: /usr/bin/clang-22
+          CXX: /usr/bin/clang++-22
+        run: |
+          flags=(--cxxopt=-stdlib=libc++ --host_cxxopt=-stdlib=libc++ --linkopt=-stdlib=libc++ --host_linkopt=-stdlib=libc++ --jobs=4)
+          args=()
+          for flag in "${flags[@]}"; do args+=("--bazel-arg=$flag"); done
+          model() { python scripts/ci/fetch_models.py --cache-dir .model-cache --print-path "$1"; }
+          python scripts/compare_tenji.py --build "${args[@]}" --report out/tenji.json \
+            --mecari-model "$(model tenji)" --whitespace-model "$(model tenji_whitespace)" \
+            --aligner-model "$(model pron_aligner)" > /dev/null
+          cd .cache/v051/tenji
+          bazelisk test --config=opt "${flags[@]}" //tenji/whitespace:candidates_test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tenji-reference
+          path: out/tenji.json
           retention-days: 30

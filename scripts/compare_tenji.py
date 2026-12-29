@@ -33,7 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 TENJI_ROOT = REPO_ROOT / ".cache" / "v051" / "tenji"
 REFERENCE_ROOT = REPO_ROOT / ".cache" / "v051" / "reference"
 REFERENCE_SOURCE = REPO_ROOT / "scripts" / "reference" / "tenji_reference.cc"
-REFERENCE_REVISION = "26ff4c953eceb3d5200496da91abebb0b4b26d7b"
+REFERENCE_REVISION = "0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2"
 ANALYZER_INPUT = REPO_ROOT / "tests" / "data" / "test_sentences.tsv"
 
 DEFAULT_MODELS = {
@@ -92,7 +92,7 @@ CASES: dict[str, list[str]] = {
 }
 
 
-def build_reference() -> Path:
+def build_reference(bazel_args: tuple[str, ...] = ()) -> Path:
     """Copy the tracked source into the fixed upstream tree and build it."""
 
     if not REFERENCE_SOURCE.is_file():
@@ -135,7 +135,10 @@ cc_binary(
 """,
         encoding="utf-8",
     )
-    command = ["bazel", "build", "--config=opt", "//reference:tenji_reference"]
+    bazel = shutil.which("bazelisk") or shutil.which("bazel")
+    if bazel is None:
+        raise RuntimeError("install bazelisk or bazel to build the reference")
+    command = [bazel, "build", "--config=opt", *bazel_args, "//reference:tenji_reference"]
     result = subprocess.run(command, cwd=TENJI_ROOT, check=False)
     if result.returncode != 0:
         raise RuntimeError(f"official Tenji reference build failed: {command!r}")
@@ -264,7 +267,7 @@ def compare_stage(
     if stage == "analyzer":
         from pymecari import Analyzer  # noqa: PLC0415
 
-        with Analyzer("tenji", offline=True) as analyzer:
+        with Analyzer("tenji", model_path=args.mecari_model, offline=True) as analyzer:
             for index, (text, expected) in enumerate(zip(texts, reference_results, strict=True)):
                 actual = _analyzer_projection(analyzer.analyze(text))
                 cases.append(
@@ -300,6 +303,7 @@ def compare_stage(
 def main() -> int:  # noqa: PLR0911
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--bazel-arg", action="append", default=[], help="build flag (repeatable)")
     parser.add_argument("--build", action="store_true", help="build the direct upstream reference")
     parser.add_argument("--stage", choices=["all", *CASES], default="all")
     parser.add_argument(
@@ -314,7 +318,7 @@ def main() -> int:  # noqa: PLR0911
 
     if args.build:
         try:
-            args.reference = build_reference()
+            args.reference = build_reference(tuple(args.bazel_arg))
         except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
             print(f"setup error: {exc}", file=sys.stderr)
             return 2
