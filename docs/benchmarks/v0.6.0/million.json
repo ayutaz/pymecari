@@ -1,0 +1,28 @@
+{
+  "platform": "Windows-11-10.0.22631-SP0",
+  "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+  "python": "3.12.13",
+  "logical": 24,
+  "physical": 12,
+  "memory": 68628013056,
+  "model": "prons",
+  "fields": [
+    "pron"
+  ],
+  "workers": 2,
+  "threads": 5,
+  "batch": 512,
+  "seconds": 280.0366871000733,
+  "rows": 1000000,
+  "chars": 43673884,
+  "rows_s": 3570.9606850285372,
+  "chars_s": 155957.72272649687,
+  "empty": 0,
+  "missing": 0,
+  "ordered_ids": true,
+  "peak_sum_rss_bytes": 383025152,
+  "sampled_processes": 5,
+  "sample_interval_s": 0.5,
+  "sampled_cpu_core_equivalents": 6.4652801165048706,
+  "output_bytes": 144426909
+}

@@ -1,0 +1,314 @@
+{
+  "hard": {
+    "n": 165,
+    "systems": {
+      "pymecari:prons": {
+        "n": 165,
+        "prediction_errors": 0,
+        "pron_strict": {
+          "sentence_exact": 0.896969696969697,
+          "exact_count": 148,
+          "mora_error_rate": 0.015781167806417674,
+          "mora_edits": 30,
+          "ref_moras": 1901
+        },
+        "pron_loose": {
+          "sentence_exact": 0.9090909090909091,
+          "exact_count": 150,
+          "mora_error_rate": 0.014203051025775907,
+          "mora_edits": 27,
+          "ref_moras": 1901
+        },
+        "mora_count_mismatch": 0
+      },
+      "pymecari:prons_pitch": {
+        "n": 165,
+        "prediction_errors": 0,
+        "pron_strict": {
+          "sentence_exact": 0.896969696969697,
+          "exact_count": 148,
+          "mora_error_rate": 0.015781167806417674,
+          "mora_edits": 30,
+          "ref_moras": 1901
+        },
+        "pron_loose": {
+          "sentence_exact": 0.9090909090909091,
+          "exact_count": 150,
+          "mora_error_rate": 0.014203051025775907,
+          "mora_edits": 27,
+          "ref_moras": 1901
+        },
+        "accent_all": {
+          "sentences": 9,
+          "boundary": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 9,
+            "n_hyp": 9,
+            "n_ref": 9
+          },
+          "nucleus_distinguish": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 14,
+            "n_hyp": 14,
+            "n_ref": 14
+          },
+          "nucleus_odaka_as_heiban": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 14,
+            "n_hyp": 14,
+            "n_ref": 14
+          },
+          "phrase_span_and_type_accuracy": 1.0,
+          "phrase_span_and_type_accuracy_odaka_as_heiban": 1.0,
+          "phrases": 18
+        },
+        "accent_pron_match": {
+          "sentences": 9,
+          "boundary": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 9,
+            "n_hyp": 9,
+            "n_ref": 9
+          },
+          "nucleus_distinguish": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 14,
+            "n_hyp": 14,
+            "n_ref": 14
+          },
+          "nucleus_odaka_as_heiban": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 14,
+            "n_hyp": 14,
+            "n_ref": 14
+          },
+          "phrase_span_and_type_accuracy": 1.0,
+          "phrase_span_and_type_accuracy_odaka_as_heiban": 1.0,
+          "phrases": 18
+        },
+        "accent_ref_sentences": 9,
+        "mora_count_mismatch": 0
+      }
+    }
+  },
+  "jsut": {
+    "n": 5000,
+    "systems": {
+      "pymecari:prons": {
+        "n": 5000,
+        "prediction_errors": 0,
+        "pron_strict": {
+          "sentence_exact": 0.9228,
+          "exact_count": 4614,
+          "mora_error_rate": 0.0036455791472872773,
+          "mora_edits": 620,
+          "ref_moras": 170069
+        },
+        "pron_loose": {
+          "sentence_exact": 0.9694,
+          "exact_count": 4847,
+          "mora_error_rate": 0.002010948497374595,
+          "mora_edits": 342,
+          "ref_moras": 170069
+        },
+        "mora_count_mismatch": 0
+      },
+      "pymecari:prons_pitch": {
+        "n": 5000,
+        "prediction_errors": 0,
+        "pron_strict": {
+          "sentence_exact": 0.9228,
+          "exact_count": 4614,
+          "mora_error_rate": 0.0036455791472872773,
+          "mora_edits": 620,
+          "ref_moras": 170069
+        },
+        "pron_loose": {
+          "sentence_exact": 0.9694,
+          "exact_count": 4847,
+          "mora_error_rate": 0.002010948497374595,
+          "mora_edits": 342,
+          "ref_moras": 170069
+        },
+        "accent_all": {
+          "sentences": 5000,
+          "boundary": {
+            "precision": 0.9886348442305121,
+            "recall": 0.9867218255821713,
+            "f1": 0.9876774085824012,
+            "tp": 29576,
+            "n_hyp": 29916,
+            "n_ref": 29974
+          },
+          "nucleus_distinguish": {
+            "precision": 0.7038172108265566,
+            "recall": 0.9777431184926021,
+            "f1": 0.8184689214700328,
+            "tp": 23195,
+            "n_hyp": 32956,
+            "n_ref": 23723
+          },
+          "nucleus_odaka_as_heiban": {
+            "precision": 0.9554310664414878,
+            "recall": 0.9777431184926021,
+            "f1": 0.9664583333333332,
+            "tp": 23195,
+            "n_hyp": 24277,
+            "n_ref": 23723
+          },
+          "phrase_span_and_type_accuracy": 0.6963172642534454,
+          "phrase_span_and_type_accuracy_odaka_as_heiban": 0.943500886372734,
+          "phrases": 34974
+        },
+        "accent_pron_match": {
+          "sentences": 4576,
+          "boundary": {
+            "precision": 0.9924351312504728,
+            "recall": 0.9919098744896416,
+            "f1": 0.9921724333522405,
+            "tp": 26238,
+            "n_hyp": 26438,
+            "n_ref": 26452
+          },
+          "nucleus_distinguish": {
+            "precision": 0.7011358258400379,
+            "recall": 0.9845255613044097,
+            "f1": 0.819009259807696,
+            "tp": 20741,
+            "n_hyp": 29582,
+            "n_ref": 21067
+          },
+          "nucleus_odaka_as_heiban": {
+            "precision": 0.9610768731754784,
+            "recall": 0.9845255613044097,
+            "f1": 0.972659913712249,
+            "tp": 20741,
+            "n_hyp": 21581,
+            "n_ref": 21067
+          },
+          "phrase_span_and_type_accuracy": 0.6987881913110738,
+          "phrase_span_and_type_accuracy_odaka_as_heiban": 0.9559752481629495,
+          "phrases": 31028
+        },
+        "accent_ref_sentences": 5000,
+        "mora_count_mismatch": 0
+      }
+    }
+  },
+  "ita": {
+    "n": 424,
+    "systems": {
+      "pymecari:prons": {
+        "n": 424,
+        "prediction_errors": 0,
+        "pron_strict": {
+          "sentence_exact": 0.6674528301886793,
+          "exact_count": 283,
+          "mora_error_rate": 0.018317904274177663,
+          "mora_edits": 186,
+          "ref_moras": 10154
+        },
+        "pron_loose": {
+          "sentence_exact": 0.9551886792452831,
+          "exact_count": 405,
+          "mora_error_rate": 0.002166633838881229,
+          "mora_edits": 22,
+          "ref_moras": 10154
+        },
+        "mora_count_mismatch": 0
+      },
+      "pymecari:prons_pitch": {
+        "n": 424,
+        "prediction_errors": 0,
+        "pron_strict": {
+          "sentence_exact": 0.6674528301886793,
+          "exact_count": 283,
+          "mora_error_rate": 0.018317904274177663,
+          "mora_edits": 186,
+          "ref_moras": 10154
+        },
+        "pron_loose": {
+          "sentence_exact": 0.9551886792452831,
+          "exact_count": 405,
+          "mora_error_rate": 0.002166633838881229,
+          "mora_edits": 22,
+          "ref_moras": 10154
+        },
+        "accent_all": {
+          "sentences": 0,
+          "boundary": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "tp": 0,
+            "n_hyp": 0,
+            "n_ref": 0
+          },
+          "nucleus_distinguish": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "tp": 0,
+            "n_hyp": 0,
+            "n_ref": 0
+          },
+          "nucleus_odaka_as_heiban": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "tp": 0,
+            "n_hyp": 0,
+            "n_ref": 0
+          },
+          "phrase_span_and_type_accuracy": null,
+          "phrase_span_and_type_accuracy_odaka_as_heiban": null,
+          "phrases": 0
+        },
+        "accent_pron_match": {
+          "sentences": 0,
+          "boundary": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "tp": 0,
+            "n_hyp": 0,
+            "n_ref": 0
+          },
+          "nucleus_distinguish": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "tp": 0,
+            "n_hyp": 0,
+            "n_ref": 0
+          },
+          "nucleus_odaka_as_heiban": {
+            "precision": null,
+            "recall": null,
+            "f1": null,
+            "tp": 0,
+            "n_hyp": 0,
+            "n_ref": 0
+          },
+          "phrase_span_and_type_accuracy": null,
+          "phrase_span_and_type_accuracy_odaka_as_heiban": null,
+          "phrases": 0
+        },
+        "accent_ref_sentences": 0,
+        "mora_count_mismatch": 0
+      }
+    }
+  }
+}

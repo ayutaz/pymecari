@@ -16,6 +16,8 @@ graft third_party/mecari
 graft tests
 graft docs
 graft examples
+include benchmarks/eval_adaptation.py
+include benchmarks/data/adaptation*.tsv benchmarks/data/adaptation*.jsonl benchmarks/data/adaptation.context.json
 
 # Generated / local artifacts.
 prune src/pymecari/_lib

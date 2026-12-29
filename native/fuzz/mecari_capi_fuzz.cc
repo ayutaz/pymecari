@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <string>
@@ -23,15 +24,12 @@ constexpr size_t kMaxTextBytes = 16 << 10;
 
 MecariEngine* g_seed_engine = nullptr;
 std::string g_seed_model;
-bool g_seed_model_attempted = false;
 
 void FreeBuffer(char* buffer) {
   if (buffer != nullptr) mecari_free(buffer);
 }
 
 void LoadFixedModelOnce() {
-  if (g_seed_model_attempted) return;
-  g_seed_model_attempted = true;
   const char* path = std::getenv("PYMECARI_FUZZ_MODEL");
   if (path == nullptr || *path == '\0') return;
 
@@ -89,13 +87,26 @@ void ExerciseTextApi(const MecariEngine* engine, const uint8_t* data,
 
 }  // namespace
 
+// A broken fixed-model setup must not pass by silently switching to the
+// unrelated model-mutation mode. Run this check even with an empty corpus.
+extern "C" int LLVMFuzzerInitialize(int*, char***) {
+  const char* path = std::getenv("PYMECARI_FUZZ_MODEL");
+  if (path != nullptr && *path != '\0') {
+    LoadFixedModelOnce();
+    if (g_seed_engine == nullptr) {
+      std::fputs("could not load fixed fuzz model\n", stderr);
+      std::exit(EXIT_FAILURE);
+    }
+  }
+  return 0;
+}
+
 // This target intentionally exercises the public C ABI rather than internal
 // C++ objects. It is safe to run with arbitrary bytes and is useful for both
 // malformed FlatBuffers and invalid UTF-8/option combinations.
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   if (data == nullptr || size == 0 || size > kMaxInputBytes) return 0;
 
-  LoadFixedModelOnce();
   if (g_seed_engine != nullptr) {
     // Fixed-model mode fuzzes the complete text/option pipeline. This is the
     // recommended mode for coverage of valid model internals.

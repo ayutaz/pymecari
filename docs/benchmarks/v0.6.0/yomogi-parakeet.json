@@ -1,0 +1,22 @@
+{
+  "dataset": "parakeet",
+  "sha256": "95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863",
+  "engine": "yomogi",
+  "version": "2.0.0",
+  "python": "3.12.16",
+  "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "model": "readings",
+  "rows": 13536,
+  "nonempty": 13536,
+  "empty": 0,
+  "strict_hits": 4404,
+  "loose_hits": 4497,
+  "chars": 326546,
+  "edits": 10753,
+  "cer": 0.03292951069680841,
+  "moras": 314556,
+  "mora_edits": 10707,
+  "mer": 0.034038454202113454,
+  "marked": 13536,
+  "target_hits": 13372
+}

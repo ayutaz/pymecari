@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from . import errors, models, types
+from ._context import ContextDictionary, ContextMatch, ContextRule
 from ._markup import UserDictionary
 from ._native import count_moras, normalize, split_moras
 from .aligner import PronAligner
@@ -61,6 +62,9 @@ __all__ = [
     "AnalysisMapping",
     "AnalysisResult",
     "Analyzer",
+    "ContextDictionary",
+    "ContextMatch",
+    "ContextRule",
     "EditSpan",
     "ForeignToKanaConverter",
     "ModelDownloadError",

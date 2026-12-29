@@ -1,5 +1,41 @@
 # Python API contract (internal, v0)
 
+### Pronunciation adaptation (0.6 development)
+
+The public interface is the [train command](../TRAINING.md). The module
+`_training` is private. It consumes approved character spans in disjoint
+UTF-8 JSONL inputs. Validation never invokes the tools. A successful fit writes
+a `pymecari-training-v1` report and publishes the fixed8 candidate last.
+The optional pre-quantization file is for diagnostics. The holdout is checked
+for overlap and excluded from optimizer input and model selection.
+Loading a candidate requires an explicit `Analyzer(model_path=...)`.
+
+### Speech feature alignment (0.6 development)
+
+`pymecari.tts.speech_features` requires a `prons_pitch` analysis. It returns
+immutable phone and pitch tuples, pause offsets, token counts and the original
+`AnalysisMapping`. Phone count equals pitch count and the sum of token counts.
+An inconsistent mapping or a consumer span that splits a spoken token fails.
+
+### Ordered phone streams (0.6 development)
+
+`Analyzer.g2p_iter` inherits lazy consumption, batch limits and first-error
+ordering from `analyze_iter`. Each element matches `g2p` on the same text.
+`g2p_batch` validates every input before inference and returns a list.
+The native GIL-enabled path now consumes structured results as they arrive.
+The free-threaded batch path retains parallel Python result construction.
+
+### Open JTalk migration (0.6 development)
+
+`pymecari.compat.pyopenjtalk.g2p(text, kana=False, join=True)` uses
+`prons_pitch` and returns a string when joined, otherwise a list of strings.
+The kana units are Mecari tokens with punctuation. Phone mode uses the
+existing devoicing heuristic. `pymecari.g2p` remains list-valued and returns
+moras in kana mode. `import_user_dictionary(path)` validates a 15-field
+UTF-8 CSV into an in-memory `DictionaryImport(dictionary, accepted, warnings)`.
+It has no global effect and writes nothing. See [migration](../OPENJTALK.md).
+
+
 Shared by every module owner. Change only by agreement (update this file in the same change).
 
 ## Native layer: `pymecari._native`
@@ -243,6 +279,9 @@ Public:
 ```python
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)  # types
 pymecari.UserDictionary(entries=())            # pymecari._markup; .add(), .load(path), .save(path), .find(text)
+pymecari.ContextRule(surface, pron, left="", right="", accent_type=None)
+pymecari.ContextMatch(start, end, rules, override)
+pymecari.ContextDictionary(rules)
 Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 Analyzer.to_markup(text, overrides=(), *, dictionary=None) -> str
 Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
@@ -265,7 +304,35 @@ atomic replacement. `copy()`, `snapshot()`, `with_entry()`, `updated()`, `withou
 `remove()` return independent dictionaries and do not mutate the source. A dictionary snapshot is
 used for one analysis configuration, so concurrent updates cannot change an in-flight lookup.
 
-`pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` returns an
+ContextDictionary is a separate, read-only snapshot of ContextRule values.
+It exposes iteration in input order, find(text), explain(text), save(path)
+and load(path). Matching uses unnormalized Python str offsets. Scan left to
+right, skip ineligible surfaces, prefer the longest surface, then the largest
+combined length of immediately adjacent literal left and right contexts.
+Reserve the matched span even for ties. Equal (pron, accent_type) outputs
+collapse to one ReadingOverride. Distinct outputs mean no override at this
+span. ContextMatch.rules records the top-ranked rules in input order and
+ContextMatch.override records the choice before explicit overrides are applied.
+
+The CLI recognizes the case-insensitive suffix `.context.json` for `--user-dict`.
+The object has exactly `format` (`"pymecari-context-v1"`) and `rules` (array).
+Each rule requires `surface` and `pron`, with optional `left`, `right`
+(single-line strings defaulting to empty) and `accent_type` (integer >= 0 or null).
+Unknown fields, duplicate keys, identical duplicate rules and invalid readings
+are rejected. Output is atomic UTF-8 JSON with LF line endings. Input accepts
+a UTF-8 BOM. Checkpoints use the SHA-256 of the original file bytes.
+
+When requested, `include_accent=True` returns the original and normalized
+token envelopes and half-open indices into the flattened mora and phoneme
+sequences for each phrase. The mapper reuses the converter's grouping by
+pronunciation part. Two phrases can cover the same token without duplicating
+output units. The nucleus is a global zero-based mora index only when the
+kana sequence agrees and the accent has a known fall. The mapping preserves
+the original accent type including 0 and None. No phrases gives an empty tuple.
+Without the option, `AnalysisMapping.accent_phrases` is None and serialization
+retains its previous keys.
+
+`pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False, include_accent=False)` returns an
 `AnalysisMapping` containing token, mora, phoneme, and uncovered-text records. `TextSpan.start`
 and `end` are Python code-point offsets; `byte_start` and `byte_end` are UTF-8 byte offsets.
 Without `aligner`, mora and phoneme spans are deliberately token-granular (`exact=False`). An
@@ -341,7 +408,7 @@ pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arr
 pymecari analyze [TEXT ...] [--fields full] <model args>
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
-<model args>: [--user-dict TSV] [-m/--model prons_pitch] [--model-path PATH] [--offline] [-t/--threads 0]
+<model args>: [--user-dict FILE] [-m/--model prons_pitch] [--model-path PATH] [--offline] [-t/--threads 0]
 ```
 
 - `--fields`: comma-separated `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,

@@ -235,6 +235,57 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Build the isolated training kit from the same Mecari workspace
+        env:
+          EXTRA_CONFIG: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
+        run: |
+          flags=(--config=opt)
+          for config in $EXTRA_CONFIG; do flags+=("--config=$config"); done
+          (cd build/ws && bazelisk build "${flags[@]}" //mecari:mecari_train_main //mecari/tools:quantize_model_main)
+          mkdir -p build/training
+          python scripts/prepare_training_tools.py --workspace build/ws --output build/kit \
+            --archive build/training/pymecari-training-linux-x86_64.tar.gz
+      - name: Pass tool archive and digest to the clean installation job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: training-kit-linux-x86_64
+          path: build/training/
+          if-no-files-found: error
+          retention-days: 7
+
+  training:
+    name: Offline pronunciation training (Linux x86_64)
+    needs: native-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-linux-x86_64
+          path: src/pymecari/_lib
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: training-kit-linux-x86_64
+          path: build/training
+      - name: Provision only the pinned base model and the inference package
+        run: |
+          python scripts/ci/fetch_models.py --cache-dir .model-cache prons_pitch
+          python -m pip install --no-deps .
+      - name: Verify kit, fit, quantize, relocate and restore the default
+        env:
+          PYMECARI_OFFLINE: "1"
+        run: |
+          (cd build/training && sha256sum -c pymecari-training-linux-x86_64.tar.gz.sha256 && tar -xzf pymecari-training-linux-x86_64.tar.gz)
+          python scripts/ci/check_training.py build/training/pymecari-training
+
   integration:
     # Also checks offline mode without models (same library, empty cache), which used to be
     # a separate job.
@@ -285,7 +336,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [lint-unit, unit-platform, native-linux, integration]
+    needs: [lint-unit, unit-platform, native-linux, training, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

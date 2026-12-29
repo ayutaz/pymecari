@@ -2,11 +2,11 @@
   "lock": "38c3ec985ba2dd109bf4c2b975172a6b91b7ba6f3d25cc971a6f746e6b146b20",
   "sdist": {
     "upstream": "48571aee13a9f8b89421070c567b996b89566b90455953c1667c75af962245a3",
-    "patches": "2df77c472d91323ddcaec688e74cc887ac8e5fa9fa6f26b46aff84ee2c10967c"
+    "patches": "cc1e23549ce0956c1b817b2d06e4bf52865146beb528f13fd5d51e8219f08aab"
   },
   "modules": [
-    "b7c8edba3c660387e9588e4bb6d8a7d1411d5a745cb61792385e3a2bbccce0fb",
-    "60733904636335ee1f7b2ca6f6d598334097bbd00bbbf5cde627cf0e0b766d9d"
+    "10840792f1b27f90f92de11fdd3189331956bda91ce3abe36db452ba34d6a703",
+    "0afe937e3deabeba556c2e091b887fd6705eccd57ed113265be3cc1de68a1a05"
   ],
   "repositories": {
     "workspace": {
@@ -21,7 +21,7 @@
     "tenji+": {
       "component": {
         "name": "Google Tenji",
-        "version": "26ff4c953eceb3d5200496da91abebb0b4b26d7b",
+        "version": "0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2",
         "license": "Apache-2.0",
         "source": "https://github.com/google/tenji"
       },

@@ -78,7 +78,12 @@ case "${flavour}" in
     # with /bin first on PATH, and a PATH-resolved clang reports its resource dir as
     # /lib/clang/N (EL8: /lib -> /usr/lib), which fails Bazel's absolute-include check
     # against the /usr/lib/clang/N recorded by cc_configure.
-    dnf install -y -q clang lld llvm
+    # A mirror may rotate its repodata between metadata lookup and install.
+    # Refresh once, preserving repository and package verification on both tries.
+    if ! dnf install -y -q clang lld llvm; then
+      echo "::warning title=setup_toolchain::retrying dnf with fresh repository metadata"
+      dnf --refresh install -y -q clang lld llvm
+    fi
     setenv CC /usr/bin/clang
     /usr/bin/clang --version
     echo "resource dir: $(/usr/bin/clang -print-resource-dir)"

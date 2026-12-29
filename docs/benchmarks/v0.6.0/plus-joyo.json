@@ -1,0 +1,22 @@
+{
+  "dataset": "joyo",
+  "sha256": "32a843f662c55f1876baf64f8dc3475cc7b777c576a8fea6b43a2343ff46e897",
+  "engine": "pyopenjtalk-plus",
+  "version": "0.4.1.post11",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "prons",
+  "rows": 13095,
+  "nonempty": 13095,
+  "empty": 0,
+  "strict_hits": 4561,
+  "loose_hits": 12207,
+  "chars": 317427,
+  "edits": 12490,
+  "cer": 0.039347629533719564,
+  "moras": 305682,
+  "mora_edits": 12514,
+  "mer": 0.040937968215334894,
+  "marked": 13088,
+  "target_hits": 12769
+}

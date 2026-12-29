@@ -1,0 +1,45 @@
+{
+  "format": "pymecari-context-v1",
+  "rules": [
+    {
+      "surface": "目下",
+      "pron": "もっか",
+      "right": "の課題"
+    },
+    {
+      "surface": "目下",
+      "pron": "もっか",
+      "right": "の関心"
+    },
+    {
+      "surface": "目下",
+      "pron": "めした",
+      "right": "の人"
+    },
+    {
+      "surface": "目下",
+      "pron": "めした",
+      "right": "の相手"
+    },
+    {
+      "surface": "人気",
+      "pron": "ひとけ",
+      "left": "夜道に"
+    },
+    {
+      "surface": "人気",
+      "pron": "ひとけ",
+      "right": "のない駅"
+    },
+    {
+      "surface": "人気",
+      "pron": "にんき",
+      "left": "彼は"
+    },
+    {
+      "surface": "人気",
+      "pron": "にんき",
+      "left": "漫画は"
+    }
+  ]
+}

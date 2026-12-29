@@ -58,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     if corpus is not None and not corpus.is_dir():
         parser.error(f"corpus directory does not exist: {corpus}")
     model = args.model.resolve() if args.model is not None else None
+    if args.model_sha256 is not None and model is None:
+        parser.error("--model-sha256 requires --model")
     if model is not None:
         if not model.is_file():
             parser.error(f"model file does not exist: {model}")
@@ -99,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.runs > 0:
         fuzz_args.append(f"-runs={args.runs}")
     runtime_env = os.environ.copy()
+    runtime_env.pop("PYMECARI_FUZZ_MODEL", None)
     if model is not None:
         runtime_env["PYMECARI_FUZZ_MODEL"] = str(model)
     result = subprocess.run(

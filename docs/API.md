@@ -21,7 +21,7 @@ Supported platforms and what was tested where: [PLATFORMS.md](PLATFORMS.md) (sta
 - [Errors](#errors-pymecarierrors)
 - [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
 - [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`, Tenji conversion
-- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `tenji`, `download`, `info`
+- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `tenji`, `download`, `info`, `train`
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
 - [Thread safety](#thread-safety)
@@ -49,6 +49,7 @@ pymecari.close_shared_analyzers() -> None
 Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
+pymecari.ContextDictionary(rules) / ContextDictionary.load(path)
 
 # Auxiliary models and Tenji conversion (C ABI v1 minors 4--10)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
@@ -162,6 +163,7 @@ with Analyzer("prons_pitch") as a:
 | `accent(text) -> list[AccentPhrase]` | Accent phrases; `[]` for models without pitch accent. |
 | `g2p(text, *, kana=False) -> list[str]` | Phonemes (`to_phonemes`), or katakana moras with `kana=True`. |
 | `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch` | The shortcuts above for many texts (same keyword arguments plus `num_threads`). Results are in input order. |
+| `g2p_iter(texts, *, kana=False, num_threads=None, batch_size=None)` | Yield one list of phones (or katakana moras) per input. Uses the bounded `analyze_iter` pipeline. Keep the analyzer open until the stream is exhausted. |
 | `analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult` | Analyze with pronunciations (and accents) forced on spans. See [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries). |
 | `to_markup(text, overrides=(), *, dictionary=None) -> str` | The mcorpus markup line `analyze_with` analyzes (every token annotated). |
 | `analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult` | Low level: analyze one line of upstream's mcorpus markup with its annotations as constraints. |
@@ -586,7 +588,7 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
 - `UserDictionary` matches surfaces as plain substrings, leftmost first and then longest, without
   overlaps; it does not look at word boundaries (`京都` also matches inside `東京都`). Where an
   explicit override and a dictionary match cover the same characters, the override wins.
-- `pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` exposes token,
+- `pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False, include_accent=False)` exposes token,
   mora, phoneme, and uncovered-text records. Python `start`/`end` and UTF-8 `byte_start`/`byte_end`
   are separate coordinates. Without an explicit `PronAligner`, unit spans are token-granular and
   `exact` is false. A supplied aligner may narrow a unit to an aligner source chunk, marked
@@ -603,6 +605,74 @@ d = UserDictionary.load("user_dict.tsv")   # surface<TAB>pron[<TAB>accent_type] 
   `今日(^こ!んにち)`, see `third_party/mecari/mecari/mcorpus/README.md`). Unannotated text is
   analyzed around the annotated spans. `result.text` is the text of the markup (annotations and
   escapes removed, whitespace before an annotated span reduced to one space).
+
+### Mapping pitch accents to output units (0.6 development)
+
+```python
+from pymecari import Analyzer, map_analysis
+
+with Analyzer("prons_pitch") as analyzer:
+    mapped = map_analysis(analyzer.analyze("今日は晴れ。"), include_accent=True)
+moras, phones = mapped.moras, mapped.phonemes
+for phrase in mapped.accent_phrases or ():
+    units = phones[phrase.phoneme_start:phrase.phoneme_end]
+    nucleus = phrase.nucleus_mora_index
+    print(phrase.original.text, [unit.value for unit in units],
+          moras[nucleus].value if nucleus is not None else None)
+```
+
+The original and normalized spans cover whole tokens. If two phrases share
+one token their text may overlap. Use the half-open mora and phoneme ranges
+to select the output units of each phrase. Indices start at zero and refer to
+the flattened mapping, which records pauses separately as gaps. The phrase
+`accent_type` is one-based for a nucleus, zero for flat, and `None` if unknown.
+When the mapped kana and the source phrase disagree, `moras_match` is false
+and the nucleus index is omitted (`None`). The default mapping still omits
+the `accent_phrases` key from `to_dict()`.
+
+### Context-dependent dictionaries (0.6 development)
+
+Use `ContextDictionary` to limit an override to a particular phrase. The left and
+right strings are literal, case-sensitive neighbours in the original text. They
+are outside the overridden span. No word boundaries, normalization or regular
+expressions are inferred.
+
+```python
+from pymecari import Analyzer, ContextDictionary, ContextRule
+
+rules = ContextDictionary([
+    ContextRule("目下", "もっか", right="の課題"),
+    ContextRule("目下", "めした", right="の人"),
+    ContextRule("人気", "ひとけ", left="夜道に", right="がない"),
+])
+rules.save("words.context.json")
+with Analyzer("prons_pitch") as analyzer:
+    result = analyzer.analyze_with("目下の人", dictionary=rules)
+    print(result.pron)  # めしたのひと
+```
+
+`ContextRule(surface, pron, left="", right="", accent_type=None)` accepts
+the same pronunciation and accent values as `UserDictionary.add`. Supply both
+neighbours to require both, or leave both empty for a fallback. A rule with
+`accent_type=0` forces a flat accent on a pitch model. `None` lets the model predict it.
+
+At each position the longest matching surface wins. For the same surface,
+the most surrounding characters (`len(left) + len(right)`) win. A tie that
+disagrees on the pronunciation or accent leaves the whole span unforced.
+No shorter match is retried inside that span. Inspect `rules.explain(text)`
+for the winning rules and unresolved ties. Each `ContextMatch` has original
+Python string offsets `start` and `end`, a tuple of top-ranked `rules`, and
+an `override` that is `None` on conflict. `rules.find(text)` returns only
+resolved overrides. As with the flat dictionary, explicit overrides passed to
+`analyze_with` or `to_markup` take precedence over overlapping matches.
+
+Save one file per use case. `ContextDictionary.load(path)` reads UTF-8 JSON.
+Use the suffix `.context.json` to select this format with the CLI.
+
+```sh
+pymecari analyze --user-dict words.context.json "目下の課題"
+pymecari preprocess input.txt -o result.jsonl --user-dict words.context.json --workers 2
+```
 
 ## Auxiliary models
 
@@ -687,13 +757,14 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari diagnostics [TEXT ...]` | Print bounded upstream diagnostic JSON for the arguments (or stdin lines), including normalized text and available diagnostic sections/messages. It does not claim probabilities or N-best scores. |
 | `pymecari tenji OPERATION [TEXT ...]` | Convert Japanese text, kana, or Unicode braille. Operations are `japanese-to-kana`, `japanese-to-tenji`, `kana-to-tenji`, and `tenji-to-hiragana`; omitted text reads UTF-8 lines from stdin. |
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner`, `foreign_to_kana`, and `tenji_whitespace` when named). `-q/--quiet` hides the progress output. |
+| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6 development. Use `--check` to validate approved JSONL without a model, or `--tools KIT --output NEW_DIRECTORY` to adapt `prons_pitch` on Linux x86_64 or WSL2. See [training options, outputs and exit codes](TRAINING.md). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
-`--user-dict TSV` (a [user dictionary](#forced-readings-and-user-dictionaries) file,
-`surface<TAB>pron[<TAB>accent_type]` per line: texts with a match are analyzed again with
-`analyze_with`, the others take the normal batch path; for `preprocess`, the dictionary's SHA-256
-is part of the checkpoint settings).
+`--user-dict FILE` (a [user dictionary](#forced-readings-and-user-dictionaries) in TSV or CSV,
+or a `.context.json` file with literal context rules). Texts with a match are analyzed again with
+`analyze_with`, the others take the normal batch path. For `preprocess`, the dictionary's SHA-256
+is part of the checkpoint settings.
 
 `preprocess` options:
 
@@ -1051,3 +1122,24 @@ Use the public API above instead. See [ARCHITECTURE.md](ARCHITECTURE.md) for the
 - [Architecture](ARCHITECTURE.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [piper-plus integration](PIPER_PLUS.md)
+
+## Speech features (0.6 development)
+
+```python
+from pymecari import analyze
+from pymecari.tts import speech_features
+
+features = speech_features(analyze("東京へ、行く。"))
+assert len(features.phones) == len(features.high) == sum(features.word2ph)
+print(features.counts_for_spans([(0, 3), (4, 6)]))
+print(features.pause_before, features.mapping.accent_phrases)
+```
+
+`word2ph` counts speech phones for **Mecari tokens**, including zero for
+silent tokens. `high` repeats each mora's predicted pitch across its phones.
+An unknown value is `None`. Pause offsets are stored separately. No boundary
+phones, devoicing or TTS-specific IDs are inserted. `counts_for_spans`
+takes ordered, nonoverlapping Python character spans in the original text.
+Splitting or omitting a spoken token raises `ValueError`. It never distributes
+phones over subword tokens by guessing. Check the model's training inventory,
+normalization, punctuation and padding policy before using these arrays.

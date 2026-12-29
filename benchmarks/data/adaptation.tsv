@@ -1,0 +1,17 @@
+id	group	text	target	pron
+dev01	target	目下の課題は人手不足だ。	目下	もっか
+dev02	target	目下の人に話す。	目下	めした
+dev03	target	目下の関心は技術だ。	目下	もっか
+dev04	target	目下の相手にも敬語を使う。	目下	めした
+dev05	target	彼は人気がある。	人気	にんき
+dev06	target	夜道に人気がない。	人気	ひとけ
+dev07	target	この漫画は人気がない。	人気	にんき
+dev08	target	人気のない駅に降りた。	人気	ひとけ
+ctl01	control	北海道に行く。	-	-
+ctl02	control	田中さんに会う。	-	-
+ctl03	control	本を三冊買った。	-	-
+ctl04	control	3.5ドル払った。	-	-
+ctl05	control	GitHub Actionsでテストする。	-	-
+ctl06	control	末尾に数字を付ける。	-	-
+ctl07	control	今日は晴れです。	-	-
+ctl08	control	猫がいる🐈。	-	-

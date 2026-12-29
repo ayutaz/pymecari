@@ -10,6 +10,34 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Added
+
+- Export aligned speech phones, pitch flags and token counts from `pymecari.tts`.
+- Add the local `pymecari train` validation, pronunciation training and fixed8
+  quantization workflow for separately provisioned Linux x86_64 tools.
+- Package the optional training tools with ICU data and license texts. Record
+  the input hashes and optimizer settings. Compare pronunciations and accent
+  phrases before and after quantization with `--keep-unquantized`.
+- Stream phonemes with `Analyzer.g2p_iter` and reduce the number of live
+  analysis objects during native `g2p_batch` calls.
+- Offer opt-in pyopenjtalk-style return types and Open JTalk pronunciation CSV
+  previews in `pymecari.compat.pyopenjtalk`. The native G2P API is unchanged.
+- Map pitch phrases to original and normalized text, mora and phoneme
+  ranges with `map_analysis(..., include_accent=True)`.
+- Add literal context rules for pronunciation and pitch overrides with
+  `ContextRule`, `ContextDictionary` and `ContextMatch`. The CLI accepts
+  `--user-dict words.context.json` for analysis and preprocessing.
+
+### Fixed
+
+- Use the correct XZ encoder callback type and skip empty copies in marisa-trie
+  (overlay 0016). The Mecari pin and public C ABI are unchanged.
+
+- Retain long-vowel context across token boundaries until a pause when
+  mapping pronunciations to phonemes.
+- Update Google Tenji to `0c520af` for whitespace candidates at the beginning
+  and end of a node. The pinned model files remain unchanged.
+
 ## [0.5.1] - 2026-12-29
 
 Pin `pymecari==0.5.0` to reproduce old readings, accents and braille or resume

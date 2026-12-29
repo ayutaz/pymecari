@@ -1,0 +1,1196 @@
+{
+  "context_review": {
+    "true_positive": [
+      "blind04"
+    ],
+    "false_positive": [],
+    "false_negative": [
+      "blind03",
+      "blind08"
+    ],
+    "true_negative": [
+      "blind01",
+      "blind02",
+      "blind05",
+      "blind06",
+      "blind07"
+    ]
+  },
+  "changed_fixed_controls": [],
+  "changed_context_controls": [],
+  "matches": {
+    "base": 5,
+    "fixed": 4,
+    "candidate": 8,
+    "context": 6
+  },
+  "unaligned": {
+    "base": 0,
+    "fixed": 0,
+    "candidate": 0,
+    "context": 0
+  },
+  "changed_controls": [],
+  "targets": [
+    {
+      "id": "blind01",
+      "expected": "もっか",
+      "readings": {
+        "base": "もっか",
+        "fixed": "もっか",
+        "candidate": "もっか",
+        "context": "もっか"
+      }
+    },
+    {
+      "id": "blind02",
+      "expected": "もっか",
+      "readings": {
+        "base": "もっか",
+        "fixed": "もっか",
+        "candidate": "もっか",
+        "context": "もっか"
+      }
+    },
+    {
+      "id": "blind03",
+      "expected": "めした",
+      "readings": {
+        "base": "もくか",
+        "fixed": "もっか",
+        "candidate": "めした",
+        "context": "もくか"
+      }
+    },
+    {
+      "id": "blind04",
+      "expected": "めした",
+      "readings": {
+        "base": "もっか",
+        "fixed": "もっか",
+        "candidate": "めした",
+        "context": "めした"
+      }
+    },
+    {
+      "id": "blind05",
+      "expected": "にんき",
+      "readings": {
+        "base": "にんき",
+        "fixed": "にんき",
+        "candidate": "にんき",
+        "context": "にんき"
+      }
+    },
+    {
+      "id": "blind06",
+      "expected": "にんき",
+      "readings": {
+        "base": "にんき",
+        "fixed": "にんき",
+        "candidate": "にんき",
+        "context": "にんき"
+      }
+    },
+    {
+      "id": "blind07",
+      "expected": "ひとけ",
+      "readings": {
+        "base": "ひとけ",
+        "fixed": "にんき",
+        "candidate": "ひとけ",
+        "context": "ひとけ"
+      }
+    },
+    {
+      "id": "blind08",
+      "expected": "ひとけ",
+      "readings": {
+        "base": "にんき",
+        "fixed": "にんき",
+        "candidate": "ひとけ",
+        "context": "にんき"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "guard01",
+      "base": {
+        "pron": "あさろくじはんのばすでまちおでた",
+        "phrases": [
+          [
+            0,
+            5,
+            "あさろくじはんの",
+            6
+          ],
+          [
+            5,
+            8,
+            "ばすで",
+            1
+          ],
+          [
+            8,
+            10,
+            "まちお",
+            2
+          ],
+          [
+            10,
+            12,
+            "でた",
+            1
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "あさろくじはんのばすでまちおでた",
+        "phrases": [
+          [
+            0,
+            5,
+            "あさろくじはんの",
+            6
+          ],
+          [
+            5,
+            8,
+            "ばすで",
+            1
+          ],
+          [
+            8,
+            10,
+            "まちお",
+            2
+          ],
+          [
+            10,
+            12,
+            "でた",
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "guard02",
+      "base": {
+        "pron": "うえのえきのちゅーおーかいさつでおちあおー",
+        "phrases": [
+          [
+            0,
+            4,
+            "うえのえきの",
+            3
+          ],
+          [
+            4,
+            9,
+            "ちゅーおーかいさつで",
+            5
+          ],
+          [
+            9,
+            14,
+            "おちあおー",
+            0
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "うえのえきのちゅーおーかいさつでおちあおー",
+        "phrases": [
+          [
+            0,
+            4,
+            "うえのえきの",
+            3
+          ],
+          [
+            4,
+            9,
+            "ちゅーおーかいさつで",
+            5
+          ],
+          [
+            9,
+            14,
+            "おちあおー",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "guard03",
+      "base": {
+        "pron": "おつりわひゃくごじゅーえんです",
+        "phrases": [
+          [
+            0,
+            4,
+            "おつりわ",
+            0
+          ],
+          [
+            4,
+            10,
+            "ひゃくごじゅーえんです",
+            4
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "おつりわひゃくごじゅーえんです",
+        "phrases": [
+          [
+            0,
+            4,
+            "おつりわ",
+            0
+          ],
+          [
+            4,
+            10,
+            "ひゃくごじゅーえんです",
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "id": "guard04",
+      "base": {
+        "pron": "かたてでかぞえられるほどしかのこっていない",
+        "phrases": [
+          [
+            0,
+            3,
+            "かたてで",
+            0
+          ],
+          [
+            3,
+            8,
+            "かぞえられる",
+            5
+          ],
+          [
+            8,
+            12,
+            "ほどしか",
+            2
+          ],
+          [
+            12,
+            15,
+            "のこって",
+            2
+          ],
+          [
+            15,
+            18,
+            "いない",
+            0
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "かたてでかぞえられるほどしかのこっていない",
+        "phrases": [
+          [
+            0,
+            3,
+            "かたてで",
+            0
+          ],
+          [
+            3,
+            8,
+            "かぞえられる",
+            5
+          ],
+          [
+            8,
+            12,
+            "ほどしか",
+            2
+          ],
+          [
+            12,
+            15,
+            "のこって",
+            2
+          ],
+          [
+            15,
+            18,
+            "いない",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "guard05",
+      "base": {
+        "pron": "ほんじつのうけつけわしゅーりょーしました",
+        "phrases": [
+          [
+            0,
+            3,
+            "ほんじつの",
+            1
+          ],
+          [
+            3,
+            6,
+            "うけつけわ",
+            0
+          ],
+          [
+            6,
+            12,
+            "しゅーりょーしました",
+            6
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "ほんじつのうけつけわしゅーりょーしました",
+        "phrases": [
+          [
+            0,
+            3,
+            "ほんじつの",
+            1
+          ],
+          [
+            3,
+            6,
+            "うけつけわ",
+            0
+          ],
+          [
+            6,
+            12,
+            "しゅーりょーしました",
+            6
+          ]
+        ]
+      }
+    },
+    {
+      "id": "guard06",
+      "base": {
+        "pron": "こーてーにならんださくらがさきはじめました",
+        "phrases": [
+          [
+            0,
+            3,
+            "こーてーに",
+            0
+          ],
+          [
+            3,
+            6,
+            "ならんだ",
+            0
+          ],
+          [
+            6,
+            8,
+            "さくらが",
+            0
+          ],
+          [
+            8,
+            15,
+            "さきはじめました",
+            6
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "こーてーにならんださくらがさきはじめました",
+        "phrases": [
+          [
+            0,
+            3,
+            "こーてーに",
+            0
+          ],
+          [
+            3,
+            6,
+            "ならんだ",
+            0
+          ],
+          [
+            6,
+            8,
+            "さくらが",
+            0
+          ],
+          [
+            8,
+            15,
+            "さきはじめました",
+            6
+          ]
+        ]
+      }
+    },
+    {
+      "id": "guard07",
+      "base": {
+        "pron": "にーがたのゆーじんからおこめがとどいた",
+        "phrases": [
+          [
+            0,
+            3,
+            "にーがたの",
+            0
+          ],
+          [
+            3,
+            7,
+            "ゆーじんから",
+            0
+          ],
+          [
+            7,
+            10,
+            "おこめが",
+            0
+          ],
+          [
+            10,
+            13,
+            "とどいた",
+            2
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "にーがたのゆーじんからおこめがとどいた",
+        "phrases": [
+          [
+            0,
+            3,
+            "にーがたの",
+            0
+          ],
+          [
+            3,
+            7,
+            "ゆーじんから",
+            0
+          ],
+          [
+            7,
+            10,
+            "おこめが",
+            0
+          ],
+          [
+            10,
+            13,
+            "とどいた",
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "id": "guard08",
+      "base": {
+        "pron": "らいしゅーのかいぎわおんらいんでおこないます",
+        "phrases": [
+          [
+            0,
+            3,
+            "らいしゅーの",
+            0
+          ],
+          [
+            3,
+            6,
+            "かいぎわ",
+            1
+          ],
+          [
+            6,
+            12,
+            "おんらいんで",
+            3
+          ],
+          [
+            12,
+            16,
+            "おこないます",
+            6
+          ]
+        ]
+      },
+      "candidate": {
+        "pron": "らいしゅーのかいぎわおんらいんでおこないます",
+        "phrases": [
+          [
+            0,
+            3,
+            "らいしゅーの",
+            0
+          ],
+          [
+            3,
+            6,
+            "かいぎわ",
+            1
+          ],
+          [
+            6,
+            12,
+            "おんらいんで",
+            3
+          ],
+          [
+            12,
+            16,
+            "おこないます",
+            6
+          ]
+        ]
+      }
+    }
+  ],
+  "regression": {
+    "total": 391,
+    "other_total": 386,
+    "phrases_changed": 6,
+    "other_phrases_changed": 3,
+    "pron_changed": 6,
+    "other_pron_changed": 3,
+    "changes": [
+      {
+        "id": "context_reading-020",
+        "contains_target": true,
+        "pron_changed": true,
+        "phrases_changed": true
+      },
+      {
+        "id": "context_reading-037",
+        "contains_target": true,
+        "pron_changed": true,
+        "phrases_changed": true
+      },
+      {
+        "id": "context_reading-038",
+        "contains_target": true,
+        "pron_changed": true,
+        "phrases_changed": true
+      },
+      {
+        "id": "number-015",
+        "contains_target": false,
+        "pron_changed": true,
+        "phrases_changed": true
+      },
+      {
+        "id": "emoji-002",
+        "contains_target": false,
+        "pron_changed": true,
+        "phrases_changed": true
+      },
+      {
+        "id": "newline-010",
+        "contains_target": false,
+        "pron_changed": true,
+        "phrases_changed": true
+      }
+    ]
+  },
+  "before_quantization": {
+    "context_review": null,
+    "changed_fixed_controls": [],
+    "changed_context_controls": null,
+    "matches": {
+      "base": 5,
+      "fixed": 4,
+      "candidate": 8
+    },
+    "unaligned": {
+      "base": 0,
+      "fixed": 0,
+      "candidate": 0
+    },
+    "changed_controls": [],
+    "targets": [
+      {
+        "id": "blind01",
+        "expected": "もっか",
+        "readings": {
+          "base": "もっか",
+          "fixed": "もっか",
+          "candidate": "もっか"
+        }
+      },
+      {
+        "id": "blind02",
+        "expected": "もっか",
+        "readings": {
+          "base": "もっか",
+          "fixed": "もっか",
+          "candidate": "もっか"
+        }
+      },
+      {
+        "id": "blind03",
+        "expected": "めした",
+        "readings": {
+          "base": "もくか",
+          "fixed": "もっか",
+          "candidate": "めした"
+        }
+      },
+      {
+        "id": "blind04",
+        "expected": "めした",
+        "readings": {
+          "base": "もっか",
+          "fixed": "もっか",
+          "candidate": "めした"
+        }
+      },
+      {
+        "id": "blind05",
+        "expected": "にんき",
+        "readings": {
+          "base": "にんき",
+          "fixed": "にんき",
+          "candidate": "にんき"
+        }
+      },
+      {
+        "id": "blind06",
+        "expected": "にんき",
+        "readings": {
+          "base": "にんき",
+          "fixed": "にんき",
+          "candidate": "にんき"
+        }
+      },
+      {
+        "id": "blind07",
+        "expected": "ひとけ",
+        "readings": {
+          "base": "ひとけ",
+          "fixed": "にんき",
+          "candidate": "ひとけ"
+        }
+      },
+      {
+        "id": "blind08",
+        "expected": "ひとけ",
+        "readings": {
+          "base": "にんき",
+          "fixed": "にんき",
+          "candidate": "ひとけ"
+        }
+      }
+    ],
+    "controls": [
+      {
+        "id": "guard01",
+        "base": {
+          "pron": "あさろくじはんのばすでまちおでた",
+          "phrases": [
+            [
+              0,
+              5,
+              "あさろくじはんの",
+              6
+            ],
+            [
+              5,
+              8,
+              "ばすで",
+              1
+            ],
+            [
+              8,
+              10,
+              "まちお",
+              2
+            ],
+            [
+              10,
+              12,
+              "でた",
+              1
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "あさろくじはんのばすでまちおでた",
+          "phrases": [
+            [
+              0,
+              5,
+              "あさろくじはんの",
+              6
+            ],
+            [
+              5,
+              8,
+              "ばすで",
+              1
+            ],
+            [
+              8,
+              10,
+              "まちお",
+              2
+            ],
+            [
+              10,
+              12,
+              "でた",
+              1
+            ]
+          ]
+        }
+      },
+      {
+        "id": "guard02",
+        "base": {
+          "pron": "うえのえきのちゅーおーかいさつでおちあおー",
+          "phrases": [
+            [
+              0,
+              4,
+              "うえのえきの",
+              3
+            ],
+            [
+              4,
+              9,
+              "ちゅーおーかいさつで",
+              5
+            ],
+            [
+              9,
+              14,
+              "おちあおー",
+              0
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "うえのえきのちゅーおーかいさつでおちあおー",
+          "phrases": [
+            [
+              0,
+              4,
+              "うえのえきの",
+              3
+            ],
+            [
+              4,
+              9,
+              "ちゅーおーかいさつで",
+              5
+            ],
+            [
+              9,
+              14,
+              "おちあおー",
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": "guard03",
+        "base": {
+          "pron": "おつりわひゃくごじゅーえんです",
+          "phrases": [
+            [
+              0,
+              4,
+              "おつりわ",
+              0
+            ],
+            [
+              4,
+              10,
+              "ひゃくごじゅーえんです",
+              4
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "おつりわひゃくごじゅーえんです",
+          "phrases": [
+            [
+              0,
+              4,
+              "おつりわ",
+              0
+            ],
+            [
+              4,
+              10,
+              "ひゃくごじゅーえんです",
+              4
+            ]
+          ]
+        }
+      },
+      {
+        "id": "guard04",
+        "base": {
+          "pron": "かたてでかぞえられるほどしかのこっていない",
+          "phrases": [
+            [
+              0,
+              3,
+              "かたてで",
+              0
+            ],
+            [
+              3,
+              8,
+              "かぞえられる",
+              5
+            ],
+            [
+              8,
+              12,
+              "ほどしか",
+              2
+            ],
+            [
+              12,
+              15,
+              "のこって",
+              2
+            ],
+            [
+              15,
+              18,
+              "いない",
+              0
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "かたてでかぞえられるほどしかのこっていない",
+          "phrases": [
+            [
+              0,
+              3,
+              "かたてで",
+              0
+            ],
+            [
+              3,
+              8,
+              "かぞえられる",
+              5
+            ],
+            [
+              8,
+              12,
+              "ほどしか",
+              2
+            ],
+            [
+              12,
+              15,
+              "のこって",
+              2
+            ],
+            [
+              15,
+              18,
+              "いない",
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": "guard05",
+        "base": {
+          "pron": "ほんじつのうけつけわしゅーりょーしました",
+          "phrases": [
+            [
+              0,
+              3,
+              "ほんじつの",
+              1
+            ],
+            [
+              3,
+              6,
+              "うけつけわ",
+              0
+            ],
+            [
+              6,
+              12,
+              "しゅーりょーしました",
+              6
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "ほんじつのうけつけわしゅーりょーしました",
+          "phrases": [
+            [
+              0,
+              3,
+              "ほんじつの",
+              1
+            ],
+            [
+              3,
+              6,
+              "うけつけわ",
+              0
+            ],
+            [
+              6,
+              12,
+              "しゅーりょーしました",
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "id": "guard06",
+        "base": {
+          "pron": "こーてーにならんださくらがさきはじめました",
+          "phrases": [
+            [
+              0,
+              3,
+              "こーてーに",
+              0
+            ],
+            [
+              3,
+              6,
+              "ならんだ",
+              0
+            ],
+            [
+              6,
+              8,
+              "さくらが",
+              0
+            ],
+            [
+              8,
+              15,
+              "さきはじめました",
+              6
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "こーてーにならんださくらがさきはじめました",
+          "phrases": [
+            [
+              0,
+              3,
+              "こーてーに",
+              0
+            ],
+            [
+              3,
+              6,
+              "ならんだ",
+              0
+            ],
+            [
+              6,
+              8,
+              "さくらが",
+              0
+            ],
+            [
+              8,
+              15,
+              "さきはじめました",
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "id": "guard07",
+        "base": {
+          "pron": "にーがたのゆーじんからおこめがとどいた",
+          "phrases": [
+            [
+              0,
+              3,
+              "にーがたの",
+              0
+            ],
+            [
+              3,
+              7,
+              "ゆーじんから",
+              0
+            ],
+            [
+              7,
+              10,
+              "おこめが",
+              0
+            ],
+            [
+              10,
+              13,
+              "とどいた",
+              2
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "にーがたのゆーじんからおこめがとどいた",
+          "phrases": [
+            [
+              0,
+              3,
+              "にーがたの",
+              0
+            ],
+            [
+              3,
+              7,
+              "ゆーじんから",
+              0
+            ],
+            [
+              7,
+              10,
+              "おこめが",
+              0
+            ],
+            [
+              10,
+              13,
+              "とどいた",
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "id": "guard08",
+        "base": {
+          "pron": "らいしゅーのかいぎわおんらいんでおこないます",
+          "phrases": [
+            [
+              0,
+              3,
+              "らいしゅーの",
+              0
+            ],
+            [
+              3,
+              6,
+              "かいぎわ",
+              1
+            ],
+            [
+              6,
+              12,
+              "おんらいんで",
+              3
+            ],
+            [
+              12,
+              16,
+              "おこないます",
+              6
+            ]
+          ]
+        },
+        "candidate": {
+          "pron": "らいしゅーのかいぎわおんらいんでおこないます",
+          "phrases": [
+            [
+              0,
+              3,
+              "らいしゅーの",
+              0
+            ],
+            [
+              3,
+              6,
+              "かいぎわ",
+              1
+            ],
+            [
+              6,
+              12,
+              "おんらいんで",
+              3
+            ],
+            [
+              12,
+              16,
+              "おこないます",
+              6
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "quantization": {
+    "targets": [],
+    "pron": [],
+    "phrases": []
+  },
+  "quantization_regression": {
+    "total": 391,
+    "other_total": 386,
+    "phrases_changed": 2,
+    "other_phrases_changed": 2,
+    "pron_changed": 2,
+    "other_pron_changed": 2,
+    "changes": [
+      {
+        "id": "newline-010",
+        "contains_target": false,
+        "pron_changed": true,
+        "phrases_changed": true
+      },
+      {
+        "id": "dash_number-028",
+        "contains_target": false,
+        "pron_changed": true,
+        "phrases_changed": true
+      }
+    ]
+  },
+  "sha256": {
+    "cases": "e31c1ff2c64918a66016bd005df6cf31100d253faecc377da21a7914f3d23228",
+    "base": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+    "candidate": "876d5c006c610f49264b7202778ea303220ba0408be762d1327f49155917a3c4",
+    "regression": "201a73db745fee60d4d194ee17def0550cb69d8717a0e75b7922275435f7edba",
+    "context": "d8caee12d7b17a380d318ebd71c090da29eff7a9b860eb2fb6fd65241054782f",
+    "unquantized": "9e73198b19f44d1ce617e669e07bad7d333e9fb56f041fba5ae27baab13be253"
+  },
+  "cases": "adaptation_holdout_v2.tsv"
+}

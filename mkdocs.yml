@@ -60,6 +60,8 @@ nav:
   - Home: index.md
   - Guide:
       - API overview: API.md
+      - Open JTalk migration: OPENJTALK.md
+      - Pronunciation training (Japanese): TRAINING.md
       - Dataset preprocessing (Japanese): DATASET_PREPROCESSING.md
       - Models: MODELS.md
       - piper-plus (Japanese): PIPER_PLUS.md
@@ -75,6 +77,8 @@ nav:
       - Errors: reference/errors.md
   - Performance:
       - Benchmarks (Japanese): BENCHMARKS.md
+      - 0.6 measurements: benchmarks/v0.6.0.md
+      - 0.6 audit: audit/v060.md
       - v0.5.0 measurements (in progress): benchmarks/v0.5.0.md
       - v0.5.0 official CLI comparison: benchmarks/v0.5.0/official-cli-comparison-20261224.md
       - v0.5.0 Tenji/quality measurement: benchmarks/v0.5.0/quality-ita-jsut-20261225.md
@@ -93,6 +97,8 @@ nav:
       - Architecture: ARCHITECTURE.md
       - Releasing: RELEASING.md
       - Python API contract: design/python_api_contract.md
+      - v0.6.0 development plan (JA): design/v0.6.0-plan.md
+      - v0.6.0 adaptation study (JA): design/v0.6.0-uptraining.md
       - v0.4.0 development status: design/v0.4.0-status.md
       - v0.4.0 integration history: design/v0.4.0-pr-plan.md
       - v0.4.0 release draft: release-notes/v0.4.0-draft.md

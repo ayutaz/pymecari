@@ -1,0 +1,28 @@
+{
+  "dataset": "jvs",
+  "sha256": "b637aa3cebf702f221321dd4b1c2b3a259e7f02fc42d1a7c3ce0a3228236d399",
+  "engine": "unidic-lite",
+  "version": "1.0.8",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "prons",
+  "settings": {
+    "dictionary": "2.1.2",
+    "fugashi": "1.5.2",
+    "field": "pron",
+    "fallback": "surface"
+  },
+  "rows": 3000,
+  "nonempty": 3000,
+  "empty": 0,
+  "strict_hits": 2241,
+  "loose_hits": 2276,
+  "chars": 87456,
+  "edits": 2301,
+  "cer": 0.026310373216245884,
+  "moras": 84690,
+  "mora_edits": 2099,
+  "mer": 0.02478450820639981,
+  "marked": 0,
+  "target_hits": null
+}
