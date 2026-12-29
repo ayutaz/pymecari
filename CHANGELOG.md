@@ -25,6 +25,13 @@ pymecari is an **unofficial**, community-maintained Python binding for
   `ContextRule`, `ContextDictionary` and `ContextMatch`. The CLI accepts
   `--user-dict words.context.json` for analysis and preprocessing.
 
+### Fixed
+
+- Retain long-vowel context across token boundaries until a pause when
+  mapping pronunciations to phonemes.
+- Update Google Tenji to `0c520af` for whitespace candidates at the beginning
+  and end of a node. The pinned model files remain unchanged.
+
 ## [0.5.1] - 2026-12-29
 
 Pin `pymecari==0.5.0` to reproduce old readings, accents and braille or resume

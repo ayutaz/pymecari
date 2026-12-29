@@ -28,8 +28,7 @@ model. If a selected file cannot be loaded by the C API, the harness exits
 with an error during initialization, even before the first input.
 
 The fixed model is never mutated in this mode; the separate default mode is
-for model-byte mutations. Both modes reject a missing or oversized model
-before starting Bazel.
+for model-byte mutations. The launcher rejects a missing or oversized file specified with `--model` before starting Bazel.
 
 Run it in a dedicated Linux/clang checkout:
 
