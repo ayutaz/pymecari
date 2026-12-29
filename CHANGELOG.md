@@ -10,6 +10,14 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+Pronunciation-to-phone mapping and braille output can change. Pin
+`pymecari==0.5.1` to reproduce earlier results or finish existing jobs.
+The Mecari source (`651b2de`), models (`models-20261226` and Tenji whitespace
+`models-20261227`) and C ABI 1 minor 10 are unchanged. Training is optional
+and uses a separate Linux x86_64 kit. No adapted model is installed by default.
+
 ### Added
 
 - Export aligned speech phones, pitch flags and token counts from `pymecari.tts`.
@@ -523,7 +531,8 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.5.1...develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.6.0...develop
+[0.6.0]: https://github.com/ayutaz/pymecari/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/ayutaz/pymecari/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ayutaz/pymecari/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ayutaz/pymecari/compare/v0.3.0...v0.4.0

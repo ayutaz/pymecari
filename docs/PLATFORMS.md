@@ -6,6 +6,13 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+## 0.6 training kit
+
+The optional kit runs on Linux x86_64, including WSL2. See the
+[kit and wheel checks](audit/v060.md) for the tested builds and the
+[offline example](TRAINING.md) for setup. Inference requires no training tools.
+Native Windows, macOS and ARM training are outside this release.
+
 ## v0.5.1 release evidence
 
 The [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52457614139)
