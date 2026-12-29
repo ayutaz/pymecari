@@ -2588,6 +2588,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("-q", "--quiet", action="store_true")
     p.set_defaults(func=_cmd_download)
 
+    from . import _training  # noqa: PLC0415 - CLI only
+
+    _training.register(
+        sub.add_parser("train", help="validate or train a local pronunciation model")
+    )
     p = sub.add_parser("info", help="show version, native library and cache information")
     p.set_defaults(func=_cmd_info)
     return ap
@@ -2628,7 +2633,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
     func: Callable[[argparse.Namespace], int] = args.func
     try:
-        if func is _cmd_preprocess:
+        if args.command in {"preprocess", "train"}:
             with _sigterm_as_interrupt():
                 return func(args)
         return func(args)

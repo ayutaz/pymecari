@@ -1,0 +1,25 @@
+{
+  "changed_context_controls": [],
+  "matches": {
+    "base": 5,
+    "fixed": 4,
+    "candidate": 7,
+    "context": 6
+  },
+  "unaligned": {
+    "base": 0,
+    "fixed": 0,
+    "candidate": 0,
+    "context": 0
+  },
+  "changed_controls": [],
+  "sha256": {
+    "cases": "564df4d894889494f6e0c06beb162702e41459d81ecaa3dbf08297ef4683ce0c",
+    "base": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+    "candidate": "d460fe706d4a0c9247c73eae61a2e5491ad2b366fcc39a5171c5899ae34338ae",
+    "context": "d8caee12d7b17a380d318ebd71c090da29eff7a9b860eb2fb6fd65241054782f"
+  },
+  "cases": "adaptation_release.tsv",
+  "target_count": 8,
+  "control_count": 8
+}

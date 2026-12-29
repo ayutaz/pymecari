@@ -61,6 +61,7 @@ nav:
   - Guide:
       - API overview: API.md
       - Open JTalk migration: OPENJTALK.md
+      - Pronunciation training (Japanese): TRAINING.md
       - Dataset preprocessing (Japanese): DATASET_PREPROCESSING.md
       - Models: MODELS.md
       - piper-plus (Japanese): PIPER_PLUS.md

@@ -12,6 +12,8 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ### Added
 
+- Add the local `pymecari train` validation, pronunciation training and fixed8
+  quantization workflow for separately provisioned Linux x86_64 tools.
 - Stream phonemes with `Analyzer.g2p_iter` and reduce the number of live
   analysis objects during native `g2p_batch` calls.
 - Offer opt-in pyopenjtalk-style return types and Open JTalk pronunciation CSV
