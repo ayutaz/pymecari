@@ -36,6 +36,7 @@ already exists) instead of patching gloop twice.
 | `0013-subako-lookup-memo.patch` | Memoize decoder lookups on large, immutable feature indexers after embedded-cache misses. | Each slot publishes a complete fingerprint and ID with one relaxed atomic operation. A zero fingerprint or failed allocation uses the original decoder. |
 | `0014-zlib-version.patch` | Require zlib 1.4 in the Bazel graph. | Supersedes the transitive 1.3.2 pin affected by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091). |
 | `0015-connected-whitespace.patch` | Keep valid, reachable starts and valid ends when extending a fallback span across whitespace. | Moving the start back over the space after a zero-width joiner can disconnect a valid input. |
+| `0016-dependency-safety.patch` | Adapt the XZ encoder lookup to the shared callback type and skip zero-length copies in marisa-trie. | Full instrumentation detected an indirect call through a different function type and null sources passed to memcpy. |
 
 The portability patches are rebased against the v0.5 Mecari candidate
 (`651b2de4fb15f51c9ceccc2aceebbc10442ab7a1`).  The tracked files are generated

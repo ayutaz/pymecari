@@ -1,0 +1,104 @@
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -83,11 +83,18 @@
+     version = "78.2.bcr.3",
+ )
+ 
++single_version_override(
++    module_name = "marisa-trie",
++    patch_strip = 1,
++    patches = ["//ci:marisa_empty_copy.patch"],
++    version = "0.3.1.bcr.2",
++)
++
+ # Enable single-threaded wasm32 configuration in @xz under @platforms//os:emscripten.
+ single_version_override(
+     module_name = "xz",
+     patch_strip = 1,
+-    patches = ["//ci:xz_emscripten.patch", "//ci:xz_decoder_callback.patch"],
++    patches = ["//ci:xz_emscripten.patch", "//ci:xz_decoder_callback.patch", "//ci:xz_encoder_callback.patch"],
+     version = "5.4.5.bcr.9",
+ )
+ 
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -33,4 +33,6 @@
+     "xz_emscripten.patch",
+     "subako_lookup_memo.patch",
+     "xz_decoder_callback.patch",
++    "xz_encoder_callback.patch",
++    "marisa_empty_copy.patch",
+ ])
+--- /dev/null
++++ b/ci/xz_encoder_callback.patch
+@@ -0,0 +1,43 @@
++--- a/src/liblzma/common/filter_encoder.c
+++++ b/src/liblzma/common/filter_encoder.c
++@@ -183,6 +183,13 @@
++ }
++ 
++ 
+++static const lzma_filter_coder *
+++encoder_coder_find(lzma_vli id)
+++{
+++	return (const lzma_filter_coder *)encoder_find(id);
+++}
+++
+++
++ extern LZMA_API(lzma_bool)
++ lzma_filter_encoder_is_supported(lzma_vli id)
++ {
++@@ -222,7 +229,7 @@
++ 		const lzma_filter *options)
++ {
++ 	return lzma_raw_coder_init(next, allocator,
++-			options, (lzma_filter_find)(&encoder_find), true);
+++			options, &encoder_coder_find, true);
++ }
++ 
++ 
++@@ -230,7 +237,7 @@
++ lzma_raw_encoder(lzma_stream *strm, const lzma_filter *options)
++ {
++ 	lzma_next_strm_init(lzma_raw_coder_init, strm, options,
++-			(lzma_filter_find)(&encoder_find), true);
+++			&encoder_coder_find, true);
++ 
++ 	strm->internal->supported_actions[LZMA_RUN] = true;
++ 	strm->internal->supported_actions[LZMA_SYNC_FLUSH] = true;
++@@ -244,7 +251,7 @@
++ lzma_raw_encoder_memusage(const lzma_filter *filters)
++ {
++ 	return lzma_raw_coder_memusage(
++-			(lzma_filter_find)(&encoder_find), filters);
+++			&encoder_coder_find, filters);
++ }
++ 
++ 
+--- /dev/null
++++ b/ci/marisa_empty_copy.patch
+@@ -0,0 +1,24 @@
++--- a/lib/marisa/grimoire/vector/vector.h
+++++ b/lib/marisa/grimoire/vector/vector.h
++@@ -260,7 +260,9 @@
++     T *new_objs = reinterpret_cast<T *>(new_buf.get());
++ 
++     static_assert(std::is_trivially_copyable_v<T>);
++-    std::memcpy(new_objs, objs_, sizeof(T) * size_);
+++    if (size_ != 0) {
+++      std::memcpy(new_objs, objs_, sizeof(T) * size_);
+++    }
++ 
++     buf_ = std::move(new_buf);
++     objs_ = new_objs;
++@@ -277,7 +279,9 @@
++     T *new_objs = reinterpret_cast<T *>(new_buf.get());
++ 
++     static_assert(std::is_trivially_copyable_v<T>);
++-    std::memcpy(new_objs, src, sizeof(T) * size);
+++    if (size != 0) {
+++      std::memcpy(new_objs, src, sizeof(T) * size);
+++    }
++ 
++     buf_ = std::move(new_buf);
++     objs_ = new_objs;
