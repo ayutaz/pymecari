@@ -38,6 +38,12 @@ and uses a separate Linux x86_64 kit. No adapted model is installed by default.
 
 ### Fixed
 
+- Preserve valid rows before stream errors. Report unencodable text per row
+  with `on_error="return"` and support `preprocess --on-error record` and
+  `skip` on the native batch path.
+- Reject invalid readings and out-of-range accents in the correction import
+  example. Explain how to retry when a cached JSON result is damaged.
+
 - Use the correct XZ encoder callback type and skip empty copies in marisa-trie
   (overlay 0016). The Mecari pin and public C ABI are unchanged.
 

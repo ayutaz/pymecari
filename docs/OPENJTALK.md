@@ -1,6 +1,6 @@
 # Migrating a pyopenjtalk caller
 
-This opt-in module is part of the 0.6 development tree. Install pymecari
+This opt-in module is available in 0.6. Install pymecari
 alone. A first inference needs the model, so [prepare the cache](MODELS.md)
 before going offline. Keep the same text normalization and check the target
 voice's symbol inventory before switching a trained model.
@@ -54,3 +54,14 @@ context IDs, part of speech, inflection, lemma, orthographic reading and
 chaining do not become lexical features. Use a pronunciation model for
 these overrides. Keep the source dictionary and compare outputs on a held-out
 set. Importing this module never installs a global dictionary.
+
+## Comparing the two packages
+
+With pyopenjtalk 0.4.1, its dictionary and the `prons_pitch` model already
+installed, run `python scripts/ci/check_speech_frontends.py --openjtalk`.
+The check compares the list and joined forms of both modes. It reports exact
+string matches separately. On WSL2 Ubuntu 24.04 x86_64, Ryzen 9 5900X,
+CPython 3.12.16, Mecari `651b2de` and `models-20261226`, both packages
+passed the shape checks on three Japanese sentences. Joined phones matched
+on two sentences and joined kana on one. These examples test migration
+behavior and cannot establish accuracy.

@@ -9,11 +9,11 @@
 日本語の文章から、**読み・発音・ピッチアクセント・点字**を取得できる Python ライブラリです。
 [Google Mecari](https://github.com/google/mecari) の C++ 実装を使った、コミュニティによる非公式バインディングです。
 
-[pyopenjtalk からの移行（0.6 開発版）](docs/OPENJTALK.md)
+[pyopenjtalk からの移行](docs/OPENJTALK.md)
 
-**0.6 開発版**では、[訂正を確認して文脈付き辞書に再利用](docs/DATASET_PREPROCESSING.md)できます。
+**0.6** では、[訂正を確認して文脈付き辞書に再利用](docs/DATASET_PREPROCESSING.md)できます。
 別配布の Linux x86_64 用ツール（WSL2 を含む）を使った[発音の追加学習](docs/TRAINING.md)は任意です。
-公開版 0.5.1 にはこれらのコマンドは含まれません。[公開前の検証](docs/audit/v060.md)を進めています。
+追加学習後も標準モデルは変わりません。[検証環境と制限](docs/audit/v060.md)を確認してください。
 
 [実測と比較](docs/benchmarks/v0.6.0.md) · 0.5.1 の JVS nonpara kana 評価では句読点などを除いたカタカナが 3,000 件中 2,801 件で一致しました（Windows 11 x64、Ryzen 9 5900X、Python 3.12.13、`prons`）。
 
@@ -117,7 +117,8 @@ Parquet や Arrow IPC を使う場合は `pip install "pymecari[parquet]"` で�
 ## 動作環境と更新時の注意
 
 - Linux（x86_64 / aarch64）、macOS（arm64 / x86_64）、Windows（x64 / arm64）向けに wheel を提供しています。[Python の版別の検証結果](docs/PLATFORMS.md#python-versions)
-- **0.5.1 では読み・アクセント・点字が変わる場合があります。** 0.5.0 の出力を再現するときや処理を再開するときは `pymecari==0.5.0` を指定してください。[出力の変更と回避方法](docs/MODELS.md#051-output-changes)
+- **0.6.0 では音素の対応付けと点字出力が変わる場合があります。** 0.5.1 の出力を再現するときや処理を再開するときは `pymecari==0.5.1` を指定してください。[0.5.1 からの移行](docs/MIGRATING_0_6.md)
+- 0.5.0 の処理を再開するときは `pymecari==0.5.0` を指定してください。[0.5.1 での出力の変更](docs/MODELS.md#051-output-changes)
 - モデルは東京の標準語を対象としています。品詞や原形は出力しません。
 
 ## 詳しく調べる

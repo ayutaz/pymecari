@@ -71,8 +71,14 @@ with open("out.tsv", "w", encoding="utf-8") as out:
 - `on_error="return"`: 解析できない文（たとえば孤立したサロゲートを含む文字列）で止めず、
   その位置に `AnalysisError` を返す。既定の `"raise"` では、その前までの結果を返してから例外を出す。
 - `break` でジェネレータを閉じたときや `KeyboardInterrupt` のときは、まだ始まっていない文の解析を取り消す。
+- 文字列以外の入力や入力元の読み取り例外は、直前までの正常な結果を返してから送出する。
+  `on_error="return"` で継続できるのは文ごとの解析エラーに限る。
 
 ## 3. コマンドライン（`pymecari preprocess`）
+
+キャッシュ内の JSON が壊れている場合は、エラーに表示されたファイルを保管して
+`--cache` を外すか、新しいキャッシュを指定してください。チェックポイントがある場合は
+同じ入力と解析設定で `--resume` を使えます。既存のキャッシュは自動削除しません。
 
 Python を書かずに、ファイルをまとめて処理できる。中身は `analyze_iter` と同じ処理。
 
@@ -325,9 +331,9 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
   速度は形式によらずほぼ同じ（解析が大半を占める）。Parquet を使うと pyarrow の分だけ RSS が 78〜155 MiB 増え、
   出力は JSONL の約 1/7 になる（Parquet の既定の snappy 圧縮）。
 
-### 3.3 文脈付き辞書の差分を確認する（0.6 開発版）
+### 3.3 文脈付き辞書の差分を確認する（0.6）
 
-辞書を更新するときは、前の版を残して[文脈付き辞書](API.md#context-dependent-dictionaries-06-development)の新しい版を保存します。例えば「目下の人」の「目下」だけを「めした」にするには、次のように指定します。
+辞書を更新するときは、前の版を残して[文脈付き辞書](API.md#context-dependent-dictionaries-06)の新しい版を保存します。例えば「目下の人」の「目下」だけを「めした」にするには、次のように指定します。
 
 ```python
 from pymecari import ContextDictionary, ContextRule
@@ -351,7 +357,7 @@ pymecari preprocess changed.jsonl -o updated.jsonl --user-dict after.context.jso
 - 出力はそれぞれ拡張子を `.parquet` にすると Parquet にできます。Parquet では PyArrow が必要です。出力先はハードリンクを作成できるファイルシステムに限ります。照合用のメモリは一意の ID 数に応じて増えます。
 - この方法は、同一の入力、モデル、設定で、変更点が辞書だけの場合に使えます。本文やモデルを変更した場合は全件を再計算します。辞書の内容を変更した後は古いチェックポイントから再開できません。
 
-### 3.4 確認済みの訂正を辞書に追加する（0.6 開発版）
+### 3.4 確認済みの訂正を辞書に追加する（0.6）
 
 「目下の人」を「めしたのひと」と読ませる例です。前節の `before.context.json` を使い、次の 2 行を `input.jsonl` に保存します。
 
@@ -368,7 +374,9 @@ pymecari preprocess changed.jsonl -o updated.jsonl --user-dict after.context.jso
 
 - `start` と `end` は正規化前の Python 文字位置です。`text[start:end]` が `surface` と一致することを確認します。
 - `left` と `right` は直前・直後の文字列です。少なくとも片方を指定します。使わない側は空文字にするか列ごと省略します。
-- `pron` はひらがなで指定します。`accent_type` は省略または `null` で指定なし、`0` で平板です。
+- `pron` はひらがなと長音符で指定します。`accent_type` は省略または `null` で指定なし、`0` で平板です。
+  核の位置は 1 からモーラ数までです。「きょー」は 2 モーラなので 3 は取り込み時に拒否します。
+  訂正行と ID を確認して履歴を修正してください。エラー時は新しい辞書を保存しません。
 - 入力と訂正履歴はそれぞれ Parquet でも渡せます。行 ID は元データで一意にします。同じ行の複数箇所を訂正するときは範囲ごとに履歴を作ります。
 
 ```sh
