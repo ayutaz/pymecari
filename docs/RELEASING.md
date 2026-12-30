@@ -27,6 +27,12 @@ CI run at that SHA still has both `training-kit-linux-x86_64` and
 The kit job compares notices, inspects ELF imports and version requirements,
 and verifies the installed tools, ICU and the frozen training result.
 
+Compare the size and SHA-256 of the CI archive with `TRAINING_KIT_SIZE` and
+`TRAINING_KIT_SHA256` in `src/pymecari/training_kit.py`. Verify both the first
+installation and cache reuse offline. Investigate any mismatch before changing
+a pin. Check `scripts/ci/check_training_variants.py` for all model families.
+The optional `training-platforms` builds do not add release targets.
+
 For a tag push, Release retrieves the kit from that successful main run,
 compares the audit, and repeats offline training with the tag-built wheel.
 The draft gets the kit and its separate checksum alongside the seven Python

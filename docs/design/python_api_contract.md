@@ -310,16 +310,20 @@ used for one analysis configuration, so concurrent updates cannot change an in-f
 
 ContextDictionary is a separate, read-only snapshot of ContextRule values.
 It exposes iteration in input order, find(text), explain(text), save(path)
-and load(path). Matching uses unnormalized Python str offsets. Scan left to
-right, skip ineligible surfaces, prefer the longest surface, then the largest
-combined length of immediately adjacent literal left and right contexts.
+and load(path). Report original Python str offsets even when `normalize=True`
+enables NFKC matching. By default, `boundary=True` prevents matches inside
+ASCII identifiers and decimal or thousands groups, including wide forms.
+Scan left to right, skip ineligible surfaces, prefer the longest surface,
+then highest integer `priority` (default 0), then the largest combined length of immediately adjacent literal left and right contexts.
 Reserve the matched span even for ties. Equal (pron, accent_type) outputs
 collapse to one ReadingOverride. Distinct outputs mean no override at this
 span. ContextMatch.rules records the top-ranked rules in input order and
 ContextMatch.override records the choice before explicit overrides are applied.
 
 The CLI recognizes the case-insensitive suffix `.context.json` for `--user-dict`.
-The object has exactly `format` (`"pymecari-context-v1"`) and `rules` (array).
+Read `pymecari-context-v1` with `format` and `rules` (array) and default
+normalization off. Write `pymecari-context-v2` with the additional boolean
+`normalize`. Rules may include integer `priority` and boolean `boundary`.
 Each rule requires `surface` and `pron`, with optional `left`, `right`
 (single-line strings defaulting to empty) and `accent_type` (integer >= 0 or null).
 Unknown fields, duplicate keys, identical duplicate rules and invalid readings
@@ -591,3 +595,16 @@ structured output before cache lookup and inference. It writes a separate
 ordered subset and records the selection in checkpoint identity.
 Forward and reverse Tenji field families are mutually exclusive. The reverse
 family uses no model. Forward cache keys include auxiliary SHA-256 and aligner mode.
+
+## Optional workflows in 0.6
+
+- `Analyzer.analyze_batch_with` preserves order and shares immutable results for duplicates.
+- `pymecari.review` compares decisions and verifies approved JSONL or Parquet corrections.
+- `to_ipa` is a broad transcription. `tts.style_bert_vits2_features` requires
+  caller-supplied original spans and known pitch. `tts.check_inventory`
+  reports missing symbols. `compat.g2pflow.convert_readings` takes an explicit converter.
+- `tenji.japanese_to_tenji_with_reading` maps a user-supplied full reading
+  to braille, with edit positions relative to that reading.
+- `training.train` and the CLI share the [training contract](../TRAINING.md).
+  `training_kit` verifies optional downloads and installations. Import is offline.
+  A candidate is never installed as the shared default.

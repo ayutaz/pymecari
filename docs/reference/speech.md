@@ -7,7 +7,7 @@ and [Open JTalk migration](../OPENJTALK.md) for compatibility limits.
 
 ::: pymecari.tts
     options:
-      members: [SpeechFeatures, speech_features]
+      members: [SpeechFeatures, speech_features, StyleBertVITS2Features, style_bert_vits2_features, check_inventory]
 
 ## Open JTalk migration
 
@@ -27,3 +27,13 @@ See [the top-level API](pymecari.md) for `AnalysisMapping` and `map_analysis`.
 ## `pymecari.phonemes`
 
 ::: pymecari.phonemes
+
+## Kana adapters
+
+::: pymecari.compat.g2pflow
+    options:
+      members: [convert_readings]
+
+::: pymecari.tenji
+    options:
+      members: [TenjiReadingResult, japanese_to_tenji_with_reading]

@@ -76,16 +76,21 @@ src/pymecari/
                    only creates the ctypes cancel flag)
   _convert.py      native JSON -> types (byte -> str offsets, accent phrases); no ctypes, unit-testable
   _markup.py       forced readings and user dictionaries -> mcorpus markup (ReadingOverride, UserDictionary)
-  _context.py      context-sensitive dictionary rules and matches
+  _context.py      literal rules, boundary checks and optional NFKC matching with original spans
+  review.py        correction import and comparison of dictionary decisions
   mapping.py       text, token, mora, phoneme and accent phrase spans
-  tts.py           speech features derived from an AnalysisResult
+  tts.py           speech features, vocabulary checks and Style-Bert-VITS2 input
+  ipa.py           broad IPA display for supported phones
+  compat/g2pflow.py  optional kana conversion through a caller-supplied converter
   compat/pyopenjtalk.py  g2p call shape and dictionary import
   foreign.py       standalone foreign-to-kana converter
   tenji.py         Tenji converter and model-free operations
   _tenji_preprocess.py   Tenji output fields and edits
   _input_set.py    ordered input lists and globs
   _compression.py  compressed input streams
-  _training.py     validate training data and drive the external kit
+  training.py      Python entry points, duplicate review and validation change checks
+  training_kit.py  opt-in download, integrity checks and offline installation
+  _training.py     shared CLI and Python driver for the separate CPU tools
   aligner.py       PronAligner (upstream pronunciation aligner, an auxiliary model)
   models.py        model specs, download, SHA256 verification, cache, inter-process file lock, .bin for mmap
   types.py         frozen dataclasses (AnalysisResult, Token, PronPart, AccentPhrase, ModelInfo, ...)

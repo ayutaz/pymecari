@@ -69,6 +69,23 @@ For 0.6, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
 The [training kit](TRAINING.md) is built separately on Linux x86_64.
 See the [release checks](RELEASING.md) for validation with an installed wheel.
 
+### Optional training kit acquisition
+
+The inference wheel never downloads training tools.  On Linux x86_64, an
+explicit `pymecari train --auto-tools ...` downloads the pinned
+`pymecari-training-linux-x86_64.tar.gz` release asset, verifies its SHA-256
+sidecar and manifest, and extracts only the expected regular files into the
+training-kit cache.  Set `PYMECARI_TRAINING_KIT_URL` when testing a trusted
+mirror.  `PYMECARI_TRAINING_KIT_CACHE_DIR` selects the cache root.
+
+Set `PYMECARI_OFFLINE=1` or pass `--offline` to use a previously verified
+archive without network access.  Missing or corrupt files fail before a tool
+is executed.  The kit is supported on Linux x86_64, including WSL2.  Native
+Windows, macOS and ARM training remain outside the supported release path.
+Experimental builds for another host must be produced and tested separately
+with `scripts/prepare_training_tools.py` and the archive checks before any
+claim of support is made.
+
 For 0.5.1, patches 0001, 0002, 0004, 0007 and 0009 through 0015 apply to
 `651b2de`. See the [overlay list](../patches/README.md).
 

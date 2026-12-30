@@ -21,6 +21,14 @@ and uses a separate Linux x86_64 kit. No adapted model is installed by default.
 ### Added
 
 - Export aligned speech phones, pitch flags and token counts from `pymecari.tts`.
+  Check a vocabulary and prepare Style-Bert-VITS2 inputs. Add broad IPA,
+  an optional g2pflow adapter and explicit full-kana braille conversion.
+- Review dictionary changes with `pymecari.review`. Add ordered priorities,
+  numeric and identifier boundaries, optional NFKC matching and
+  `Analyzer.analyze_batch_with` for repeated sentences.
+- Add `pymecari.training` and verified opt-in kit installation. Adapt readings
+  on all five analyzer models and optionally supply pitch annotations on
+  the two pitch models. No custom model becomes the default.
 - Add the local `pymecari train` validation, pronunciation training and fixed8
   quantization workflow for separately provisioned Linux x86_64 tools.
 - Package the optional training tools with ICU data and license texts. Record

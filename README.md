@@ -55,6 +55,7 @@ To resume after an interruption, repeat the command with `--resume`. [Batch proc
 | Task | Start here |
 |---|---|
 | Correct a reading in context | [Reading overrides and dictionaries](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
+| Switch between decimal and currency readings | [Reading profiles](https://github.com/ayutaz/pymecari/blob/main/examples/term_profiles.py) |
 | Prepare input for speech synthesis | [`speech_features`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) |
 | Convert Japanese to braille | [`TenjiConverter`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#tenji-conversion) |
 | Move from pyopenjtalk | [G2P and dictionary import](https://github.com/ayutaz/pymecari/blob/main/docs/OPENJTALK.md) |

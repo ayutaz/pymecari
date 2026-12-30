@@ -641,8 +641,11 @@ the `accent_phrases` key from `to_dict()`.
 
 Use `ContextDictionary` to limit an override to a particular phrase. The left and
 right strings are literal, case-sensitive neighbours in the original text. They
-are outside the overridden span. No word boundaries, normalization or regular
-expressions are inferred.
+are outside the overridden span. Matching is literal. With the default `boundary=True`,
+a rule cannot cut through an ASCII identifier, a decimal number or a
+comma-grouped number. This also checks full-width neighbours. Set
+`boundary=False` on a rule only for intentional substring matches.
+Flat TSV/CSV dictionaries keep their original substring behavior.
 
 ```python
 from pymecari import Analyzer, ContextDictionary, ContextRule
@@ -658,13 +661,14 @@ with Analyzer("prons_pitch") as analyzer:
     print(result.pron)  # めしたのひと
 ```
 
-`ContextRule(surface, pron, left="", right="", accent_type=None)` accepts
+`ContextRule(surface, pron, left="", right="", accent_type=None, priority=0, boundary=True)` accepts
 the same pronunciation and accent values as `UserDictionary.add`. Supply both
 neighbours to require both, or leave both empty for a fallback. A rule with
 `accent_type=0` forces a flat accent on a pitch model. `None` lets the model predict it.
 
 At each position the longest matching surface wins. For the same surface,
-the most surrounding characters (`len(left) + len(right)`) win. A tie that
+the highest integer `priority` wins, followed by the most surrounding
+characters (`len(left) + len(right)`). A tie that
 disagrees on the pronunciation or accent leaves the whole span unforced.
 No shorter match is retried inside that span. Inspect `rules.explain(text)`
 for the winning rules and unresolved ties. Each `ContextMatch` has original
@@ -672,6 +676,20 @@ Python string offsets `start` and `end`, a tuple of top-ranked `rules`, and
 an `override` that is `None` on conflict. `rules.find(text)` returns only
 resolved overrides. As with the flat dictionary, explicit overrides passed to
 `analyze_with` or `to_markup` take precedence over overlapping matches.
+
+Pass `normalize=True` to `ContextDictionary` to compare NFKC forms of
+the surface and both neighbours. Offsets still refer to the original string.
+A compatibility expansion cannot be split. If independently normalized
+units do not reproduce the normalized input, only a whole-input match is attempted.
+
+`Analyzer.analyze_batch_with(texts, dictionary=rules, num_threads=2)`
+batches distinct sentences, constrains matches and restores duplicates in
+input order. Keep the dictionary unchanged during the call. For a small
+reusable currency or decimal profile, see
+[term_profiles.py](../examples/term_profiles.py). Each rule covers a
+specified literal amount, date, counter or product. Other values use the
+normal analyzer. [Review proposed changes](DATASET_PREPROCESSING.md)
+with `pymecari.review.review` before applying an updated profile.
 
 Save one file per use case. `ContextDictionary.load(path)` reads UTF-8 JSON.
 Use the suffix `.context.json` to select this format with the CLI.
@@ -764,7 +782,7 @@ Use `pymecari COMMAND --help` for the flags accepted by each command.
 | `pymecari diagnostics [TEXT ...]` | Print bounded upstream diagnostic JSON for the arguments (or stdin lines), including normalized text and available diagnostic sections/messages. It does not claim probabilities or N-best scores. |
 | `pymecari tenji OPERATION [TEXT ...]` | Convert Japanese text, kana, or Unicode braille. Operations are `japanese-to-kana`, `japanese-to-tenji`, `kana-to-tenji`, and `tenji-to-hiragana`; omitted text reads UTF-8 lines from stdin. |
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner`, `foreign_to_kana`, and `tenji_whitespace` when named). `-q/--quiet` hides the progress output. |
-| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL without a model, or `--tools KIT --output NEW_DIRECTORY` to adapt `prons_pitch` on Linux x86_64 or WSL2. See [training options, outputs and exit codes](TRAINING.md). |
+| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL without a model, or choose `--tools KIT` or `--auto-tools` with `--output NEW_DIRECTORY` to adapt a model (default `prons_pitch`) on Linux x86_64 or WSL2. See [training options, outputs and exit codes](TRAINING.md). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Analysis options for `analyze`, `diagnostics`, `corpus` and `preprocess` include `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
@@ -1087,6 +1105,9 @@ Do not modify a model file in place while an `Analyzer` uses it: replace it with
 
 | Variable | Effect |
 |---|---|
+| `PYMECARI_TRAINING_KIT_CACHE_DIR` | Override the directory for the verified Linux x86_64 training archive and extracted kit. |
+| `PYMECARI_TRAINING_KIT_URL` | Explicit trusted HTTPS mirror for the pinned archive and adjacent checksum. |
+| `PYMECARI_TRAINING_KIT_RELEASE` | Fixed release tag for the archive URL. The pinned size and hash still apply. |
 | `PYMECARI_CACHE_DIR` | Cache root (takes precedence over `$XDG_CACHE_HOME/pymecari`, then `%LOCALAPPDATA%\pymecari\Cache` on Windows or `~/.cache/pymecari` elsewhere). `XDG_CACHE_HOME` is used only if it is an absolute path. |
 | `PYMECARI_OFFLINE` | `1` / `true` / `yes` / `on` disables downloads; a missing model raises `ModelNotFoundError`. |
 | `PYMECARI_MODEL_BASE_URL` | Download models from this base URL instead of the official GitHub release (`<base>/<filename>`). `http`, `https` and `file` URLs are allowed. The pinned SHA256 is still verified, so a mirror must serve identical files. |
@@ -1153,3 +1174,26 @@ takes ordered, nonoverlapping Python character spans in the original text.
 Splitting or omitting a spoken token raises `ValueError`. It never distributes
 phones over subword tokens by guessing. Check the model's training inventory,
 normalization, punctuation and padding policy before using these arrays.
+
+For Style-Bert-VITS2, call
+`pymecari.tts.style_bert_vits2_features(result, bert_spans)`. `bert_spans`
+must be ordered half-open character spans in the original text. The helper
+returns `phones`, integer `tones` (high=1, low=0), and `word2ph`. It rejects
+unknown pitch and any span that splits a Mecari token, so BERT tokenization
+must be supplied by the caller and is never guessed here.
+
+`pymecari.to_ipa(value)` converts a phone sequence or an analysis result to a
+broad IPA display form. A `cl` followed by an obstruent is combined with
+the next phone (`cl k` becomes `kː`). Other closures are shown as `ʔ`.
+The display is unsuitable for one-to-one phone alignment. Unknown phone symbols raise `ValueError`.
+
+Use `pymecari.tts.check_inventory(symbols, vocabulary)` to list missing
+phones or prosody markers in first-use order. Supply the destination
+voice's mapped symbols, including punctuation. For g2pflow 0.5.1,
+[convert a spoken span](../examples/g2pflow_readings.py) with your local
+`JapaneseKanaConverter`. Silent spans and missing readings are rejected.
+
+For a verified **full** braille reading use
+`pymecari.tenji.japanese_to_tenji_with_reading(source, reading)`.
+Its `conversion` maps the supplied kana to braille. Edits refer to the
+kana, including its spacing. There is no inferred kanji alignment.
