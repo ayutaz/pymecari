@@ -8,7 +8,12 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
 ## 0.6 training kit
 
-The optional kit runs on Linux x86_64, including WSL2. See the
+The optional kit was tested on Ubuntu 24.04 x86_64 and Ubuntu 24.04
+under WSL2. It requires the glibc loader, glibc, libgcc_s and libstdc++.
+The PR kit references symbols up to GLIBC_2.27, GLIBCXX_3.4.21 and
+CXXABI_1.3.11. These are ELF requirements. Older distributions have
+not been qualified. The manylinux tags apply only to inference wheels.
+See the
 [kit and wheel checks](audit/v060.md) for the tested builds and the
 [offline example](TRAINING.md) for setup. Inference requires no training tools.
 Native Windows, macOS and ARM training are outside this release.

@@ -21,9 +21,22 @@ Run `python scripts/ci/check_training.py /path/to/pymecari-training` from
 the matching checkout with the installed wheel, a populated model cache and
 no `PYTHONPATH` or `PYMECARI_NATIVE_LIB` overrides. This checks the frozen
 model pair and the full reference report. Repeat with the tag-built wheel.
-Record both digests. A CI artifact is temporary. For the final release, attach
-the verified archive and its checksum to the draft GitHub Release separately
-from the PyPI files. Recheck the downloaded bytes before publication.
+Record both digests. Before tagging, confirm that the successful main push
+CI run at that SHA still has both `training-kit-linux-x86_64` and
+`training-audit`. If expired, rerun that main push CI and repeat the checks.
+The kit job compares notices, inspects ELF imports and version requirements,
+and verifies the installed tools, ICU and the frozen training result.
+
+For a tag push, Release retrieves the kit from that successful main run,
+compares the audit, and repeats offline training with the tag-built wheel.
+The draft gets the kit and its separate checksum alongside the seven Python
+archives and `SHA256SUMS.txt`. Release downloads and compares all ten files
+before requesting PyPI approval. Review the draft, the audit artifact and
+the [0.6.0 notes](release-notes/v0.6.0.md) before approval. Re-running
+the upload preserves any manual edits to the draft text. Keep the release
+date pending until the publication date is known and record the actual date
+in the changelog and publication record. Never use the candidate build date.
+<!-- TODO(verify): Check the tag-only upload and draft download on the release run. -->
 
 Before opening the release PR, review the [quality decision](audit/v060.md)
 against the [release criteria](design/v0.6.0-plan.md). Freeze the configuration,
@@ -301,10 +314,14 @@ the catalog hashes. Missing registry archive digests now fail verification.
 
 Inspect the `archive-audit` artifact before approval. Check the seven individual
 SPDX documents alongside the aggregate, including the archive-specific build
-tools, system imports and the sdist's included Mecari source. The configured SPDX
-inventory is partial. Its OSV report contains the responses for exact upstream
-Git commit pins, upstream revisions for BCR archives and the three direct
-isolated Python build requirements, with a UTC query time. For each BCR
+tools, system imports and the sdist's included Mecari source. Each distribution must carry the same complete notice collection as the
+checkout. Check the optional Python requirements and markers in SPDX against
+the selected environment. They describe allowed versions, not installed
+packages. Review the native relationship comments for configured headers,
+observed link inputs and notice digests. Zero mapped inputs do not exclude
+inline code. The configured SPDX inventory is partial. Its OSV report contains the responses for exact upstream
+Git commit pins, upstream revisions for BCR archives and the direct and transitive
+isolated Python backend requirements, with a UTC query time. For each BCR
 entry, compare the catalog's source metadata digest with the matching
 `module@version` entry from the wheel build's Bazel lock. Check the archive
 URL, upstream tag resolution and downstream patches separately. Inspect

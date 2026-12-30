@@ -47,6 +47,18 @@ def read_metadata(text: str) -> dict[str, list[str]]:
     return out
 
 
+def description(text: str, label: str, errors: list[str]) -> str:
+    """Relative links in the project description resolve against PyPI, not GitHub."""
+    body = Parser().parsestr(text).get_payload().replace("\r\n", "\n").strip()
+    if not body:
+        errors.append(f"{label}: empty project description")
+    for target in re.findall(r"\]\(\s*<?([^\s>)]+)|^\[[^\]]+\]:\s*<?([^\s>]+)", body, re.M):
+        href = target[0] or target[1]
+        if not href.startswith(("https://", "http://", "mailto:", "#")):
+            errors.append(f"{label}: relative project link {href!r}")
+    return body
+
+
 def check_metadata(label: str, meta: dict[str, list[str]], errors: list[str]) -> None:
     name = (meta.get("Name") or [""])[0]
     if name.lower() != "pymecari":
@@ -132,6 +144,7 @@ def main() -> int:
 
     versions: set[Version] = set()
     errors.extend(release_set_errors([p.name for p in wheels + sdists]))
+    descriptions = set()
     for w in wheels:
         _name, ver, _build, _tags = parse_wheel_filename(w.name)
         versions.add(ver)
@@ -145,7 +158,9 @@ def main() -> int:
             if not meta_name or not wheel_name:
                 errors.append(f"{w.name}: METADATA or WHEEL missing")
                 continue
-            meta = read_metadata(zf.read(meta_name).decode("utf-8"))
+            raw = zf.read(meta_name).decode("utf-8")
+            descriptions.add(description(raw, w.name, errors))
+            meta = read_metadata(raw)
             check_metadata(w.name, meta, errors)
             if not meta.get("Version") or Version(meta["Version"][0]) != ver:
                 errors.append(f"{w.name}: METADATA version does not match filename")
@@ -166,7 +181,9 @@ def main() -> int:
             else:
                 f = tf.extractfile(pkg_info)
                 assert f is not None
-                meta = read_metadata(f.read().decode("utf-8"))
+                raw = f.read().decode("utf-8")
+                descriptions.add(description(raw, s.name, errors))
+                meta = read_metadata(raw)
                 check_metadata(s.name, meta, errors)
                 if not meta.get("Version") or Version(meta["Version"][0]) != ver:
                     errors.append(f"{s.name}: PKG-INFO version does not match filename")
@@ -174,6 +191,8 @@ def main() -> int:
             if binaries:
                 errors.append(f"{s.name}: contains prebuilt native libraries {binaries}")
 
+    if len(descriptions) > 1:
+        errors.append("project descriptions disagree across archives")
     if len(versions) != 1:
         errors.append(f"artifacts disagree on the version: {sorted(map(str, versions))}")
     elif args.tag:

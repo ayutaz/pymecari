@@ -283,8 +283,13 @@ jobs:
         env:
           PYMECARI_OFFLINE: "1"
         run: |
-          (cd build/training && sha256sum -c pymecari-training-linux-x86_64.tar.gz.sha256 && tar -xzf pymecari-training-linux-x86_64.tar.gz)
+          python -m scripts.ci.check_training_archive build/training --report training-audit.json
           python scripts/ci/check_training.py build/training/pymecari-training
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: training-audit
+          path: training-audit.json
+          if-no-files-found: error
 
   integration:
     # Also checks offline mode without models (same library, empty cache), which used to be

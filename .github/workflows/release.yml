@@ -87,13 +87,15 @@ jobs:
   verify:
     name: Verify distributions
     needs: [wheels, sdist]
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -120,6 +122,38 @@ jobs:
         run: python scripts/audit_artifacts.py dist --source-sha "$GITHUB_SHA" --output audit.json
       - name: Match configured native inputs and scan pinned commits and build tools
         run: python -m scripts.ci.release_evidence --source-sha "$GITHUB_SHA"
+      - name: Retrieve the tested kit from successful main CI at the tag commit
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          [[ "$run_id" =~ ^[0-9]+$ ]] || { echo "::error::No matching main CI run"; exit 1; }
+          echo "Training kit from main CI run $run_id at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          gh run download "$run_id" --name training-kit-linux-x86_64 --dir kit
+          gh run download "$run_id" --name training-audit --dir original
+      - name: Verify the exact kit with the tag-built Linux wheel
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
+        run: |
+          python -m scripts.ci.check_training_archive kit --report evidence/training-audit.json
+          cmp original/training-audit.json evidence/training-audit.json
+          python scripts/ci/fetch_models.py --cache-dir .model-cache prons_pitch
+          python -m venv "$RUNNER_TEMP/kit-test"
+          py="$RUNNER_TEMP/kit-test/bin/python"
+          "$py" -m pip install --no-index --no-deps dist/*manylinux*x86_64.whl
+          PYMECARI_OFFLINE=1 "$py" scripts/ci/check_training.py kit/pymecari-training
+          sha256sum kit/*.tar.gz dist/*manylinux*x86_64.whl >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: release-training-kit
+          path: |
+            kit/pymecari-training-linux-x86_64.tar.gz
+            kit/pymecari-training-linux-x86_64.tar.gz.sha256
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -156,7 +190,7 @@ jobs:
   github-release:
     name: GitHub Release (draft)
     needs: verify
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -170,24 +204,42 @@ jobs:
         with:
           name: release-sha256sums
           path: sums
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-training-kit
+          path: kit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: notes
+          sparse-checkout: docs/release-notes
+          persist-credentials: false
       - name: Create or update the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          kit=pymecari-training-linux-x86_64.tar.gz
+          (cd kit && sha256sum -c "$kit.sha256")
+          assets=(dist/* sums/SHA256SUMS.txt "kit/$kit" "kit/$kit.sha256")
           if gh release view "$TAG" >/dev/null 2>&1; then
             is_draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
             if [[ "$is_draft" != "true" ]]; then
               echo "::error::release $TAG is already published; refusing to modify it"
               exit 1
             fi
-            gh release upload "$TAG" --clobber dist/* sums/SHA256SUMS.txt
+            gh release upload "$TAG" --clobber "${assets[@]}"
           else
+            notes=(--generate-notes)
+            if [[ "$TAG" == v0.6.0 ]]; then
+              notes=(--notes-file notes/docs/release-notes/v0.6.0.md)
+            fi
             gh release create "$TAG" --draft --verify-tag \
-              --title "pymecari $TAG" --generate-notes \
-              dist/* sums/SHA256SUMS.txt
+              --title "pymecari $TAG" "${notes[@]}" "${assets[@]}"
           fi
+          gh release download "$TAG" --dir readback
+          for file in "${assets[@]}"; do cmp "$file" "readback/${file##*/}"; done
+          (cd readback && sha256sum -c SHA256SUMS.txt && sha256sum -c "$kit.sha256")
           gh release view "$TAG" --json url,isDraft,assets --jq '{url, isDraft, assets: [.assets[].name]}'
 
   publish-testpypi:

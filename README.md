@@ -1,6 +1,6 @@
 # pymecari
 
-[English](README.md) · [日本語](README_ja.md) · [Documentation](https://ayutaz.github.io/pymecari/) · [Examples](examples/)
+[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [Documentation](https://ayutaz.github.io/pymecari/) · [Examples](https://github.com/ayutaz/pymecari/tree/main/examples/)
 
 [![PyPI](https://img.shields.io/pypi/v/pymecari)](https://pypi.org/project/pymecari/)
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml)
@@ -9,14 +9,14 @@
 Get **readings, pronunciations, pitch accents and braille** from Japanese text.
 pymecari is an unofficial, community-maintained Python binding to the [Google Mecari](https://github.com/google/mecari) C++ engine.
 
-[Migrating from pyopenjtalk](docs/OPENJTALK.md)
+[Migrating from pyopenjtalk](https://github.com/ayutaz/pymecari/blob/main/docs/OPENJTALK.md)
 
-**In 0.6** you can [review corrections and reuse context rules](docs/DATASET_PREPROCESSING.md)
-or [train a pronunciation model](docs/TRAINING.md) with a separate Linux x86_64
+**In 0.6** you can [review corrections and reuse context rules](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md)
+or [train a pronunciation model](https://github.com/ayutaz/pymecari/blob/main/docs/TRAINING.md) with a separate Linux x86_64
 kit (including WSL2). Training is optional and leaves the default model intact.
-See the [tested configurations and limitations](docs/audit/v060.md).
+See the [tested configurations and limitations](https://github.com/ayutaz/pymecari/blob/main/docs/audit/v060.md).
 
-[Measured results](docs/benchmarks/v0.6.0.md) · On JVS nonpara kana, 0.5.1 matched 2,801 of 3,000 katakana references after punctuation removal (Windows 11 x64, Ryzen 9 5900X, Python 3.12.13, `prons`).
+[Measured results](https://github.com/ayutaz/pymecari/blob/main/docs/benchmarks/v0.6.0.md) · On JVS nonpara kana, 0.5.1 matched 2,801 of 3,000 katakana references after punctuation removal (Windows 11 x64, Ryzen 9 5900X, Python 3.12.13, `prons`).
 
 ## Quick start
 
@@ -39,7 +39,7 @@ Use `reading` for furigana and `pronunciation` for speech synthesis.
 For 今日は, the written reading is きょうは and the spoken form is きょーわ.
 
 On first use, pymecari downloads the required model, verifies its SHA-256 and caches it.
-See [using models offline](docs/MODELS.md).
+See [using models offline](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md).
 
 ## Choose a task
 
@@ -113,28 +113,28 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4
 To resume an interrupted run, add `--resume` to the same command.
 For Parquet or Arrow IPC, install the optional dependencies with `pip install "pymecari[parquet]"`.
 
-[Batch processing and memory settings](docs/DATASET_PREPROCESSING.md) · [Retry failed rows](docs/MIGRATING_0_5.md#preprocessing-and-recovery)
+[Batch processing and memory settings](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md) · [Retry failed rows](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md#preprocessing-and-recovery)
 
 ## Compatibility and upgrades
 
-- Wheels are available for Linux (x86_64 / aarch64), macOS (arm64 / x86_64) and Windows (x64 / arm64). See [test results by Python version](docs/PLATFORMS.md#python-versions).
-- **0.6.0 can change phoneme mapping and braille output.** Pin `pymecari==0.5.1` to reproduce results or resume a 0.5.1 job. [Upgrade from 0.5.1](docs/MIGRATING_0_6.md).
-- To resume a 0.5.0 job, pin `pymecari==0.5.0`. See [0.5.1 output changes](docs/MODELS.md#051-output-changes).
+- Wheels are available for Linux (x86_64 / aarch64), macOS (arm64 / x86_64) and Windows (x64 / arm64). See [test results by Python version](https://github.com/ayutaz/pymecari/blob/main/docs/PLATFORMS.md#python-versions).
+- **0.6.0 can change phoneme mapping and braille output.** Pin `pymecari==0.5.1` to reproduce results or resume a 0.5.1 job. [Upgrade from 0.5.1](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_6.md).
+- To resume a 0.5.0 job, pin `pymecari==0.5.0`. See [0.5.1 output changes](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md#051-output-changes).
 - Models target Tokyo Standard Japanese. They do not provide parts of speech or lemmas.
 
 ## Learn more
 
 | Task | Resources |
 |---|---|
-| Specify readings and use dictionaries | [Reading overrides and user dictionaries](docs/API.md#forced-readings-and-user-dictionaries) |
-| Prepare text for speech synthesis | [Phonemes and prosody](docs/PIPER_PLUS.md) · [Use cases](docs/USE_CASES.md) |
-| Compare models and performance | [Models](docs/MODELS.md) · [Benchmarks](docs/BENCHMARKS.md) |
-| Find settings or diagnose errors | [API](docs/API.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Report an issue](https://github.com/ayutaz/pymecari/issues) |
-| Upgrade | [Changelog](CHANGELOG.md) · [0.5 migration guide](docs/MIGRATING_0_5.md) · [Downloads and checksums](https://github.com/ayutaz/pymecari/releases) |
-| Contribute | [Build](docs/BUILDING.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) |
+| Specify readings and use dictionaries | [Reading overrides and user dictionaries](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
+| Prepare text for speech synthesis | [Phonemes and prosody](https://github.com/ayutaz/pymecari/blob/main/docs/PIPER_PLUS.md) · [Use cases](https://github.com/ayutaz/pymecari/blob/main/docs/USE_CASES.md) |
+| Compare models and performance | [Models](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md) · [Benchmarks](https://github.com/ayutaz/pymecari/blob/main/docs/BENCHMARKS.md) |
+| Find settings or diagnose errors | [API](https://github.com/ayutaz/pymecari/blob/main/docs/API.md) · [Troubleshooting](https://github.com/ayutaz/pymecari/blob/main/docs/TROUBLESHOOTING.md) · [Report an issue](https://github.com/ayutaz/pymecari/issues) |
+| Upgrade | [Changelog](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [0.5 migration guide](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md) · [Downloads and checksums](https://github.com/ayutaz/pymecari/releases) |
+| Contribute | [Build](https://github.com/ayutaz/pymecari/blob/main/docs/BUILDING.md) · [Architecture](https://github.com/ayutaz/pymecari/blob/main/docs/ARCHITECTURE.md) · [Contributing](https://github.com/ayutaz/pymecari/blob/main/CONTRIBUTING.md) |
 
 ## License
 
-pymecari is distributed under the [Apache License 2.0](LICENSE). It is not an official Google product and is neither affiliated with nor endorsed by Google.
+pymecari is distributed under the [Apache License 2.0](https://github.com/ayutaz/pymecari/blob/main/LICENSE). It is not an official Google product and is neither affiliated with nor endorsed by Google.
 [Mecari](https://github.com/google/mecari) and [Tenji](https://github.com/google/tenji) are Copyright Google LLC, Apache License 2.0.
-Models are downloaded at runtime and are excluded from wheels. See [third-party notices](THIRD_PARTY_NOTICES.md).
+Models are downloaded at runtime and are excluded from wheels. See [third-party notices](https://github.com/ayutaz/pymecari/blob/main/THIRD_PARTY_NOTICES.md).

@@ -7,11 +7,17 @@ import base64
 import hashlib
 import json
 import re
+import tarfile
+import tomllib
 import urllib.request
 import zipfile
 from collections import Counter
 from datetime import UTC, datetime
+from email.parser import BytesParser
 from pathlib import Path
+
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 from ..generate_sbom import _package, _spdx_id, generate_sbom
 from .check_dist import release_set_errors
@@ -179,6 +185,57 @@ def components_by_repo(catalog: dict) -> list[dict]:
     return components
 
 
+def optional_requirements(raw: bytes) -> dict[str, list[str]]:
+    """Check every extra and marker against the release checkout."""
+    project = tomllib.loads((CATALOG.parents[2] / "pyproject.toml").read_text(encoding="utf-8"))[
+        "project"
+    ]
+    extras = project["optional-dependencies"]
+    meta = BytesParser().parsebytes(raw, headersonly=True)
+    expected = []
+    for extra, requirements in extras.items():
+        for value in requirements:
+            join = " and " if ";" in value else "; "
+            expected.append(Requirement(f'{value}{join}extra == "{extra}"'))
+    actual = [Requirement(value) for value in meta.get_all("Requires-Dist", [])]
+    if set(meta.get_all("Provides-Extra", [])) != set(extras) or Counter(actual) != Counter(
+        expected
+    ):
+        raise ValueError("review changed Python runtime requirements or extras")
+    result = {}
+    for dep in actual:
+        result.setdefault(canonicalize_name(dep.name), []).append(str(dep))
+    return {name: sorted(items) for name, items in result.items()}
+
+
+def distribution_details(path: Path) -> dict:
+    """Check the complete notice payload, including inputs absent from a platform graph."""
+    root = CATALOG.parents[2]
+    files = [root / "LICENSE", root / "THIRD_PARTY_NOTICES.md", *(root / "licenses").glob("*")]
+    expected = {p.relative_to(root).as_posix(): digest(p) for p in files if p.is_file()}
+    if path.name.endswith(".whl"):
+        with zipfile.ZipFile(path) as z:
+            (metadata,) = [n for n in z.namelist() if n.endswith(".dist-info/METADATA")]
+            raw = z.read(metadata)
+            prefix = metadata.removesuffix("METADATA") + "licenses/"
+            names = [n for n in z.namelist() if n.startswith(prefix) and not n.endswith("/")]
+            notices = {n.removeprefix(prefix): hashlib.sha256(z.read(n)).hexdigest() for n in names}
+    else:
+        prefix = path.name.removesuffix(".tar.gz") + "/"
+        with tarfile.open(path) as tar:
+            raw = tar.extractfile(prefix + "PKG-INFO").read()
+            names = [n for n in tar.getnames() if n.removeprefix(prefix) in expected]
+            notices = {
+                n.removeprefix(prefix): hashlib.file_digest(
+                    tar.extractfile(n), "sha256"
+                ).hexdigest()
+                for n in names
+            }
+    if notices != expected or len(names) != len(expected):
+        raise ValueError(f"distribution notice mismatch: {path.name}")
+    return {"optional_requirements": optional_requirements(raw), "notice_sha256": notices}
+
+
 def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
     catalog = json.loads(CATALOG.read_bytes())
     names = [entry["name"] for entry in inventory["artifacts"]]
@@ -231,6 +288,18 @@ def reconcile(dist: Path, inventory: dict, inputs: Path, revision: str) -> dict:
         "components": [catalog["repositories"]["workspace"]["component"]["name"]],
         "source_inputs": details,
     }
+    for name, entry in mappings.items():
+        entry.update(distribution_details(dist / name))
+        if "link" in entry:
+            link = entry["link"]
+            entry["native_attribution"] = {
+                catalog["repositories"][repo]["component"]["name"]: {
+                    "headers": count,
+                    "mapped_inputs": link["observed_inputs"].get(repo, 0),
+                    "notice_sha256": catalog["repositories"][repo]["notice"],
+                }
+                for repo, count in link["configured_headers"].items()
+            }
     return {
         "source_sha": revision,
         "components": components_by_repo(catalog),
@@ -397,11 +466,46 @@ def archive_documents(inventory: dict, manifest: dict) -> dict:
     return documents
 
 
+def _optional_dependencies(document: dict, entry: dict, name: str) -> None:
+    for project, requirements in entry.get("optional_requirements", {}).items():
+        identifier = _spdx_id("Extra", project)
+        package = _package(
+            spdx_id=identifier,
+            name=project,
+            version="NOASSERTION",
+            license_name="NOASSERTION",
+            source=f"https://pypi.org/project/{project}/",
+        )
+        del package["versionInfo"]
+        package["comment"] = "Optional installation constraints: " + " | ".join(requirements)
+        if package not in document["packages"]:
+            document["packages"].append(package)
+        document["relationships"].append(
+            {
+                "spdxElementId": identifier,
+                "relationshipType": "OPTIONAL_DEPENDENCY_OF",
+                "relatedSpdxElement": _spdx_id("Artifact", name),
+            }
+        )
+
+
 def attach_evidence(document: dict, manifest: dict, builds: dict) -> None:
     for name, entry in manifest["artifact_components"].items():
         if _spdx_id("Artifact", name) not in document["documentDescribes"]:
             continue
         _build_dependencies(document, entry, name, builds[entry["backend"]])
+        _optional_dependencies(document, entry, name)
+        artifact_id = _spdx_id("Artifact", name)
+        for rel in document["relationships"]:
+            if rel["spdxElementId"] != artifact_id or rel["relationshipType"] != "DEPENDS_ON":
+                continue
+            for component, details in entry.get("native_attribution", {}).items():
+                if rel["relatedSpdxElement"] == _spdx_id("Component", component):
+                    rel["comment"] = (
+                        f"Configured headers: {details['headers']}, "
+                        f"observed link inputs: {details['mapped_inputs']}, "
+                        f"notice SHA-256: {details['notice_sha256']}"
+                    )
         if name.endswith(".whl"):
             _runtime_dependencies(document, entry, name)
 
@@ -428,7 +532,13 @@ def main() -> None:
             record["packages"].get(k) for k in ("setuptools", "setuptools-scm", "wheel")
         ):
             raise ValueError("missing isolated build versions or mismatched revision")
-        if set(record["packages"]) != {"setuptools", "setuptools-scm", "wheel"}:
+        if set(record["packages"]) != {
+            "setuptools",
+            "setuptools-scm",
+            "wheel",
+            "packaging",
+            "vcs-versioning",
+        } or not all(record["packages"].values()):
             raise ValueError("unexpected backend package")
         builds[directory.name] = record["packages"]
     if set(builds) != {v["backend"] for v in manifest["artifact_components"].values()}:
@@ -456,7 +566,7 @@ def main() -> None:
             "source_sha": args.source_sha,
             "checked_at": datetime.now(UTC).isoformat(),
             "pages": pages,
-            "scope": "Python build tools, Git pins and upstream BCR references. "
+            "scope": "Direct and transitive Python backend packages, Git pins and upstream BCR references. "
             "Excludes patches and toolchains.",
         },
     )
