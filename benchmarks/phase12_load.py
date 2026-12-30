@@ -46,6 +46,7 @@ def _run(command: list[str], *, cwd: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--part", choices=["all", "stream", "0x24", "4x6"], default="all")
     parser.add_argument("--rows", type=int, default=10_000_000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", type=Path, required=True)
@@ -57,6 +58,10 @@ def main() -> int:
         help="preprocess worker layouts, for example 0x24,4x6",
     )
     args = parser.parse_args()
+    if args.part in {"0x24", "4x6"}:
+        args.layouts = args.part
+        if args.soak_seconds:
+            parser.error("soak requires the stream or all part")
     if args.rows < 1 or args.rows > 50_000_000:
         parser.error("--rows must be between 1 and 50000000")
     if args.soak_seconds < 0 or args.soak_seconds > 86_400:
@@ -77,6 +82,7 @@ def main() -> int:
     sample_rows = min(args.rows, 2_000)
     manifest = {
         "rows": args.rows,
+        "part": args.part,
         "seed": args.seed,
         "corpus_version": CORPUS_VERSION,
         "unique_suffix": "phase12-{zero_padded_index}",
@@ -90,97 +96,99 @@ def main() -> int:
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
-    scale = args.out / "scale.json"
-    _run(
-        [
-            sys.executable,
-            "benchmarks/bench_scale.py",
-            "--input",
-            str(corpus),
-            "--model",
-            "prons_pitch",
-            "--threads",
-            "8",
-            "--chunk",
-            "1024",
-            "--api",
-            "iter",
-            "--io",
-            "stream",
-            "--output",
-            os.devnull,
-            "--sample-interval",
-            str(args.sample_interval),
-            "--out",
-            str(scale),
-        ],
-        cwd=ROOT,
-    )
-    if json.loads(scale.read_text(encoding="utf-8"))["texts"] != args.rows:
-        raise RuntimeError("Phase 12 scale input row count mismatch")
-    manifest["reports"]["scale"] = scale.name
+    if args.part in {"all", "stream"}:
+        scale = args.out / "scale.json"
+        _run(
+            [
+                sys.executable,
+                "benchmarks/bench_scale.py",
+                "--input",
+                str(corpus),
+                "--model",
+                "prons_pitch",
+                "--threads",
+                "8",
+                "--chunk",
+                "1024",
+                "--api",
+                "iter",
+                "--io",
+                "stream",
+                "--output",
+                os.devnull,
+                "--sample-interval",
+                str(args.sample_interval),
+                "--out",
+                str(scale),
+            ],
+            cwd=ROOT,
+        )
+        if json.loads(scale.read_text(encoding="utf-8"))["texts"] != args.rows:
+            raise RuntimeError("Phase 12 scale input row count mismatch")
+        manifest["reports"]["scale"] = scale.name
 
-    sample_scale = args.out / "scale-sample.json"
-    sample_output = args.out / "scale-sample-output.jsonl"
-    _run(
-        [
-            sys.executable,
-            "benchmarks/bench_scale.py",
-            "--input",
-            str(soak_corpus),
-            "--model",
-            "prons_pitch",
-            "--threads",
-            "2",
-            "--chunk",
-            "128",
-            "--api",
-            "iter",
-            "--io",
-            "stream",
-            "--output",
-            str(sample_output),
-            "--sample-interval",
-            str(args.sample_interval),
-            "--out",
-            str(sample_scale),
-        ],
-        cwd=ROOT,
-    )
-    with sample_output.open(encoding="utf-8") as output_stream:
-        sample_output_rows = sum(1 for _ in output_stream)
-    if sample_output_rows != sample_rows:
-        raise RuntimeError("Phase 12 sample output row count mismatch")
-    manifest["reports"]["scale_sample"] = sample_scale.name
-    manifest["sample_output"] = {
-        "path": sample_output.name,
-        "rows": sample_output_rows,
-        "sha256": _sha256(sample_output),
-    }
+        sample_scale = args.out / "scale-sample.json"
+        sample_output = args.out / "scale-sample-output.jsonl"
+        _run(
+            [
+                sys.executable,
+                "benchmarks/bench_scale.py",
+                "--input",
+                str(soak_corpus),
+                "--model",
+                "prons_pitch",
+                "--threads",
+                "2",
+                "--chunk",
+                "128",
+                "--api",
+                "iter",
+                "--io",
+                "stream",
+                "--output",
+                str(sample_output),
+                "--sample-interval",
+                str(args.sample_interval),
+                "--out",
+                str(sample_scale),
+            ],
+            cwd=ROOT,
+        )
+        with sample_output.open(encoding="utf-8") as output_stream:
+            sample_output_rows = sum(1 for _ in output_stream)
+        if sample_output_rows != sample_rows:
+            raise RuntimeError("Phase 12 sample output row count mismatch")
+        manifest["reports"]["scale_sample"] = sample_scale.name
+        manifest["sample_output"] = {
+            "path": sample_output.name,
+            "rows": sample_output_rows,
+            "sha256": _sha256(sample_output),
+        }
 
-    workers = args.out / "preprocess-workers.json"
-    _run(
-        [
-            sys.executable,
-            "benchmarks/bench_preprocess_workers.py",
-            "--corpus",
-            str(corpus),
-            "--layouts",
-            args.layouts,
-            "--fields",
-            "pron,accent",
-            "--repeat",
-            "1",
-            "--out",
-            str(workers),
-        ],
-        cwd=ROOT,
-    )
-    runs = json.loads(workers.read_text(encoding="utf-8"))["runs"]
-    if len(runs) != len(args.layouts.split(",")) or any(r["records"] != args.rows for r in runs):
-        raise RuntimeError("Phase 12 worker output row count mismatch")
-    manifest["reports"]["preprocess_workers"] = workers.name
-    manifest["preprocess_fields"] = "pron,accent"
+    if args.part != "stream":
+        workers = args.out / "preprocess-workers.json"
+        _run(
+            [
+                sys.executable,
+                "benchmarks/bench_preprocess_workers.py",
+                "--corpus",
+                str(corpus),
+                "--layouts",
+                args.layouts,
+                "--fields",
+                "pron,accent",
+                "--repeat",
+                "1",
+                "--out",
+                str(workers),
+            ],
+            cwd=ROOT,
+        )
+        runs = json.loads(workers.read_text(encoding="utf-8"))["runs"]
+        if len(runs) != len(args.layouts.split(",")) or any(r["records"] != args.rows for r in runs):
+            raise RuntimeError("Phase 12 worker output row count mismatch")
+        manifest["reports"]["preprocess_workers"] = workers.name
+        manifest["preprocess_fields"] = "pron,accent"
 
     if args.soak_seconds:
         soak = args.out / "soak.jsonl"
