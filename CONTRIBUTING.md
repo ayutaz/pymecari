@@ -5,8 +5,7 @@ change must follow. pymecari is an **unofficial, community-maintained** Python b
 [Google Mecari](https://github.com/google/mecari): it is **not** a Google product and is not
 affiliated with the Mecari authors.
 
-Development / v0.4.0 scope and measured/unverified boundaries are tracked in
-[the development ledger](docs/design/v0.4.0-status.md).
+See the [development plan](docs/design/v0.6.0-plan.md) and [verification record](docs/audit/v060.md) for the scope of 0.6.
 
 ## Where to report what
 

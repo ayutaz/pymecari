@@ -22,7 +22,7 @@ Supported platforms and what was tested where: [PLATFORMS.md](PLATFORMS.md) (sta
 - [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
 - [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`, Tenji conversion
 - [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `corpus`, `tenji`, `download`, `info`, `train`
-- [Speech features](#speech-features-06), [mapping](reference/mapping.md) and [Open JTalk migration](OPENJTALK.md)
+- [Speech features](#speech-features-06), [mapping](reference/speech.md#mapping-text-to-speech-units) and [Open JTalk migration](OPENJTALK.md)
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
 - [Thread safety](#thread-safety)

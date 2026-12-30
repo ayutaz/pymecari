@@ -131,9 +131,8 @@ CPython 3.14.7 installation from PyPI passed both online and
 `PYMECARI_OFFLINE=1` smoke tests. The expanded notebook's 15 code cells passed
 locally; hosted Colab verification remains separate.
 
-The [development ledger](design/v0.4.0-status.md) and
-[v0.4.0 release notes](release-notes/v0.4.0-draft.md) retain measurements and
-limitations. The separate [main Benchmark run 51545264075](https://github.com/ayutaz/pymecari/actions/runs/51545264075)
+See the [integration and migration record](design/v0.4.0-status.md#integration-history)
+and [measurements](benchmarks/2026-12-22/README.md). The separate [main Benchmark run 51545264075](https://github.com/ayutaz/pymecari/actions/runs/51545264075)
 could not acquire a macOS ARM64 hosted runner; its retry is a benchmark concern,
 not a failure of the published release build.
 

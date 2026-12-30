@@ -6,6 +6,10 @@ macOS failures and dedicated performance measurements as follow-up work.
 Use the [release checklist](../RELEASING.md) for the final build, license
 review, package verification and publication status.
 
+The [upstream comparison](upstream-parity.md), [Python review](python-review.md)
+and [threading checks](threading.md) document this historical baseline.
+For 0.6 see the [current review](v060.md).
+
 ## 残課題と実施順（2026-12-28 JST）
 
 [台帳](v0.5.0-ledger.json) の35項目中、**30項目を開発版の範囲で検証済み**。残る5項目はすべて P0。
