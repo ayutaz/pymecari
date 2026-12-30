@@ -198,6 +198,7 @@ def adoption_decision(
         "phrase_changed_ids",
         "quantization_changed_ids",
         "quantization_phrase_changed_ids",
+        "validation_ids",
         "base_sha256",
         "sha256",
     )
@@ -208,7 +209,10 @@ def adoption_decision(
     if report.get("format") != "pymecari-training-v1":
         reasons.append("unexpected training report format")
     values: dict[str, set[str]] = {}
-    for name in required_fields[1:5]:
+    for name in ("base_sha256", "sha256"):
+        if not re.fullmatch(r"[0-9a-f]{64}", str(report.get(name, ""))):
+            reasons.append(f"invalid digest: {name}")
+    for name in required_fields[1:6]:
         value = report.get(name, ())
         if not isinstance(value, (list, tuple)) or not all(isinstance(item, str) for item in value):
             reasons.append(f"invalid report field: {name}")
@@ -221,6 +225,11 @@ def adoption_decision(
     )
     protected = {str(value) for value in protected_ids}
     required = {str(value) for value in required_ids}
+    assessed = values["validation_ids"]
+    if not assessed or not (required | protected | changed | quantized) <= assessed:
+        reasons.append("missing validation IDs")
+    if not (required or protected):
+        reasons.append("supply explicit targets or controls")
     missing = sorted(required - changed)
     if missing:
         reasons.append("missing required changes: " + ", ".join(missing))
@@ -252,10 +261,10 @@ def train(  # noqa: PLR0913
 ) -> dict[str, Any]:
     """Run the optional trainer and return its JSON report.
 
-    This is a thin typed-by-convention wrapper.  It accepts the same keyword
+    This function accepts the same keyword
     names as the CLI, including ``model`` and ``train_accent``.  The external
     kit and model are still required for a real run.  Use
-    :func:`validate_training_data` first for a no-I/O validation pass.
+    :func:`validate_training_data` to check the JSONL inputs without training.
     """
 
     args = argparse.Namespace(

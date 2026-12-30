@@ -116,6 +116,8 @@ def main() -> int:
         ],
         cwd=ROOT,
     )
+    if json.loads(scale.read_text(encoding="utf-8"))["texts"] != args.rows:
+        raise RuntimeError("Phase 12 scale input row count mismatch")
     manifest["reports"]["scale"] = scale.name
 
     sample_scale = args.out / "scale-sample.json"
@@ -174,6 +176,9 @@ def main() -> int:
         ],
         cwd=ROOT,
     )
+    runs = json.loads(workers.read_text(encoding="utf-8"))["runs"]
+    if len(runs) != len(args.layouts.split(",")) or any(r["records"] != args.rows for r in runs):
+        raise RuntimeError("Phase 12 worker output row count mismatch")
     manifest["reports"]["preprocess_workers"] = workers.name
     manifest["preprocess_fields"] = "pron,accent"
 

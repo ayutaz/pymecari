@@ -37,6 +37,10 @@ on:
         required: false
         type: boolean
         default: false
+      phase12-only:
+        description: Run just the Linux load measurements without waiting for other platforms
+        type: boolean
+        default: false
       phase12-rows:
         description: Number of distinct generated input lines for the Phase 12 workload
         required: false
@@ -46,7 +50,7 @@ on:
         required: false
         default: "0"
       phase12-free-threaded:
-        description: Also run the existing free-threaded comparison with CPython 3.14 and 3.14t
+        description: Also run the existing free-threaded comparison with CPython 3.13 through 3.15 with and without the GIL
         required: false
         type: boolean
         default: false
@@ -57,7 +61,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: benchmark-${{ github.ref }}
+  group: benchmark-${{ github.ref }}${{ inputs.phase12-only && '-load' || '' }}
   cancel-in-progress: false
 
 env:
@@ -169,14 +173,14 @@ jobs:
     with:
       caller: benchmark
       skip-install-tests: true
-      wheels: linux-x86_64 linux-aarch64 macos-arm64 windows-x64
+      wheels: ${{ inputs.phase12-only && 'linux-x86_64' || 'linux-x86_64 linux-aarch64 macos-arm64 windows-x64' }}
 
   bench:
     name: Benchmark (${{ matrix.wheel }})
     needs: [source, wheels]
     # `wheels` is skipped when the wheels come from another run.
     if: >-
-      !cancelled() && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
+      !cancelled() && !inputs.phase12-only && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
       (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -282,7 +286,7 @@ jobs:
     name: Phase 12 load and concurrency evidence
     needs: [source, wheels]
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.phase12-load &&
+      !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.phase12-load || inputs.phase12-only) &&
       needs.source.result == 'success' &&
       (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
     runs-on: ubuntu-24.04
@@ -413,7 +417,7 @@ jobs:
             variable: PYMECARI_PERF_ARM_RUNNER
     needs: [source, wheels]
     if: >-
-      !cancelled() && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
+      !cancelled() && !inputs.phase12-only && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
       (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
     runs-on: ${{ vars[matrix.variable] || matrix.hosted }}
     permissions:

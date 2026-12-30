@@ -58,9 +58,12 @@ def test_adoption_requires_complete_report_and_protects_phrases():
         "phrase_changed_ids": [],
         "quantization_changed_ids": [],
         "quantization_phrase_changed_ids": [],
-        "base_sha256": "a",
-        "sha256": "b",
+        "validation_ids": ["target", "other"],
+        "base_sha256": "a" * 64,
+        "sha256": "b" * 64,
     }
+    assert not adoption_decision(report).accepted
+    assert not adoption_decision(report, protected_ids=["absent"]).accepted
     assert adoption_decision(report, required_ids=["target"]).accepted
     assert not adoption_decision(report, protected_ids=["target"]).accepted
 

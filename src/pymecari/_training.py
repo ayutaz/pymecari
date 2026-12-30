@@ -329,6 +329,7 @@ def _produce(
                 summary[label + "phrase_changed_ids"] = [
                     x.key for x, b, a in zip(dev, baseline, after, strict=True) if a[1] != b[1]
                 ]
+            summary["validation_ids"] = [row.key for row in dev]
             summary["sha256"] = _hash(result)
             _publish(folder, dest, result, summary)
     except BaseException:
