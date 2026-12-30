@@ -239,7 +239,15 @@ def correction(row: Row) -> tuple[str, str, ContextRule, ReadingOverride]:
         raise ValueError("specify left or right to avoid an unconditional rule")
     if not text[:start].endswith(left) or not text[end:].startswith(right):
         raise ValueError("context does not match the original text")
-    rule = ContextRule(row["surface"], row["pron"], left, right, accent)
+    rule = ContextRule(
+        row["surface"],
+        row["pron"],
+        left,
+        right,
+        accent,
+        priority=row.get("priority", 0),
+        boundary=row.get("boundary", True),
+    )
     return row["id"], text, rule, ReadingOverride(start, end, rule.pron, accent)
 
 

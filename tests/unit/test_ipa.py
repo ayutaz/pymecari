@@ -24,3 +24,10 @@ def test_unknown_phone_is_not_silently_dropped() -> None:
 def test_string_is_not_treated_as_phone_sequence() -> None:
     with pytest.raises(TypeError, match="iterable of phone strings"):
         to_ipa("ka")
+
+
+def test_geminate_obstruents_and_final_closure() -> None:
+    assert to_ipa(["g", "a", "cl", "k", "o", "o"], separator="") == "ɡakːoo"
+    assert to_ipa(["cl", "sh", "i"]) == ["ɕː", "i"]
+    assert to_ipa(["cl", "ch", "a"]) == ["tːɕ", "a"]
+    assert to_ipa(["e", "cl", "pau"]) == ["e", "ʔ", "‖"]

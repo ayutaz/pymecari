@@ -7,7 +7,7 @@ import json
 import pytest
 
 from pymecari import ContextDictionary, ContextRule, ReadingOverride
-from pymecari.review import apply, build, read_rows, review
+from pymecari.review import apply, build, correction, read_rows, review
 
 
 def test_review_reports_evidence_and_selects_only_resolved_changes() -> None:
@@ -127,3 +127,24 @@ def test_build_preserves_base_normalization() -> None:
         "reason": "review",
     }
     assert build(base, [row], [row]).normalize is True
+
+
+def test_approved_rule_keeps_match_options() -> None:
+    _, _, rule, _ = correction(
+        dict(
+            id="item",
+            text="A12",
+            surface="12",
+            start=1,
+            end=3,
+            left="A",
+            pron="じゅうに",
+            approved=True,
+            reason="catalog",
+            priority=7,
+            boundary=False,
+        )
+    )
+    assert rule.priority == 7
+    assert not rule.boundary
+    assert ContextDictionary([rule]).explain("A12")[0].override is not None

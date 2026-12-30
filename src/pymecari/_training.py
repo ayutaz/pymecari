@@ -72,7 +72,7 @@ def _sample(row: dict[str, Any], *, allow_accent: bool = False) -> Sample:
         row[name].encode("utf-8")
     accent_type = row.get("accent_type")
     if accent_type is not None and not allow_accent:
-        raise ValueError("only pronunciation training is supported, omit accent_type")
+        raise ValueError("only pronunciation training enabled, omit accent_type or enable pitch")
     if accent_type is not None and (type(accent_type) is not int or accent_type < 0):
         raise ValueError("accent_type must be null or an integer >= 0")
     text, start, end = row["text"], row.get("start"), row.get("end")
@@ -84,6 +84,8 @@ def _sample(row: dict[str, Any], *, allow_accent: bool = False) -> Sample:
         raise ValueError("reserved markup, controls or edge whitespace in text")
     if not re.fullmatch("[ぁ-ゖー]+", row["pron"]):
         raise ValueError("expected hiragana pronunciation")
+    if accent_type is not None and accent_type > len(split_moras(row["pron"])):
+        raise ValueError("accent_type is larger than the pronunciation")
     UserDictionary().add(row["surface"], row["pron"])
     return Sample(
         row["id"], text, start, end, row["surface"], row["pron"], row["reason"], accent_type
@@ -155,6 +157,8 @@ def _check_candidates(folder: Path, args: argparse.Namespace) -> None:
 
 def _fit(folder: Path, tools: Path, base: Path, args: argparse.Namespace) -> Path:
     env = {**os.environ, "RUNFILES_DIR": str(tools / "runfiles")}
+    if args.tools is not None and getattr(args, "auto_tools", False):
+        raise ValueError("choose either --tools or --auto-tools")
     spec = models.resolve_model(args.model)
     pron_type = getattr(spec, "pron_type", "prons")
     commands = [
@@ -228,6 +232,8 @@ def _settings(args: argparse.Namespace) -> dict[str, float]:
 
 
 def _train(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
+    if args.tools is not None and getattr(args, "auto_tools", False):
+        raise ValueError("choose either --tools or --auto-tools")
     spec = models.resolve_model(args.model)
     model_name = getattr(spec, "name", args.model)
     if model_name not in {"prons_pitch", "prons", "readings", "readings_pitch", "tenji"}:

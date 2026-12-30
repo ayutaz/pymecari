@@ -74,6 +74,51 @@ def phone_to_ipa(phone: str) -> str:
         raise ValueError(f"unknown phone for IPA conversion: {phone!r}") from exc
 
 
+def _render(phones: list[str], separator: str | None) -> list[str] | str:
+    rendered: list[str] = []
+    for phone in phones:
+        symbol = phone_to_ipa(phone)
+        if (
+            rendered
+            and rendered[-1] == "ʔ"
+            and phone
+            in {
+                "k",
+                "ky",
+                "kw",
+                "g",
+                "gy",
+                "gw",
+                "s",
+                "sh",
+                "z",
+                "j",
+                "t",
+                "ty",
+                "ch",
+                "ts",
+                "d",
+                "dy",
+                "h",
+                "hy",
+                "f",
+                "fy",
+                "p",
+                "py",
+                "b",
+                "by",
+                "v",
+            }
+        ):
+            # Geminate the closure of an affricate, not its release.
+            rendered[-1] = (
+                symbol[0] + "ː" + symbol[1:] if phone in {"ch", "ts", "j"} else symbol + "ː"
+            )
+        else:
+            rendered.append(symbol)
+    return rendered if separator is None else separator.join(rendered)
+
+
 def to_ipa(
     value: object,
     *,
@@ -88,7 +133,8 @@ def to_ipa(
     phone strings.  A list is returned by default, like ``to_phonemes``. Pass
     ``separator`` to receive one display string. ``extended`` is accepted for
     symmetry with :func:`pymecari.phonemes.to_phonemes`; it is only meaningful when ``value``
-    is an analysis result.
+    is an analysis result. A closure followed by an obstruent is rendered
+    together with that consonant as one geminate. Other closures use ʔ.
     """
 
     if hasattr(value, "tokens") and hasattr(value, "has_pitch_accent"):
@@ -97,8 +143,7 @@ def to_ipa(
         phones = to_phonemes(
             cast(Any, value), n_variants=n_variants, devoice=devoice, extended=extended
         )
-        rendered = [phone_to_ipa(phone) for phone in phones]
-        return rendered if separator is None else separator.join(rendered)
+        return _render(phones, separator)
     if isinstance(value, (str, bytes)):
         raise TypeError("IPA input must be an analysis result or an iterable of phone strings")
     try:
@@ -109,8 +154,7 @@ def to_ipa(
         ) from exc
     if not all(isinstance(phone, str) for phone in phones):
         raise TypeError("phone sequences must contain only strings")
-    rendered = [phone_to_ipa(phone) for phone in phones]
-    return rendered if separator is None else separator.join(rendered)
+    return _render(phones, separator)
 
 
 __all__ = ["phone_to_ipa", "to_ipa"]

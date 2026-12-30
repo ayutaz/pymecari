@@ -74,3 +74,8 @@ def test_accent_annotation_is_opt_in():
         TrainingExample.from_mapping(value)
     example = TrainingExample.from_mapping(value, allow_accent=True)
     assert example.accent_type == 1
+
+
+def test_validate_accent_before_running_tools():
+    with pytest.raises(ValueError, match="larger"):
+        TrainingExample.from_mapping(row("a", pron="きょう", accent_type=3), allow_accent=True)
