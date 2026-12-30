@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -17,12 +18,16 @@ WS = ROOT / "build/ws"
 
 
 def main() -> None:
+    # Windows runner images can provide Bazelisk as an npm .CMD wrapper.
+    bazel = shutil.which(os.environ.get("BAZEL", "bazelisk"))
+    if bazel is None:
+        raise RuntimeError("Bazelisk is missing from PATH")
     flags = ["--config=opt"]
     if platform.system() == "Windows" and platform.machine().lower() == "arm64":
         flags.append("--config=windows_arm64")
     trainer = "//mecari:mecari_train_main"
     quantizer = "//mecari/tools:quantize_model_main"
-    subprocess.run(["bazelisk", "build", *flags, trainer, quantizer], cwd=WS, check=True)
+    subprocess.run([bazel, "build", *flags, trainer, quantizer], cwd=WS, check=True)
     os.environ["PYMECARI_OFFLINE"] = "1"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -40,7 +45,7 @@ def main() -> None:
                 raise ValueError("missing base")
         subprocess.run(
             [
-                "bazelisk",
+                bazel,
                 "run",
                 *flags,
                 trainer,
@@ -65,7 +70,7 @@ def main() -> None:
         out = root / "candidate.bin"
         subprocess.run(
             [
-                "bazelisk",
+                bazel,
                 "run",
                 *flags,
                 quantizer,
