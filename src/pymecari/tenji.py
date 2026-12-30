@@ -25,7 +25,9 @@ from .errors import AnalysisError, ModelNotFoundError, NativeLibraryError, Pymec
 __all__ = [
     "EditSpan",
     "TenjiConverter",
+    "TenjiReadingResult",
     "TenjiResult",
+    "japanese_to_tenji_with_reading",
     "kana_to_tenji",
     "tenji_to_hiragana",
 ]
@@ -148,6 +150,47 @@ class TenjiResult:
     @property
     def alignment(self) -> tuple[EditSpan, ...]:
         """The complete many-to-many edit alignment."""
+
+        return self.edits
+
+
+@dataclass(frozen=True, slots=True)
+class TenjiReadingResult:
+    """Braille produced from an explicitly supplied full-text reading.
+
+    ``source`` is the original Japanese text supplied by the caller and
+    ``reading`` is the complete Tenji-compatible kana string supplied by the
+    caller.  ``conversion`` contains the model-free kana-to-braille result.
+    Its edit spans are relative to ``reading`` and never claim positions in
+    ``source``.  This deliberately does not attempt to infer a kanji-to-kana
+    alignment or to replace the normal Japanese Tenji model's reading.
+    """
+
+    source: str
+    reading: str
+    conversion: TenjiResult
+
+    @property
+    def output(self) -> str:
+        """Unicode Japanese braille output."""
+
+        return self.conversion.output
+
+    @property
+    def edits(self) -> tuple[EditSpan, ...]:
+        """Edits relative to :attr:`reading`, never :attr:`source`."""
+
+        return self.conversion.edits
+
+    @property
+    def spans(self) -> tuple[EditSpan, ...]:
+        """Alias for :attr:`edits`."""
+
+        return self.edits
+
+    @property
+    def alignment(self) -> tuple[EditSpan, ...]:
+        """Alias for :attr:`edits`."""
 
         return self.edits
 
@@ -298,6 +341,30 @@ def kana_to_tenji(kana: str) -> TenjiResult:
     source = _validate_text(kana, "kana")
     func = _find_native_callable("kana_to_tenji", "tenji_kana_to_tenji")
     return _coerce_conversion(func(source), source, "kana_to_tenji")
+
+
+def japanese_to_tenji_with_reading(source: str, reading: str) -> TenjiReadingResult:
+    """Convert an explicitly supplied full-text reading to Japanese braille.
+
+    This is a safe escape hatch for a verified reading that the Tenji model
+    does not know.  ``reading`` must describe the complete ``source`` text in
+    Tenji-compatible kana.  The function performs only the model-free
+    ``kana_to_tenji`` conversion.  It does not infer spans, run a normal
+    Japanese analysis, or modify the default reading used by
+    :class:`TenjiConverter`.
+
+    The returned edit spans are relative to ``reading``.  Consumers that need
+    source-text offsets must keep their own reviewed mapping and must not
+    reinterpret these spans as offsets in ``source``.
+    """
+
+    source_text = _validate_text(source, "source")
+    reading_text = _validate_text(reading, "reading")
+    return TenjiReadingResult(
+        source=source_text,
+        reading=reading_text,
+        conversion=kana_to_tenji(reading_text),
+    )
 
 
 def tenji_to_hiragana(tenji: str) -> TenjiResult:

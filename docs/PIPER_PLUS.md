@@ -8,7 +8,8 @@
 [piper-plus](https://github.com/ayutaz/piper-plus) などの TTS に渡すための説明です。
 `pymecari.phonemes` は、発音・アクセント句の始まり・下がり目から、OpenJTalk 風の音素列と、piper-plus と同じ韻律記号つきの記号列を作ります。
 使うのは標準ライブラリだけです。ここでは既存の変換規則と当時の比較を説明します。
-v0.4.0 で外部 piper-plus への新規統合や、その最新版との互換性検証は行っていません。
+0.6.0 では外部 piper-plus の固定版と1音声モデルで、記号語彙、音素数、空でないPCMを確認しました。
+音質や未確認の音声モデルとの互換性は保証しません。
 
 > **OpenJTalk のフルコンテキストラベルとの完全互換は主張しません。**
 > 合わせているのは、音素の種類（inventory）、かな→音素の表、A1/A2/A3 の定義、piper-plus の記号規則です。
@@ -81,6 +82,9 @@ mora_prosody(result)        # モーラごとの A1/A2/A3、句番号、高低�
 | `apply_n_variants(tokens)` | `N` を後ろの音素に応じて `N_m` / `N_n` / `N_ng` / `N_uvular` に置き換える（piper-plus と同じ規則） |
 | `devoice_vowels(tokens)` | 母音の無声化（`I`、`U`）。**経験則で、既定ではどこでも使わない**（[無声化の経験則](#無声化の経験則devoice_vowels)） |
 | `question_marker(text)` | 文末の記号 `$` / `?` / `?!` / `?.` / `?~`（piper-plus と同じ判定） |
+| `to_ipa(value, *, n_variants=True, devoice=False, extended=False, separator=None)` | Mecari/OpenJTalk形式の音素を広いIPA表記へ変換。既定はトークン列、separator指定時は文字列。未知音素は黙って捨てず `ValueError`。 |
+
+`to_ipa` は音声学的な長さ、同化、F0を推定しません。表示用の広い転写です。
 
 ## piper-plus との対応表
 

@@ -1,9 +1,9 @@
 # 発音の追加学習（0.6）
 
-`pymecari train` は手元の訂正を使い、`prons_pitch` の派生モデルを新しいディレクトリに作ります。
+`pymecari train` は手元の訂正を使い、指定したモデル（既定は `prons_pitch`）の派生モデルを新しいディレクトリに作ります。
 推論の標準モデルは変更しません。学習用ツールを実行できるのは Linux x86_64 と WSL2 の Linux x86_64 です。
 [Linux CI と WSL2 での検証記録](audit/v060.md)と[公開条件](design/v0.6.0-plan.md)を参照してください。
-対象は発音です。アクセントの追加学習は含みません。
+既定は読み・発音の追加学習です。アクセントも学習する場合は、後述のピッチ付きモデルと注釈を使います。
 
 ## 動作確認した環境と必要なライブラリ
 
@@ -39,7 +39,7 @@ Alpine などの musl 環境は対象外です。
 ```
 
 `start` と `end` は Python の文字位置です。原文と範囲が一致し、発音がひらがなであることを検査します。
-`accent_type` は省略または null にします。前後の文を学習に使います。文脈辞書の `left` と `right` は学習時の制約になりません。
+通常は `accent_type` を省略するか null にします。前後の文を学習に使います。文脈辞書の `left` と `right` は学習時の制約になりません。
 制御文字、注釈用の記号 `{}()[]<>#`、バックスラッシュ、行頭・末尾の空白は使えません。
 同じ ID または同一文が学習・検証・任意の保留集合内で重複すると失敗します。類似文の重複は作成者が別途確認します。
 
@@ -58,6 +58,11 @@ pymecari train --train train.jsonl --dev dev.jsonl --check
 CI 成果物 `training-kit-linux-x86_64` と `wheel-linux-x86_64` を使います。
 アーカイブと照合値を空のディレクトリに置きます。
 利用者側での学習には Bazel は不要です。モデルは含まれません。
+
+正式公開後は `--tools "$KIT"` の代わりに `--auto-tools` を指定すると、初回にキットを取得します。
+アーカイブのサイズと SHA-256 をパッケージ内の固定値および同梱の照合値と比較し、キャッシュ再利用時も展開済みファイルを照合します。
+`PYMECARI_OFFLINE=1` ではモデルとキットをあらかじめ取得してください。
+公開前は CI 成果物を手動で展開し、`--tools` に指定します。
 
 ```sh
 sha256sum -c pymecari-training-linux-x86_64.tar.gz.sha256
@@ -132,8 +137,45 @@ with Analyzer("prons_pitch", model_path="my-run/candidate.bin") as custom:
 `model_path` を省くと標準モデルに戻ります。候補は既定で有効になりません。
 [比較方法](design/v0.6.0-uptraining.md)に従って対象外の文も調べてから採否を決めます。
 [第2回の評価](benchmarks/v0.6.0.md)では指定の読みと対照の条件を満たしました。一般文では対象外の出力も変わりました。
-この評価は「目下」「人気」の別の文脈での読み分けに限ります。
-未知語やアクセントの精度向上を示すものではありません。
+
+## Python API
+
+入力の形式確認と、学習・検証・保留集合に似た文が含まれていないかの確認は、
+モデルや学習キットなしで実行できます。
+
+```python
+from pymecari.training import validate_training_data
+
+checked = validate_training_data(
+    "train.jsonl", "dev.jsonl", "holdout.jsonl", near_duplicate_threshold=0.9
+)
+for pair in checked.near_duplicates:
+    print(pair.left_id, pair.right_id, pair.ratio)
+```
+
+近似重複は採否を自動決定しません。文脈が異なる正当な例もあるため、表示された組を人が確認します。
+採用判定の補助には `adoption_decision(report, required_ids=..., protected_ids=...)` を使えます。
+戻り値の `accepted` が `True` でも、一般文の発音・アクセント変化を別に確認してください。
+
+`required_ids` は発音または句の変更を求める検証 ID、`protected_ids` は変化を避ける検証 ID です。
+どちらも空の場合や、検証対象に含まれない ID を渡した場合は採用できません。
+正しい読みに変わったかは、期待値と照合してください。
+
+`--model` または Python の `model` で `readings`、`readings_pitch`、`prons`、`prons_pitch`、`tenji` を選びます。
+`tenji` は点字用のかなが対象です。分かち書きモデルは学習しません。
+`--train-accent` または `train_accent=True` は `readings_pitch` と `prons_pitch` だけで使えます。
+訓練と検証に各1件以上、`accent_type` に平板の 0 または核のモーラ位置を指定してください。
+読みと同時に学習します。独立評価は標準の `prons_pitch` の発音学習に限ります。
+
+```python
+from pymecari.training import train
+
+report = train(
+    train="train.jsonl", dev="dev.jsonl", model="prons_pitch",
+    tools="pymecari-training", output="my-python-run", offline=True,
+)
+print(report["sha256"], report["changed_ids"])
+```
 
 ## 固定した評価の再現
 

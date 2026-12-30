@@ -21,7 +21,7 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、`docs/release-notes/v0.6.0.md`、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。学習の採否は `docs/audit/v060.md` の固定条件と対照文で判断する。
 2. 作業 PR → develop → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
 3. リリース PR で CI、Docs、6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。SHA が変われば判定を更新する。
-4. CI の `training-kit-linux-x86_64` と `training-audit` を照合し、同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
+4. CI の `training-kit-linux-x86_64` と `training-audit` を照合し、同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。`training_kit.py` の固定サイズと SHA-256、オフラインでの展開と再利用、5モデルの学習ジョブを照合する。手動の追加 OS 試験は配布範囲に含めない。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
 5. `workflow_dispatch` で `publish-testpypi=false` の場合は配布せず Python パッケージを検証する。タグ専用のキット連携・下書き・再取得は対象外。TestPyPI への送信には明示的な依頼が必要。
 
 ## 公開を許可された後

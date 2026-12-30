@@ -38,6 +38,9 @@ cache for diagnosis and retry with another `--cache` path or omit that option.
 1. Keep existing TSV or CSV dictionaries. For context-specific readings,
    create a separate [context dictionary](API.md#context-dependent-dictionaries-06)
    with a `.context.json` suffix. Resolve conflicts before a batch run.
+   Context rules guard numeric and identifier boundaries by default.
+   For deliberate substring matches set `boundary=False` on that rule.
+   NFKC matching is opt-in. Keep the original file when saving in the new format.
 2. Follow the [correction example](DATASET_PREPROCESSING.md) to keep row IDs,
    unnormalized character spans and the reviewer's reason. Only use changed-row
    processing if the dictionary is the sole change.

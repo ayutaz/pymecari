@@ -71,7 +71,9 @@ free-threaded 3.13t–3.15t の install-testを実行する。これは設定さ
 確認する。Tenji と5モデルの native/CLI 比較も、同じ最終 SHA の成功 run を
 確認するまで未検証とする。通常の互換 CI とは別に `compatibility.yml` を
 `tenji-reference=true` で実行し、上流テストと参照比較を確認する。
-学習キットは Linux x86_64 用の独立配布物。`training-kit-linux-x86_64` と
+学習キットは Linux x86_64 用の独立配布物。`training_kit.py` の固定値と CI アーカイブを照合する。
+追加 OS の試験や発音・アクセントの学習成功だけでは、配布対応や精度改善と扱わない。
+`training-kit-linux-x86_64` と
 `training-audit` を照合し、同じ wheel とキットで WSL2 でも確認する。
 詳細は [学習](docs/TRAINING.md)、[移行](docs/MIGRATING_0_6.md)、
 [監査](docs/audit/v060.md)、[リリース](docs/RELEASING.md) を参照。

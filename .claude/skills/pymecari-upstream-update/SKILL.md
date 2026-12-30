@@ -60,6 +60,8 @@ done
 - `src/pymecari/_training.py`、キットの生成・監査、ICU、`scripts/ci/native_catalog.json` と `scripts/ci/source_inputs.py`、同梱許諾文を確認する。実際のソース、パッチとビルド入力を照合してから記録を更新する。
 - `git grep` で旧 SHA、モデル版、サイズを検索し、テスト、Actions のキャッシュ、配布検証、例を確認する。過去の測定値は残す。
 
+学習ツールの変更時は `src/pymecari/training_kit.py` の上流・ICU・アーカイブの固定値と通知一覧を検査する。`scripts/ci/check_training_variants.py` で5モデルの再読み込みとピッチ付き2モデルの学習を確認する。数値が変わった場合は原因を調べ、固定した評価集合の使い回しで再調整しない。
+
 ## 5. ビルドと検証（WSL）
 
 WSL の作業コピーに同期して、上流を同じコミットにし、`build_native.py --with-cli --test` でライブラリと公式 CLI を作る

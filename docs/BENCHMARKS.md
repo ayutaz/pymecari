@@ -524,6 +524,26 @@ Windows には PSS がないので、プロセスごとの専有メモリ（USS�
 - 同じ時間帯に別のビルドやテストも動かしていたので、処理速度は記録しない。約 2 時間ではメモリの増加傾向は見られなかった。これより長い稼働は確認していない。
 - 24 時間の連続稼働試験は、メンテナが不要と判断したため行わない（2026-12-17）。
 
+### Phase 12 のクラウド負荷試験（任意）
+
+1,000 万行の異なる入力、プロセスツリーの PSS、長時間の再初期化、並列レイアウト、
+free-threaded Python を同じコミットの wheel で測る手動 workflow を用意しています。
+通常の push / pull request では実行しません。GitHub Actions の `Benchmark` を手動起動し、
+`phase12-load` を有効にしてください。Linux の負荷試験だけを実行する場合は `phase12-only` を選びます。既定の `phase12-rows` は 10,000,000、
+`phase12-soak-seconds` は 0 です。後者を正の値にすると `benchmarks/soak.py` を追加で実行し、
+`phase12-free-threaded` を有効にすると CPython 3.13t / 3.14t / 3.15t と対応するGILあり版の比較を追加します。
+
+workflow は `benchmarks/phase12_load.py` を使って `gen_corpus.py` の固定 seed 0 から入力を生成し、
+各行に一意な `phase12-<連番>` を付けます。生成ファイルの SHA-256、
+`bench_scale.py` のストリーム処理、`bench_preprocess_workers.py` の 0x24 / 4x6 レイアウトを成果物へ保存します。
+ストリーム件数と各レイアウトの全出力行数を照合し、レイアウト間で全出力の SHA-256 を比較します。別に先頭2,000行の出力も保存します。soakは10M本体を読み込まず、
+そのサンプルだけを繰り返します。free-threaded比較はCPython 3.13t、3.14t、3.15tを各専用venvにwheel導入して測定します。
+各結果は共有 runner の参考値で、速度の合否判定には使いません。PSS は Linux の
+`/proc/<pid>/smaps_rollup` からプロセスツリー合計を測ります。free-threaded の比較は
+10,000 行に制限し、長時間の負荷試験と同じ測定とは扱いません。
+
+<!-- TODO(verify): phase12-load を最終版の main で実行し、結果の commit、runner、入力 SHA-256 とともに記録する。 -->
+
 ## Free-threaded Python（3.13t/3.14t/3.15t）の性能
 
 GIL を外した CPython（free-threaded ビルド、3.13t / 3.14t / 3.15t）で pymecari を使ったときの速度とメモリです。

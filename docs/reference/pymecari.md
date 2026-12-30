@@ -10,7 +10,7 @@
 
 ::: pymecari
     options:
-      members: [reading, pronunciation, accent, g2p, analyze, normalize, split_moras, count_moras, download_model, model_path, cache_dir, get_shared_analyzer, close_shared_analyzers, UserDictionary, ContextDictionary, ContextRule, ContextMatch, AnalysisMapping, map_analysis, PronAligner, ForeignToKanaConverter, TenjiConverter, TenjiResult, EditSpan, kana_to_tenji, tenji_to_hiragana]
+      members: [reading, pronunciation, accent, g2p, analyze, normalize, split_moras, count_moras, download_model, model_path, cache_dir, get_shared_analyzer, close_shared_analyzers, UserDictionary, ContextDictionary, ContextRule, ContextMatch, AnalysisMapping, map_analysis, PronAligner, ForeignToKanaConverter, TenjiConverter, TenjiResult, EditSpan, kana_to_tenji, tenji_to_hiragana, to_ipa, download_training_kit, install_training_kit, ensure_training_kit, training_kit_supported, TrainingKitError, TrainingKitUnavailable, TrainingKitUnsupportedPlatform, TrainingKitIntegrityError]
 
 ## `pymecari.models`
 
@@ -19,3 +19,15 @@
 ## `pymecari.errors`
 
 ::: pymecari.errors
+
+## Correction review
+
+::: pymecari.review
+    options:
+      members: [review, review_file, build, apply, read_rows]
+
+## Training
+
+::: pymecari.training
+    options:
+      members: [train, validate_training_data, load_examples, find_near_duplicates, adoption_decision, TrainingExample, TrainingValidation, AdoptionDecision, NearDuplicate]

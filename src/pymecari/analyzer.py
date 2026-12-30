@@ -781,6 +781,31 @@ class Analyzer:
         results = self._batch_results(texts, num_threads)
         return results if isinstance(results, list) else list(results)
 
+    def analyze_batch_with(
+        self,
+        texts: Iterable[str],
+        *,
+        dictionary: ContextDictionary | _markup.UserDictionary,
+        num_threads: int | None = None,
+    ) -> list[AnalysisResult]:
+        """Batch unique sentences, then constrain only matches and restore input order.
+
+        As with analyze_batch, keep input and results in memory. Duplicate
+        sentences share their immutable result. Keep the dictionary unchanged
+        until the call returns.
+        """
+        items = list(texts)
+        for index, text in enumerate(items):
+            if not isinstance(text, str):
+                raise TypeError(f"texts[{index}] must be str, not {type(text).__name__}")
+        unique = list(dict.fromkeys(items))
+        original = self.analyze_batch(unique, num_threads=num_threads)
+        results = {}
+        for text, base in zip(unique, original, strict=True):
+            matches = dictionary.find(text)
+            results[text] = self._analyze_with(text, base, matches=matches) if matches else base
+        return [results[text] for text in items]
+
     def _batch_results(
         self, texts: Iterable[str], num_threads: int | None
     ) -> list[AnalysisResult] | Iterator[AnalysisResult]:

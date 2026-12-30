@@ -5,6 +5,15 @@ alone. A first inference needs the model, so [prepare the cache](MODELS.md)
 before going offline. Keep the same text normalization and check the target
 voice's symbol inventory before switching a trained model.
 
+For display-only broad IPA, use `pymecari.to_ipa(...)` or
+`pymecari.phonemes.to_ipa(...)`. It does not create Open JTalk full-context
+labels or infer phonetic detail that Mecari does not provide.
+
+Style-Bert-VITS2 callers can import
+`pymecari.compat.style_bert_vits2.style_bert_vits2_features`. Pass explicit
+BERT token spans in the original text. The adapter rejects a span that splits
+a Mecari token and never invents a subword phone count.
+
 ```python
 from pymecari.compat import pyopenjtalk as frontend
 

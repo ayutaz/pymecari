@@ -350,7 +350,7 @@ before.save("before.context.json")
 after.save("after.context.json")
 ```
 
-リポジトリの `examples/review_readings.py` はモデルを読み込まず、辞書を変更したときの適用規則を比較します。入力は一意の空でない文字列 `id` と文字列 `text` を含む JSONL または Parquet です。出力先は新しいファイルを指定します。
+`pymecari.review`（利用例は `examples/review_readings.py`）はモデルを読み込まず、辞書を変更したときの適用規則を比較します。入力は一意の空でない文字列 `id` と文字列 `text` を含む JSONL または Parquet です。出力先は新しいファイルを指定します。`review()` は、規則の根拠を `before` / `after` に保存し、解決済みの差分だけを `reprocess=true` として選びます。競合は `conflict=true` で残り、自動再処理には含めません。
 
 ```sh
 python examples/review_readings.py input.jsonl before.context.json after.context.json \
@@ -358,7 +358,7 @@ python examples/review_readings.py input.jsonl before.context.json after.context
 pymecari preprocess changed.jsonl -o updated.jsonl --user-dict after.context.json
 ```
 
-- `review.jsonl` には規則が変わった行と競合が残る行が入ります。`before` と `after` は、原文上の位置（Python の文字位置）、選ばれた規則と読み指定を収めた JSON 文字列です。`conflict` が真の場合は規則の優先度が同じで読みかアクセントが異なり、その範囲を辞書で強制しません。
+- `review.jsonl` には規則が変わった行と競合が残る行が入ります。`before` と `after` は、原文上の位置（Python の文字位置）、選ばれた規則と読み指定を収めた JSON 文字列です。`conflict` が真の場合は規則の優先度が同じで読みかアクセントが異なり、その範囲を辞書で強制しません。行内に競合が1つでもあれば、以前の読み指定が外れた場合も含めて自動再処理から除外します。競合を解消してから、最初の辞書と再比較してください。
 - `changed.jsonl` は有効な読み指定またはアクセント指定が変わった行（`reprocess` が真）の `id` と `text` だけを含みます。行 ID で元データに対応付け、再計算結果を確認してください。入力や元の解析結果は上書きしません。
 - 出力はそれぞれ拡張子を `.parquet` にすると Parquet にできます。Parquet では PyArrow が必要です。出力先はハードリンクを作成できるファイルシステムに限ります。照合用のメモリは一意の ID 数に応じて増えます。
 - この方法は、同一の入力、モデル、設定で、変更点が辞書だけの場合に使えます。本文やモデルを変更した場合は全件を再計算します。辞書の内容を変更した後は古いチェックポイントから再開できません。
@@ -372,7 +372,7 @@ pymecari preprocess changed.jsonl -o updated.jsonl --user-dict after.context.jso
 {"id":"b","text":"目下の課題"}
 ```
 
-人が確認した訂正だけを `approved.jsonl` に記録します。元の行 ID と全文を残し、訂正の根拠を `reason` に書きます。
+人が確認した訂正だけを `approved.jsonl` に記録します。元の行 ID と全文を残し、訂正の根拠を `reason` に書きます。ライブラリの `pymecari.review.apply()`（利用例は `examples/apply_corrections.py`）は、履歴を検証してから新しい辞書を原子的に作ります。必要な場合だけ整数の `priority` と真偽値の `boundary` も指定できます。訂正履歴そのものは上書きせず、同じ履歴を再実行して検査できます。
 
 ```jsonl
 {"id":"a","text":"目下の人","start":0,"end":2,"surface":"目下","pron":"めした","right":"の人","approved":true,"reason":"上下関係を表す名詞"}
