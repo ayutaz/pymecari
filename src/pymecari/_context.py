@@ -170,7 +170,7 @@ class ContextDictionary:
             end = start + length
             if end > len(text) or (offsets is not None and end not in offsets):
                 continue
-            winners = []
+            winners: list[ContextRule] = []
             best = None
             for key, rule in group.get(text[start:end], []):
                 if key.boundary and not _bounded(text, start, end):
