@@ -14,6 +14,10 @@ on:
     paths-ignore: *docs-only
   workflow_dispatch:
     inputs:
+      training-platforms:
+        description: Test the upstream training targets on additional build hosts
+        type: boolean
+        default: false
       native-review:
         description: Also run instrumented native regression tests on Linux
         type: boolean
@@ -23,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ inputs.training-platforms || false }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -346,6 +350,36 @@ jobs:
           export PYMECARI_CACHE_DIR="$RUNNER_TEMP/empty-model-cache"
           mkdir -p "$PYMECARI_CACHE_DIR"
           python scripts/ci/smoke_installed.py --phase missing
+
+  training-platforms:
+    if: github.event_name == 'workflow_dispatch' && inputs.training-platforms
+    name: Training portability (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/build-native
+        with:
+          cache: read-only
+          bazelrc: ${{ runner.os == 'Windows' && 'startup --output_user_root=C:/_bzl' || '' }}
+          extra-config: ${{ matrix.os == 'windows-11-arm' && 'windows_arm64' || '' }}
+      - name: Trial of upstream training and quantization without shipping a kit
+        env:
+          PYTHONPATH: src
+          PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
+        run: |
+          python scripts/ci/fetch_models.py --cache-dir .model-cache prons_pitch
+          python scripts/ci/probe_training_platform.py
 
   instrumented:
     if: github.event_name == 'workflow_dispatch' && inputs.native-review

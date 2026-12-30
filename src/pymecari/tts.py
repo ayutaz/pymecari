@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from .mapping import AnalysisMapping, map_analysis
@@ -12,6 +12,7 @@ from .types import AnalysisResult
 __all__ = [
     "SpeechFeatures",
     "StyleBertVITS2Features",
+    "check_inventory",
     "speech_features",
     "style_bert_vits2_features",
     "to_style_bert_vits2",
@@ -147,3 +148,15 @@ def speech_features(result: AnalysisResult, *, extended: bool = False) -> Speech
     if len(phones) != len(high) or sum(counts) != len(phones):
         raise ValueError("inconsistent phone counts")
     return SpeechFeatures(mapping, phones, tuple(high), counts, tuple(pauses))
+
+
+def check_inventory(symbols: Sequence[str], vocabulary: Collection[str]) -> tuple[str, ...]:
+    """List missing symbols once in order (also accepts a phoneme ID map).
+
+    Pass already converted symbols for the target voice, including any
+    boundary markers. Never discard or replace an unknown symbol.
+    """
+    if isinstance(symbols, str) or isinstance(vocabulary, str):
+        raise TypeError("pass separate symbols, not a joined string")
+    known = set(vocabulary)
+    return tuple(dict.fromkeys(s for s in symbols if s not in known))

@@ -65,8 +65,7 @@ def test_adoption_requires_complete_report_and_protects_phrases():
     assert not adoption_decision(report, protected_ids=["target"]).accepted
 
 
-def test_accent_annotation_is_opt_in(monkeypatch):
-    monkeypatch.setattr("pymecari._training.split_moras", lambda _: ["も", "っ", "か"])
+def test_accent_annotation_is_opt_in():
     value = row("a", accent_type=1)
     with pytest.raises(ValueError, match="only pronunciation"):
         TrainingExample.from_mapping(value)

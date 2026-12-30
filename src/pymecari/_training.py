@@ -19,8 +19,8 @@ from typing import Any
 from . import models
 from ._context import _unique_object
 from ._markup import UserDictionary
-from ._native import split_moras
 from .analyzer import Analyzer
+from .phonemes import split_moras
 from .training_kit import ensure_training_kit
 
 _UPSTREAM = "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1"
