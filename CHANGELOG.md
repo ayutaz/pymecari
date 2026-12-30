@@ -10,7 +10,7 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-29
+## [0.6.0] - Pending publication
 
 Pronunciation-to-phone mapping and braille output can change. Pin
 `pymecari==0.5.1` to reproduce earlier results or finish existing jobs.
@@ -44,6 +44,8 @@ and uses a separate Linux x86_64 kit. No adapted model is installed by default.
 - Reject invalid readings and out-of-range accents in the correction import
   example. Explain how to retry when a cached JSON result is damaged.
 
+- Use absolute documentation links in the PyPI description and check the
+  training archive separately from the Python distributions.
 - Use the correct XZ encoder callback type and skip empty copies in marisa-trie
   (overlay 0016). The Mecari pin and public C ABI are unchanged.
 

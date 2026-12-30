@@ -5,6 +5,24 @@
 [Linux CI と WSL2 での検証記録](audit/v060.md)と[公開条件](design/v0.6.0-plan.md)を参照してください。
 対象は発音です。アクセントの追加学習は含みません。
 
+## 動作確認した環境と必要なライブラリ
+
+[PR #117 の検証記録](audit/v060.md#pr-117)では Ubuntu 24.04 x86_64 と
+WSL2 上の Ubuntu 24.04 x86_64 で確認しました。キットは glibc 環境用です。
+推論用 wheel とは別に、動的ローダー `/lib64/ld-linux-x86-64.so.2`、
+libc、libm、libpthread、libgcc_s、libstdc++ が必要です。学習ツールは libdl も使います。
+Alpine などの musl 環境は対象外です。
+
+| 実行ファイル | GLIBC | GLIBCXX | CXXABI |
+|---|---|---|---|
+| mecari_train_main | 2.27 | 3.4.21 | 1.3.11 |
+| quantize_model_main | 2.17 | 3.4.21 | 1.3.9 |
+
+表は PR 版の ELF を GNU readelf で確認した各シンボルの最大要求版です。
+古いディストリビューションの動作下限は未確認です。ライブラリが見つからない場合は
+確認済みの Ubuntu 環境で、同じ版のキットと wheel を使用してください。
+<!-- TODO(verify): タグ対象と同じキットで各シンボル要件と導入を再確認する。 -->
+
 ## 入力
 
 権利を確認した UTF-8 JSONL に、1 文につき人が確認した訂正を 1 件記録します。

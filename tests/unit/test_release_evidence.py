@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -255,3 +256,40 @@ def test_build_and_runtime_edges_are_scoped_to_the_archive() -> None:
     core = next(p for p in docs[source]["packages"] if p["name"] == "core")
     assert "b" * 64 in core["sourceInfo"]
     assert all("sourceInfo" not in p for p in docs[wheel]["packages"])
+
+
+def test_checked_extras_keep_markers_and_have_no_invented_versions() -> None:
+    root = Path(__file__).parents[2]
+    extras = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "optional-dependencies"
+    ]
+    lines = []
+    for extra, requirements in extras.items():
+        lines.append(f"Provides-Extra: {extra}")
+        for requirement in requirements:
+            join = " and " if ";" in requirement else "; "
+            lines.append(f'Requires-Dist: {requirement}{join}extra == "{extra}"')
+    raw = "\n".join(lines).encode()
+    requirements = audit.optional_requirements(raw)
+    assert set(requirements) == {"zstandard", "pyarrow", "mypy", "pytest", "ruff"}
+    assert all("python_version" in req for req in requirements["zstandard"])
+    with pytest.raises(ValueError, match="requirements"):
+        audit.optional_requirements(raw + b"\nRequires-Dist: other")
+    with pytest.raises(ValueError, match="requirements"):
+        audit.optional_requirements(raw.replace(b"3.14", b"3.12"))
+    doc: dict = {"packages": [], "relationships": []}
+    for name in ("a.whl", "b.tar.gz"):
+        audit._optional_dependencies(doc, {"optional_requirements": requirements}, name)
+    assert len(doc["packages"]) == len(requirements)
+    assert all("versionInfo" not in pkg for pkg in doc["packages"])
+    assert len(doc["relationships"]) == 2 * len(requirements)
+    assert all(r["relationshipType"] == "OPTIONAL_DEPENDENCY_OF" for r in doc["relationships"])
+
+
+def test_notice_gate_rejects_missing_files(tmp_path: Path) -> None:
+    wheel = tmp_path / "example.whl"
+    with zipfile.ZipFile(wheel, "w") as z:
+        z.writestr("example.dist-info/METADATA", b"")
+        z.writestr("example.dist-info/licenses/LICENSE", b"changed")
+    with pytest.raises(ValueError, match="notice mismatch"):
+        audit.distribution_details(wheel)
