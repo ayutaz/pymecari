@@ -127,10 +127,10 @@ For Parquet or Arrow IPC, install the optional dependencies with `pip install "p
 | Task | Resources |
 |---|---|
 | Specify readings and use dictionaries | [Reading overrides and user dictionaries](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
-| Prepare text for speech synthesis | [Phonemes and prosody](https://github.com/ayutaz/pymecari/blob/main/docs/PIPER_PLUS.md) · [Use cases](https://github.com/ayutaz/pymecari/blob/main/docs/USE_CASES.md) |
+| Prepare text for speech synthesis | [Phonemes and prosody](https://github.com/ayutaz/pymecari/blob/main/docs/PIPER_PLUS.md) · [Speech features](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) · [Use cases](https://github.com/ayutaz/pymecari/blob/main/docs/USE_CASES.md) |
 | Compare models and performance | [Models](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md) · [Benchmarks](https://github.com/ayutaz/pymecari/blob/main/docs/BENCHMARKS.md) |
 | Find settings or diagnose errors | [API](https://github.com/ayutaz/pymecari/blob/main/docs/API.md) · [Troubleshooting](https://github.com/ayutaz/pymecari/blob/main/docs/TROUBLESHOOTING.md) · [Report an issue](https://github.com/ayutaz/pymecari/issues) |
-| Upgrade | [Changelog](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [0.5 migration guide](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md) · [Downloads and checksums](https://github.com/ayutaz/pymecari/releases) |
+| Upgrade | [Changelog](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [0.6.0 release notes](https://github.com/ayutaz/pymecari/blob/main/docs/release-notes/v0.6.0.md) · [0.5 migration guide](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md) · [Downloads and checksums](https://github.com/ayutaz/pymecari/releases) |
 | Contribute | [Build](https://github.com/ayutaz/pymecari/blob/main/docs/BUILDING.md) · [Architecture](https://github.com/ayutaz/pymecari/blob/main/docs/ARCHITECTURE.md) · [Contributing](https://github.com/ayutaz/pymecari/blob/main/CONTRIBUTING.md) |
 
 ## License

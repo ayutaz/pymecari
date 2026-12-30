@@ -64,6 +64,11 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 ### Patch audit
 
+For 0.6, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
+`651b2de`. The additional patch covers XZ and marisa-trie.
+The [training kit](TRAINING.md) is built separately on Linux x86_64.
+See the [release checks](RELEASING.md) for validation with an installed wheel.
+
 For 0.5.1, patches 0001, 0002, 0004, 0007 and 0009 through 0015 apply to
 `651b2de`. See the [overlay list](../patches/README.md).
 

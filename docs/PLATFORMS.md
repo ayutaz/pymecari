@@ -6,6 +6,16 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+## 0.6 development wheels
+
+The [PR #117 matrix at `77454b5`](https://github.com/ayutaz/pymecari/actions/runs/52659503058)
+passed all 48 install combinations across the six wheel platforms.
+The 18 free-threaded combinations also checked GIL state. Optional Arrow
+on Windows ARM64 was excluded. See the [audit](audit/v060.md#pr-117)
+for the separate CLI, Tenji and training runs. Tagged wheels require a
+fresh verification.
+<!-- TODO(verify): Record the 0.6.0 release matrix after the tag build. -->
+
 ## 0.6 training kit
 
 The optional kit was tested on Ubuntu 24.04 x86_64 and Ubuntu 24.04
@@ -341,11 +351,17 @@ the ICU version installed on your OS.
 
 ## Source-tree CI
 
+For the 0.6 candidate see [CI and wheel evidence](audit/v060.md#pr-117).
+The following early runs document how the checks were introduced.
+
 [CI run 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) also passed:
 ruff + mypy, unit tests on Python 3.11–3.14, native build + gtest on Linux x86_64, integration tests with models,
 and offline mode without models.
 
 ## Matches the official CLI
+
+The [0.6 comparison](audit/v060.md#pr-117) covers five models. The following
+runs predate the addition of Tenji.
 
 [Compatibility run 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754)
 (PR #2, commit `9c15783`, Linux x86_64 in the manylinux_2_28 container):

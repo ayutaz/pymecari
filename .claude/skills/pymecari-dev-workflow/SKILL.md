@@ -12,24 +12,26 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 
 - `main` と `develop` は保護済み（PR 必須、管理者にも適用）。直接 push しない。force push・履歴の書き換えもしない。
 - 流れ: 作業ブランチ（`feat/…`、`fix/…`、`docs/…`、`chore/…`）→ PR → `develop` → リリース PR（`develop` → `main`）→ タグ。
-- PR を出したら CI を最後まで見て、全部成功したらマージまで行う（ユーザーの方針「CI 通ったらそのまま全部マージして進めて」）。
+- 依頼で許可された統合先まで進める。公開保留中はリリース PR の検証で止め、main へのマージ・自動マージ設定、タグ作成、配布は行わない。
   - 対象 SHA と必須 workflow の run ID を記録し、すべて `completed/success` を確認する。再実行直後の部分的な PR checks や `CLEAN` だけではマージしない。
   - `gh pr checks <番号> --watch` は進捗確認に使う。失敗したらログを読んで直し、同じブランチに追加コミットする。
   - マージは `gh pr merge <番号> --merge`（マージコミット）。`--admin` で保護を回避しない。
 - ブランチを切り替えても submodule の作業ツリーは追従しない。`third_party/mecari` を動かした後に別のブランチへ移ったら、`git submodule update third_party/mecari` で、そのブランチの固定に戻す（`git status` に ` M third_party/mecari` が出ていたら要注意）。
-- 作業が終わったら、取り込み済みのブランチと worktree は消してよい（ローカル・リモートとも `main` と `develop` だけ残す運用）。
+- 開始時に `git status -sb`、`git worktree list` と取得済みのリモート SHA を確認する。別作業の変更は保持し、必要なら `origin/develop` から独立した worktree を作る。
 - 上流 google/mecari、subako-nlp、gloop、uMecari へ push・PR・issue 作成をしない。上流の不具合は報告文を用意して人間に渡す。
 
 ## CI の構成（`.github/workflows/`）
 
 | ワークフロー | 中身 |
 |---|---|
-| `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows/macOS 3.12、Arrow 必須）、ネイティブビルドと結合テスト |
+| `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows/macOS 3.12、Arrow 必須）、ネイティブビルドと結合テスト、Linux x86_64 学習キットの生成・監査と別ジョブでのオフライン再現 |
 | `build-wheels.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
-| `compatibility.yml` | Linux で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル＋Tenji。Tenji は pitch/markup を要求せず、完全な点字変換は別の公式参照ベクターで確認） |
+| `compatibility.yml` | Linux x86_64 / aarch64 で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル＋Tenji。Tenji は pitch/markup を要求せず、完全な点字変換は別の公式参照ベクターで確認） |
 | `benchmark.yml` | main への push 後に計測。A/B 比較（前の main の wheel）。共有 runner の時間は参考値。性能ゲートは専用 runner を設定した場合のみ |
-| `docs.yml` | main への push で GitHub Pages（https://ayutaz.github.io/pymecari/）を更新 |
+| `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main で `PYMECARI_PAGES=true` のときに Pages へ配置 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
+
+`ci.yml` と `build-wheels.yml` は Markdown と `docs/**` のみの変更を除外する。互換性と Docs は各自のパス条件を確認する。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
 macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時間以上かかることがある（develop 向けの PR では作らない。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。マージ後の develop の Build wheels が失敗したら、すぐに直す）。待つときは `gh run watch` か Monitor を使い、短い間隔でポーリングしない。
 
@@ -43,7 +45,7 @@ macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時�
 - **WSL のコマンドは必ずスクリプトファイルにして実行する。** Git Bash から `wsl.exe -d Ubuntu -- bash -c '… $var …'` と直接書くと、変数が空に展開される。
   過去に `rsync --delete $SRC/$d/ $DST/$d/` が全体同期になり、WSL の `build/` を消した。
   - scratchpad に LF 改行の `*.sh` を書き（`sed -i 's/\r$//'`）、`wsl.exe -d Ubuntu -u root -- bash <WSL から見た script.sh の絶対パス>` で実行する。
-  - 同期は `rsync -a --delete --exclude _lib/ --exclude __pycache__/ "$W/src/" "$D/src/"` のように、スクリプト内で引用符付きのパスを使う。
+  - 同期先には新しい作業用ディレクトリを用意し、スクリプト内でパスを検証して引用符で囲む。
 - 長いビルドや計測は利用可能な非同期実行機能で動かし、終了コードとログを確認する。
 
 ## ドキュメントのルール（AGENTS.md の補足）
@@ -51,7 +53,8 @@ macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時�
 - 数値（速度・メモリ・サイズ・精度）は実測値だけ。測った環境（OS、CPU、Python、モデルの版）を併記する。
   過去の測定記録（BENCHMARKS.md の表、PIPER_PLUS.md の実測）は、当時の版のまま残す。書き換えるのは測り直したときだけ。
 - 未検証は 🚧 と `<!-- TODO(verify): … -->`。検証してから ✅ にする。
-- README.md と README_ja.md は同じ内容に保つ。docs/ の利用者向けは英語、BENCHMARKS・DATASET_PREPROCESSING・PIPER_PLUS は日本語。
+- README.md と README_ja.md は同じ内容に保つ。docs/ の利用者向けは英語、BENCHMARKS・DATASET_PREPROCESSING・PIPER_PLUS・TRAINING は日本語。
+- 公開 API の変更は `docs/design/python_api_contract.md`、`docs/API.md`、`docs/reference/`、`mkdocs.yml`、使用例にも反映する。`python -m mkdocs build --strict` を実行する。手順変更時には `AGENTS.md` と関連する全 skill を照合する。
 - 「非公式」「コミュニティ」を明記し、Google 公式と誤認させる表現を使わない。
 - LICENSE は Apache-2.0 の原文のまま（末尾の `Copyright [yyyy] [name of copyright owner]` は APPENDIX の雛形なので書き換えない）。
 

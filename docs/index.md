@@ -36,13 +36,17 @@ and [verification status](audit/remaining-scope.md).
 
 ## Which page to read
 
-Pages marked (Japanese) are written in Japanese; the others are in English.
+The tables below indicate which guides are in Japanese.
 
 ### Using pymecari
 
 | Page | Read it for |
 |---|---|
 | [API overview](API.md) | Every public function and class, with examples: results, offsets, accents, errors, forced readings, user dictionaries, auxiliary models, the `pymecari` command, environment variables |
+| [0.6.0 release notes](release-notes/v0.6.0.md) | Output changes, migration and rollback |
+| [Open JTalk migration](OPENJTALK.md) | G2P arguments, dictionary import and differences in results |
+| [Mapping](reference/mapping.md) and [speech features](reference/speech.md) | Trace offsets and prepare speech inputs |
+| [Pronunciation training](TRAINING.md) (Japanese) | Validate corrections and train a separate model |
 | [Reference](reference/pymecari.md) | Signatures and docstrings, generated from the code |
 | [Usage patterns](USE_CASES.md) | Dataset, streaming and interactive starting points with their verification limits |
 | [Models](MODELS.md) | The models, download and SHA256 checks, the cache, offline use |
@@ -55,6 +59,7 @@ Pages marked (Japanese) are written in Japanese; the others are in English.
 
 | Page | Read it for |
 |---|---|
+| [0.6 measurements](benchmarks/v0.6.0.md) (Japanese) | Pronunciation evaluation and controls |
 | [Benchmarks](BENCHMARKS.md) (Japanese) | Speed, memory and accuracy compared with other libraries; thread scaling, model loading, large datasets the historical optimizations and v0.4.0 candidate comparisons; how everything is measured |
 
 ### Contributing and internals
@@ -63,5 +68,6 @@ Pages marked (Japanese) are written in Japanese; the others are in English.
 |---|---|
 | [Building](BUILDING.md) | Building the native library and wheels from source |
 | [Architecture](ARCHITECTURE.md) | Design decisions; how the package, the C ABI, the native engine and model loading fit together; accent phrases; notes for other-language bindings |
+| [0.6 audit](audit/v060.md) (Japanese) | Candidate results and remaining release checks |
 | [Releasing](RELEASING.md) | How a version is published (maintainers) |
 | [Python API contract](design/python_api_contract.md) | The internal contract between modules |

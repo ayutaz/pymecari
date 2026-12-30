@@ -17,6 +17,7 @@ message or symptom in the list below. If it is not here, see
   - [`ModelLoadError`](#modelloaderror)
   - [High memory use when loading a model](#high-memory-use-when-loading-a-model)
   - [I cannot find (or want to move) the model cache](#i-cannot-find-or-want-to-move-the-model-cache)
+  - [The train command or training tools are missing](#the-train-command-or-training-tools-are-missing)
   - [The `tenji` model or converter does not work as expected](#the-tenji-model-or-converter-does-not-work-as-expected)
 - Results
   - [I need part-of-speech tags or base forms](#i-need-part-of-speech-tags-or-base-forms)
@@ -182,15 +183,24 @@ files may produce a raw `.bin` sidecar (17–31 MB, see [MODELS.md](MODELS.md#si
 
 ### The `tenji` model or converter does not work as expected
 
-**Cause.** The `tenji` analyzer and model-backed Tenji conversion require the v0.5 native adapter,
-`mecari_tenji.bin`, and `ja_tenji_whitespace.bin`. An independent upstream reference matched all
-29 Tenji conversion cases and all 411 structured-analysis cases. The final installed RC artifact
-still needs its own native/wheel verification before the feature is marked stable.
+`Analyzer("tenji")` produces readings using `mecari_tenji.bin` alone.
+Japanese input to `TenjiConverter` also needs `ja_tenji_whitespace.bin`
+and native ABI 1 minor 5 or newer. The 0.6 build reports 1.10.
+Check `pymecari info` and any `PYMECARI_NATIVE_LIB` override.
 
-**Fix.** For model-free conversion use `pymecari.kana_to_tenji()` or
-`pymecari.tenji_to_hiragana()`. For model-backed conversion, download the two models explicitly,
-set `PYMECARI_OFFLINE=0`, and verify that the loaded native library reports ABI minor 5. See
-[MODELS.md](MODELS.md#tenji) and [API.md](API.md#tenji-conversion).
+On a connected machine run `pymecari download tenji tenji_whitespace`.
+Add `pron_aligner` if you enable alignment. Preserve both [cache directories](MODELS.md#cache)
+when transferring to an offline machine. `pymecari.kana_to_tenji()` and
+`pymecari.tenji_to_hiragana()` require no models.
+
+### The train command or training tools are missing
+
+Check `python -m pymecari info` in the active environment. Version 0.5.1
+has no `train` command. With 0.6, use `train --check` with the required
+training and development files to validate the data. Actual training needs
+the separate [Linux x86_64 kit](TRAINING.md) and a fresh output directory.
+On Windows use a Linux x86_64 environment under WSL2. Point `--tools`
+at the extracted kit and check the runtime requirements in the guide.
 
 ## Results
 

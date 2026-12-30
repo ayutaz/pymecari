@@ -1,5 +1,13 @@
 # `pymecari`
 
+## Version and model metadata
+
+- <a id="pymecari.__version__"></a>`pymecari.__version__` gives the Python package version.
+- <a id="pymecari.MODEL_RELEASE"></a>`pymecari.MODEL_RELEASE` identifies the upstream Mecari model release.
+- <a id="pymecari.MODELS"></a>`pymecari.MODELS` maps analyzer names to [model specifications](models.md). Auxiliary models are in `pymecari.models.AUX_MODELS` and can have their own release.
+
+## Functions and classes
+
 ::: pymecari
     options:
-      members: [reading, pronunciation, accent, g2p, analyze, normalize, split_moras, count_moras, download_model, model_path, cache_dir, get_shared_analyzer, close_shared_analyzers, UserDictionary, PronAligner, ForeignToKanaConverter, TenjiConverter, TenjiResult, EditSpan, kana_to_tenji, tenji_to_hiragana]
+      members: [reading, pronunciation, accent, g2p, analyze, normalize, split_moras, count_moras, download_model, model_path, cache_dir, get_shared_analyzer, close_shared_analyzers, UserDictionary, ContextDictionary, ContextRule, ContextMatch, AnalysisMapping, map_analysis, PronAligner, ForeignToKanaConverter, TenjiConverter, TenjiResult, EditSpan, kana_to_tenji, tenji_to_hiragana]

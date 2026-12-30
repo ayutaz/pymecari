@@ -126,10 +126,10 @@ Parquet や Arrow IPC を使う場合は `pip install "pymecari[parquet]"` で�
 | 目的 | 参照先 |
 |---|---|
 | 読みを指定する、辞書を使う | [読みの指定とユーザー辞書](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
-| 音声合成に使う | [音素と韻律記号](https://github.com/ayutaz/pymecari/blob/main/docs/PIPER_PLUS.md) · [用途別ガイド](https://github.com/ayutaz/pymecari/blob/main/docs/USE_CASES.md) |
+| 音声合成に使う | [音素と韻律記号](https://github.com/ayutaz/pymecari/blob/main/docs/PIPER_PLUS.md) · [音声合成向けの特徴量](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) · [用途別ガイド](https://github.com/ayutaz/pymecari/blob/main/docs/USE_CASES.md) |
 | モデルや処理速度を比較する | [モデル一覧](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md) · [ベンチマーク](https://github.com/ayutaz/pymecari/blob/main/docs/BENCHMARKS.md) |
 | 設定やエラーを調べる | [API](https://github.com/ayutaz/pymecari/blob/main/docs/API.md) · [トラブルシューティング](https://github.com/ayutaz/pymecari/blob/main/docs/TROUBLESHOOTING.md) · [問題の報告](https://github.com/ayutaz/pymecari/issues) |
-| バージョンを更新する | [変更履歴](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [0.5 移行ガイド](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md) · [配布物とチェックサム](https://github.com/ayutaz/pymecari/releases) |
+| バージョンを更新する | [変更履歴](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [0.6.0 リリースノート](https://github.com/ayutaz/pymecari/blob/main/docs/release-notes/v0.6.0.md) · [0.5 移行ガイド](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md) · [配布物とチェックサム](https://github.com/ayutaz/pymecari/releases) |
 | 開発に参加する | [ビルド](https://github.com/ayutaz/pymecari/blob/main/docs/BUILDING.md) · [設計](https://github.com/ayutaz/pymecari/blob/main/docs/ARCHITECTURE.md) · [貢献方法](https://github.com/ayutaz/pymecari/blob/main/CONTRIBUTING.md) |
 
 ## ライセンス

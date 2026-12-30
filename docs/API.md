@@ -21,7 +21,8 @@ Supported platforms and what was tested where: [PLATFORMS.md](PLATFORMS.md) (sta
 - [Errors](#errors-pymecarierrors)
 - [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
 - [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`, Tenji conversion
-- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `tenji`, `download`, `info`, `train`
+- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `corpus`, `tenji`, `download`, `info`, `train`
+- [Speech features](#speech-features-06), [mapping](reference/mapping.md) and [Open JTalk migration](OPENJTALK.md)
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
 - [Thread safety](#thread-safety)
@@ -265,6 +266,10 @@ class ModelSpec:
     bin_size: int | None = None      # raw .bin: pinned size
     bin_sha256: str | None = None    # uncompressed .bin: pinned SHA256
     kind: str = "analyzer"           # "analyzer" or the auxiliary model's role
+    release: str = MODEL_RELEASE
+    project: str = "google/mecari"
+    cache_namespace: str | None = None
+    is_compressed: bool              # read-only property derived from filename
 
 def resolve_model(name: str | ModelSpec) -> ModelSpec
 def cache_dir() -> Path
@@ -737,8 +742,7 @@ with TenjiConverter() as converter:
 `mecari_tenji.bin` and `ja_tenji_whitespace.bin`; the pronunciation aligner is optional. Results
 contain the converted text, UTF-8 byte-level `icu::Edits` spans, validated Python code-point
 spans, and diagnostics. Reverse conversion recovers hiragana and braille structure only; it does
-not restore the original kanji. An independent upstream reference matched all 29 Tenji conversion
-cases and all 411 structured-analysis cases.
+not restore the original kanji. See the [independent 0.6 comparison](audit/v060.md#pr-117) for conversion and analysis coverage.
 
 For `preprocess`, Tenji-only output fields are selected explicitly and cannot be mixed with normal
 analysis fields: `tenji_kana`, `tenji`, `tenji_kana_edits`, `tenji_edits`, `tenji_hiragana`, and
@@ -748,8 +752,9 @@ validated edit records; they do not reconstruct the original kanji. JSONL, Parqu
 
 ## Command line
 
-Installing the package adds a `pymecari` command (also `python -m pymecari`). It is a thin layer
-over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as the Python API.
+Installing the package adds a `pymecari` command (also `python -m pymecari`). Analysis commands use the Python API.
+Conversion, model management and optional pronunciation training have their own options.
+Use `pymecari COMMAND --help` for the flags accepted by each command.
 
 | Command | What it does |
 |---|---|
@@ -762,7 +767,7 @@ over `Analyzer.analyze_iter` / `reading_batch`, so it gives the same results as 
 | `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL without a model, or `--tools KIT --output NEW_DIRECTORY` to adapt `prons_pitch` on Linux x86_64 or WSL2. See [training options, outputs and exit codes](TRAINING.md). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
-Common options: `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
+Analysis options for `analyze`, `diagnostics`, `corpus` and `preprocess` include `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
 `--user-dict FILE` (a [user dictionary](#forced-readings-and-user-dictionaries) in TSV or CSV,
 or a `.context.json` file with literal context rules). Texts with a match are analyzed again with
 `analyze_with`, the others take the normal batch path. For `preprocess`, the dictionary's SHA-256
@@ -772,6 +777,9 @@ is part of the checkpoint settings.
 
 | Option | Meaning |
 |---|---|
+| `--input-file PATH\|GLOB` | Append files after the primary input. Requires `--workers`. Repeat in order and quote globs to sort matches within each argument. Duplicate files and stdin are rejected. |
+| `--whitespace-model-path FILE`, `--pron-aligner-model-path FILE`, `--use-pron-aligner` | Tenji model paths and optional alignment. Also available on `pymecari tenji`. |
+| `--max-decompressed-bytes N` | Native Tenji model decompression limit, also on `pymecari tenji`. Zero selects the library default. This does not limit compressed input records. |
 | `--format auto\|txt\|jsonl\|csv\|tsv\|parquet\|arrow` | Input format; `auto` uses the extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`, `.parquet`, `.pq`, `.arrow`, `.feather`, `.ipc`, `.arrows`; `in.jsonl.gz` is JSONL; anything else is text). |
 | `--output-format jsonl\|csv\|tsv\|parquet\|arrow` | Output format; defaults to the output file's extension (`.jsonl`, `.ndjson`, `.csv`, `.tsv`, `.parquet`, `.pq`, `.arrow`, `.feather`, `.ipc`), else to the input format for CSV / TSV / Parquet / Arrow input, else JSONL. Compressed output names (`.gz`, `.zst`, ...) are refused. |
 | `--compression auto\|none\|gzip\|zstd\|xz` | Compression of text input (TXT / JSONL / CSV / TSV). `auto` (default) detects gzip, XZ (64 MiB decoder memory limit) and zstd from the first bytes. zstd uses `compression.zstd` (Python 3.14+) or the `zstandard` package (`pip install "pymecari[zstd]"`). |
