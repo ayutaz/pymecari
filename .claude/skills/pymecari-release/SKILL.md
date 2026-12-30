@@ -1,69 +1,40 @@
 ---
 name: pymecari-release
-description: pymecari の新しい版（X.Y.Z）を PyPI と GitHub Release に出す手順（CHANGELOG、develop → main のリリース PR、タグ、release.yml、pypi 環境の承認、Release の公開、リリース後の確認と告知文）。「リリースして」「0.x.y を出して」「告知文を考えて」と言われたときに使う。
+description: pymecari のリリース可否の判定、公開前検証、develop から main への PR、タグ、学習キットと配布物の監査、PyPI・GitHub Release の公開、公開後の検証や告知文の作成に使う。
 ---
 
 # pymecari のリリース
 
-正式な手順書は `docs/RELEASING.md`（必ず先に読む）。ここには、実際のリリース（0.1.0〜0.3.0）でわかった進め方と注意点を書く。
-ブランチ・PR・CI の基本は `pymecari-dev-workflow` skill。
+`AGENTS.md` と `docs/RELEASING.md` を読み、対象版の監査記録と `.github/workflows/release.yml` を照合する。ブランチ運用は `pymecari-dev-workflow` に従う。
+公開可否の質問だけなら読み取りに限る。公開保留中は許可された統合先で止め、main へのマージと自動マージ、タグ、TestPyPI を含む配布、下書き作成を行わない。
 
 ## 版の決め方（0.x の間）
 
 - **patch（0.x.Y）**: 不具合修正、上流の修正とモデルの更新への追従（API と C ABI が変わらないもの）、ドキュメント。
   出力（読み・アクセント）が変わる場合も patch でよいが、CHANGELOG とリリースノートの冒頭に「出力が変わる」ことと、
-  前の出力が必要なら前の版に固定する方法（`pymecari==0.2.0`）を書く。
+  前の出力が必要なら前の版に固定する方法（`pymecari==0.5.1`）を書く。
 - **minor（0.Y.0）**: Python の API や C ABI の関数を足す・変える変更、新機能。
 - 版は git タグから setuptools-scm が決める。手で書き換えるファイルはない。
 
-## 手順
+## 公開前の確認
 
-1. **作業ブランチで CHANGELOG を作る。** `## [Unreleased]` の下に `## [X.Y.Z] - YYYY-MM-DD` を作り、
-   上流のコミット、モデルの版、C ABI の版を書く。✅ / 🚧 は検証の状況に合わせる。
-   `docs/RELEASING.md` の「Check and record」の各値（上流コミット、`MODEL_RELEASE`）が最新か確かめる。
-2. 作業ブランチ → `develop` の PR を出し、CI がすべて成功したらマージする。
-3. **リリース PR（`develop` → `main`）** を出す。タイトルは `Release X.Y.Z: develop into main`。
-   対象 SHA と必須 workflow の run ID を照合し、全ジョブ成功後にマージする。部分的な PR checks 表示だけで判断しない。
-   マージ後の main SHA でも全 wheel・CI・docs・公式 CLI 比較の成功を確認してからタグを作る。
-   main への push で docs サイトと Benchmark も動く。
-   v0.5.0 では、6 wheel、CPython 3.11–3.15 と free-threaded 3.13t–3.15t の
-   install-test、オンライン/オフライン smoke、5モデルの CLI 比較、Tenji の
-   参照ベクター、GIL 状態を同じ最終 SHA で確認する。ローカル wheel や
-   キャンセル済み run はこのゲートの代用にしない。
-4. **タグを打つ**（main を pull してから。タグは main のマージコミットに打つ）:
-   ```bash
-   git switch main && git pull --ff-only
-   git tag -a vX.Y.Z -m "pymecari X.Y.Z"
-   git push origin vX.Y.Z
-   git switch develop
-   ```
-   push したタグは動かさない・消さない。失敗したら次の patch 版を出す。
-5. **release.yml を見守る。** タグの push で `Release` と、タグ向けの `Build wheels` の 2 つが同時に動く。
-   - タグ向けの `Build wheels` は、Release の中の build と同じ内容で、macOS のランナーを取り合って Release を遅らせる。
-     0.2.0 では取り消した（`gh run cancel <id>`）。取り消すと集計ジョブ「Build wheels OK」だけが失敗表示になるが、問題はない
-     （聞かれたらそう説明する）。
-   - Release の build・検査・下書き Release の作成まで成功すると、`pypi` 環境の承認待ちで止まる。
-6. **`pypi` 環境の承認はユーザーが行う。** Claude からの承認は auto mode の自動チェックで止められる。別の手段で回避しない。
-   ユーザーには、GitHub の画面（run のページの「Review deployments」）か、次のコマンドを案内する:
-   ```bash
-   gh api repos/ayutaz/pymecari/actions/runs/<RUN_ID>/pending_deployments --jq '.[].environment.id'
-   gh api -X POST repos/ayutaz/pymecari/actions/runs/<RUN_ID>/pending_deployments \
-     -F 'environment_ids[]=<ENV_ID>' -f state=approved -f comment='release X.Y.Z'
-   ```
-   ユーザーは `! <command>` で実行できる。
-7. **公開後の確認:**
-   - PyPI: `curl -s https://pypi.org/pypi/pymecari/json | python -c "import json,sys; d=json.load(sys.stdin); print(d['info']['version'], len(d['releases']['X.Y.Z']))"`
-     （wheel 6 個と sdist 1 個の 7 ファイル）。
-   - 下書きの GitHub Release を確認して公開する: `gh release edit vX.Y.Z --draft=false --latest`。
-     本文に上流コミット、モデルの版、C ABI の版、出力の変化（あれば）を書く。
-   - クリーンな環境で `pip install pymecari==X.Y.Z` → `python -c "import pymecari; print(pymecari.__version__); print(pymecari.reading('東京'))"`。
-     Windows ホストなら scratchpad に venv を作って確かめられる。
-8. **リリース後の片付け:** `docs/RELEASING.md` の Status 行を更新する（ドキュメントのみの PR）。
-   main にしかないマージコミットは、ファイルの差がなければ develop に戻さなくてよい。
+1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、`docs/release-notes/v0.6.0.md`、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。学習の採否は `docs/audit/v060.md` の固定条件と対照文で判断する。
+2. 作業 PR → develop → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
+3. リリース PR で CI、Docs、6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。SHA が変われば判定を更新する。
+4. CI の `training-kit-linux-x86_64` と `training-audit` を照合し、同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
+5. `workflow_dispatch` で `publish-testpypi=false` の場合は配布せず Python パッケージを検証する。タグ専用のキット連携・下書き・再取得は対象外。TestPyPI への送信には明示的な依頼が必要。
+
+## 公開を許可された後
+
+1. リリース PR の確認済み先端をマージし、main の実際のマージ SHA で再検証する。`tenji-reference=true` も main で再実行する。成功した同一 SHA の main push CI に上記2つの成果物が残っていることを確認する。期限切れならその CI を再実行し、再照合する。
+2. 許可された範囲で、検証済み main のコミットに手順書どおり注釈付き `vX.Y.Z` タグを作成して push する。rc も PyPI 向け。既存タグを動かさない。Release の依存ジョブを含め実行を追跡する。
+3. Release はキットを取得し、タグ版 wheel で学習を再検証する。GitHub Release 下書きへの自動添付と再取得を確認する。6 wheel と sdist、`SHA256SUMS.txt`、学習キットと専用 `.sha256` の計10点。再実行時は既存の下書き本文が残るため、対象版のノートとの差を確認する。公開済み Release は更新しない。
+4. タグ版でも WSL2 で再現し、実ファイルの完全な SBOM と独立レビュー、権利、チェックサムの照合が終わるまで承認を保留する。**保護環境 `pypi` の承認は保守者本人が行う。** 自動承認や迂回をしない。
+5. PyPI 上の7点をハッシュ照合し、クリーン環境でインストール・推論を確認する。許可後に下書きを公開し、公開版の10点も再照合する。公開日・比較リンク・`docs/RELEASING.md` の実績、Colab と Spaces の固定版を後続 PR で更新する。`scripts/verify_examples.py` と実サービスでの確認を分けて記録する。
 
 ## 告知文（X）
 
-ユーザーが投稿する。Claude は文案だけ出す。
+ユーザーが投稿する。エージェントは文案だけ出す。
 
 - 指定がなければ **1 ポスト・日本語**。技術用語と英語はなるべく減らす。
 - 「非公式」を必ず入れる（例: 「Google の読み・アクセント推定器 Mecari を Python で使える非公式ライブラリ」）。

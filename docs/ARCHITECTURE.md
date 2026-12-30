@@ -76,32 +76,41 @@ src/pymecari/
                    only creates the ctypes cancel flag)
   _convert.py      native JSON -> types (byte -> str offsets, accent phrases); no ctypes, unit-testable
   _markup.py       forced readings and user dictionaries -> mcorpus markup (ReadingOverride, UserDictionary)
+  _context.py      context-sensitive dictionary rules and matches
+  mapping.py       text, token, mora, phoneme and accent phrase spans
+  tts.py           speech features derived from an AnalysisResult
+  compat/pyopenjtalk.py  g2p call shape and dictionary import
+  foreign.py       standalone foreign-to-kana converter
+  tenji.py         Tenji converter and model-free operations
+  _tenji_preprocess.py   Tenji output fields and edits
+  _input_set.py    ordered input lists and globs
+  _compression.py  compressed input streams
+  _training.py     validate training data and drive the external kit
   aligner.py       PronAligner (upstream pronunciation aligner, an auxiliary model)
   models.py        model specs, download, SHA256 verification, cache, inter-process file lock, .bin for mmap
   types.py         frozen dataclasses (AnalysisResult, Token, PronPart, AccentPhrase, ModelInfo, ...)
   phonemes.py      kana -> phonemes, piper-plus prosody symbols (see PIPER_PLUS.md)
   errors.py        exception hierarchy
-  cli.py           `pymecari` command (preprocess / analyze / diagnostics / tenji / download / info)
+  cli.py           `pymecari` command (preprocess / analyze / diagnostics / corpus / tenji / download / info / train)
   __main__.py      `python -m pymecari`
   _result_cache.py SQLite cache for `pymecari preprocess --cache`
   _arrow_io.py     Parquet / Arrow IPC input and output of `preprocess` (optional pyarrow, imported lazily)
   _parallel.py     `preprocess --workers`: text-byte / columnar-row shards, spawn, manifest, merge
   _cpu.py          CPU budget: affinity, cgroup v2 / v1 quota, workers x threads
-  _memory.py       advisory preprocessing budgets and host/cgroup memory probes (development)
+  _memory.py       advisory preprocessing budgets and host/cgroup memory probes
   _lib/            built native library (not in git)
   py.typed
 ```
 
 `_markup.py`, `aligner.py`, `cli.py`, `__main__.py` and `_result_cache.py` are in
 pymecari 0.2.0 or later; `_arrow_io.py`, `_parallel.py` and `_cpu.py` in 0.3.0 or later.
-The 0.5 candidate adds `_memory.py`, Row Group / IPC file shards and direct assembly of
+Preprocessing also uses `_memory.py`, Row Group / IPC file shards and direct assembly of
 committed worker streams through the single-process writer. The parent bounds
 active jobs; row buffers stay bounded, but footer/checkpoint metadata still grows
 with group/part count. Memory limits are advisory startup estimates, not OS caps.
 The existing Analyzer signatures remain backward compatible; new C ABI entry points
 are minor-versioned. Current verification and remaining release gates are recorded in
-the [v0.5 remaining-scope audit](audit/remaining-scope.md); this is development work,
-not a statement that 0.5.0 has been published.
+the [0.6 audit](audit/v060.md). The [training kit](TRAINING.md) is separate from inference wheels.
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).
@@ -201,7 +210,7 @@ Functions of ABI v1. This is the complete list (the same names as
 `native/mecari_capi.def`). Minor versions only add functions; a binding checks
 `mecari_capi_abi_minor_version()` before it uses them. A library older than
 minor 1 does not have that symbol (minor 0). pymecari 0.1.0 shipped minor 0;
-pymecari 0.2.0 ships minor 4; the 0.5 candidate adds minors 5--9.
+pymecari 0.2.0 ships minor 4; 0.6 retains ABI 1.10 from 0.5.1.
 
 | Minor | Function | Purpose |
 |---|---|---|
@@ -225,6 +234,7 @@ pymecari 0.2.0 ships minor 4; the 0.5 candidate adds minors 5--9.
 | 4 | `mecari_pron_aligner_create()` / `mecari_pron_aligner_destroy()` | Pronunciation aligner from `mecari_pron_aligner.bin` (flags `0` or `MECARI_CREATE_NO_COPY`). |
 | 4 | `mecari_pron_aligner_align()` / `mecari_pron_aligner_to_pron()` | Character alignment of a surface and its reading (`MECARI_ALIGN_ROBUST`); reading to pronunciation guided by the spelling (`MECARI_TO_PRON_TENJI`). |
 | 5 | `mecari_tenji_*()` | Model-free kana/braille conversion and model-backed Japanese-to-kana / Japanese-to-braille conversion. Only the Japanese input paths need the Tenji and whitespace models. |
+| 6 | `mecari_foreign_to_kana_create()` / `mecari_foreign_to_kana_convert()` / `mecari_foreign_to_kana_destroy()` | Standalone auxiliary model, independent of the analyzer. |
 | 6 | `mecari_engine_analyze_ex()` | One in-memory upstream analysis with explicit input/output formats and normalization/markup flags. |
 | 7 | `mecari_engine_analyze_diagnostics()` | Explicit, bounded diagnostic JSON; it does not expose unverified probabilities or N-best scores. |
 | 8 | `mecari_cancel_flag_store()` | Atomic update of a caller-owned batch cancellation flag. |
@@ -395,7 +405,8 @@ Model files come from the internet, so the loader treats them as untrusted:
 1. **Integrity first.** For named models, the Python layer checks size and
    SHA256 against the values of the official release
    (`https://github.com/google/mecari/releases/download/models-20261226/SHA256SUMS.txt`)
-   before the bytes reach the native library. See [MODELS.md](MODELS.md).
+   before the bytes reach the native library. The whitespace model has a separate
+   [Google Tenji release](MODELS.md#tenji).
    `Analyzer(model_path=...)` skips this check.
 2. **Bounded XZ decompression.** `.bin.xz` input is detected by magic bytes.
    Decompressed output is capped (`max_decompressed_bytes`, default 512 MiB; a
@@ -808,7 +819,7 @@ ownership are in [§3](#3-c-abi) and the header; they are not repeated here.
     Extract them to persistent storage first, then map them.
     🚧 <!-- TODO(verify): implementation and measurement in uMecari -->
   - A raw `.bin` has no CRC, so check its SHA256 in the caller. The pinned
-    values are `bin_sha256` and `AUX_MODELS` in `src/pymecari/models.py` and in
+    values are in `MODELS` and `AUX_MODELS` in `src/pymecari/models.py`. See also
     [MODELS.md](MODELS.md#sizes).
 - **Forced readings** (minor 3). The input is one line of upstream's mcorpus
   markup; CR and LF are not allowed. Escape the markup characters
@@ -818,7 +829,7 @@ ownership are in [§3](#3-c-abi) and the header; they are not repeated here.
   text with the annotations removed; mapping them back to the original text is
   the caller's job (runs of whitespace before an annotation become one space).
   See `src/pymecari/_markup.py`.
-- **Auxiliary and Tenji models** (minor 5 candidate). `mecari_engine_foreign_to_kana()` remains
+- **Auxiliary and Tenji models** (minors 4–6). `mecari_engine_foreign_to_kana()` remains
   unavailable for the `tenji` analyzer because that model does not embed foreign-to-kana data;
   standalone `foreign_to_kana` is explicit. The pronunciation aligner uses
   `mecari_pron_aligner.bin`. Tenji conversion additionally uses `mecari_tenji.bin` and the separate

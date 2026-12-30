@@ -1,3 +1,0 @@
-# `pymecari.types`
-
-::: pymecari.types

@@ -1,6 +1,12 @@
 # 大量テキストの前処理（数百万〜数億文）
 
 
+## 0.6 に移行するとき
+
+[移行手順](MIGRATING_0_6.md)に沿って、0.5.1 の処理は同じ版で完了してください。
+辞書だけを変えたときは、下記の手順で影響を受けた行を確認できます。
+[追加学習](TRAINING.md)でモデルを変えたときは対象語を含まない文も変わり得るため、全件を再処理してください。
+
 ## 0.5 の追加機能
 
 0.4 から更新する場合は[移行手順](MIGRATING_0_5.md)を参照。
@@ -104,16 +110,16 @@ pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         
 | `--resume` | チェックポイントから再開する。出力に影響するものが 1 つでも違えば、違う項目を表示して拒否する（下記）。チェックポイントより後に書かれた出力は切り捨てる |
 | `--no-meta` | 完了時に `<出力>.meta.json`（件数・エラー数・チェックポイントと同じ設定）を書かない |
 | `--on-error fail\|skip\|record` | 解析できない文で止める（既定）／その行を落とす／`error` 欄つきで出力する |
-| `--retry-errors` | 0.5 候補。前回の `error` が空でない行だけを再処理。`--replace-fields --on-error record` が必要 |
+| `--retry-errors` | 前回の `error` が空でない行だけを再処理。`--replace-fields --on-error record` が必要 |
 | `--on-input-error fail\|skip` | 壊れた入力レコード（不正な JSON、テキストの欄が無い・null、列数の違う CSV 行）で止める（既定、終了コード 2）／落として数える（最初の 10 件は標準エラーに出す） |
 | `--replace-fields` | 出力する項目と同じ名前（`pron`・`moras` など）の入力の欄・列を、生成した値で置き換えてよい。指定しなければ拒否する（元の値を黙って上書きしない） |
 | `--threads`, `--batch-size` | `analyze_iter` と同じ |
 | `--progress SEC` | SEC 秒ごとに進み具合を標準エラーに出す |
 | `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。テキスト出力は逐次処理とバイト単位で照合し、列指向出力は型・メタデータ・順序・全行の値で照合する。`auto` は CPU 予算を基に、利用可能メモリも考慮する。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。TXT・JSONL・CSV・TSV（gzip / zstd / XZ は一時展開）、Parquet / Arrow IPC ファイルと IPC ストリーム入力も対象 |
-| `--shards N` | `--workers` のときに要求するシャードの数。既定はテキストでワーカー数、開発版の Parquet / Arrow で最大ワーカー数 × 4。入力の境界が少なければ減る |
+| `--shards N` | `--workers` のときに要求するシャードの数。既定はテキストでワーカー数、Parquet / Arrow で最大ワーカー数 × 4。入力の境界が少なければ減る |
 | `--input-file PATH\|GLOB` | 主入力の後ろに追加する入力。引数の順序を保持し、glob は辞書順に展開する。TXT / JSONL / CSV / TSV の同形式・同圧縮だけを許可し、CSV/TSV はヘッダーが完全一致している必要がある。`--workers` が必要 |
 | `--cache FILE` | 処理済みの文のキャッシュ（SQLite）。前に処理した文（同じモデル・`--fields`・オプション・ユーザー辞書・pymecari とネイティブの版）は解析せずに結果を使う。ファイルが無ければ作る |
-| `--memory-limit 2GiB` | 開発版。全処理の目標メモリ予算。OS の強制上限ではない。利用可能メモリと推定値で自動ワーカー数・バッチサイズを抑える。明示したワーカー数の推定最低量が収まらなければ、出力を作る前に拒否する |
+| `--memory-limit 2GiB` | 全処理の目標メモリ予算。OS の強制上限ではない。利用可能メモリと推定値で自動ワーカー数・バッチサイズを抑える。明示したワーカー数の推定最低量が収まらなければ、出力を作る前に拒否する |
 | `--max-text-chars N` | 正の整数。デコード済み解析対象を Python の `len`（Unicode コードポイント数）で数え、超過時はキャッシュ参照・推論の前に必ず入力エラーで停止する。skip/record 指定でも行を落として続行しない。既定は無制限。読み込み・Arrow バッファ・他の列の上限ではない。再開には同じ値が必要で、変更する場合は新規実行する |
 
 - 出力の順序は入力と同じ。テキストの空行も 1 件として扱うので、行の対応はずれない。
@@ -203,7 +209,7 @@ pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         
 `pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所と、
 使える CPU の内訳（`cpu`: affinity、cgroup の CPU 上限、`PYMECARI_NUM_THREADS`、`--workers auto` の割り当て）を表示する。
 
-### 3.1 目標メモリ予算（開発版）
+### 3.1 目標メモリ予算
 
 ```bash
 pymecari preprocess data.parquet -o out.parquet --workers auto --memory-limit 2GiB
@@ -446,7 +452,7 @@ python examples/review_readings.py input.jsonl before.context.json reviewed.cont
 
 ```bash
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 -t 6 --progress 30
-pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers auto   # CPU 予算から決める（開発版はメモリも考慮）
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers auto   # CPU 予算から決める（メモリも考慮）
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --resume   # 続きから
 ```
 
@@ -516,7 +522,7 @@ PSS は全プロセスの合計の最大、RSS は 1 プロセスの最大。`W 
 
 **CPU の割り当て**: 使える CPU の数（`PYMECARI_NUM_THREADS`、なければ CPU affinity を cgroup の CPU 上限で抑えた数。cgroup v2 の `cpu.max` と
 v1 の `cpu.cfs_quota_us` に対応し、親の cgroup の上限も見る）を予算として、`--workers auto` は `max(1, CPU 数 ÷ 6)` 個のワーカーにし、
-スレッドを均等に配る（1 ワーカー最大 32）。開発版では、ここからメモリ予算に応じてワーカー数・バッチサイズを減らし、
+スレッドを均等に配る（1 ワーカー最大 32）。ここからメモリ予算に応じてワーカー数・バッチサイズを減らし、
 スレッドを再配分する。`info` の CPU 欄の提案と実行時の最終設定は異なる場合がある。6 スレッドは、上の表（24 論理 CPU で全結果なら 4 × 6 が最速）による。
 ワーカー × スレッドが CPU の数を超えると、警告を出して（そのまま）実行する。
 <!-- TODO(verify): auto の割り当ては 24 論理 CPU の 1 台でしか測っていない。 -->

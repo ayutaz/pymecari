@@ -1,5 +1,9 @@
 # pymecari と piper-plus（音素・韻律記号）
 
+0.6 の[音素・ピッチとトークンの対応](API.md#speech-features-06)と
+[Open JTalk からの移行](OPENJTALK.md)も参照してください。
+既存データとの比較には[版ごとの変更点](MIGRATING_0_6.md)を確認してください。
+
 このページは、`pymecari.phonemes` で Mecari の解析結果を音素列や韻律記号列に変え、
 [piper-plus](https://github.com/ayutaz/piper-plus) などの TTS に渡すための説明です。
 `pymecari.phonemes` は、発音・アクセント句の始まり・下がり目から、OpenJTalk 風の音素列と、piper-plus と同じ韻律記号つきの記号列を作ります。

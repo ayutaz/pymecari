@@ -131,9 +131,8 @@ CPython 3.14.7 installation from PyPI passed both online and
 `PYMECARI_OFFLINE=1` smoke tests. The expanded notebook's 15 code cells passed
 locally; hosted Colab verification remains separate.
 
-The [development ledger](design/v0.4.0-status.md) and
-[v0.4.0 release notes](release-notes/v0.4.0-draft.md) retain measurements and
-limitations. The separate [main Benchmark run 51545264075](https://github.com/ayutaz/pymecari/actions/runs/51545264075)
+See the [integration and migration record](design/v0.4.0-status.md#integration-history)
+and [measurements](benchmarks/2026-12-22/README.md). The separate [main Benchmark run 51545264075](https://github.com/ayutaz/pymecari/actions/runs/51545264075)
 could not acquire a macOS ARM64 hosted runner; its retry is a benchmark concern,
 not a failure of the published release build.
 
@@ -146,7 +145,7 @@ not a failure of the published release build.
 - The version comes from the git tag through setuptools-scm (`dynamic = ["version"]` in
   `pyproject.toml`; tag `v0.1.0` → `0.1.0`). There is nothing to bump by hand.
 - It is independent of the C ABI version (`MECARI_CAPI_ABI_VERSION`), the upstream Mecari
-  commit and the model release (`models-20261223` for v0.5.0). Record all three in the release notes.
+  commit and the model release (`models-20261226` for 0.6.0). Record all three in the release notes.
 
 ## One-time setup
 
@@ -194,86 +193,81 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
   `twine check --strict`, `scripts/ci/check_dist.py` (metadata, platform set, version vs.
   tag) and `SHA256SUMS.txt`.
 - Pre-release tags are **not** routed to TestPyPI: a pushed `v0.1.0rc1` goes to PyPI (as a
-  pre-release) once approved. Rehearse on TestPyPI with a manual run first.
+  pre-release) once approved. TestPyPI uploads also require explicit authorization.
 - The GitHub Release stays a draft; publish it by hand after checking it. The workflow
   refuses to modify a release that is already published.
 
 ## Release checklist
 
-Before tagging:
+### Before merging the release PR
 
-1. All CI on `main` is green: wheel builds, install tests on Python 3.11–3.15 and the
-   free-threaded 3.13t–3.15t (the 3.16 pre-release job is informational), and the
-   compatibility tests against the official `mecari_analyze_main` CLI. Check the
-   expected workflow run IDs, their exact `headSha`, `status=completed` and
-   `conclusion=success`, including all six required wheel jobs and their
-   installation tests (including Windows ARM64). A transient empty/partial PR-check list after a rerun, or
-   `mergeStateStatus=CLEAN`, is not proof that CI passed. Repeat these checks for
-   the resulting main merge commit before tagging; manually dispatch compatibility
-   if needed. A source change invalidates the previous release gate.
-2. [CHANGELOG.md](../CHANGELOG.md): move items from `[Unreleased]` to a new
-   `## [X.Y.Z] - YYYY-MM-DD` section and update the compare links.
-3. Check and record:
-   - `MECARI_CAPI_ABI_VERSION` in `native/include/pymecari/mecari_capi.h` (bumped if the
-     header or JSON schema changed incompatibly) and `MECARI_CAPI_ABI_MINOR_VERSION`
-     (bumped when functions were added; the function list is in
-     [ARCHITECTURE.md §3](ARCHITECTURE.md#3-c-abi)).
-   - The patches in `patches/` (list them if they changed since the last release).
-   - Upstream Mecari commit and model release. The published v0.4.0 baseline is
-     `00416d6d72baf77b68d848cb88bb68dd93cab6fe` with `models-20261217`;
-     the v0.5.0 source pins `e6e47b6bf48fe26dff37d8eb224374674626a676`
-     with `models-20261223` and a separate Google Tenji `models-20261222`
-     whitespace model. Record the final pinned SHA256 values from the manifest.
-     Do not treat the candidate values as release evidence until the hosted
-     wheel and compatibility matrices complete.
-4. The platform table and benchmark numbers in the README contain only verified results.
-5. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the bundled license files match
-   the dependencies actually linked.
+1. Confirm the scope of authorization. When publication is on hold, leave
+   the `develop` → `main` PR open with auto-merge off. Keep the date in
+   [CHANGELOG.md](../CHANGELOG.md) pending and review both READMEs, the
+   migration guide, output changes and the release notes.
+2. Check the [ABI](ARCHITECTURE.md#3-c-abi), [overlay](../patches/README.md),
+   [model manifest](audit/monitoring.md) and build inputs. For 0.6.0 the expected values are ABI
+   1.10, Mecari `651b2de` with 12 patches, `models-20261226` and the separate
+   Google Tenji whitespace model `models-20261227`. Verify full commits,
+   artifact sizes and digests. Check [notices](../THIRD_PARTY_NOTICES.md)
+   against the actual inputs and bundled licenses.
+3. Record PR head, base, test merge and workflow run IDs. Verify `headSha`,
+   event, `status=completed` and `conclusion=success` for CI, Docs,
+   Build wheels and Compatibility. Inspect the actual jobs, including the
+   two Linux install jobs, all six platforms and the separate manual
+   Tenji run described above. Python 3.16 pre-release is informational.
+   A partial list after a rerun or `mergeStateStatus=CLEAN` is insufficient.
+   Recheck after every change to the candidate.
+4. Complete the [candidate checks](#06-candidate-checks). A manual branch
+   run of Release with `publish-testpypi` off tests Python distributions.
+   It skips the tag-only kit, draft and upload steps.
 
-First release only, rehearse:
+### After authorization and before tagging
 
-6. Manual run of `release.yml` on `main` with `publish-testpypi` off (dry run).
-7. Manual run with `publish-testpypi` on, then [verify the TestPyPI upload](#verify-a-testpypi-upload).
-
-Release (`main` and `develop` are protected: changes go from a work branch to `develop`, then
-`develop` to `main` by pull request; tags are created on `main` after that PR is merged):
-
-8. Merge the release PR (`develop` → `main`). The push to `main` also publishes the docs site
-   to GitHub Pages (`docs.yml`); check the site afterwards.
-9. Wait for the checks above on the resulting main commit, then tag and push
-   (`X.Y.Z` is the new version):
+1. Merge the verified release PR through branch protection. Check the new
+   main push runs, including the training artifacts on the merge commit.
+   Repeat the matrix checks. Dispatch `compatibility.yml` on `main` with
+   `tenji-reference=true` and verify the exact SHA again. Check Pages
+   after deployment if `PYMECARI_PAGES=true`.
+2. When authorized to tag, fetch `main` and compare its full commit ID
+   with the verified commit. In a shell with `VERIFIED_SHA` set to that ID,
+   replace `X.Y.Z` with the approved version.
 
    ```bash
-   git switch main
-   git pull --ff-only
-   git tag -a vX.Y.Z -m "pymecari X.Y.Z"
-   git push origin vX.Y.Z
+   git fetch origin main &&
+   test "$(git rev-parse origin/main)" = "${VERIFIED_SHA:?}" &&
+   git tag -a vX.Y.Z "$VERIFIED_SHA" -m "pymecari X.Y.Z" &&
+   git push origin refs/tags/vX.Y.Z
    ```
 
-10. The maintainer approves the protected `pypi` deployment. Automation must not
-    approve or bypass it. Verify all six wheels and the sdist against both PyPI
-    SHA256 values and `SHA256SUMS.txt`, then publish the draft GitHub Release.
-11. In a clean environment, `pip install pymecari==X.Y.Z` from PyPI and run the `python -c`
-    check of [Verify a TestPyPI upload](#verify-a-testpypi-upload). Also run the Colab notebook
-    `examples/colab/pymecari_quickstart.ipynb`. Update its package pin and the
-    Spaces demo pin only after the new version exists on
-    PyPI, then repeat `scripts/verify_examples.py` in a dedicated environment and perform
-    the separate hosted Colab/Space checks. Local execution is not a hosted-platform pass.
+Never move or delete a pushed release tag. Never force-push.
 
-Never move or delete a pushed release tag, and never force-push.
+### Before and after PyPI approval
+
+1. Inspect the ten draft assets and verify the tag wheel with the kit on
+   WSL2. Finish the [independent review](#matching-native-build-evidence-before-approval)
+   of the tag artifacts. The maintainer approves the protected `pypi`
+   deployment. Automation must never approve or bypass this step.
+2. Verify the six wheels and sdist against PyPI SHA256 values and
+   `SHA256SUMS.txt`. Install `pymecari==X.Y.Z` in a clean environment
+   and run the [smoke check](#verify-a-testpypi-upload). Publish the
+   reviewed draft when authorized. Download the public assets into an
+   empty directory and verify both checksum files again.
+3. Record the actual publication date, comparison links and run IDs.
+   Only after PyPI has the new version, update the Colab and Spaces pins.
+   Run `scripts/verify_examples.py` in a dedicated environment and
+   record hosted Colab and Space checks separately.
 
 ### Verify a TestPyPI upload
 
 ```bash
-python -m venv /tmp/pymecari-test && . /tmp/pymecari-test/bin/activate
-pip install --index-url https://test.pypi.org/simple/ \
-            --extra-index-url https://pypi.org/simple/ \
-            pymecari==0.1.0rc1
+python -m venv "$(pwd)/.venv-testpypi" && . .venv-testpypi/bin/activate
+python -m pip install --no-deps --only-binary=:all: --index-url https://test.pypi.org/simple/ \
+    "pymecari==${VERSION:?}"
 python -c "import pymecari; print(pymecari.__version__); print(pymecari.reading('東京'))"
 ```
 
-`--extra-index-url` lets dependencies resolve from PyPI. The second command downloads a
-model.
+Set `VERSION` to the uploaded version and run in an empty directory. The install uses only TestPyPI. The reading call downloads a model on first use.
 
 ## Troubleshooting
 

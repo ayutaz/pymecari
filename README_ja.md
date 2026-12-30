@@ -1,29 +1,17 @@
 # pymecari
 
-[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [ドキュメント](https://ayutaz.github.io/pymecari/) · [使用例](https://github.com/ayutaz/pymecari/tree/main/examples/)
+[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [ドキュメント](https://ayutaz.github.io/pymecari/) · [PyPI](https://pypi.org/project/pymecari/)
 
-[![PyPI](https://img.shields.io/pypi/v/pymecari)](https://pypi.org/project/pymecari/)
-[![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml)
-[![Build wheels](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml)
+日本語の文章から、**読み・発音・アクセント**を取得できる Python ライブラリです。たとえば「今日はいい天気です」の「今日は」は、読みが **きょうは**、発音が **きょーわ** です。
 
-日本語の文章から、**読み・発音・ピッチアクセント・点字**を取得できる Python ライブラリです。
-[Google Mecari](https://github.com/google/mecari) の C++ 実装を使った、コミュニティによる非公式バインディングです。
+pymecari はコミュニティが開発する [Google Mecari](https://github.com/google/mecari) の非公式バインディングです。
 
-[pyopenjtalk からの移行](https://github.com/ayutaz/pymecari/blob/main/docs/OPENJTALK.md)
+## まずは一文、試してみる
 
-**0.6** では、[訂正を確認して文脈付き辞書に再利用](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md)できます。
-別配布の Linux x86_64 用ツール（WSL2 を含む）を使った[発音の追加学習](https://github.com/ayutaz/pymecari/blob/main/docs/TRAINING.md)は任意です。
-追加学習後も標準モデルは変わりません。[検証環境と制限](https://github.com/ayutaz/pymecari/blob/main/docs/audit/v060.md)を確認してください。
-
-[実測と比較](https://github.com/ayutaz/pymecari/blob/main/docs/benchmarks/v0.6.0.md) · 0.5.1 の JVS nonpara kana 評価では句読点などを除いたカタカナが 3,000 件中 2,801 件で一致しました（Windows 11 x64、Ryzen 9 5900X、Python 3.12.13、`prons`）。
-
-## まずは一文を変換
-
-Python 3.11 以上でインストールします。
+Python 3.11 以降が必要です。Linux、macOS、Windows で動作します。
 
 ```bash
 pip install pymecari
-# uv add pymecari
 ```
 
 ```python
@@ -34,23 +22,11 @@ print(pymecari.reading(text))        # きょうはいいてんきです
 print(pymecari.pronunciation(text))  # きょーわいーてんきです
 ```
 
-ふりがなには `reading`、音声合成には `pronunciation` を使います。
-「今日は」の読みは「きょうは」、発音は「きょーわ」です。
+初回の解析時に必要なモデルをダウンロードし、SHA256 を照合します。次回からは保存済みのモデルを使います。 [オフラインで使う方法](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md#offline-and-air-gapped-use)
 
-初回の呼び出しで必要なモデルをダウンロードし、SHA-256 を確認してキャッシュします。
-[オフラインで使う方法](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md)もあります。
+## アクセントを調べる
 
-## 目的別の使い方
-
-| 目的 | Python API | モデル |
-|---|---|---|
-| ふりがなを付ける | `reading(text)` | `readings` |
-| 読みとアクセントを得る | `analyze(text, model="readings_pitch")` | `readings_pitch` |
-| 発音を得る | `pronunciation(text)` | `prons` |
-| アクセント句や音素を得る | `accent(text)`、`g2p(text)` | `prons_pitch` |
-| 日本語を点字に変換する | `TenjiConverter` | `tenji` と分かち書きモデル |
-
-### アクセント句を調べる
+`accent` を使うと、文をアクセント句ごとに確認できます。
 
 ```python
 import pymecari
@@ -61,79 +37,37 @@ for phrase in pymecari.accent("東京都に行きました。"):
 # 行きました いきました 3
 ```
 
-`accent_type` はアクセント核の位置です。`0` は平板型、`None` はアクセント情報なしを表します。
+この例の `3` は、3拍目の直後で音が下がることを表します。平板型は `0`、アクセント情報がない場合は `None` です。
 
-### 日本語を点字に変換する
+## ファイルをまとめて処理する
 
-```python
-from pymecari import TenjiConverter
-
-with TenjiConverter() as converter:
-    result = converter.japanese_to_tenji("東京の23区")
-    print(result.output)  # ⠞⠒⠈⠪⠒⠎⠀⠼⠃⠉⠩
-```
-
-かなから点字への変換は `kana_to_tenji`、点字からひらがなへの変換は `tenji_to_hiragana` を使います。
-この 2 つの関数にはモデルが不要です。
-
-### 複数の文をまとめて解析する
-
-同じモデルを繰り返し使うときは、`Analyzer` を 1 つ作って使い回します。
-
-```python
-from pymecari import Analyzer
-
-with Analyzer("prons_pitch") as analyzer:
-    results = analyzer.analyze_batch(["東京へ行きます。", "今日は晴れです。"])
-    for result in results:
-        print(result.pron)
-# とーきょーえいきます
-# きょーわはれです
-```
-
-各結果の `tokens` から元の文字列と発音を取得できます。
-`start` と `end` は Python の文字位置、`byte_start` と `byte_end` は UTF-8 のバイト位置です。
-
-## コマンドライン
-
-一文の解析や点字変換は、ターミナルから直接実行できます。
+1行に1文ずつ書いたテキストから、発音とアクセントを入力順に保存します。
 
 ```bash
-pymecari analyze "今日はいい天気です。"
-pymecari tenji japanese-to-tenji "東京の23区"
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent
 ```
 
-1 行 1 文のテキストを、入力順を保ったまま JSONL に変換する例です。
+`out.jsonl` の各行には、原文（`text`）、発音（`pron`）、アクセント句（`accent_phrases`）が入ります。
+中断したら、同じコマンドの末尾に `--resume` を付けて再開できます。 [一括処理と Parquet の使い方](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md)
 
-```bash
-pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4
-```
+## 目的別ガイド
 
-中断した場合は、同じコマンドに `--resume` を追加します。
-Parquet や Arrow IPC を使う場合は `pip install "pymecari[parquet]"` で追加の依存関係を入れてください。
-
-[一括処理とメモリ設定](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md) · [失敗した行の再試行](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md#preprocessing-and-recovery)
-
-## 動作環境と更新時の注意
-
-- Linux（x86_64 / aarch64）、macOS（arm64 / x86_64）、Windows（x64 / arm64）向けに wheel を提供しています。[Python の版別の検証結果](https://github.com/ayutaz/pymecari/blob/main/docs/PLATFORMS.md#python-versions)
-- **0.6.0 では音素の対応付けと点字出力が変わる場合があります。** 0.5.1 の出力を再現するときや処理を再開するときは `pymecari==0.5.1` を指定してください。[0.5.1 からの移行](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_6.md)
-- 0.5.0 の処理を再開するときは `pymecari==0.5.0` を指定してください。[0.5.1 での出力の変更](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md#051-output-changes)
-- モデルは東京の標準語を対象としています。品詞や原形は出力しません。
-
-## 詳しく調べる
-
-| 目的 | 参照先 |
+| やりたいこと | 使う機能 |
 |---|---|
-| 読みを指定する、辞書を使う | [読みの指定とユーザー辞書](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
-| 音声合成に使う | [音素と韻律記号](https://github.com/ayutaz/pymecari/blob/main/docs/PIPER_PLUS.md) · [用途別ガイド](https://github.com/ayutaz/pymecari/blob/main/docs/USE_CASES.md) |
-| モデルや処理速度を比較する | [モデル一覧](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md) · [ベンチマーク](https://github.com/ayutaz/pymecari/blob/main/docs/BENCHMARKS.md) |
-| 設定やエラーを調べる | [API](https://github.com/ayutaz/pymecari/blob/main/docs/API.md) · [トラブルシューティング](https://github.com/ayutaz/pymecari/blob/main/docs/TROUBLESHOOTING.md) · [問題の報告](https://github.com/ayutaz/pymecari/issues) |
-| バージョンを更新する | [変更履歴](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [0.5 移行ガイド](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_5.md) · [配布物とチェックサム](https://github.com/ayutaz/pymecari/releases) |
-| 開発に参加する | [ビルド](https://github.com/ayutaz/pymecari/blob/main/docs/BUILDING.md) · [設計](https://github.com/ayutaz/pymecari/blob/main/docs/ARCHITECTURE.md) · [貢献方法](https://github.com/ayutaz/pymecari/blob/main/CONTRIBUTING.md) |
+| 前後の文に応じて読みを直す | [読みの指定と辞書](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
+| 音声合成用に音素と高さを取り出す | [`speech_features`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) |
+| 日本語を点字に変換する | [`TenjiConverter`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#tenji-conversion) |
+| pyopenjtalk から移行する | [音素変換と辞書の取り込み](https://github.com/ayutaz/pymecari/blob/main/docs/OPENJTALK.md) |
+| 手元の訂正データで発音を調整する | [追加学習キット（Linux x86_64・WSL2）](https://github.com/ayutaz/pymecari/blob/main/docs/TRAINING.md) |
+
+対象は東京方言を基にした標準語です。品詞や原形の推定には対応していません。
+
+**0.6 に更新する方へ**　音素の対応付けや点字の出力が変わる場合があります。0.5.1 で始めた処理は `pymecari==0.5.1` のまま完了してください。 [移行手順](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_6.md)
+
+[API](https://github.com/ayutaz/pymecari/blob/main/docs/API.md) · [サンプル](https://github.com/ayutaz/pymecari/tree/main/examples/) · [対応環境](https://github.com/ayutaz/pymecari/blob/main/docs/PLATFORMS.md) · [トラブル解決](https://github.com/ayutaz/pymecari/blob/main/docs/TROUBLESHOOTING.md) · [変更履歴](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [開発に参加する](https://github.com/ayutaz/pymecari/blob/main/CONTRIBUTING.md)
 
 ## ライセンス
 
-pymecari は [Apache License 2.0](https://github.com/ayutaz/pymecari/blob/main/LICENSE) で公開しています。Google の公式製品ではなく、Google との提携や承認関係はありません。
-[Mecari](https://github.com/google/mecari) と [Tenji](https://github.com/google/tenji) は Copyright Google LLC、Apache License 2.0 です。
-モデルは実行時に取得し、wheel には同梱しません。[第三者ライセンス](https://github.com/ayutaz/pymecari/blob/main/THIRD_PARTY_NOTICES.md)
+pymecari は Google の公式製品ではありません。ライセンスは [Apache License 2.0](https://github.com/ayutaz/pymecari/blob/main/LICENSE) です。
+[Mecari](https://github.com/google/mecari) / [Tenji](https://github.com/google/tenji) — Copyright Google LLC, Apache License 2.0.
+[サードパーティのライセンス](https://github.com/ayutaz/pymecari/blob/main/THIRD_PARTY_NOTICES.md)

@@ -1,9 +1,7 @@
 # pymecari
 
-pymecari is an **unofficial**, community-maintained Python binding for
-[Google Mecari](https://github.com/google/mecari), which predicts the reading, pronunciation and
-pitch accent of Japanese text. It is not an official Google product and is not affiliated with
-Google. Mecari is Copyright Google LLC, Apache License 2.0.
+Get readings, pronunciations, pitch accents and braille for Japanese text.
+pymecari is an unofficial community binding for [Google Mecari](https://github.com/google/mecari).
 
 ```bash
 pip install pymecari
@@ -12,56 +10,32 @@ pip install pymecari
 ```python
 import pymecari
 
-pymecari.reading("今日は良い天気です。")      # 'きょうはよいてんきです'  (model "readings")
-pymecari.pronunciation("今日は良い天気です。")  # 'きょーわよいてんきです'  (model "prons")
+print(pymecari.reading("今日はいい天気です。"))        # きょうはいいてんきです
+print(pymecari.pronunciation("今日はいい天気です。"))  # きょーわいーてんきです
 ```
 
-Source, issues and the README: <https://github.com/ayutaz/pymecari>.
-Notebook and demo sources: the [Colab quickstart](https://colab.research.google.com/github/ayutaz/pymecari/blob/main/examples/colab/pymecari_quickstart.ipynb)
-(🚧 not yet run on Colab) or the [Hugging Face Spaces demo](../examples/spaces/) (files for a Gradio Space; 🚧 not yet deployed).
-Changes per version: [CHANGELOG](../CHANGELOG.md). Plans and open work: [GitHub issues](https://github.com/ayutaz/pymecari/issues).
+The first analysis downloads a model. See [offline setup](MODELS.md#offline-and-air-gapped-use)
+or try the [quickstart notebook](../examples/colab/README.md).
 
-## Upgrading to 0.6.0
+## Choose a task
 
-Phoneme mapping and braille output can change. Finish existing 0.5.1 jobs
-with `pymecari==0.5.1`. See the [migration guide](MIGRATING_0_6.md) for
-reprocessing, context rules, streaming errors and optional pronunciation training.
-
-## Upgrading to 0.5.0
-
-Version 0.5.0 adds Japanese Braille conversion, selected output fields and
-corpus conversion. Model updates can change readings and pitch accents.
-See the [migration guide](MIGRATING_0_5.md), [input/output matrix](audit/dataset-matrix.md)
-and [verification status](audit/remaining-scope.md).
-
-## Which page to read
-
-Pages marked (Japanese) are written in Japanese; the others are in English.
-
-### Using pymecari
-
-| Page | Read it for |
+| Task | Guide |
 |---|---|
-| [API overview](API.md) | Every public function and class, with examples: results, offsets, accents, errors, forced readings, user dictionaries, auxiliary models, the `pymecari` command, environment variables |
-| [Reference](reference/pymecari.md) | Signatures and docstrings, generated from the code |
-| [Usage patterns](USE_CASES.md) | Dataset, streaming and interactive starting points with their verification limits |
-| [Models](MODELS.md) | The models, download and SHA256 checks, the cache, offline use |
-| [Dataset preprocessing](DATASET_PREPROCESSING.md) (Japanese) | Millions of texts: which API, streaming, `pymecari preprocess`, several processes, HPC, Hugging Face Datasets |
-| [piper-plus](PIPER_PLUS.md) (Japanese) | Phonemes and prosody symbols for piper-plus |
-| [Platforms](PLATFORMS.md) | What is verified where (✅ verified / 🚧 being verified / ❌ not supported) |
-| [Troubleshooting](TROUBLESHOOTING.md) | Symptom → cause → fix |
+| Inspect tokens, accents or braille | [Python and command-line API](API.md) |
+| Correct readings in context | [Overrides and dictionaries](API.md#forced-readings-and-user-dictionaries) |
+| Prepare speech inputs | [Phone alignment and pitch](reference/speech.md), [piper-plus](PIPER_PLUS.md) (Japanese) |
+| Move from pyopenjtalk | [G2P and dictionary import](OPENJTALK.md) |
+| Process a corpus in batches | [Preprocessing](DATASET_PREPROCESSING.md) (Japanese), [Hugging Face Datasets example](../examples/hf_datasets.py) |
+| Adapt a pronunciation model | [Training kit for Linux x86_64 and WSL2](TRAINING.md) (Japanese) |
+| Try an interactive app | [Gradio Space example](../examples/spaces/README.md) |
 
-### Performance
+The notebook and demo were tested locally. Hosted execution remains unverified.
+<!-- TODO(verify): Run the notebook on Colab and test the hosted Space. -->
 
-| Page | Read it for |
-|---|---|
-| [Benchmarks](BENCHMARKS.md) (Japanese) | Speed, memory and accuracy compared with other libraries; thread scaling, model loading, large datasets the historical optimizations and v0.4.0 candidate comparisons; how everything is measured |
+## Upgrading from 0.5.1
 
-### Contributing and internals
+Phoneme mapping and braille output can change. Finish existing jobs with
+`pymecari==0.5.1`. See the [migration guide](MIGRATING_0_6.md),
+[release notes](release-notes/v0.6.0.md) and [tested platforms](PLATFORMS.md).
 
-| Page | Read it for |
-|---|---|
-| [Building](BUILDING.md) | Building the native library and wheels from source |
-| [Architecture](ARCHITECTURE.md) | Design decisions; how the package, the C ABI, the native engine and model loading fit together; accent phrases; notes for other-language bindings |
-| [Releasing](RELEASING.md) | How a version is published (maintainers) |
-| [Python API contract](design/python_api_contract.md) | The internal contract between modules |
+[Source](https://github.com/ayutaz/pymecari) · [Report an issue](https://github.com/ayutaz/pymecari/issues) · [Changelog](../CHANGELOG.md) · [Contributing](../CONTRIBUTING.md)

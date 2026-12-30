@@ -38,13 +38,12 @@ already exists) instead of patching gloop twice.
 | `0015-connected-whitespace.patch` | Keep valid, reachable starts and valid ends when extending a fallback span across whitespace. | Moving the start back over the space after a zero-width joiner can disconnect a valid input. |
 | `0016-dependency-safety.patch` | Adapt the XZ encoder lookup to the shared callback type and skip zero-length copies in marisa-trie. | Full instrumentation detected an indirect call through a different function type and null sources passed to memcpy. |
 
-The portability patches are rebased against the v0.5 Mecari candidate
+The 0.6 overlay consists of 12 patches (0001, 0002, 0004, 0007 and 0009–0016) for Mecari
 (`651b2de4fb15f51c9ceccc2aceebbc10442ab7a1`).  The tracked files are generated
 from the clean upstream tree and are applied in lexical order.  Patches 0003,
 0005, and 0006 were removed because their fixes are already present in the
 selected upstream/Subako/Gloop revisions; carrying them would duplicate or
-conflict with upstream changes. The table entries for those patch numbers are
-historical records only; no file with those names is applied now.
+conflict with upstream changes. 0008 was also retired in 0.5.1.
 
 ## 0.5.1 overlay (2026-12-29)
 

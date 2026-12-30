@@ -35,6 +35,14 @@ a model or when you call `pymecari.download_model()`.
 | `PYMECARI_MODEL_BASE_URL` | Download from a mirror instead of the official release (see [below](#download-and-verification)). |
 | `PYMECARI_MMAP` | `0` / `false` / `no` / `off` disables the uncompressed `.bin` cache and memory-mapped loading (see [Cache](#cache)). |
 
+## 0.6 model selection
+
+The bundled manifest keeps the 0.5.1 model releases. Phoneme mapping and
+braille conversion can still change. Follow the [migration guide](MIGRATING_0_6.md)
+before resuming a dataset. [Pronunciation training](TRAINING.md) writes
+a separate model. Select it with `Analyzer(model_path=...)` after checking
+its digest. It does not replace the named `prons_pitch` cache entry.
+
 ## 0.5.1 output changes
 
 To reproduce 0.5.0 results or resume a 0.5.0 job, pin `pymecari==0.5.0`.
@@ -104,7 +112,8 @@ for katakana moras.
 [Tenji](https://github.com/google/tenji) project. The
 `TenjiConverter` exposes Japanese-to-kana-for-Tenji and Japanese-to-Tenji conversion when the
 native Tenji adapter and its whitespace model are available.
-See the [development comparison](benchmarks/v0.5.0/official-cli-comparison-20261224.md)
+For the 0.6 reference run see the [candidate audit](audit/v060.md#pr-117).
+See the [historical comparison](benchmarks/v0.5.0/official-cli-comparison-20261224.md)
 for the independent reference cases and normalization differences. All six 0.5.0 wheels passed the
 [installed Tenji checks](PLATFORMS.md). Kana-to-Tenji and Tenji-to-Hiragana
 are model-free. Per the upstream README, the foreign-script-to-kana model is embedded in all
@@ -112,7 +121,7 @@ Mecari models **except** `mecari_tenji.bin`, so this model handles Latin-script 
 
 ### Auxiliary models
 
-The following auxiliary models are available in 0.5.0.
+The following auxiliary models are available separately.
 
 | Model | File | Size (bytes) | SHA256 | Used by |
 |---|---|---:|---|---|
@@ -144,10 +153,10 @@ conversion.
   stale `.part` or `.tmp` file from an interrupted process is ignored and removed on the next
   attempt. A truncated XZ stream is never promoted to a `.bin` sidecar.
 - A `<file>.verified` marker records the release and artifact provenance for diagnostics. It is
-  not an integrity boundary: cached files are checked for size and SHA-256 on every access. A
+  not an integrity boundary: model loads verify the cached size and SHA-256. A
   corrupted cached file is deleted and downloaded again (or raises `ModelIntegrityError` in
   offline mode).
-- `download_model(name, force=True)` always downloads again.
+- `download_model(name, force=True)` downloads again when online and raises `ModelDownloadError` offline.
 - `PYMECARI_MODEL_BASE_URL` switches the download source to a mirror (`http`, `https` or `file`
   URLs; files are fetched from `<base>/<filename>`). The pinned SHA256 is still verified, so the
   mirror must serve identical files.
@@ -187,14 +196,17 @@ Layout:
       mecari_prons_pitch.bin.lock
       mecari_readings.bin
       ...
+    google-tenji/
+      models-20261227/
+        ja_tenji_whitespace.bin
 ```
 
 For legacy compressed releases, the uncompressed `mecari_<name>.bin` is made from the verified
 `.bin.xz` the first time a model is loaded by name, and memory-mapped from then on. For the current
 `models-20261226` release the published artifacts are already raw `.bin` files and are verified and
-used directly. Every raw file is checked against its pinned SHA256 on access and is replaced when
-it does not match. To copy a cache
-to an offline machine, copying the `.bin` files is enough; legacy `.bin.xz` files are also accepted.
+used directly. Named model loading checks the pinned SHA256. The cheap `is_cached`
+probe checks size only. For offline use copy the verified raw files in their
+original directory structure. Use `model_path=` for an explicit legacy file.
 `PYMECARI_MMAP=0` turns mmap loading off. See
 [API.md](API.md#model-loading) and [ARCHITECTURE.md](ARCHITECTURE.md#6-model-loading).
 
@@ -225,7 +237,7 @@ export PYMECARI_CACHE_DIR=/path/to/cache PYMECARI_OFFLINE=1
 ```
 
 You can also place the file downloaded from the release page at
-`<cache>/models/models-20261226/<file>` yourself. It is still verified against the pinned SHA256.
+the path returned by `pymecari.model_path(name)`. It is still verified against the pinned SHA256.
 
 **2. Point an `Analyzer` at a model file.**
 

@@ -5,8 +5,7 @@ change must follow. pymecari is an **unofficial, community-maintained** Python b
 [Google Mecari](https://github.com/google/mecari): it is **not** a Google product and is not
 affiliated with the Mecari authors.
 
-Development / v0.4.0 scope and measured/unverified boundaries are tracked in
-[the development ledger](docs/design/v0.4.0-status.md).
+See the [development plan](docs/design/v0.6.0-plan.md) and [verification record](docs/audit/v060.md) for the scope of 0.6.
 
 ## Where to report what
 
@@ -72,15 +71,22 @@ python -m pytest tests/compatibility  # needs MECARI_CLI and MECARI_TEST_MODEL_D
   cache (`PYMECARI_CACHE_DIR`). Tests never download models unless you set
   `PYMECARI_TEST_ALLOW_DOWNLOAD=1`.
 - **Compatibility tests** compare pymecari with the official `mecari_analyze_main` CLI for
-  the four reading/pronunciation models. The v0.5 workflow adds the `tenji` model
+  four reading/pronunciation models and the `tenji` model
   with pitch metrics disabled; its full Japanese-to-braille conversion is checked
-  against the separate Google Tenji reference vectors. They are skipped unless both
+  against separate Google Tenji reference vectors in a manual `compatibility.yml` run
+  with `tenji-reference=true`. Local CLI tests are skipped unless both
   `MECARI_CLI` (built by `python scripts/build_native.py --with-cli`, Linux only, at
   `build/bin/mecari_analyze_main`) and `MECARI_TEST_MODEL_DIR` (a directory containing
   the current raw `mecari_<name>.bin` or legacy `.bin.xz` models) are set.
 - Markers (`pyproject.toml`, run with `--strict-markers`): `native`, `model`, `network`,
   `slow`. Deselect slow tests with `-m "not slow"`.
 - Native C++ tests (gtest): `python scripts/build_native.py --test`.
+
+For public API changes update the [contract](docs/design/python_api_contract.md),
+[API guide](docs/API.md), generated reference pages and both READMEs.
+Run `python -m mkdocs build --strict` with `scripts/ci/requirements-docs.txt` installed. For changes to
+`train`, check the separate [training kit](docs/TRAINING.md) and
+[offline reproduction procedure](docs/RELEASING.md).
 
 ## Code style
 
