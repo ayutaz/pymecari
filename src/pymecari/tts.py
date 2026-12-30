@@ -9,6 +9,16 @@ from .mapping import AnalysisMapping, map_analysis
 from .phonemes import mora_prosody
 from .types import AnalysisResult
 
+__all__ = [
+    "SpeechFeatures",
+    "StyleBertVITS2Features",
+    "speech_features",
+    "style_bert_vits2_features",
+    "to_style_bert_vits2",
+]
+
+_SPAN_SIZE = 2
+
 
 @dataclass(frozen=True, slots=True)
 class SpeechFeatures:
@@ -55,6 +65,60 @@ class SpeechFeatures:
                 raise ValueError(f"span boundary splits or omits spoken token {token.token_index}")
             counts[index] += count
         return tuple(counts)
+
+
+@dataclass(frozen=True, slots=True)
+class StyleBertVITS2Features:
+    """Strict ``phones / tones / word2ph`` inputs for Style-Bert-VITS2.
+
+    ``word2ph`` is indexed by caller-provided BERT token spans.  The spans are
+    never inferred from Mecari tokens because a token may cover multiple
+    characters or be split differently by a BERT tokenizer.
+    """
+
+    phones: tuple[str, ...]
+    tones: tuple[int, ...]
+    word2ph: tuple[int, ...]
+
+
+def style_bert_vits2_features(
+    result: AnalysisResult,
+    bert_spans: Sequence[tuple[int, int]],
+    *,
+    extended: bool = False,
+) -> StyleBertVITS2Features:
+    """Create Style-Bert-VITS2 arrays from explicit BERT token spans.
+
+    ``bert_spans`` contains half-open Python character ranges in the original
+    input.  Supplying tokenizer pieces without ranges is rejected, since
+    distributing phones across guessed subwords changes the alignment.  An
+    unknown pitch value also fails instead of being silently mapped to low.
+    """
+
+    if not bert_spans:
+        raise ValueError("bert_spans must contain at least one token span")
+    features = speech_features(result, extended=extended)
+    limit = len(features.mapping.original_text)
+    previous = 0
+    for span in bert_spans:
+        if (
+            not isinstance(span, (tuple, list))
+            or len(span) != _SPAN_SIZE
+            or type(span[0]) is not int
+            or type(span[1]) is not int
+            or not previous <= span[0] < span[1] <= limit
+        ):
+            raise ValueError("bert_spans must be ordered, non-overlapping character spans")
+        previous = span[1]
+    if any(value is None for value in features.high):
+        raise ValueError("Style-Bert-VITS2 tones require known pitch for every phone")
+    word2ph = features.counts_for_spans(bert_spans)
+    tones = tuple(1 if value else 0 for value in features.high)
+    return StyleBertVITS2Features(features.phones, tones, word2ph)
+
+
+# Short alias used by examples and downstream adapters.
+to_style_bert_vits2 = style_bert_vits2_features
 
 
 def speech_features(result: AnalysisResult, *, extended: bool = False) -> SpeechFeatures:

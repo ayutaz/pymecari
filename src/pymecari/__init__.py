@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TypeVar
 
-from . import errors, models, types
+from . import errors, models, review, types
 from ._context import ContextDictionary, ContextMatch, ContextRule
 from ._markup import UserDictionary
 from ._native import count_moras, normalize, split_moras
@@ -31,9 +31,20 @@ from .errors import (
     PymecariError,
 )
 from .foreign import ForeignToKanaConverter
+from .ipa import to_ipa
 from .mapping import AnalysisMapping, map_analysis
 from .models import MODEL_RELEASE, MODELS, cache_dir, download_model, model_path
 from .tenji import EditSpan, TenjiConverter, TenjiResult, kana_to_tenji, tenji_to_hiragana
+from .training_kit import (
+    TrainingKitError,
+    TrainingKitIntegrityError,
+    TrainingKitUnavailable,
+    TrainingKitUnsupportedPlatform,
+    download_training_kit,
+    ensure_training_kit,
+    install_training_kit,
+)
+from .training_kit import is_supported_platform as training_kit_supported
 from .types import (
     AccentPhrase,
     AnalysisResult,
@@ -82,6 +93,10 @@ __all__ = [
     "TenjiConverter",
     "TenjiResult",
     "Token",
+    "TrainingKitError",
+    "TrainingKitIntegrityError",
+    "TrainingKitUnavailable",
+    "TrainingKitUnsupportedPlatform",
     "UserDictionary",
     "__version__",
     "accent",
@@ -90,9 +105,12 @@ __all__ = [
     "close_shared_analyzers",
     "count_moras",
     "download_model",
+    "download_training_kit",
+    "ensure_training_kit",
     "errors",
     "g2p",
     "get_shared_analyzer",
+    "install_training_kit",
     "kana_to_tenji",
     "map_analysis",
     "model_path",
@@ -100,8 +118,11 @@ __all__ = [
     "normalize",
     "pronunciation",
     "reading",
+    "review",
     "split_moras",
     "tenji_to_hiragana",
+    "to_ipa",
+    "training_kit_supported",
     "types",
 ]
 
