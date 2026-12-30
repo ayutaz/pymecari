@@ -67,7 +67,7 @@ def build(
     if not expected:
         raise ValueError("empty correction history")
 
-    candidate = ContextDictionary(rules)
+    candidate = ContextDictionary(rules, normalize=base.normalize)
     seen: set[str] = set()
     for number, row in enumerate(source, 1):
         if not isinstance(row, dict) or not isinstance(row.get("text"), str):

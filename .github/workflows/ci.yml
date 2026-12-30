@@ -13,6 +13,11 @@ on:
   pull_request:
     paths-ignore: *docs-only
   workflow_dispatch:
+    inputs:
+      native-review:
+        description: Also run instrumented native regression tests on Linux
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -337,6 +342,45 @@ jobs:
           export PYMECARI_CACHE_DIR="$RUNNER_TEMP/empty-model-cache"
           mkdir -p "$PYMECARI_CACHE_DIR"
           python scripts/ci/smoke_installed.py --phase missing
+
+  instrumented:
+    if: github.event_name == 'workflow_dispatch' && inputs.native-review
+    name: Native tests (${{ matrix.instrument }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        instrument: ["address,undefined", "thread"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Prepare pinned sources and models
+        run: |
+          python scripts/ci/install_bazelisk.py --dest "$RUNNER_TEMP/bazelisk-bin"
+          python scripts/build_native.py --prepare-only
+          python scripts/ci/fetch_models.py --cache-dir .model-cache readings readings_pitch prons prons_pitch tenji pron_aligner foreign_to_kana tenji_whitespace
+          cp .model-cache/models/google-tenji/models-20261227/ja_tenji_whitespace.bin .model-cache/models/models-20261226/
+      - name: Run C ABI and Tenji regression tests including dependencies
+        env:
+          INSTRUMENT: ${{ matrix.instrument }}
+        run: |
+          export MECARI_TEST_MODEL_DIR="$PWD/.model-cache/models/models-20261226"
+          export CC="$(command -v clang)" CXX="$(command -v clang++)"
+          cd build/ws
+          bazelisk test --config=opt --jobs=4 --test_timeout=5400 --local_test_jobs=1 \
+            --copt="-fsanitize=$INSTRUMENT" --linkopt="-fsanitize=$INSTRUMENT" \
+            --copt=-fno-omit-frame-pointer --copt=-O1 --linkopt=--driver-mode=g++ \
+            --test_env=MECARI_TEST_MODEL_DIR --test_env=UBSAN_OPTIONS=halt_on_error=1 \
+            --test_output=errors //pymecari_native/tests:all
+          for target in capi_test tenji_test; do
+            python ../../scripts/ci/assert_no_skips.py "bazel-testlogs/pymecari_native/tests/$target/test.xml"
+          done
 
   ci-ok:
     name: CI OK
