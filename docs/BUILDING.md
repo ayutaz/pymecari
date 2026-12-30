@@ -84,7 +84,11 @@ is executed.  The kit is supported on Linux x86_64, including WSL2.  Native
 Windows, macOS and ARM training remain outside the supported release path.
 In the [macOS ARM64 trial](https://github.com/ayutaz/pymecari/actions/runs/52750469205/job/163265885818)
 the training target required a Gloop futex implementation that includes
-`syscall.h`. This did not affect the inference build.
+`syscall.h`. The [Intel macOS trial](https://github.com/ayutaz/pymecari/actions/runs/52750469205/job/163265886029)
+failed at the same include. The [Windows x64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071563)
+and [Windows ARM64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071241)
+trials stopped at Gloop's `poll.h` and `timeval` dependencies, respectively.
+These failures affect training targets. The inference build uses separate targets.
 Experimental builds for another host must be produced and tested separately
 with `scripts/prepare_training_tools.py` and the archive checks before any
 claim of support is made.

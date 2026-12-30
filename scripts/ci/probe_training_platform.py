@@ -17,6 +17,24 @@ DATA = ROOT / "benchmarks/data"
 WS = ROOT / "build/ws"
 
 
+def training_inputs(
+    root: Path, train: list[_training.Sample], dev: list[_training.Sample]
+) -> list[str]:
+    # Mecari selects the parser by extension. Unnamed files default to LTSV.
+    args = []
+    for option, filename, rows in (
+        ("training_data", "train.mcorpus", train),
+        ("test_data", "dev.mcorpus", dev),
+    ):
+        path = root / filename
+        path.write_bytes("".join(s.markup() + "\n" for s in rows).encode())
+        args.append(f"--{option}={path}")
+    dictionary = sorted({(s.surface, s.pron) for s in train})
+    words = root / "dictionary.ltsv"
+    words.write_bytes("".join(f"surface:{s}\tpron:{p}\n" for s, p in dictionary).encode())
+    return [f"--dictionary={words}", *args]
+
+
 def main() -> None:
     # Windows runner images can provide Bazelisk as an npm .CMD wrapper.
     bazel = shutil.which(os.environ.get("BAZEL", "bazelisk"))
@@ -48,12 +66,7 @@ def main() -> None:
         root = Path(tmp)
         train = _training._load(DATA / "adaptation_train.jsonl", set(), set())
         dev = _training._load(DATA / "adaptation_dev.jsonl", set(), set())
-        for key, rows in [("train", train), ("dev", dev)]:
-            (root / key).write_bytes("".join(s.markup() + "\n" for s in rows).encode())
-        dictionary = sorted({(s.surface, s.pron) for s in train})
-        (root / "words").write_bytes(
-            "".join(f"surface:{s}\tpron:{p}\n" for s, p in dictionary).encode()
-        )
+        inputs = training_inputs(root, train, dev)
         with Analyzer("prons_pitch", offline=True) as base:
             model = base.model_info.path
             if model is None:
@@ -63,9 +76,7 @@ def main() -> None:
                 *train_cmd,
                 "--logtostderr",
                 f"--initial_model={model}",
-                f"--dictionary={root / 'words'}",
-                f"--training_data={root / 'train'}",
-                f"--test_data={root / 'dev'}",
+                *inputs,
                 f"--model_prefix={root / 'trial'}",
                 "--pron_type=prons",
                 "--ja_train_accent=false",
