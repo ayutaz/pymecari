@@ -71,7 +71,7 @@ See the [release checks](RELEASING.md) for validation with an installed wheel.
 
 ### Optional training kit acquisition
 
-The inference wheel never downloads training tools.  On Linux x86_64, an
+Import and inference never download training tools.  On Linux x86_64, an
 explicit `pymecari train --auto-tools ...` downloads the pinned
 `pymecari-training-linux-x86_64.tar.gz` release asset, verifies its SHA-256
 sidecar and manifest, and extracts only the expected regular files into the
@@ -82,6 +82,9 @@ Set `PYMECARI_OFFLINE=1` or pass `--offline` to use a previously verified
 archive without network access.  Missing or corrupt files fail before a tool
 is executed.  The kit is supported on Linux x86_64, including WSL2.  Native
 Windows, macOS and ARM training remain outside the supported release path.
+In the [macOS ARM64 trial](https://github.com/ayutaz/pymecari/actions/runs/52750469205/job/163265885818)
+the training target required a Gloop futex implementation that includes
+`syscall.h`. This did not affect the inference build.
 Experimental builds for another host must be produced and tested separately
 with `scripts/prepare_training_tools.py` and the archive checks before any
 claim of support is made.

@@ -29,6 +29,21 @@ def main() -> None:
     quantizer = "//mecari/tools:quantize_model_main"
     subprocess.run([bazel, "build", *flags, trainer, quantizer], cwd=WS, check=True)
     os.environ["PYMECARI_OFFLINE"] = "1"
+    if os.name == "nt":
+        train_cmd = [bazel, "run", *flags, trainer, "--"]
+        quantize_cmd = [bazel, "run", *flags, quantizer, "--"]
+    else:
+        # Match the isolated kit layout. Bazel run can initialize the ICU
+        # transliterator without loading its data when RUNFILES_DIR is absent.
+        tools = WS / "bazel-bin/mecari"
+        runfiles = tools / "mecari_train_main.runfiles"
+        data = runfiles / "_main/mecari/bazel/icudt78l.dat"
+        if not data.is_file():
+            raise FileNotFoundError(data)
+        os.environ["RUNFILES_DIR"] = str(runfiles)
+        os.environ["ICU_DATA"] = str(data.parent)
+        train_cmd = [str(tools / "mecari_train_main")]
+        quantize_cmd = [str(tools / "tools/quantize_model_main")]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         train = _training._load(DATA / "adaptation_train.jsonl", set(), set())
@@ -45,11 +60,8 @@ def main() -> None:
                 raise ValueError("missing base")
         subprocess.run(
             [
-                bazel,
-                "run",
-                *flags,
-                trainer,
-                "--",
+                *train_cmd,
+                "--logtostderr",
                 f"--initial_model={model}",
                 f"--dictionary={root / 'words'}",
                 f"--training_data={root / 'train'}",
@@ -70,11 +82,7 @@ def main() -> None:
         out = root / "candidate.bin"
         subprocess.run(
             [
-                bazel,
-                "run",
-                *flags,
-                quantizer,
-                "--",
+                *quantize_cmd,
                 f"--model={root / 'trial.model'}",
                 f"--output={out}",
                 "--type=fixed8",

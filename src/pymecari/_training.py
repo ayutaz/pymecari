@@ -157,8 +157,6 @@ def _check_candidates(folder: Path, args: argparse.Namespace) -> None:
 
 def _fit(folder: Path, tools: Path, base: Path, args: argparse.Namespace) -> Path:
     env = {**os.environ, "RUNFILES_DIR": str(tools / "runfiles")}
-    if args.tools is not None and getattr(args, "auto_tools", False):
-        raise ValueError("choose either --tools or --auto-tools")
     spec = models.resolve_model(args.model)
     pron_type = getattr(spec, "pron_type", "prons")
     commands = [

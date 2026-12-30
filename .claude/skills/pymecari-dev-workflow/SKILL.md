@@ -35,7 +35,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 
 macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時間以上かかることがある（develop 向けの PR では作らない。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。マージ後の develop の Build wheels が失敗したら、すぐに直す）。待つときは `gh run watch` か Monitor を使い、短い間隔でポーリングしない。
 
-`ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。通常の PR 検証と区別する。
+`ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。通常の PR 検証と区別する。
 `benchmark.yml` の `phase12-only` は長時間の Linux 負荷試験だけを実行する。件数、出力一致、メモリと GIL の状態を別々に確認する。
 
 ## ローカルでのビルドと検証（Windows ホスト + WSL2 Ubuntu）

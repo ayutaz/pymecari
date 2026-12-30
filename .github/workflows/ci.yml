@@ -18,6 +18,11 @@ on:
         description: Test the upstream training targets on additional build hosts
         type: boolean
         default: false
+      training-hosts:
+        description: Hosts to include when training-platforms is enabled
+        type: choice
+        options: [all, linux-arm, macos, windows, linux-arm-and-windows]
+        default: all
       native-review:
         description: Also run instrumented native regression tests on Linux
         type: boolean
@@ -357,7 +362,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+        os: >-
+          ${{ fromJSON(
+            inputs.training-hosts == 'linux-arm' && '["ubuntu-24.04-arm"]' ||
+            inputs.training-hosts == 'macos' && '["macos-15","macos-15-intel"]' ||
+            inputs.training-hosts == 'windows' && '["windows-2025","windows-11-arm"]' ||
+            inputs.training-hosts == 'linux-arm-and-windows' && '["ubuntu-24.04-arm","windows-2025","windows-11-arm"]' ||
+            '["ubuntu-24.04-arm","macos-15","macos-15-intel","windows-2025","windows-11-arm"]'
+          ) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     steps:
