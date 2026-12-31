@@ -54,6 +54,7 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent
 
 | やりたいこと | 使う機能 |
 |---|---|
+| インストールとモデルをオフラインで確認する | [`pymecari doctor`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#model-cache-management) |
 | 前後の文に応じて読みを直す | [読みの指定と辞書](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
 | 金額を小数読みと通貨読みに切り替える | [用途別の辞書例](https://github.com/ayutaz/pymecari/blob/main/examples/term_profiles.py) |
 | 音声合成用に音素と高さを取り出す | [`speech_features`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) |

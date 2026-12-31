@@ -5,6 +5,7 @@ import platform
 import tempfile
 from pathlib import Path
 
+from domain_quality import BASELINE, compare
 from domain_quality import main as domains
 
 from pymecari import Analyzer
@@ -112,9 +113,15 @@ def main():
                 )
                 print(render_report(report))
                 result[key] = {"sha256": report["sha256"], "rows": evaluate(model, target, accent)}
+    result["regression"] = compare(
+        result["domains"], json.loads(BASELINE.read_text(encoding="utf-8"))
+    )
+    print("Domain changes", result["regression"])
     Path("quality.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    if result["regression"]["losses"]:
+        raise ValueError("domain regression (see quality.json for TSV line numbers)")
 
 
 if __name__ == "__main__":

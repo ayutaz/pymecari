@@ -42,9 +42,9 @@ on:
         type: boolean
         default: false
       phase12-part:
-        description: Run all three load measurements in parallel or repeat one
+        description: Run the three load measurements, one part, or the separate resume benchmark
         type: choice
-        options: [all, stream, "0x24", "4x6"]
+        options: [all, stream, "0x24", "4x6", resume]
         default: all
       phase12-rows:
         description: Number of distinct generated input lines for the Phase 12 workload
@@ -187,7 +187,10 @@ jobs:
     if: >-
       !cancelled() && !inputs.phase12-only && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
       (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
-    runs-on: ${{ matrix.runner }}
+    # Give Apple Silicon a second hosted image on the first non-tag rerun.
+    runs-on: >-
+      ${{ github.ref_type != 'tag' && github.run_attempt == '2' &&
+          matrix.runner == 'macos-15' && 'macos-26' || matrix.runner }}
     permissions:
       contents: read
       actions: read # download artifacts of another run
@@ -347,7 +350,14 @@ jobs:
       - name: Fetch and verify pronunciation model
         run: python scripts/ci/fetch_models.py --cache-dir .model-cache prons_pitch
 
+      - name: Measure interrupted and resumed JSONL processing
+        if: matrix.part == 'resume'
+        env:
+          PHASE12_ROWS: ${{ inputs.phase12-rows }}
+        run: python benchmarks/bench_resume.py --rows "$PHASE12_ROWS" --out benchmarks/results/phase12
+
       - name: Run Phase 12 large-input workload
+        if: matrix.part != 'resume'
         env:
           PHASE12_ROWS: ${{ inputs.phase12-rows }}
           PHASE12_PART: ${{ matrix.part }}

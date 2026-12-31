@@ -25,6 +25,10 @@ small{color:#41636a}</style>
 <script>
 "use strict";
 const $=id=>document.getElementById(id),area=document.querySelector("main"),info=document.querySelector("[role=status]"),size=20;
+let dirty=false;
+window.addEventListener("beforeunload",event=>{
+ if(dirty){event.preventDefault();event.returnValue=true}
+});
 let rows=[],visible=[],page=0,history=[],freq=new Map();
 function node(parent,tag,content=""){
  const el=document.createElement(tag); el.textContent=content;parent.append(el);return el;
@@ -57,12 +61,12 @@ function snapshot(items){
 function status(){
  const count=rows.filter(r=>r.state==="approved").length;
  $("save").disabled=!count;$("resume").disabled=!rows.length;$("undo").disabled=!history.length;
- info.textContent=rows.length+"件中 "+count+"件承認 ・ 表示対象 "+visible.length+"件 ・ "+(page+1)+" / "+Math.max(1,Math.ceil(visible.length/size))+"ページ";
+ info.textContent=(dirty?"未保存 ・ ":"")+rows.length+"件中 "+count+"件承認 ・ 表示対象 "+visible.length+"件 ・ "+(page+1)+" / "+Math.max(1,Math.ceil(visible.length/size))+"ページ";
 }
 function decide(items,state){
  const bad=state==="approved"&&items.find(r=>!valid(r));
  if(bad){info.textContent=bad.id+" のひらがな・理由・前後の文脈・アクセント核を確認してください。";return}
- snapshot(items);for(const r of items)r.state=state;render();
+ if(!items.length)return;dirty=true;snapshot(items);for(const r of items)r.state=state;render();
 }
 function card(r){
  const chars=Array.from(r.text),box=node(area,"section"),p=node(box,"p",chars.slice(0,r.start).join(""));
@@ -77,7 +81,7 @@ function card(r){
  for(const [k,label] of Object.entries({pron:"読み（ひらがな）",accent_type:"アクセント核（0 は平板、空欄は未指定）",left:"直前",right:"直後",reason:"理由"})){
   const f=field(box,label,r[k]??"");
   f.onfocus=()=>snapshot([r]);
-  f.oninput=()=>{r[k]=k==="accent_type"?(f.value===""?null:(/^\d+$/.test(f.value)?Number(f.value):f.value)):f.value;r.state="pending";preview();status()};
+  f.oninput=()=>{dirty=true;r[k]=k==="accent_type"?(f.value===""?null:(/^\d+$/.test(f.value)?Number(f.value):f.value)):f.value;r.state="pending";preview();status()};
  }
  preview();
  for(const [key,name] of Object.entries({approved:"承認",rejected:"却下",pending:"保留"}))node(box,"button",name).onclick=()=>decide([r],key);
@@ -110,16 +114,17 @@ $("pick").onchange=async()=>{
    if(![item.left,item.right,item.pron,item.reason].every(v=>typeof v==="string")||!["pending","approved","rejected"].includes(item.state))throw Error();
    data.push(item);counts.set(surface,(counts.get(surface)||0)+1);
   }
-  rows=data;history=[];freq=counts;page=0;render();
+  if(dirty&&!window.confirm("未保存の変更を破棄して読み込みますか？"))return;
+  dirty=false;rows=data;history=[];freq=counts;page=0;render();
  }catch{info.textContent="候補の形式または文字位置が不正です。"}
  finally{$("pick").disabled=false;$("pick").value=""}
 };
 for(const id of ["query","filter","order"])$(id).oninput=()=>{page=0;render()};
 $("prev").onclick=()=>{page--;render()};$("next").onclick=()=>{page++;render()};
-$("undo").onclick=()=>{for(const [i,old] of history.pop())rows[i]=old;render()};
+$("undo").onclick=()=>{dirty=true;for(const [i,old] of history.pop())rows[i]=old;render()};
 $("yes").onclick=()=>decide(visible.slice(page*size,(page+1)*size),"approved");
 $("no").onclick=()=>decide(visible.slice(page*size,(page+1)*size),"rejected");
-$("resume").onclick=()=>download("session",rows.map(r=>({...r,session:"pymecari-review-1",approved:false})));
+$("resume").onclick=()=>{download("session",rows.map(r=>({...r,session:"pymecari-review-1",approved:false})));dirty=false;status()};
 $("save").onclick=()=>{
  const approved=rows.filter(r=>r.state==="approved");
  if(!approved.every(valid)){info.textContent="承認した入力を確認してください";return}

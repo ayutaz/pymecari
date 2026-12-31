@@ -130,6 +130,8 @@ def find_near_duplicates(
     found: list[NearDuplicate] = []
     for i, left in enumerate(normalized):
         for j in range(i + 1, len(rows)):
+            if rows[i].text == rows[j].text:
+                continue
             ratio = difflib.SequenceMatcher(None, left, normalized[j], autojunk=False).ratio()
             if ratio >= threshold:
                 found.append(NearDuplicate(rows[i].id, rows[j].id, round(ratio, 6)))
@@ -374,9 +376,14 @@ def split_examples(
     """Keep shared targets, identical masked contexts and similar sentences together."""
     rows = sorted(examples, key=lambda r: r.id)
     if len({r.id for r in rows}) != len(rows) or len({_normal_form(r.text) for r in rows}) != len(
-        rows
+        {r.text for r in rows}
     ):
         raise ValueError("duplicate ID or normalized sentence")
+    last: dict[str, int] = {}
+    for row in sorted(rows, key=lambda r: r.start):
+        if row.start < last.get(row.text, 0):
+            raise ValueError("duplicate or overlapping correction spans")
+        last[row.text] = row.end
     parent = {row.id: row.id for row in rows}
 
     def root(k: str) -> str:
@@ -387,7 +394,7 @@ def split_examples(
 
     owners: dict[tuple[str, ...], str] = {}
     for row in rows:
-        keys: list[tuple[str, ...]] = [(_normal_form(row.surface),)]
+        keys: list[tuple[str, ...]] = [(_normal_form(row.surface),), ("sentence", row.text, "")]
         if row.start or row.end < len(row.text):
             keys.append((_normal_form(row.text[: row.start]), _normal_form(row.text[row.end :])))
         for key in keys:

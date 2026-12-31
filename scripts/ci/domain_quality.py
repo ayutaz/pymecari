@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from pymecari import Analyzer
+from pymecari import Analyzer, models
 from pymecari._quality import score, span_pron
 from pymecari.profiles import profile
 
@@ -85,6 +85,48 @@ def evaluate(model):
                         count[f"{label}.{metric}.{val}"] += 1
     print(model, dict(counters["total"]))
     return dict(counts=counters, rows=results)
+
+
+BASELINE = DATA / "domain_baseline.json"
+METRICS = ("strict_model", "accepted", "boundary", "accent")
+
+
+def snapshot(domains):
+    """Encode each scored TSV line in order, retaining inapplicable metrics."""
+    matrix = {}
+    expected = list(range(2, len(fixtures()) + 2))
+    for name in ("readings_pitch", "prons_pitch"):
+        rows = {int(i): r for i, r in domains[name]["rows"].items()}
+        if sorted(rows) != expected:
+            raise ValueError(f"incomplete domain results for {name}")
+        for label in ("base", "profile"):
+            for metric in METRICS:
+                cells = []
+                for i in expected:
+                    value = rows[i][label].get(metric)
+                    if value is None and metric not in {"boundary", "accent"}:
+                        raise ValueError(f"missing {metric} on line {i}")
+                    cells.append("1" if value is True else "0" if value is False else "-")
+                matrix[f"{name}.{label}.{metric}"] = "".join(cells)
+    return dict(fixture_sha256=DIGEST, release=models.MODEL_RELEASE, matrix=matrix)
+
+
+def compare(domains, reference):
+    current = snapshot(domains)
+    if any(reference[key] != current[key] for key in ("fixture_sha256", "release")):
+        raise ValueError("incompatible quality baseline")
+    if current["matrix"].keys() != reference["matrix"].keys():
+        raise ValueError("incomplete quality baseline")
+    gains = {}
+    losses = {}
+    for key, actual in current["matrix"].items():
+        previous = reference["matrix"][key]
+        for line, (a, b) in enumerate(zip(previous, actual, strict=True), 2):
+            if a not in "10-" or (a == "-") != (b == "-"):
+                raise ValueError(f"invalid scoring coverage for {key} at line {line}")
+            if a != b:
+                (losses if a == "1" else gains).setdefault(key, []).append(line)
+    return dict(reference=reference["sha"], gains=gains, losses=losses)
 
 
 def main():

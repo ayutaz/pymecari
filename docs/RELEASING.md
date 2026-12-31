@@ -37,10 +37,21 @@ installation and cache reuse offline. Investigate any mismatch before changing
 a pin. Check `scripts/ci/check_training_variants.py` for all model families.
 The optional `training-platforms` builds do not add release targets.
 
+On non-tag runs the first rerun of Apple Silicon unit, wheel and benchmark
+jobs uses `macos-26`. The original run and later attempts use `macos-15`.
+Retry failed jobs if a runner could not be acquired. Record the actual
+image in the job log. Investigate build or test failures before retrying.
+Keep both architectures and all Python checks.
+
 Compare `quality.json` in `quality` and `quality-aarch64`. Review the domain
 scores, setting trials and model variants separately. Check `profile-timing.json`
 for the measurement environment. Validation with `train --check` covers inputs
-only. Keep the WSL2 training result separate from installation and cache reuse.
+only. Check `regression.losses` on both architectures and inspect any changed
+TSV lines. The committed `benchmarks/data/domain_baseline.json` stores correct (1),
+incorrect (0) and unscored (-) entries from line 2 in order. Update it only after
+reviewing both reports for the same commit. Use `scripts.ci.domain_quality.snapshot`
+on each report's `domains`, require equality and include `sha` for provenance.
+Keep the evaluation set separate from tuning. Keep the WSL2 training result separate from installation and cache reuse.
 
 When preparing Linux audit inputs on Windows, use
 `git -c core.autocrlf=false archive` for both the selected repository commit and

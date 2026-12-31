@@ -787,6 +787,7 @@ Use `pymecari COMMAND --help` for the flags accepted by each command.
 | `pymecari readings ACTION ...` | Generate, inspect and merge dictionaries, [review proposed corrections](#review-pronunciations-before-applying-changes) or manage local candidates. Use `pymecari readings --help` to list actions. |
 | `pymecari cache ACTION [MODEL ...]` | [Inspect or transfer verified model files](#model-cache-management). `remove` previews changes unless you pass `--apply`. |
 | `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL, CSV, TSV or Parquet corrections without a model, or choose `--tools KIT` or `--auto-tools` with `--output NEW_DIRECTORY` to adapt a model (default `prons_pitch`) on Linux x86_64 (including WSL2) or aarch64. See [training options, outputs and exit codes](TRAINING.md). |
+| `pymecari doctor [-m MODEL ...]` | Check the native ABI and model files offline. [Read the result](#model-cache-management). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Analysis options for `analyze`, `diagnostics`, `corpus` and `preprocess` include `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
@@ -1107,6 +1108,16 @@ Do not modify a model file in place while an `Analyzer` uses it: replace it with
 
 ### Model cache management
 
+Run `python -m pymecari doctor` before going offline. It checks `prons_pitch` by default.
+Use `pymecari doctor -m readings_pitch -m prons_pitch` to check both. The JSON includes
+Python, OS, architecture, loaded ABI, model status and fixes. Exit 1 means a required check
+failed. Optional packages and training platform eligibility are informational. This command
+does not download, repair or run inference. Check the reported paths before sharing logs.
+
+`cache inspect NAME` exits 1 for a missing or invalid model. Without names, missing
+models are listed and only invalid files fail inspection. The JSON remains on stdout.
+Runtime CLI errors include a suggested next step on stderr.
+
 `pymecari info` includes training platform eligibility. `cache inspect` checks
 installed model sizes and hashes. `cache export prons_pitch --directory DIR`
 builds an offline cache tree. Copy it to the destination and use `cache import
@@ -1247,6 +1258,9 @@ Changing an entry clears its approval. Search by text or reason, filter pending
 rows or model disagreements, and sort by frequency or review reason. Bulk
 decisions affect just the visible page. Use Undo for recent edits. Save a
 `session.jsonl` file to resume later, or `approved.jsonl` for accepted rows.
+Editing, deciding or undoing marks the session unsaved. Replacing it prompts for
+confirmation. Browsers may also warn when leaving the page. Only requesting the
+full session download clears the warning. Verify the file was saved before closing.
 Only a page of cards is rendered, but the file and its records must fit in memory.
 The pitch contour is an editorial preview. A blank nucleus is unknown and zero
 is flat. Confirm mora counts with the Python validator before applying corrections.
@@ -1285,7 +1299,7 @@ and numeric fragments next to signs and date components.
 pymecari analyze '3本です' --profile numbers --explain --fields pron
 pymecari readings import terms.csv terms.context.json --normalize
 pymecari readings merge merged.context.json draft.context.json terms.context.json
-pymecari readings inspect merged.context.json --source samples.jsonl
+pymecari readings inspect merged.context.json --source samples.jsonl --against draft.context.json --strict
 ```
 
 CSV and TSV need a header with `surface` and `pron`. Optional columns are
@@ -1295,10 +1309,16 @@ its normalization setting. Merge requires identical normalization. Later
 files win for equal spans, preserving relative priorities within a file.
 Inspect unused rules against a sample and keep old files to roll back.
 Read back `hits` in rule order, with exact duplicates collapsed.
+`--against` compares rules and normalization. Add `--source` with unique string IDs
+and text for `impact`. It lists IDs whose resolved spans differ (`reprocess`),
+are ambiguous (`conflict`), or only have different rule evidence (`evidence_only`).
+This preview does not run inference. `--strict` exits 1 for duplicate, conflicting
+or shadowed rules or unresolved matches. Unused rules alone are informational.
 
 `analyze --config FILE` accepts a JSON object with `model`, `fields` (comma
 separated), `user_dict`, `profile` (list of group names), `threads`, `offline`,
-`explain`, `progress` and `table`. File keys override command line values.
+`explain`, `progress` and `table`. File keys override command line values
+except that `offline: false` cannot disable `--offline` or `PYMECARI_OFFLINE=1`.
 Choose a dictionary or repeated `--profile` options. `--progress` writes counts
 and time to stderr. `--table` writes tab-separated JSON values without headers.
 For a long stream compile a single dictionary with `readings generate`.

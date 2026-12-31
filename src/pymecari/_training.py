@@ -11,14 +11,15 @@ import os
 import platform
 import re
 import subprocess
-import sys
 import tempfile
-from dataclasses import dataclass
+from collections import Counter, defaultdict
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from . import _quality, models
 from ._context import _unique_object
+from ._diagnostics import error
 from ._markup import UserDictionary
 from .analyzer import Analyzer
 from .phonemes import split_moras
@@ -49,6 +50,9 @@ class Sample:
     accent_type: int | None = None
 
     def markup(self) -> str:
+        return self.text[: self.start] + self.annotation() + self.text[self.end :]
+
+    def annotation(self) -> str:
         if self.accent_type is None:
             annotation = "{" + self.pron + "}"
         else:
@@ -61,7 +65,7 @@ class Sample:
                 else "".join(moras)
             )
             annotation = "(^" + body + ")"
-        return f"{self.text[: self.start]}[{self.surface}]{annotation}{self.text[self.end :]}"
+        return f"[{self.surface}]{annotation}"
 
 
 def _sample(row: dict[str, Any], *, allow_accent: bool = False) -> Sample:
@@ -119,22 +123,53 @@ def _records(source: Path) -> Any:
             yield obj
 
 
+def _corpus(rows: list[Sample]) -> bytes:
+    groups: dict[str, list[Sample]] = defaultdict(list)
+    for item in rows:
+        groups[item.text].append(item)
+    pieces: list[str] = []
+    for text, group in groups.items():
+        pos = 0
+        for item in sorted(group, key=lambda x: x.start):
+            pieces.extend((text[pos : item.start], item.annotation()))
+            pos = item.end
+        pieces.extend((text[pos:], "\n"))
+    return "".join(pieces).encode()
+
+
 def _load(
     source: Path, keys: set[str], texts: set[str], *, allow_accent: bool = False
 ) -> list[Sample]:
-    samples = []
+    samples: list[Sample] = []
+    ids: dict[str, str] = {}
+    groups: dict[str, list[Sample]] = defaultdict(list)
     try:
         for row in _records(source):
             item = _sample(row, allow_accent=allow_accent)
-            if item.key in keys or item.text in texts:
-                raise ValueError("duplicate ID or sentence within or across splits")
-            keys.add(item.key)
-            texts.add(item.text)
+            if (
+                item.key in keys
+                or item.text in texts
+                or ids.setdefault(item.key, item.text) != item.text
+            ):
+                raise ValueError("duplicate ID or sentence across splits or distinct texts")
+            if any(item.start < r.end and r.start < item.end for r in groups[item.text]):
+                raise ValueError("duplicate or overlapping correction spans")
+            groups[item.text].append(item)
             samples.append(item)
     except (ValueError, csv.Error) as exc:
         raise ValueError(f"{source.name}:{len(samples) + 1}: {exc}") from exc
     if not samples:
         raise ValueError(f"empty input: {source.name}")
+    counts = Counter(item.key for item in samples)
+    for i, item in enumerate(samples):
+        if counts[item.key] > 1:
+            key = f"{item.key}@{item.start}-{item.end}"
+            if key in keys or key in ids:
+                raise ValueError(f"{source.name}:{i + 1}: duplicate ID {key!r}")
+            samples[i] = replace(item, key=key)
+            keys.add(key)
+    keys.update(ids)
+    texts.update(groups)
     return samples
 
 
@@ -291,6 +326,10 @@ def _train(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
         raise ValueError("epochs must be in 1..100")
     summary: dict[str, Any] = {
         "format": "pymecari-training-v1",
+        "sentences": {
+            name: len({x.text for x in rows})
+            for name, rows in (("train", train), ("dev", dev), ("holdout", held))
+        },
         "train": len(train),
         "dev": len(dev),
         "holdout": len(held),
@@ -338,7 +377,7 @@ def _produce(
             folder = Path(tmp)
             for name, rows in [("train", train), ("dev", dev)]:
                 file = folder / f"{name}.mcorpus"
-                file.write_bytes("".join(x.markup() + "\n" for x in rows).encode())
+                file.write_bytes(_corpus(rows))
                 summary[name + "_sha256"] = _hash(file)
             dictionary = sorted({(s.surface, s.pron) for s in train})
             (folder / "dictionary.ltsv").write_bytes(
@@ -395,7 +434,7 @@ def command(args: argparse.Namespace) -> int:
         ImportError,
         subprocess.CalledProcessError,
     ) as exc:
-        print(f"pymecari train: {exc}", file=sys.stderr)
+        error(str(exc), "train")
         return 1
     return 0
 
