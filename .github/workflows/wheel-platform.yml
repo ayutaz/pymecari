@@ -163,12 +163,23 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The test runner is a fresh host, even for container-built Linux wheels.
+      # Avoid a second queue for Apple Silicon runners. Each Python still
+      # gets its own venv, compiler-free PATH, scratch directory and reports.
+      - name: Test all interpreters on the Apple Silicon build host
+        if: fromJSON(inputs.recipe).name == 'macos-arm64' && !inputs.skip-install-tests
+        uses: ./.github/actions/install-test
+        with:
+          wheel-dir: dist/final
+          versions: '3.12 3.11 3.13 3.14 3.15 3.15t 3.13t 3.14t'
+          name: macos-arm64
+          model-cache: ${{ inputs.cache-mode }}
+
+  # Other platforms use fresh runners as soon as the build finishes.
   # Keep 3.12 separate because it also exercises Arrow and worker recovery.
   install-test:
     name: Install test (${{ fromJSON(inputs.recipe).name }}, ${{ matrix.versions }})
     needs: build
-    if: ${{ !inputs.skip-install-tests }}
+    if: ${{ !inputs.skip-install-tests && fromJSON(inputs.recipe).name != 'macos-arm64' }}
     runs-on: ${{ fromJSON(inputs.recipe).name == 'linux-x86_64' && 'ubuntu-latest' || fromJSON(inputs.recipe).runner }}
     timeout-minutes: 90
     strategy:

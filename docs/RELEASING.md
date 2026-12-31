@@ -9,8 +9,8 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 On the exact candidate SHA, run the compatibility workflow with
 `tenji-reference=true` and inspect its comparison artifact and upstream test.
 Ordinary push and pull request runs skip this job. Inspect all six wheel builds and the eight
-install-test interpreters per platform. Read all four test groups per wheel
-in `wheel-platform.yml`. Count each version once and exclude the informational
+install-test interpreters per platform. Read both groups in the macOS arm64 build log
+and all four installation jobs per other wheel in `wheel-platform.yml`. Count each version once and exclude the informational
 3.16 job. Check online retrieval, offline reuse,
 missing-model handling and the GIL state on free-threaded interpreters.
 Record the run IDs, event, head SHA and temporary merge tree in the

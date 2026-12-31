@@ -181,9 +181,9 @@ In that environment it:
 3. repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache,
 4. checks that `PYMECARI_OFFLINE=1` with an empty cache raises `ModelNotFoundError`.
 
-The current workflow starts four groups for each platform as soon as that
-wheel is ready. Each group downloads its wheel on a fresh host. Python 3.12
-runs separately for the extra columnar tests where available. Python 3.16
+Checks start separately for each platform. The macOS arm64 build host runs
+two groups concurrently. Other platforms download their wheel on four fresh
+hosts. Python 3.12 handles the extra columnar tests where available. Python 3.16
 and 3.16t remain informational on Linux x86_64. See the
 [wheel build procedure](BUILDING.md) for the full matrix.
 

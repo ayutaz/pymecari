@@ -130,7 +130,6 @@ runs:
         WHEEL: ${{ inputs.name }}
         WHEEL_DIR: ${{ inputs.wheel-dir }}
       run: |
-        failed=()
         {
           echo "## Install test: ${WHEEL}"
           echo
@@ -139,48 +138,68 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
         read -r -a versions <<< "${VERSIONS:?missing versions}"
         (( ${#versions[@]} > 0 )) || exit 1
-        for v in "${versions[@]}"; do
-          var="PY${v/./}"
-          var="${var/t/T}"  # 3.13t -> PY313T (bash 3.2 on macOS has no ${x^^})
-          py="${!var}"
-          [[ -n "$py" ]] || { echo "::error::No interpreter for $v"; exit 1; }
-          if [[ "$v" == "3.11" ]]; then
-            cache="$RUNNER_TEMP/model-cache-empty-$v"
-            rm -rf "$cache"
-          else
-            cache=".model-cache"
+        test_versions() {
+          local v var py cache actual result
+          local -a failed=()
+          for v in "$@"; do
+            var="PY${v/./}"
+            var="${var/t/T}"  # 3.13t -> PY313T (bash 3.2 on macOS has no ${x^^})
+            py="${!var}"
+            [[ -n "$py" ]] || { echo "::error::No interpreter for $v"; exit 1; }
+            if [[ "$v" == "3.11" ]]; then
+              cache="$(mktemp -d "$RUNNER_TEMP/model-cache-empty-$v.XXXXXXXX")"
+            else
+              cache=".model-cache"
+            fi
+            actual="$("$py" -c 'import sys, sysconfig; print("%d.%d" % sys.version_info[:2] + ("t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""))')"
+            if [[ "$actual" != "$v" ]]; then
+              echo "::error::Expected Python $v, got $actual"
+              failed+=("$v")
+              continue
+            fi
+            echo "::group::Python $v ($py, model cache: $cache)"
+            if "$py" _tests/scripts/ci/install_test.py \
+                --wheel-dir "$WHEEL_DIR" \
+                --tests-root _tests \
+                --cache-dir "$cache" \
+                --work-dir "$RUNNER_TEMP/install-test-$v"; then
+              result="OK"
+            else
+              result="FAILED"
+              failed+=("$v")
+            fi
+            echo "::endgroup::"
+            if [[ "$result" == "FAILED" ]]; then
+              echo "::error title=install test (${WHEEL}, Python $v)::install_test.py failed; expand the 'Python $v' group above"
+            fi
+            echo "Python $v: $result"
+            echo "| $v | \`$("$py" -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo '?')\` | $result |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if (( ${#failed[@]} )); then
+            echo "::error title=install test (${WHEEL})::failed on Python ${failed[*]}"
+            exit 1
           fi
-          actual="$("$py" -c 'import sys, sysconfig; print("%d.%d" % sys.version_info[:2] + ("t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""))')"
-          if [[ "$actual" != "$v" ]]; then
-            echo "::error::Expected Python $v, got $actual"
-            failed+=("$v")
-            continue
-          fi
-          echo "::group::Python $v ($py, model cache: $cache)"
-          if "$py" _tests/scripts/ci/install_test.py \
-              --wheel-dir "$WHEEL_DIR" \
-              --tests-root _tests \
-              --cache-dir "$cache" \
-              --work-dir "$RUNNER_TEMP/install-test-$v"; then
-            result="OK"
-          else
-            result="FAILED"
-            failed+=("$v")
-          fi
-          echo "::endgroup::"
-          if [[ "$result" == "FAILED" ]]; then
-            echo "::error title=install test (${WHEEL}, Python $v)::install_test.py failed; expand the 'Python $v' group above"
-          fi
-          echo "Python $v: $result"
-          echo "| $v | \`$("$py" -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo '?')\` | $result |" >> "$GITHUB_STEP_SUMMARY"
-        done
-        if (( ${#failed[@]} )); then
-          echo "::error title=install test (${WHEEL})::failed on Python ${failed[*]}"
-          exit 1
+        }
+
+        if [[ "$WHEEL" == macos-arm64 ]]; then
+          # Run two independent sets on the same host. Buffer one log so
+          # Actions groups cannot interleave. Collect both exit statuses.
+          [[ ${#versions[@]} == 8 ]] || exit 1
+          log="$RUNNER_TEMP/second-install-group.log"
+          test_versions "${versions[@]:4}" >"$log" 2>&1 &
+          second=$!
+          (test_versions "${versions[@]:0:4}") &
+          first=$!
+          rc=0
+          wait "$first" || rc=1
+          wait "$second" || rc=1
+          cat "$log"
+          exit "$rc"
         fi
+        test_versions "${versions[@]}"
 
     - name: Upload worker comparisons
-      if: always() && inputs.versions == '3.12' && env.PYMECARI_TEST_WORKER_MATRIX == '1' && inputs.name != 'windows-arm64'
+      if: always() && contains(format(' {0} ', inputs.versions), ' 3.12 ') && env.PYMECARI_TEST_WORKER_MATRIX == '1' && inputs.name != 'windows-arm64'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: worker-comparisons-${{ inputs.name }}
