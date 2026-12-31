@@ -172,6 +172,21 @@ Release wheels are built by `.github/workflows/build-wheels.yml` (called by
 `scripts/ci/check_wheel.py` and `scripts/ci/check_native_deps.py --strict-exports`,
 then install-tested on Python 3.11–3.15 and 3.13t–3.15t.
 
+`build-wheels.yml` selects the platforms. Each call to `wheel-platform.yml`
+builds one wheel, uploads its native evidence and starts its own installation
+jobs. The groups are 3.12 alone, 3.11/3.13/3.14, 3.15/3.15t and 3.13t/3.14t.
+Each interpreter gets a clean environment. The 3.12 job also handles optional
+Arrow and worker checks where available. Two input formats can be checked
+concurrently. Recovery and IPC repetitions still run separately.
+Inspect **Build wheels OK** and all groups for each selected platform.
+The Benchmark workflow can request builds without installation tests.
+
+For a same-repository `develop` to `main` PR, the library build can save
+its Bazel disk cache under the PR merge ref. It is unavailable to the release
+build. Only pushes to `main` or `develop` save large repository archives.
+Record runner queue time separately from build and test time when investigating
+slow runs. A cache miss can still require a full native compilation.
+
 | Wheel | Runner | Build environment | Post-processing |
 |---|---|---|---|
 | Linux x86_64 / aarch64 | `ubuntu-24.04` / `ubuntu-24.04-arm` | `manylinux_2_28` container, clang from `dnf`, `--extra-config pymecari_static_cxx` | `auditwheel repair --plat manylinux_2_28_*` |

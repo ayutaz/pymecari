@@ -112,9 +112,9 @@ runs:
     #         to reserve cache". They fall back to the library-only entry of the same recipe.
     #   repo: Bazel repository cache (downloaded archives), keyed by the upstream SHA + patches.
     #         Saved by library-only builds (the wheels); the others restore it.
-    # Pull requests restore but never save (cache poisoning / quota; a PR can only read the
-    # caches of its own ref, its base branch and the default branch). The caches PRs use
-    # are saved by pushes to main.
+    # Only a same-repository develop -> main PR may save the library's
+    # content-addressed disk cache on its own merge ref. Other PRs and
+    # release builds only restore. Never save repository archives on PRs.
     - name: Compute cache keys and paths
       id: key
       shell: bash
@@ -236,7 +236,12 @@ runs:
       run: du -sh "$DISK" "$REPO" 2>/dev/null || true
 
     - name: Save Bazel disk cache
-      if: inputs.cache == 'true' && github.event_name != 'pull_request' && steps.restore-disk.outputs.cache-hit != 'true'
+      if: >-
+        inputs.cache == 'true' && steps.restore-disk.outputs.cache-hit != 'true' &&
+        (github.event_name != 'pull_request' ||
+         (github.base_ref == 'main' && github.head_ref == 'develop' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          steps.key.outputs.library-only == 'true'))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.key.outputs.disk }}
@@ -245,7 +250,13 @@ runs:
     # Only library-only builds save it: the same key is computed by every Linux x86_64 job,
     # and the losers of that race spent ~40 s compressing 1.6 GB before "Unable to reserve".
     - name: Save Bazel repository cache
-      if: inputs.cache == 'true' && github.event_name != 'pull_request' && steps.key.outputs.library-only == 'true' && steps.restore-repo.outputs.cache-hit != 'true'
+      # Reuse an existing upstream archive cache even after patch-only edits.
+      # Bazel fetches missing inputs. Limit large snapshots to persistent branches.
+      if: >-
+        inputs.cache == 'true' && github.event_name == 'push' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') &&
+        steps.key.outputs.library-only == 'true' && steps.restore-repo.outputs.cache-hit != 'true' &&
+        (github.ref == 'refs/heads/main' || !steps.restore-repo.outputs.cache-matched-key)
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.key.outputs.repo }}

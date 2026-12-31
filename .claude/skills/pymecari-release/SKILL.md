@@ -26,6 +26,7 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 
 ### 成果物を確認するときの注意
 
+- `wheel-platform.yml` の各 wheel で導入試験 4 組のログを合わせる。3.11〜3.15 と 3.13t〜3.15t が 1 回ずつ揃い、3.12 の追加試験と対象 OS の `worker-comparisons-*` を確認する。参考の 3.16 系は 48 構成から除く。
 - `quality` と `quality-aarch64` の `quality.json` で標準・辞書適用後、設定比較、5 モデルと注釈付き 2 モデルの結果を分ける。`profile-timing.json` は計測用。評価文と手順は `docs/benchmarks/v0.6.0.md` を参照する。開発データでの採用は独立評価の合格を意味しない。
 - WSL2 では x86_64 版を使い、`PYTHONPATH` と `PYMECARI_NATIVE_LIB` の上書きを外す。`train(check=True)` は入力検査のみ。オフライン導入・再利用、`check_training.py` での実学習、タグ版での再現を別々に記録する。
 - Windows から Linux 用の監査コピーを作るときは、本体と submodule の両方で `git -c core.autocrlf=false archive` を使い、固定コミットの改行とハッシュを保つ。差異があれば入力を調べ、照合値を手動で合わせない。

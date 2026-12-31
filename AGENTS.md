@@ -67,7 +67,7 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 
 `build-wheels.yml` の設定上は、Linux x86_64/aarch64、macOS arm64/x86_64、
 Windows x86_64/arm64 の6 wheelを作り、各 wheel で CPython 3.11–3.15 と
-free-threaded 3.13t–3.15t の install-testを実行する。これは設定された
+free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` の 4 組に分けて実行する。これは設定された
 マトリクスであり、実際の run が `completed/success` になるまで対象版の
 対応実績とは扱わない。install-test はオンライン取得、オフライン再利用、
 空キャッシュ時の `ModelNotFoundError`、free-threaded での GIL 状態を別々に

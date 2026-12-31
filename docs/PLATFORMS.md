@@ -177,12 +177,17 @@ In that environment it:
 
 1. downloads the official models (SHA256-checked) and runs a smoke test that requires the package and the native
    library to load from site-packages,
-2. runs `tests/integration` (495 passed in every job; any skip counts as a failure),
+2. runs `tests/integration` (495 passed per job in that first run, unexpected skips fail the job),
 3. repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache,
 4. checks that `PYMECARI_OFFLINE=1` with an empty cache raises `ModelNotFoundError`.
 
-The separate Linux install jobs use Ubuntu runners; macOS/Windows install tests
-run inside their wheel jobs. Older glibc
+The current workflow starts four groups for each platform as soon as that
+wheel is ready. Each group downloads its wheel on a fresh host. Python 3.12
+runs separately for the extra columnar tests where available. Python 3.16
+and 3.16t remain informational on Linux x86_64. See the
+[wheel build procedure](BUILDING.md) for the full matrix.
+
+Older glibc
 (2.28, Rocky / AlmaLinux 8) was checked by hand; see
 [the manual checks](#linux-distributions-and-python-versions-manual-checks).
 <!-- TODO(verify): an older glibc distribution in CI; arm64 hardware with glibc 2.28 (only QEMU so far). -->

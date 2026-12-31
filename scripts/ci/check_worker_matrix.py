@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,13 @@ DEFAULT_WORKERS = (1, 2, 4, 8)
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-dir", type=Path, help="model cache used with PYMECARI_OFFLINE=1")
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        choices=(1, 2),
+        default=1,
+        help="parallel input formats (each may start multiple worker processes)",
+    )
     parser.add_argument("--model", default="prons", help="model name already present in the cache")
     parser.add_argument("--rows", type=int, default=81, help="generated rows for the normal matrix")
     parser.add_argument(
@@ -224,8 +232,11 @@ def _matrix(
     outputs = {x.strip() for x in args.outputs.split(",") if x.strip()}
     workers = tuple(int(x) for x in args.workers.split(",") if x.strip())
     inputs = _write_inputs(root / "inputs", _rows(args.rows), formats)
-    cases = 0
-    for source in inputs:
+
+    def compare(source: Path) -> tuple[int, list[dict[str, Any]]]:
+        # A single task owns every baseline and output for this source.
+        errors: list[dict[str, Any]] = []
+        cases = 0
         for output_format in sorted(outputs):
             baseline = root / "baseline" / f"{source.name}.{output_format}"
             baseline.parent.mkdir(parents=True, exist_ok=True)
@@ -233,11 +244,11 @@ def _matrix(
             try:
                 result = _run(_command(source, baseline, args.model, None, output_format), env)
             except Exception as exc:
-                _record_failure(failures, label, exc)
+                _record_failure(errors, label, exc)
                 continue
             cases += 1
             if result.returncode != 0 or not baseline.is_file():
-                _record_failure(failures, label, result)
+                _record_failure(errors, label, result)
                 continue
             expected = baseline.read_bytes()
             for worker in workers:
@@ -246,15 +257,23 @@ def _matrix(
                 try:
                     result = _run(_command(source, output, args.model, worker, output_format), env)
                 except Exception as exc:
-                    _record_failure(failures, label, exc)
+                    _record_failure(errors, label, exc)
                     continue
                 cases += 1
                 if result.returncode != 0 or not output.is_file():
-                    _record_failure(failures, label, result)
+                    _record_failure(errors, label, result)
                 elif output.read_bytes() != expected:
-                    failures.append(
+                    errors.append(
                         {"case": label, "error": "output differs from single-process baseline"}
                     )
+        return cases, errors
+
+    cases = 0
+    # map preserves input order even when a later subprocess finishes first.
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for count, errors in pool.map(compare, inputs):
+            failures.extend(errors)
+            cases += count
     return cases
 
 
@@ -423,8 +442,7 @@ def _ipc_repetitions(
     ) else "passed"
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
+def _selection(args: argparse.Namespace) -> tuple[set[str], set[str], tuple[int, ...]]:
     formats = {x.strip() for x in args.formats.split(",") if x.strip()}
     outputs = {x.strip() for x in args.outputs.split(",") if x.strip()}
     workers = tuple(int(x) for x in args.workers.split(",") if x.strip())
@@ -447,6 +465,12 @@ def main(argv: list[str] | None = None) -> int:
         args.recovery_rows = min(args.recovery_rows, 100)
     if args.rows <= 0 or args.recovery_rows <= 0:
         raise SystemExit("--rows and --recovery-rows must be positive")
+    return formats, outputs, workers
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    formats, outputs, workers = _selection(args)
     failures: list[dict[str, Any]] = []
     temporary = args.output_dir is None
     context = tempfile.TemporaryDirectory(prefix="pymecari-worker-matrix-") if temporary else None
@@ -476,6 +500,7 @@ def main(argv: list[str] | None = None) -> int:
             "workers": workers,
             "recovery_rows": args.recovery_rows if recovery_status != "skipped" else 0,
             "matrix_cases": cases,
+            "jobs": args.jobs,
             "ipc_repetitions": ipc_repetitions,
             "ipc_rows": max(args.rows, 801) if ipc_repetitions else 0,
             "ipc_workers": [IPC_WORKERS[i % len(IPC_WORKERS)] for i in range(ipc_repetitions)],
