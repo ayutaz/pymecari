@@ -860,6 +860,18 @@ def _plain_source(
             close()
 
 
+def _batch_keys(chunk: list[tuple[Any, str]]) -> list[bytes]:
+    # Bound deduplication to this chunk. Repeated long inputs share both the
+    # UTF-8 conversion and digest without retaining corpus data between batches.
+    sample = chunk[:32]
+    if len({text for _, text in sample}) == len(sample):
+        keys = [text_key(text) for _, text in chunk]
+    else:
+        hashed = {text: text_key(text) for text in {text for _, text in chunk}}
+        keys = [hashed[text] for _, text in chunk]
+    return keys
+
+
 def _cached_source(
     analyzer: Analyzer | TenjiPreprocessAnalyzer,
     records: Iterable[tuple[Any, str]],
@@ -877,15 +889,7 @@ def _cached_source(
         chunk = [r for _, r in zip(range(chunk_size), it, strict=False)]
         if not chunk:
             return
-        # Bound deduplication to this chunk. Repeated long inputs share both the
-        # UTF-8 conversion and digest without retaining corpus data between batches.
-        sample = chunk[:32]
-        if len({text for _, text in sample}) == len(sample):
-            keys = [text_key(text) for _, text in chunk]
-        else:
-            hashed = {text: text_key(text) for text in {text for _, text in chunk}}
-            keys = [hashed[text] for _, text in chunk]
-            del hashed
+        keys = _batch_keys(chunk)
         found = cache.get_many(keys)
         # A text repeated within the chunk is analyzed once (the result is a pure
         # function of the text and the settings the cache key covers).

@@ -41,3 +41,21 @@ def passed(metrics: Any) -> bool:
         and set(metrics) in ({"pron"}, {"pron", "boundary", "accent"})
         and all(v is True for v in metrics.values())
     )
+
+
+def complete(row: Any) -> bool:
+    """All model stages must report the same metrics, including missing alignments."""
+    if not isinstance(row, dict) or set(row) != {"base", "unquantized", "candidate"}:
+        return False
+    reference = row["base"]
+    if not isinstance(reference, dict) or set(reference) not in (
+        {"pron"},
+        {"pron", "boundary", "accent"},
+    ):
+        return False
+    return all(
+        isinstance(values, dict)
+        and values.keys() == reference.keys()
+        and all(value is None or type(value) is bool for value in values.values())
+        for values in row.values()
+    )

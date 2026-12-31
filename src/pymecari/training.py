@@ -27,6 +27,7 @@ __all__ = [
     "adoption_decision",
     "find_near_duplicates",
     "load_examples",
+    "render_report",
     "train",
     "validate_training_data",
 ]
@@ -231,16 +232,22 @@ def adoption_decision(  # noqa: PLR0912, PLR0913
     assessed = values["validation_ids"]
     if not assessed or not (required | protected | changed | quantized) <= assessed:
         reasons.append("missing validation IDs")
-    expected = set(expected_ids)
+    expected = {str(value) for value in expected_ids}
     scores = report.get("scores")
-    if scores is not None or expected:
-        if not isinstance(scores, dict) or set(scores) != assessed:
+    if "scores" in report or expected:
+        if (
+            not isinstance(scores, dict)
+            or set(scores) != assessed
+            or not all(_quality.complete(row) for row in scores.values())
+        ):
             reasons.append("incomplete validation scores")
         else:
             for key in sorted(expected | required):
                 row = scores.get(key)
                 if not isinstance(row, dict) or not _quality.passed(row.get("candidate")):
                     reasons.append(f"wrong or unaligned target: {key}")
+    if len(assessed) != report.get("dev", len(assessed)):
+        reasons.append("inconsistent validation size")
     if not (required or protected or expected):
         reasons.append("supply explicit targets or controls")
     missing = sorted(required - changed)
@@ -303,7 +310,11 @@ def train(  # noqa: PLR0913
 def render_report(report: Mapping[str, Any]) -> str:
     """Markdown summary of annotated dev outcomes. Contains counts, no source text."""
     scores = report["scores"]
-    if not scores or set(scores) != set(report["validation_ids"]):
+    if (
+        not scores
+        or set(scores) != set(report["validation_ids"])
+        or not all(_quality.complete(row) for row in scores.values())
+    ):
         raise ValueError("incomplete validation scores")
     lines = [
         "| Metric | Total | Base | Float | Fixed8 | Improved | Regressed | Unaligned (fixed8) |",

@@ -165,7 +165,8 @@ class TenjiReadingResult:
     caller.  ``conversion`` contains the model-free kana-to-braille result.
     Its edit spans are relative to ``reading`` and never claim positions in
     ``source``.  This deliberately does not attempt to infer a kanji-to-kana
-    alignment or to replace the normal Japanese Tenji model's reading.
+    alignment for a full-text replacement. Partial overrides instead provide
+    source_edits for the original-to-edited-kana stage.
     """
 
     source: str

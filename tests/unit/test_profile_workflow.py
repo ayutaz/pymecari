@@ -18,13 +18,16 @@ from pymecari.training import adoption_decision, render_report
 @pytest.mark.parametrize(
     ("source", "pron"),
     [
-        ("2月29日", "にがつにじゅうきゅうにち"),
+        ("2月29日", "にがつにじゅうくにち"),
         ("2025年2月29日", None),
         ("01人", None),
         ("4月31日", None),
         ("25:00", None),
         ("1,500円", "せんごひゃくえん"),
         ("3本", "さんぼん"),
+        ("19時", "じゅうくじ"),
+        ("300本", "さんびゃっぽん"),
+        ("14時", "じゅうよじ"),
         ("４本", "よんほん"),
         ("1匹", "いっぴき"),
         ("10分", "じゅっぷん"),
@@ -50,6 +53,8 @@ def test_groups_and_boundaries():
     ]
     assert not d.find("7本")
     assert not profile().find("この製品は人気がない")
+    assert not profile().find("人気のない商品")
+    assert profile().find("公園には人気の店がある")[0].pron == "にんき"
     assert profile().find("公園には人気がない")[0].pron == "ひとけ"
 
 
@@ -100,6 +105,9 @@ def test_scored_adoption():
     row["accent"] = True
     assert adoption_decision(report, expected_ids=["test"]).accepted
     assert "| accent | 1 | 0 | 0 | 1 | 1 |" in render_report(report)
+    del row["accent"]
+    assert not adoption_decision(report, expected_ids=["test"]).accepted
+    row["accent"] = True
     report["validation_ids"].append("missing")
     assert not adoption_decision(report, expected_ids=["test"]).accepted
 
@@ -134,3 +142,20 @@ def test_optional_ipa():
     assert to_ipa(
         ["N", "k", "o", "o", "pau", "N", "p", "I"], long_vowels=True, assimilate=True
     ) == ["ŋ", "k", "oː", "‖", "m", "p", "i̥"]
+
+
+def test_cached_duplicates_keep_order(monkeypatch):
+    from pymecari import cli
+
+    records = list(enumerate(["猫", "犬", "猫"] * 60))
+    expected = [cli.text_key(t) for _, t in records]
+    calls = []
+    original = cli.text_key
+
+    def logged(text):
+        calls.append(text)
+        return original(text)
+
+    monkeypatch.setattr(cli, "text_key", logged)
+    assert cli._batch_keys(records) == expected
+    assert sorted(calls) == ["犬", "猫"]

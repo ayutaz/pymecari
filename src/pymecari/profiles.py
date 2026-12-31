@@ -98,19 +98,36 @@ def _integer(value: int) -> str:
     return "".join(reversed(chunks))
 
 
+def _day(n: int, stem: str) -> str:
+
+    if 0 < n < len(_DAYS):
+        return _DAYS[n]
+    return {
+        17: "じゅうしちにち",
+        19: "じゅうくにち",
+        27: "にじゅうしちにち",
+        29: "にじゅうくにち",
+        14: "じゅうよっか",
+        20: "はつか",
+        24: "にじゅうよっか",
+    }.get(n, stem + "にち")
+
+
 def _counter(n: int, unit: str) -> str:
     stem = _integer(n)
     last = n % 10
     if unit == "日":
-        if 0 < n < len(_DAYS):
-            return _DAYS[n]
-        return {14: "じゅうよっか", 20: "はつか", 24: "にじゅうよっか"}.get(n, stem + "にち")
+        return _day(n, stem)
     if unit == "月":
         stem = {4: "し", 7: "しち", 9: "く"}.get(n, stem)
     if unit == "時":
-        stem = {4: "よ", 7: "しち", 9: "く"}.get(n, stem)
+        stem = {4: "よ", 7: "しち", 9: "く", 14: "じゅうよ", 17: "じゅうしち", 19: "じゅうく"}.get(
+            n, stem
+        )
     if unit == "人" and n in (1, 2):
         return "ひとり" if n == 1 else "ふたり"
+    if unit == "人" and last == 7:
+        stem = stem.removesuffix("なな") + "しち"
     if unit == "歳" and n == 20:
         return "はたち"
     if last == 4 and unit in "人円年":
@@ -118,8 +135,10 @@ def _counter(n: int, unit: str) -> str:
     sound = _UNITS[unit]
     if unit in "本匹杯分個件回冊歳":
         labial = unit in "本匹杯分"
-        if stem.endswith(("いち", "はち", "じゅう")) or (
-            stem.endswith("ろく") and unit in "本匹杯分個件回"
+        if (
+            stem.endswith(("いち", "はち", "じゅう"))
+            or (stem.endswith(("ひゃく", "びゃく", "ぴゃく")) and unit in "本匹杯分個件回")
+            or (stem.endswith("ろく") and unit in "本匹杯分個件回")
         ):
             stem = stem[:-1] + "っ"
         if labial:
@@ -205,7 +224,28 @@ _TERMS = {
 }
 GROUPS = (*_TERMS, "context", "numbers")
 _CONTEXT = [
-    ("人気", "ひとけ", ["のな", "の無", "を感じ", "が消", "の途絶"]),
+    ("人気", "ひとけ", ["を感じ", "が消", "の途絶"]),
+    (
+        "人気",
+        "ひとけ",
+        [
+            prefix + place
+            for prefix in ("のない", "の無い")
+            for place in (
+                "場所",
+                "道",
+                "通り",
+                "公園",
+                "駅",
+                "路地",
+                "街",
+                "建物",
+                "廊下",
+                "広場",
+                "室内",
+            )
+        ],
+    ),
     ("人気", "にんき", ["が高", "を集", "の店", "が出", "を博", "を呼", "商品"]),
     ("目下", "めした", ["の人", "の者", "の社員", "に対"]),
     ("目下", "もっか", ["の課題", "の目標", "の問題", "の悩", "検討", "調査"]),
@@ -242,6 +282,19 @@ _LEFT = [
 ]
 
 
+def _context_rules() -> Iterator[ContextRule]:
+    for word, pron, contexts in _CONTEXT:
+        for right in contexts:
+            yield ContextRule(word, pron, right=right)
+    for word, pron, contexts in _LEFT:
+        for left in contexts:
+            if word == "人気" and pron == "ひとけ":
+                for right in ("がな", "が無", "もな", "を感じ", "が少", "が消"):
+                    yield ContextRule(word, pron, left=left, right=right)
+            else:
+                yield ContextRule(word, pron, left=left)
+
+
 def _rules(group: str, texts: Iterable[str]) -> Iterator[ContextRule]:
     if group == "numbers":
         for text in texts:
@@ -249,12 +302,7 @@ def _rules(group: str, texts: Iterable[str]) -> Iterator[ContextRule]:
                 if pron := numeric_reading(m[0]):
                     yield ContextRule(m[0], pron)
     elif group == "context":
-        for word, pron, contexts in _CONTEXT:
-            for right in contexts:
-                yield ContextRule(word, pron, right=right)
-        for word, pron, contexts in _LEFT:
-            for left in contexts:
-                yield ContextRule(word, pron, left=left)
+        yield from _context_rules()
     elif group in _TERMS:
         for word, pron in _TERMS[group].items():
             yield ContextRule(word, pron)

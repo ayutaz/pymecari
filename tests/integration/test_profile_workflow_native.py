@@ -30,6 +30,9 @@ def test_speech(get_analyzer):
 @pytest.mark.model("tenji")
 def test_partial_tenji():
     with TenjiConverter() as a:
+        # The basic kana vector in tests/data/tenji_cases.json comes from google/tenji.
+        vector = a.japanese_to_tenji_with_overrides("愛", [ReadingOverride(0, 1, "あいうえお")])
+        assert vector.output == "⠁⠃⠉⠋⠊"
         result = a.japanese_to_tenji_with_overrides(
             "今日は橋を渡った。", [ReadingOverride(3, 4, "はじ")]
         )
