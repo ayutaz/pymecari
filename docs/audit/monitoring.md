@@ -20,7 +20,7 @@ with `src/pymecari/models.py` and the inventory before checking for drift.
 Keep [inventory.json](inventory.json) and [model-assets.json](model-assets.json)
 as historical inputs to the 0.5 audit.
 
-On 2026-12-30 JST the monitor for `77454b5` returned `1`. Both release
+On 2026-12-31 JST the monitor for `0e1ac09` again returned `1`. Both release
 tags and all eight asset sizes and digests matched. Tenji matched its
 source pin. [Mecari was two commits ahead](https://github.com/google/mecari/compare/651b2de4fb15f51c9ceccc2aceebbc10442ab7a1...0bfeb424cf5bd2497935fb41243595b6ab9b1dca)
 with changes to the web demo, counter suffix data and importer exclusions.

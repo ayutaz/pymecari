@@ -59,7 +59,8 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent
 | 音声合成用に音素と高さを取り出す | [`speech_features`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) |
 | 日本語を点字に変換する | [`TenjiConverter`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#tenji-conversion) |
 | pyopenjtalk から移行する | [音素変換と辞書の取り込み](https://github.com/ayutaz/pymecari/blob/main/docs/OPENJTALK.md) |
-| 手元の訂正データで発音を調整する | [追加学習キット（Linux x86_64・WSL2）](https://github.com/ayutaz/pymecari/blob/main/docs/TRAINING.md) |
+| 誤読の候補を探して手元で校正する | [読みの辞書とオフライン校正画面](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#review-pronunciations-before-applying-changes) |
+| 手元の訂正データで発音を調整する | [追加学習キット（Linux x86_64・WSL2・aarch64）](https://github.com/ayutaz/pymecari/blob/main/docs/TRAINING.md) |
 
 対象は東京方言を基にした標準語です。品詞や原形の推定には対応していません。
 

@@ -14,7 +14,7 @@ eight interpreters on every platform.
 
 Keep the [training kit](TRAINING.md) separate from the six wheels and sdist.
 The Linux CI job stages the two executables, ICU data and notices as
-`training-kit-linux-x86_64`. A second job verifies the archive and runs
+`training-kit-linux-x86_64` and `training-kit-linux-aarch64`. A matrix job verifies the archive and runs
 `scripts/ci/check_training.py` offline. Check the exact commit, the resolved
 link dependencies and notices, then repeat with the same archive and wheel on WSL2.
 Run `python scripts/ci/check_training.py /path/to/pymecari-training` from
@@ -22,12 +22,12 @@ the matching checkout with the installed wheel, a populated model cache and
 no `PYTHONPATH` or `PYMECARI_NATIVE_LIB` overrides. This checks the frozen
 model pair and the full reference report. Repeat with the tag-built wheel.
 Record both digests. Before tagging, confirm that the successful main push
-CI run at that SHA still has both `training-kit-linux-x86_64` and
-`training-audit`. If expired, rerun that main push CI and repeat the checks.
+CI run at that SHA still has both training archives, `training-audit` and
+`training-audit-aarch64`. If expired, rerun that main push CI and repeat the checks.
 The kit job compares notices, inspects ELF imports and version requirements,
 and verifies the installed tools, ICU and the frozen training result.
 
-Compare the size and SHA-256 of the CI archive with `TRAINING_KIT_SIZE` and
+For each architecture, compare the size and SHA-256 of the CI archive with `TRAINING_KIT_SIZE` and
 `TRAINING_KIT_SHA256` in `src/pymecari/training_kit.py`. Verify both the first
 installation and cache reuse offline. Investigate any mismatch before changing
 a pin. Check `scripts/ci/check_training_variants.py` for all model families.
@@ -35,8 +35,8 @@ The optional `training-platforms` builds do not add release targets.
 
 For a tag push, Release retrieves the kit from that successful main run,
 compares the audit, and repeats offline training with the tag-built wheel.
-The draft gets the kit and its separate checksum alongside the seven Python
-archives and `SHA256SUMS.txt`. Release downloads and compares all ten files
+The draft gets both kits and their separate checksums alongside the seven Python
+archives and `SHA256SUMS.txt`. Release downloads and compares all twelve files
 before requesting PyPI approval. Review the draft, the audit artifact and
 the [0.6.0 notes](release-notes/v0.6.0.md) before approval. Re-running
 the upload preserves any manual edits to the draft text. Keep the release

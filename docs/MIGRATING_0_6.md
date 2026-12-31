@@ -45,7 +45,7 @@ cache for diagnosis and retry with another `--cache` path or omit that option.
    unnormalized character spans and the reviewer's reason. Only use changed-row
    processing if the dictionary is the sole change.
 3. For [pronunciation training](TRAINING.md) prepare separate training and
-   validation sentences. The extra tools run on Linux x86_64, including WSL2.
+   validation sentences. The extra tools run on Linux x86_64 (including WSL2) or aarch64.
    Inference needs no kit. A trained model is selected explicitly with
    `Analyzer("prons_pitch", model_path=...)`. Omit the path to roll back.
 4. For TTS, check your model's vocabulary and token counts. The

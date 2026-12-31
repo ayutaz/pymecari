@@ -21,14 +21,14 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、`docs/release-notes/v0.6.0.md`、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。学習の採否は `docs/audit/v060.md` の固定条件と対照文で判断する。
 2. 作業 PR → develop → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
 3. リリース PR で CI、Docs、6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。SHA が変われば判定を更新する。
-4. CI の `training-kit-linux-x86_64` と `training-audit` を照合し、同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。`training_kit.py` の固定サイズと SHA-256、オフラインでの展開と再利用、5モデルの学習ジョブを照合する。手動の追加 OS 試験は配布範囲に含めない。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
+4. CI の x86_64・aarch64 の学習キットを `training-audit`・`training-audit-aarch64` と各々照合し、x86_64 は同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。`training_kit.py` の固定サイズと SHA-256、オフラインでの展開と再利用、5モデルの学習ジョブを照合する。手動の追加 OS 試験は配布範囲に含めない。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
 5. `workflow_dispatch` で `publish-testpypi=false` の場合は配布せず Python パッケージを検証する。タグ専用のキット連携・下書き・再取得は対象外。TestPyPI への送信には明示的な依頼が必要。
 
 ## 公開を許可された後
 
-1. リリース PR の確認済み先端をマージし、main の実際のマージ SHA で再検証する。`tenji-reference=true` も main で再実行する。成功した同一 SHA の main push CI に上記2つの成果物が残っていることを確認する。期限切れならその CI を再実行し、再照合する。
+1. リリース PR の確認済み先端をマージし、main の実際のマージ SHA で再検証する。`tenji-reference=true` も main で再実行する。成功した同一 SHA の main push CI に両キットと監査結果が残っていることを確認する。期限切れならその CI を再実行し、再照合する。
 2. 許可された範囲で、検証済み main のコミットに手順書どおり注釈付き `vX.Y.Z` タグを作成して push する。rc も PyPI 向け。既存タグを動かさない。Release の依存ジョブを含め実行を追跡する。
-3. Release はキットを取得し、タグ版 wheel で学習を再検証する。GitHub Release 下書きへの自動添付と再取得を確認する。6 wheel と sdist、`SHA256SUMS.txt`、学習キットと専用 `.sha256` の計10点。再実行時は既存の下書き本文が残るため、対象版のノートとの差を確認する。公開済み Release は更新しない。
+3. Release はキットを取得し、タグ版 wheel で学習を再検証する。GitHub Release 下書きへの自動添付と再取得を確認する。6 wheel と sdist、`SHA256SUMS.txt`、学習キット2種と各 `.sha256` の計12点。再実行時は既存の下書き本文が残るため、対象版のノートとの差を確認する。公開済み Release は更新しない。
 4. タグ版でも WSL2 で再現し、実ファイルの完全な SBOM と独立レビュー、権利、チェックサムの照合が終わるまで承認を保留する。**保護環境 `pypi` の承認は保守者本人が行う。** 自動承認や迂回をしない。
 5. PyPI 上の7点をハッシュ照合し、クリーン環境でインストール・推論を確認する。許可後に下書きを公開し、公開版の10点も再照合する。公開日・比較リンク・`docs/RELEASING.md` の実績、Colab と Spaces の固定版を後続 PR で更新する。`scripts/verify_examples.py` と実サービスでの確認を分けて記録する。
 

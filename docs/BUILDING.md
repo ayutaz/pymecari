@@ -66,28 +66,33 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 For 0.6, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
 `651b2de`. The additional patch covers XZ and marisa-trie.
-The [training kit](TRAINING.md) is built separately on Linux x86_64.
+The [training kit](TRAINING.md) is built separately on Linux x86_64 and aarch64.
 See the [release checks](RELEASING.md) for validation with an installed wheel.
 
 ### Optional training kit acquisition
 
-Import and inference never download training tools.  On Linux x86_64, an
+Import and inference never download training tools.  On Linux x86_64 or aarch64, an
 explicit `pymecari train --auto-tools ...` downloads the pinned
-`pymecari-training-linux-x86_64.tar.gz` release asset, verifies its SHA-256
+`pymecari-training-linux-<arch>.tar.gz` release asset, verifies its SHA-256
 sidecar and manifest, and extracts only the expected regular files into the
 training-kit cache.  Set `PYMECARI_TRAINING_KIT_URL` when testing a trusted
 mirror.  `PYMECARI_TRAINING_KIT_CACHE_DIR` selects the cache root.
 
 Set `PYMECARI_OFFLINE=1` or pass `--offline` to use a previously verified
 archive without network access.  Missing or corrupt files fail before a tool
-is executed.  The kit is supported on Linux x86_64, including WSL2.  Native
-Windows, macOS and ARM training remain outside the supported release path.
+is executed.  The kit is supported on Linux x86_64 (including WSL2) and aarch64. Native
+Windows and macOS training remain outside the supported release path.
 In the [macOS ARM64 trial](https://github.com/ayutaz/pymecari/actions/runs/52750469205/job/163265885818)
 the training target required a Gloop futex implementation that includes
 `syscall.h`. The [Intel macOS trial](https://github.com/ayutaz/pymecari/actions/runs/52750469205/job/163265886029)
 failed at the same include. The [Windows x64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071563)
 and [Windows ARM64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071241)
 trials stopped at Gloop's `poll.h` and `timeval` dependencies, respectively.
+Changing headers alone cannot provide these platforms with Linux process and
+synchronization semantics. The pinned [Gloop futex implementation](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/futex.h)
+has fatal non-Linux wait paths, and [process state](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/process_state.cc)
+uses POSIX signals and resource limits. A port needs a working backend or a
+trainer without these dependencies, followed by end-to-end output comparison.
 These failures affect training targets. The inference build uses separate targets.
 Experimental builds for another host must be produced and tested separately
 with `scripts/prepare_training_tools.py` and the archive checks before any
