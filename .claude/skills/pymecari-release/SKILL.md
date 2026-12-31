@@ -24,13 +24,20 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 4. CI の x86_64・aarch64 の学習キットを `training-audit`・`training-audit-aarch64` と各々照合し、x86_64 は同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。`training_kit.py` の固定サイズと SHA-256、オフラインでの展開と再利用、5モデルの学習ジョブを照合する。手動の追加 OS 試験は配布範囲に含めない。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
 5. `workflow_dispatch` で `publish-testpypi=false` の場合は配布せず Python パッケージを検証する。タグ専用のキット連携・下書き・再取得は対象外。TestPyPI への送信には明示的な依頼が必要。
 
+### 成果物を確認するときの注意
+
+- `quality` と `quality-aarch64` の `quality.json` で標準・辞書適用後、設定比較、5 モデルと注釈付き 2 モデルの結果を分ける。`profile-timing.json` は計測用。評価文と手順は `docs/benchmarks/v0.6.0.md` を参照する。開発データでの採用は独立評価の合格を意味しない。
+- WSL2 では x86_64 版を使い、`PYTHONPATH` と `PYMECARI_NATIVE_LIB` の上書きを外す。`train(check=True)` は入力検査のみ。オフライン導入・再利用、`check_training.py` での実学習、タグ版での再現を別々に記録する。
+- Windows から Linux 用の監査コピーを作るときは、本体と submodule の両方で `git -c core.autocrlf=false archive` を使い、固定コミットの改行とハッシュを保つ。差異があれば入力を調べ、照合値を手動で合わせない。
+- タグ前に main の同じ SHA の CI で 2 キットと両監査記録を取得可能か確かめる。期限切れなら対象 run を再実行して再確認する。静的リンクの未確認部分は監査記録に残す。
+
 ## 公開を許可された後
 
 1. リリース PR の確認済み先端をマージし、main の実際のマージ SHA で再検証する。`tenji-reference=true` も main で再実行する。成功した同一 SHA の main push CI に両キットと監査結果が残っていることを確認する。期限切れならその CI を再実行し、再照合する。
 2. 許可された範囲で、検証済み main のコミットに手順書どおり注釈付き `vX.Y.Z` タグを作成して push する。rc も PyPI 向け。既存タグを動かさない。Release の依存ジョブを含め実行を追跡する。
 3. Release はキットを取得し、タグ版 wheel で学習を再検証する。GitHub Release 下書きへの自動添付と再取得を確認する。6 wheel と sdist、`SHA256SUMS.txt`、学習キット2種と各 `.sha256` の計12点。再実行時は既存の下書き本文が残るため、対象版のノートとの差を確認する。公開済み Release は更新しない。
 4. タグ版でも WSL2 で再現し、実ファイルの完全な SBOM と独立レビュー、権利、チェックサムの照合が終わるまで承認を保留する。**保護環境 `pypi` の承認は保守者本人が行う。** 自動承認や迂回をしない。
-5. PyPI 上の7点をハッシュ照合し、クリーン環境でインストール・推論を確認する。許可後に下書きを公開し、公開版の10点も再照合する。公開日・比較リンク・`docs/RELEASING.md` の実績、Colab と Spaces の固定版を後続 PR で更新する。`scripts/verify_examples.py` と実サービスでの確認を分けて記録する。
+5. PyPI 上の7点をハッシュ照合し、クリーン環境でインストール・推論を確認する。許可後に下書きを公開し、GitHub Release の12点を再取得し、Python 配布物の `SHA256SUMS.txt` と両キットの個別チェックサムで照合する。公開日・比較リンク・`docs/RELEASING.md` の実績、Colab と Spaces の固定版を後続 PR で更新する。`scripts/verify_examples.py` と実サービスでの確認を分けて記録する。
 
 ## 告知文（X）
 

@@ -24,13 +24,13 @@
 
 ::: pymecari.review
     options:
-      members: [review, review_file, build, apply, read_rows]
+      members: [scan, review, review_file, build, apply, read_rows, decisions, correction, output]
 
 ## Training
 
 ::: pymecari.training
     options:
-      members: [train, audit_examples, split_examples, compare_settings, validate_training_data, load_examples, find_near_duplicates, adoption_decision, TrainingExample, TrainingValidation, AdoptionDecision, NearDuplicate]
+      members: [train, render_report, audit_examples, split_examples, compare_settings, validate_training_data, load_examples, find_near_duplicates, adoption_decision, TrainingExample, TrainingValidation, AdoptionDecision, NearDuplicate]
 
 ## Reading profiles
 
@@ -42,4 +42,4 @@
 
 ::: pymecari.registry.ModelRegistry
     options:
-      members: [register, history, activate, remove, analyzer]
+      members: [list, register, history, activate, remove, analyzer]

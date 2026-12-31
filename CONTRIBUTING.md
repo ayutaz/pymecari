@@ -86,7 +86,11 @@ For public API changes update the [contract](docs/design/python_api_contract.md)
 [API guide](docs/API.md), generated reference pages and both READMEs.
 Run `python -m mkdocs build --strict` with `scripts/ci/requirements-docs.txt` installed. For changes to
 `train`, check the separate [training kit](docs/TRAINING.md) and
-[offline reproduction procedure](docs/RELEASING.md).
+[offline reproduction procedure](docs/RELEASING.md). Keep evaluation sentences separate
+from tuning examples. Review `quality.json` for both Linux architectures and
+`profile-timing.json` for timing context. For workflow changes, check
+[AGENTS.md](AGENTS.md) and the development, upstream and release guides under
+`.claude/skills/`. README-only and skill-only edits do not trigger the Docs workflow.
 
 ## Code style
 

@@ -2,9 +2,9 @@
 
 ### Pronunciation adaptation (0.6)
 
-The public interface is the [train command](../TRAINING.md). The module
-`_training` is private. It consumes approved character spans in disjoint
-UTF-8 JSONL inputs. Validation never invokes the tools. A successful fit writes
+The [train command](../TRAINING.md) and `pymecari.training.train` share the
+private `_training` driver. It consumes approved character spans in disjoint
+JSONL, CSV, TSV (UTF-8) or Parquet inputs. Parquet requires PyArrow. Validation never invokes the tools. A successful fit writes
 a `pymecari-training-v1` report and publishes the fixed8 candidate last.
 The optional pre-quantization file is for diagnostics. The holdout is checked
 for overlap and excluded from optimizer input and model selection.
@@ -416,16 +416,21 @@ pymecari preprocess INPUT [--input-file PATH|GLOB ...] -o OUTPUT [--format auto|
          [--memory-limit BYTES|KiB|MiB|GiB|TiB] [--max-text-chars N] <model args>
          [--whitespace-model-path FILE] [--pron-aligner-model-path FILE]
          [--use-pron-aligner] [--max-decompressed-bytes N]
-pymecari analyze [TEXT ...] [--fields full] <model args>
+pymecari analyze [TEXT ...] [--fields full] [--config FILE] [--profile GROUP ...]
+         [--explain] [--progress] [--table] <model args>
+pymecari readings ACTION ...
+pymecari cache ACTION [MODEL ...] [--directory DIR] [--apply]
 pymecari diagnostics [TEXT ...] [--max-output-bytes N] <model args>
 pymecari corpus INPUT [-o OUTPUT] [--input-format plain|corpus|ltsv|detect]
          [--output-format json|compact|pron|mcorpus|ltsv] [--on-error fail|skip]
          [--max-text-chars N] <model args>
 pymecari tenji OPERATION [TEXT ...] [--model-path FILE] [--offline]
+         [--profile GROUP ... | --user-dict FILE] [--overrides FILE] [--explain]
          [--whitespace-model-path FILE] [--pron-aligner-model-path FILE]
          [--use-pron-aligner] [--max-decompressed-bytes N] [--max-text-chars N]
 pymecari train --train TRAIN --dev DEV [--holdout FILE] [--check]
-         [--tools KIT] [--output DIRECTORY] [--keep-unquantized]
+         [--model MODEL] [--train-accent | --no-train-accent] [--offline]
+         [--tools KIT | --auto-tools] [--output DIRECTORY] [--keep-unquantized]
          [--epochs N] [--arow-r R] [--arow-c C] [--margin-bonus M]
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info

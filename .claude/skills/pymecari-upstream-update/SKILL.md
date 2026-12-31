@@ -44,7 +44,7 @@ set -euo pipefail
 git -C third_party/mecari checkout --detach "${NEW_SHA:?}"
 git -C third_party/mecari rev-parse HEAD > native/UPSTREAM_COMMIT
 scratch=$(mktemp -d)
-git -C third_party/mecari archive HEAD | tar -x -C "$scratch"
+git -C third_party/mecari -c core.autocrlf=false archive HEAD | tar -x -C "$scratch"
 git -C "$scratch" init -q
 for p in "$PWD"/patches/*.patch; do
   git -C "$scratch" apply --whitespace=nowarn "$p"
@@ -75,6 +75,13 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
 4. README・API.md・PIPER_PLUS.md の出力例を新しいモデルで実行し、変わっていれば直す（「models-YYYYMMDD の出力」と書いてある箇所）。
    **WSL の `src/` を同期してから実行する。** 同期前の `models.py`（古い `MODEL_RELEASE`）のままだと、キャッシュにある旧モデルで動き、
    「変わっていない」と誤って判断してしまう（0.2.1 の作業で一度起きた）。実行時に `pymecari.models.MODEL_RELEASE` を表示して確かめる。
+
+### 0.6 の比較対象
+
+- CI の `quality` と `quality-aarch64` で `quality.json` を保存し、更新前後で同じ入力・設定・モデル種別を比較する。`readings_pitch` と `prons_pitch` は読みと発音の正解を分け、第一候補・別解、境界・核をそれぞれ照合する。`profile-timing.json` は性能の参考値とする。
+- モデル配布が変わる場合は、専用キャッシュで `pymecari cache inspect`、`cache export` と別の空キャッシュへの `cache import` を確認する。`PYMECARI_OFFLINE=1` で読み直す。旧キャッシュは比較用に残す。
+- 点字は上流ソース、分かち書きモデル、読みモデルを別々に記録する。辞書・部分指定を使う場合は原文からかな、かなから点字の位置をそれぞれ検査する。
+- `benchmark.yml` の `external-evaluation=true` で外部評価を再測定する場合は、wheel の元の SHA、入力ハッシュと比較対象を記録する。異なるデータセットの件数を独立標本として合算しない。
 
 ### 出力の変化の扱い
 

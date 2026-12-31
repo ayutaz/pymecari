@@ -8,7 +8,7 @@ Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
 ## 0.6 development wheels
 
-The [PR #117 matrix at `77454b5`](https://github.com/ayutaz/pymecari/actions/runs/52659503058)
+The [PR #117 matrix at `03eb2b1`](https://github.com/ayutaz/pymecari/actions/runs/52926607240)
 passed all 48 install combinations across the six wheel platforms.
 The 18 free-threaded combinations also checked GIL state. Optional Arrow
 on Windows ARM64 was excluded. See the [audit](audit/v060.md#pr-117)
@@ -18,7 +18,7 @@ fresh verification.
 
 ## 0.6 training kit
 
-The optional kit was tested on Ubuntu 24.04 x86_64 and Ubuntu 24.04
+The optional x86_64 kit was tested on Ubuntu 24.04 x86_64 and Ubuntu 24.04
 under WSL2. It requires the glibc loader, glibc, libgcc_s and libstdc++.
 The PR kit references symbols up to GLIBC_2.27, GLIBCXX_3.4.21 and
 CXXABI_1.3.11. These are ELF requirements. Older distributions have
@@ -26,7 +26,7 @@ not been qualified. The manylinux tags apply only to inference wheels.
 See the
 [kit and wheel checks](audit/v060.md) for the tested builds and the
 [offline example](TRAINING.md) for setup. Inference requires no training tools.
-The separate Linux aarch64 archive targets Ubuntu 24.04 ARM64. Its
+The separate Linux aarch64 archive passed offline training on Ubuntu 24.04 ARM64. Its
 [ELF requirements](TRAINING.md) differ from the x86_64 archive. Native
 Windows and macOS training are outside this release.
 

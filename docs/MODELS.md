@@ -228,6 +228,9 @@ To clear the cache, delete the directory. Models are downloaded again on next us
 Set `PYMECARI_OFFLINE=1` (or pass `offline=True` to `Analyzer` / `download_model`). Then provide
 the model in one of two ways.
 
+With the 0.6 CLI, [export and import selected models](API.md#model-cache-management)
+to verify the files during transfer. For a direct copy, use the following steps.
+
 **1. Copy a pre-populated cache.** On a machine with network access:
 
 ```bash

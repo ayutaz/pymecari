@@ -60,6 +60,7 @@ To resume after an interruption, repeat the command with `--resume`. [Batch proc
 | Convert Japanese to braille | [`TenjiConverter`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#tenji-conversion) |
 | Move from pyopenjtalk | [G2P and dictionary import](https://github.com/ayutaz/pymecari/blob/main/docs/OPENJTALK.md) |
 | Find possible misreadings and review corrections locally | [Reading profiles and offline editor](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#review-pronunciations-before-applying-changes) |
+| Move verified models to an offline machine | [Cache export and import](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#model-cache-management) |
 | Adapt pronunciation with my own examples | [Optional training kit for Linux x86_64, WSL2 or aarch64](https://github.com/ayutaz/pymecari/blob/main/docs/TRAINING.md) |
 
 The models target standard Japanese as spoken in Tokyo. They do not provide parts of speech or lemmas.

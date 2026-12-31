@@ -21,7 +21,7 @@ Supported platforms and what was tested where: [PLATFORMS.md](PLATFORMS.md) (sta
 - [Errors](#errors-pymecarierrors)
 - [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries): `analyze_with`, `ReadingOverride`, `UserDictionary`
 - [Auxiliary models](#auxiliary-models): `PronAligner`, `Analyzer.foreign_to_kana`, Tenji conversion
-- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `corpus`, `tenji`, `download`, `info`, `train`
+- [Command line](#command-line): `pymecari preprocess`, `analyze`, `diagnostics`, `corpus`, `tenji`, `download`, `cache`, `readings`, `info`, `train`
 - [Speech features](#speech-features-06), [mapping](reference/speech.md#mapping-text-to-speech-units) and [Open JTalk migration](OPENJTALK.md)
 - [Model loading](#model-loading)
 - [Environment variables](#environment-variables)
@@ -165,6 +165,8 @@ with Analyzer("prons_pitch") as a:
 | `g2p(text, *, kana=False) -> list[str]` | Phonemes (`to_phonemes`), or katakana moras with `kana=True`. |
 | `reading_batch` / `pronunciation_batch` / `accent_batch` / `g2p_batch` | The shortcuts above for many texts (same keyword arguments plus `num_threads`). Results are in input order. |
 | `g2p_iter(texts, *, kana=False, num_threads=None, batch_size=None)` | Yield one list of phones (or katakana moras) per input. Uses the bounded `analyze_iter` pipeline. Keep the analyzer open until the stream is exhausted. |
+| `analyze_batch_with(texts, *, dictionary, num_threads=None)` | Apply a dictionary to one batch and preserve input order. |
+| `analyze_iter_with(texts, *, dictionary, num_threads=None, batch_size=None)` | Apply the same dictionary to bounded batches in input order. A failing batch yields no partial results. |
 | `analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult` | Analyze with pronunciations (and accents) forced on spans. See [Forced readings and user dictionaries](#forced-readings-and-user-dictionaries). |
 | `to_markup(text, overrides=(), *, dictionary=None) -> str` | The mcorpus markup line `analyze_with` analyzes (every token annotated). |
 | `analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult` | Low level: analyze one line of upstream's mcorpus markup with its annotations as constraints. |
@@ -778,11 +780,13 @@ Use `pymecari COMMAND --help` for the flags accepted by each command.
 |---|---|
 | `pymecari corpus INPUT` | Stream plain, mcorpus, or LTSV sentence blocks through `Analyzer.analyze_options`. Use `--input-format detect\|plain\|corpus\|ltsv` and `--output-format ltsv\|mcorpus\|json\|compact\|pron`. LTSV input requires `ltsv` or `mcorpus` output. |
 | `pymecari preprocess INPUT -o OUTPUT` | Analyze a TXT (one text per line), JSONL, CSV, TSV (gzip / zstd / XZ compressed too), Parquet or Arrow IPC file (or `-` for stdin) in order, writing JSONL / CSV / TSV / Parquet / Arrow with the requested `--fields`. Checkpoints every `--checkpoint-every` records; `--resume` continues after an interruption. |
-| `pymecari analyze [TEXT ...]` | Analyze the arguments (or stdin lines) and print one JSON object per text (`--fields full` by default). |
+| `pymecari analyze [TEXT ...]` | Analyze arguments or stdin lines. The default is full JSON per text. Use `--table` for a table, `--config` for saved options or `--profile` for explicit rules. |
 | `pymecari diagnostics [TEXT ...]` | Print bounded upstream diagnostic JSON for the arguments (or stdin lines), including normalized text and available diagnostic sections/messages. It does not claim probabilities or N-best scores. |
 | `pymecari tenji OPERATION [TEXT ...]` | Convert Japanese text, kana, or Unicode braille. Operations are `japanese-to-kana`, `japanese-to-tenji`, `kana-to-tenji`, and `tenji-to-hiragana`; omitted text reads UTF-8 lines from stdin. |
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner`, `foreign_to_kana`, and `tenji_whitespace` when named). `-q/--quiet` hides the progress output. |
-| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL without a model, or choose `--tools KIT` or `--auto-tools` with `--output NEW_DIRECTORY` to adapt a model (default `prons_pitch`) on Linux x86_64 (including WSL2) or aarch64. See [training options, outputs and exit codes](TRAINING.md). |
+| `pymecari readings ACTION ...` | Generate, inspect and merge dictionaries, [review proposed corrections](#review-pronunciations-before-applying-changes) or manage local candidates. Use `pymecari readings --help` to list actions. |
+| `pymecari cache ACTION [MODEL ...]` | [Inspect or transfer verified model files](#model-cache-management). `remove` previews changes unless you pass `--apply`. |
+| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL, CSV, TSV or Parquet corrections without a model, or choose `--tools KIT` or `--auto-tools` with `--output NEW_DIRECTORY` to adapt a model (default `prons_pitch`) on Linux x86_64 (including WSL2) or aarch64. See [training options, outputs and exit codes](TRAINING.md). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
 Analysis options for `analyze`, `diagnostics`, `corpus` and `preprocess` include `-m/--model` (default `prons_pitch`), `--model-path`, `--offline`, `-t/--threads` (default: usable CPUs, at most 32),
@@ -1101,6 +1105,29 @@ A raw `.bin` given with `model_path=` is memory-mapped too (with no SHA256 check
 Do not modify a model file in place while an `Analyzer` uses it: replace it with a new file
 (rename) instead. The cache does this.
 
+### Model cache management
+
+`pymecari info` includes training platform eligibility. `cache inspect` checks
+installed model sizes and hashes. `cache export prons_pitch --directory DIR`
+builds an offline cache tree. Copy it to the destination and use `cache import
+prons_pitch --directory DIR`, or point `PYMECARI_CACHE_DIR` there.
+These operations validate model bytes and leave differing existing files in
+place. `cache remove prons_pitch` previews selective removal. Add `--apply`
+only after closing users of the cache.
+
+For example, after downloading `prons_pitch` on the source machine, run
+`pymecari cache export prons_pitch --directory transfer`. Copy `transfer`
+to the destination, then run the following commands there.
+
+```bash
+pymecari cache import prons_pitch --directory transfer
+pymecari cache inspect prons_pitch
+pymecari analyze '今日の天気' --model prons_pitch --fields pron --offline
+```
+
+The model cache, the `preprocess --cache` SQLite results and the
+[training kit](TRAINING.md) are separate. Export each model you need.
+
 ## Environment variables
 
 | Variable | Effect |
@@ -1288,14 +1315,6 @@ Use `--overrides edits.jsonl` for one array per input line. For example,
 dictionary matches. Explicit overrides take precedence. Only aligned spans
 without accents are supported. The result carries separate source-to-kana
 and kana-to-braille edits. Check kana and word spacing before use.
-
-`pymecari info` includes training platform eligibility. `cache inspect` checks
-installed model sizes and hashes. `cache export prons_pitch --directory DIR`
-builds an offline cache tree. Copy it to the destination and use `cache import
-prons_pitch --directory DIR`, or point `PYMECARI_CACHE_DIR` there.
-These operations validate model bytes and leave differing existing files in
-place. `cache remove prons_pitch` previews selective removal. Add `--apply`
-only after closing users of the cache.
 
 `profiles.inspect_rules` reports duplicate, conflicting and shadowed literals
 with the same normalized surface. `profiles.difference` lists rule changes.

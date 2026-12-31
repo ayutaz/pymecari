@@ -592,6 +592,10 @@ if __name__ == "__main__":
 
 ## 5. HPC / オフライン
 
+モデルの移送は[キャッシュの書き出しと取り込み](API.md#model-cache-management)を参照してください。
+モデルのキャッシュ、`preprocess --cache` の処理結果、再開用のチェックポイントは別々に管理します。
+大規模処理の例は[開発版の 1,000 万行試験](benchmarks/v0.6.0.md)に入力と出力の照合条件を記載しています。
+
 - モデルを先に取得し、展開済みの `.bin` まで作っておく（共有ストレージが計算ノードから読み取り専用でも、mmap で読める）:
   `python -c "import pymecari.models as m; m.ensure_model_bin('prons_pitch')"`。
 - 計算ノードでは `PYMECARI_OFFLINE=1` と `PYMECARI_CACHE_DIR=<共有ストレージ>` を設定する。
