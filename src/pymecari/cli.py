@@ -44,7 +44,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import IO, Any, Literal, cast
 
-from . import _arrow_io, _cache_cli, _cpu, _memory, models, profiles
+from . import _arrow_io, _cache_cli, _cpu, _diagnostics, _memory, models, profiles
 from ._compression import open_xz
 from ._context import ContextDictionary
 from ._input_set import InputSetError, expand_inputs, identities
@@ -2352,7 +2352,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
 
 
 def _err(msg: str) -> None:
-    sys.stderr.write(f"pymecari: error: {msg}\n")
+    _diagnostics.error(msg)
 
 
 def _info(msg: str) -> None:
@@ -2702,6 +2702,9 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     _training.register(
         sub.add_parser("train", help="validate or train a local pronunciation model")
     )
+    p = sub.add_parser("doctor", help="check native library and verified models offline")
+    p.add_argument("-m", "--model", action="append", help="repeat to check several models")
+    p.set_defaults(func=_diagnostics.doctor)
     p = sub.add_parser("info", help="show version, native library and cache information")
     p.set_defaults(func=_cmd_info)
     return ap
@@ -2764,7 +2767,9 @@ def _configure(args: argparse.Namespace) -> bool:
                         raise ValueError(f"expected string for {key}")
                 elif type(value) is not bool:
                     raise ValueError(f"expected boolean for {key}")
-                setattr(args, key, value)
+                # A false default must still honor --offline and PYMECARI_OFFLINE.
+                if key != "offline" or value:
+                    setattr(args, key, value)
         except (ValueError, OSError) as exc:
             _err(f"--config: {exc}")
             return False

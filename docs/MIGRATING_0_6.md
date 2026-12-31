@@ -2,6 +2,14 @@
 
 pymecari is an unofficial community binding for Google Mecari.
 
+## Check automation before switching
+
+Use `pymecari doctor` to verify the default model offline. A named `cache inspect`
+now fails for missing files. Bare `cache inspect` still lists optional missing models.
+`analyze --config` cannot turn off an explicit offline request. Capture stdout for
+JSON and stderr for the cause and suggested action. When importing corrections,
+[check span IDs and sentence counts](TRAINING.md) before comparing reports.
+
 ## Finish or restart a job
 
 For a 0.5.1 checkpoint, keep `pymecari==0.5.1`, the original models,

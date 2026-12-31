@@ -613,6 +613,10 @@ family uses no model. Forward cache keys include auxiliary SHA-256 and aligner m
 - `training.train` and the CLI share the [training contract](../TRAINING.md).
   `training_kit` verifies optional downloads and installations. Import is offline.
   A candidate is never installed as the shared default.
+  Within a split, non-overlapping corrections to the same text form one corpus
+  line. Repeated sentence IDs become `id@start-end` for per-span evaluation.
+  Training counts are corrections. `sentences` counts unique texts by split.
+  `split_examples` keeps same-text corrections with distinct IDs together.
 
 - `profiles.profile` produces finite rules. `review.scan` only proposes changes.
   A browser approval must pass `review.apply` against original source offsets.

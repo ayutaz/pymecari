@@ -1,5 +1,10 @@
 # Troubleshooting
 
+Start with `python -m pymecari doctor` in the affected environment. Add `-m NAME`
+for each required model. Follow the JSON `hint` on failure. The check is offline.
+If a CLI operation fails, read the cause and the `hint:` line on stderr.
+See [cache checks and transfer](API.md#model-cache-management).
+
 This page lists common problems with pymecari as **symptom → cause → fix**. Find your error
 message or symptom in the list below. If it is not here, see
 [Reporting a problem](#reporting-a-problem).

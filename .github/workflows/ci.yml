@@ -129,7 +129,10 @@ jobs:
   # multiprocessing here without adding native build jobs.
   unit-platform:
     name: Unit tests (${{ matrix.os }}, Python 3.12)
-    runs-on: ${{ matrix.os }}
+    # Give Apple Silicon a second hosted image on the first non-tag rerun.
+    runs-on: >-
+      ${{ github.ref_type != 'tag' && github.run_attempt == '2' &&
+          matrix.os == 'macos-15' && 'macos-26' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -357,6 +360,7 @@ jobs:
           python scripts/ci/quality.py
           python benchmarks/bench_profiles.py > profile-timing.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && hashFiles('quality.json') != ''
         with:
           name: quality${{ matrix.suffix }}
           path: |

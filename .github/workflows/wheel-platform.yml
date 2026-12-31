@@ -36,7 +36,10 @@ defaults:
 jobs:
   build:
     name: Wheel (${{ fromJSON(inputs.recipe).name }})
-    runs-on: ${{ fromJSON(inputs.recipe).runner }}
+    # Give Apple Silicon a second hosted image on the first non-tag rerun.
+    runs-on: >-
+      ${{ github.ref_type != 'tag' && github.run_attempt == '2' &&
+          fromJSON(inputs.recipe).runner == 'macos-15' && 'macos-26' || fromJSON(inputs.recipe).runner }}
     # Linux: manylinux container by default (pinned by digest; overrides through
     # PYMECARI_LINUX_*_IMAGE must be pinned by digest too); '' runs on the host runner.
     container: ${{ fromJSON(inputs.recipe).container }} # zizmor: ignore[unpinned-images]

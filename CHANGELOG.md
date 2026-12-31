@@ -20,6 +20,12 @@ and uses separate Linux x86_64 and aarch64 kits. No adapted model is installed b
 
 ### Added
 
+- Check the native library and required models offline with `pymecari doctor`.
+  Named cache inspections fail for missing files. Config files respect offline requests.
+- Preview affected IDs with `readings inspect --against` and `--source`.
+  The review page warns about unsaved work. Training accepts multiple
+  non-overlapping corrections in one sentence.
+
 - Expanded optional reading groups, dictionary import and priority merging, paged review and resumable edits.
 - Validate JSONL, CSV, TSV and Parquet training data, compare settings and inspect candidate history.
 - Stream dictionary-based analysis with `Analyzer.analyze_iter_with`. Inspect or transfer verified models with `pymecari cache`.

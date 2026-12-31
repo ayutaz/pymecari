@@ -78,6 +78,7 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
 
 ### 0.6 の比較対象
 
+- モデル版や評価集合が変わる場合は `benchmarks/data/domain_baseline.json` の流用を避ける。両 Linux の変更行と採点対象を確認し、`docs/RELEASING.md` に沿って基準を更新する。
 - CI の `quality` と `quality-aarch64` で `quality.json` を保存し、更新前後で同じ入力・設定・モデル種別を比較する。`readings_pitch` と `prons_pitch` は読みと発音の正解を分け、第一候補・別解、境界・核をそれぞれ照合する。`profile-timing.json` は性能の参考値とする。
 - モデル配布が変わる場合は、専用キャッシュで `pymecari cache inspect`、`cache export` と別の空キャッシュへの `cache import` を確認する。`PYMECARI_OFFLINE=1` で読み直す。旧キャッシュは比較用に残す。
 - 点字は上流ソース、分かち書きモデル、読みモデルを別々に記録する。辞書・部分指定を使う場合は原文からかな、かなから点字の位置をそれぞれ検査する。

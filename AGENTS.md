@@ -77,7 +77,8 @@ free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行�
 学習キットは Linux x86_64 と aarch64 用の独立配布物。`training_kit.py` の固定値と CI アーカイブを照合する。
 追加 OS の試験や発音・アクセントの学習成功だけでは、配布対応や精度改善と扱わない。
 両方のキットを `training-audit`、`training-audit-aarch64` とそれぞれ照合し、x86_64 は WSL2 でも確認する。
-`train --check` は入力検査のみ。`quality` と `quality-aarch64` の `quality.json` で学習・評価を確認し、
+`train --check` は入力検査のみ。複数訂正の件数と文数を分ける。`doctor` は取得や推論を行わない。
+`quality.json` の `regression.losses` は評価行ごとに確認する。`quality` と `quality-aarch64` の `quality.json` で学習・評価を確認し、
 `profile-timing.json` の計測、公開候補の独立評価を区別する。
 詳細は [学習](docs/TRAINING.md)、[移行](docs/MIGRATING_0_6.md)、
 [監査](docs/audit/v060.md)、[リリース](docs/RELEASING.md) を参照。

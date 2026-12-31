@@ -54,6 +54,7 @@ To resume after an interruption, repeat the command with `--resume`. [Batch proc
 
 | Task | Start here |
 |---|---|
+| Check the installation and cached model offline | [`pymecari doctor`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#model-cache-management) |
 | Correct a reading in context | [Reading overrides and dictionaries](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
 | Switch between decimal and currency readings | [Reading profiles](https://github.com/ayutaz/pymecari/blob/main/examples/term_profiles.py) |
 | Prepare input for speech synthesis | [`speech_features`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) |

@@ -187,7 +187,10 @@ jobs:
     if: >-
       !cancelled() && !inputs.phase12-only && needs.source.result == 'success' && needs.source.outputs.run == 'true' &&
       (needs.wheels.result == 'success' || needs.wheels.result == 'skipped')
-    runs-on: ${{ matrix.runner }}
+    # Give Apple Silicon a second hosted image on the first non-tag rerun.
+    runs-on: >-
+      ${{ github.ref_type != 'tag' && github.run_attempt == '2' &&
+          matrix.runner == 'macos-15' && 'macos-26' || matrix.runner }}
     permissions:
       contents: read
       actions: read # download artifacts of another run

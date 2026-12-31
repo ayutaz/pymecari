@@ -6,7 +6,6 @@ import argparse
 import csv
 import json
 import os
-import sys
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -14,6 +13,7 @@ from typing import Any
 
 from . import profiles, review, training
 from ._context import ContextDictionary
+from ._diagnostics import error
 from ._review_page import PAGE
 from .analyzer import Analyzer
 from .registry import ModelRegistry
@@ -52,6 +52,8 @@ def register(parser: argparse.ArgumentParser) -> None:
             cmd.add_argument("--open-jtalk", action="store_true")
             cmd.add_argument("--normalize", action="store_true")
         if name == "inspect":
+            cmd.add_argument("--against", type=Path, help="compare against an existing dictionary")
+            cmd.add_argument("--strict", action="store_true", help="fail on issues or conflicts")
             cmd.add_argument("--source", type=Path)
         if name == "generate":
             cmd.add_argument("--source", type=Path)
@@ -119,6 +121,32 @@ def _manage(args: argparse.Namespace) -> Any:
     return store.list()
 
 
+def _inspect(args: argparse.Namespace) -> dict[str, Any]:
+    rules, normalize = ContextDictionary._parse(args.before.read_bytes())
+    report = profiles.inspect_rules(rules, normalize=normalize)
+    candidate = ContextDictionary(dict.fromkeys(rules), normalize=normalize)
+    if args.against:
+        old = ContextDictionary.load(args.against)
+        report["difference"] = profiles.difference(old, candidate)
+    if args.source:
+        report.update(
+            profiles.usage(candidate, (row["text"] for row in review.read_rows(args.source)))
+        )
+        if args.against:
+            impact: dict[str, list[str]] = {"reprocess": [], "conflict": [], "evidence_only": []}
+            for row in review.review(review.read_rows(args.source), old, candidate):
+                key = (
+                    "conflict"
+                    if row["conflict"]
+                    else "reprocess"
+                    if row["reprocess"]
+                    else "evidence_only"
+                )
+                impact[key].append(row["id"])
+            report["impact"] = impact
+    return report
+
+
 def _command(args: argparse.Namespace) -> int:
     try:
         data: Any = None
@@ -126,15 +154,7 @@ def _command(args: argparse.Namespace) -> int:
             case "generate" | "page" | "scan" | "merge" | "import":
                 _write(args)
             case "inspect":
-                rules, normalize = ContextDictionary._parse(args.before.read_bytes())
-                data = profiles.inspect_rules(rules, normalize=normalize)
-                if args.source:
-                    data.update(
-                        profiles.usage(
-                            ContextDictionary(dict.fromkeys(rules), normalize=normalize),
-                            (row["text"] for row in review.read_rows(args.source)),
-                        )
-                    )
+                data = _inspect(args)
             case "diff":
                 data = profiles.difference(
                     ContextDictionary.load(args.before), ContextDictionary.load(args.after)
@@ -149,7 +169,14 @@ def _command(args: argparse.Namespace) -> int:
                 data = _manage(args)
         if data is not None:
             print(json.dumps(data, ensure_ascii=False, indent=2))
+        if args.action == "inspect" and args.strict and (data["issues"] or data.get("conflicts")):
+            error(
+                "dictionary inspection failed",
+                "readings",
+                hint="Resolve the reported rules before applying the dictionary.",
+            )
+            return 1
         return 0
     except (OSError, ValueError, KeyError, TypeError, ImportError, csv.Error) as exc:
-        print(f"pymecari readings: {exc}", file=sys.stderr)
+        error(str(exc), "readings")
         return 1

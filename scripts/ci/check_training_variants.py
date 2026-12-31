@@ -16,7 +16,24 @@ DATA = Path(__file__).resolve().parents[2] / "benchmarks/data"
 def annotated(root: Path, name: str, texts: list[str]) -> Path:
     path = root / (name + ".jsonl")
     with path.open("w", encoding="utf-8") as f:
-        for i, text in enumerate(texts):
+        for i, sentence in enumerate(texts):
+            text = "日本の" + sentence
+            f.write(
+                json.dumps(
+                    dict(
+                        id=f"{name}-{i}",
+                        text=text,
+                        surface="日本",
+                        start=0,
+                        end=2,
+                        approved=True,
+                        reason="second span",
+                        pron="にほん",
+                        accent_type=2,
+                    )
+                )
+                + "\n"
+            )
             pos = text.index("コード")
             f.write(
                 json.dumps(
@@ -59,6 +76,11 @@ def main() -> None:
                     epochs=2,
                     output=target,
                 )
+                if accent and (
+                    set(report["scores"]) != {"accent-dev-0@0-2", "accent-dev-0@3-6"}
+                    or report["sentences"]["dev"] != 1
+                ):
+                    raise ValueError("missing multi-span dev score")
                 with Analyzer(model, model_path=target / "candidate.bin", offline=True) as analyzer:
                     if not analyzer.analyze("コードを確認する。").pron:
                         raise ValueError("empty training result")

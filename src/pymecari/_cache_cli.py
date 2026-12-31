@@ -36,7 +36,29 @@ def _copy(source: Path, dest: Path, spec: models.ModelSpec) -> None:
             os.link(staged, dest)
 
 
-def _run(args: argparse.Namespace) -> int:  # noqa: PLR0912
+def model_hint(spec: models.ModelSpec, state: str) -> str:
+    action = f"Run pymecari download {spec.name} online or import a verified cache."
+    if state == "invalid":
+        return f"Review pymecari cache remove {spec.name} before using --apply. " + action
+    return action
+
+
+def inspect_model(spec: models.ModelSpec) -> dict[str, Any]:
+    local = models.model_path(spec)
+    present = [p for p in {local, models.bin_path(spec)} if p.is_file()]
+    state = "missing" if not present else "verified"
+    for path in present:
+        try:
+            if path == local:
+                models.verify_model(path, spec.sha256, size=spec.size)
+            elif not models._is_valid_bin_cached(path, spec):
+                state = "invalid"
+        except PymecariError:
+            state = "invalid"
+    return {"bytes": sum(p.stat().st_size for p in present), "state": state}
+
+
+def _run(args: argparse.Namespace) -> int:
     if (args.action == "remove" and not args.names) or (
         args.action in {"export", "import"} and not args.directory
     ):
@@ -58,30 +80,28 @@ def _run(args: argparse.Namespace) -> int:  # noqa: PLR0912
                     _copy(local, remote, spec)
                 else:
                     _copy(remote, local, spec)
-            paths = set([local, models.bin_path(spec)])
-            present = [p for p in paths if p.is_file()]
-            size = sum(p.stat().st_size for p in present)
-            state = "missing" if not present else "verified"
-            for path in present:
-                if args.action == "remove":
-                    state = "would remove"
-                    if args.apply:
-                        with models._file_lock(
-                            path.with_name(path.name + ".lock"), models.LOCK_TIMEOUT
-                        ):
-                            path.unlink()
-                            models._remove_marker(path)
-                        state = "removed"
-                else:
-                    try:
-                        if path == local:
-                            models.verify_model(path, spec.sha256, size=spec.size)
-                        elif not models._is_valid_bin_cached(path, spec):
-                            raise PymecariError("invalid binary")
-                    except PymecariError:
-                        state = "invalid"
-                        failed = True
-            report[spec.name] = {"bytes": size, "state": state}
+            result = inspect_model(spec)
+            if args.action == "remove" and result["state"] != "missing":
+                result["state"] = "would remove"
+                if args.apply:
+                    for path in {local, models.bin_path(spec)}:
+                        if path.is_file():
+                            with models._file_lock(
+                                path.with_name(path.name + ".lock"), models.LOCK_TIMEOUT
+                            ):
+                                path.unlink()
+                                models._remove_marker(path)
+                    result["state"] = "removed"
+            elif result["state"] == "invalid" or (
+                args.action == "inspect" and args.names and result["state"] == "missing"
+            ):
+                from ._diagnostics import error  # noqa: PLC0415
+
+                error(
+                    f"{spec.name}: {result['state']} model", hint=model_hint(spec, result["state"])
+                )
+                failed = True
+            report[spec.name] = result
     except (OSError, ValueError) as exc:
         raise PymecariError(str(exc)) from exc
     print(json.dumps(report, indent=2))
