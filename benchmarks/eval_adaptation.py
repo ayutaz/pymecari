@@ -11,6 +11,7 @@ import argparse
 import csv
 import hashlib
 import json
+import platform
 from pathlib import Path
 
 from pymecari import AnalysisResult, Analyzer, ContextDictionary, UserDictionary
@@ -202,6 +203,10 @@ def validate_frozen_candidate(args: argparse.Namespace) -> None:
     """Only replay the second holdout with the selected inputs, never tune on it."""
     selection = json.loads((FROZEN / "adapt-selection-v2.json").read_bytes())
     chosen = selection["candidate"]
+    if platform.system() == "Linux" and platform.machine().lower() in {"aarch64", "arm64"}:
+        # Replay only. The inputs, optimizer and fixed8 output remain frozen across CPUs.
+        replay = json.loads(CASES.with_name("adaptation_linux_aarch64.json").read_bytes())
+        chosen["unquantized_sha256"] = replay["unquantized_sha256"]
     # This corpus digest was recorded during the reproducible regression rerun.
     regression = "201a73db745fee60d4d194ee17def0550cb69d8717a0e75b7922275435f7edba"
     files = {
@@ -217,7 +222,7 @@ def validate_frozen_candidate(args: argparse.Namespace) -> None:
         if path is None or sha256(path) != expected:
             raise ValueError(f"second holdout requires the frozen {name} file")
     report = json.loads(args.candidate.with_name("report.json").read_bytes())
-    # Tool builds can differ across hosts. Both resulting models must be byte-identical.
+    # Tool builds can differ across hosts. Check the exact bytes for the current target.
     for key in (
         "format",
         "upstream",

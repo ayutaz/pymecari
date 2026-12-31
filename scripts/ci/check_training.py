@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -88,7 +89,11 @@ def check(kit: Path, folder: Path) -> None:
         cwd=folder,
     )
     expected = root / "docs/benchmarks/v0.6.0/adapt-holdout-v2.json"
-    if json.loads(comparison.stdout) != json.loads(expected.read_bytes()):
+    reference = json.loads(expected.read_bytes())
+    if platform.system() == "Linux" and platform.machine().lower() in {"aarch64", "arm64"}:
+        replay = json.loads((DATA / "adaptation_linux_aarch64.json").read_bytes())
+        reference["sha256"]["unquantized"] = replay["unquantized_sha256"]
+    if json.loads(comparison.stdout) != reference:
         raise ValueError("frozen readings, controls or quantization regression changed")
     print("Offline training smoke passed", report["sha256"])
 

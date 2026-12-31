@@ -1,0 +1,8 @@
+{
+  "environment": "Ubuntu 24.04 aarch64, CPython 3.12, automated replay",
+  "regression_rows": 391,
+  "unquantized_predictions_sha256": "1d4d25dbb9db02edc36a9c075deb9d66fb05821647387bfb09d3f843c3bcc294",
+  "fixed8_predictions_sha256": "cf644a398b581b651f4186a8e884d0b36abfbe4932d74f5bbcf06f83160519ec",
+  "run": "https://github.com/ayutaz/pymecari/actions/runs/52891539742",
+  "unquantized_sha256": "c335599b9df77931b2c70b49973b3ea8870698ff77806897c5678fb6570a5104"
+}

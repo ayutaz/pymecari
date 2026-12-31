@@ -189,6 +189,9 @@ print(report["sha256"], report["changed_ids"])
 同じ比較に `--release-check --second-holdout` を追加します。
 候補の隣の `report.json`、学習・検証 JSONL、設定、標準・量子化前・量子化後モデル、
 文脈辞書、回帰集合、評価集合を固定記録と照合します。不一致があると採点前に停止します。
+Linux aarch64 では量子化前のバイナリだけが x86_64 と異なるため、
+[同一設定で2回再現した記録](https://github.com/ayutaz/pymecari/actions/runs/52891539742)に基づき
+CPU ごとに SHA-256 を固定します。8ビット版と評価結果は両環境で同じものを要求します。
 モデルの再調整には新しい独立評価集合が必要です。
 
 ## 学習モデルの切り替え
