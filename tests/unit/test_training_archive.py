@@ -46,3 +46,14 @@ def test_archive_checks_bytes_and_members(tmp_path: Path, name: str, error: str)
     checksum.write_bytes(f"{digest}  {kit.ARCHIVE}\n".encode())
     with pytest.raises(ValueError, match=error):
         kit.verify(archive, tmp_path / "kit")
+
+
+def test_arm_distinct_runtime():
+    arm = READELF.replace("/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1").replace(
+        "2.27", "2.38"
+    )
+    assert kit.runtime(arm, arm=True)["required_symbols"]["GLIBC"] == "2.38"
+    with pytest.raises(ValueError, match="interpreter"):
+        kit.runtime(arm)
+    with pytest.raises(ValueError, match="increased"):
+        kit.runtime(arm + "Name: GLIBC_2.39", arm=True)

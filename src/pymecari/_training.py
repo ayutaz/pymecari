@@ -115,8 +115,13 @@ def _load(
 
 
 def _tools(root: Path) -> dict[str, str]:
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
-        raise ValueError("training requires Linux x86_64 or WSL2 x86_64")
+    if platform.system() != "Linux" or platform.machine().lower() not in {
+        "x86_64",
+        "amd64",
+        "aarch64",
+        "arm64",
+    }:
+        raise ValueError("training requires Linux x86_64 or aarch64")
     data = json.loads((root / "tools.json").read_bytes(), object_pairs_hook=_unique_object)
     if not isinstance(data, dict) or data.get("upstream") != _UPSTREAM:
         raise ValueError("unexpected training kit revision")
@@ -392,11 +397,11 @@ def register(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--keep-unquantized", action="store_true", help="also save unquantized.bin for comparison"
     )
-    parser.add_argument("--tools", type=Path, help="trusted local Linux x86_64 training kit")
+    parser.add_argument("--tools", type=Path, help="trusted local Linux training kit for this CPU")
     parser.add_argument(
         "--auto-tools",
         action="store_true",
-        help="download and verify the pinned Linux x86_64 kit when --tools is omitted",
+        help="download and verify the pinned Linux kit for this CPU when --tools is omitted",
     )
     parser.add_argument(
         "--offline",

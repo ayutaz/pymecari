@@ -7,13 +7,19 @@ import hashlib
 import json
 import os
 import re
+import platform
 import subprocess
 import tarfile
 from pathlib import Path
 
 from ..prepare_training_tools import ICU, ROOT, TOOLS
 
-ARCHIVE = "pymecari-training-linux-x86_64.tar.gz"
+ARM = "pymecari-training-linux-aarch64.tar.gz"
+ARCHIVE = (
+    ARM
+    if platform.machine().lower() in {"aarch64", "arm64"}
+    else "pymecari-training-linux-x86_64.tar.gz"
+)
 PREFIX = "pymecari-training/"
 LIMITS = {"GLIBC": (2, 27), "GLIBCXX": (3, 4, 21), "CXXABI": (1, 3, 11)}
 LIBRARIES = {
@@ -26,14 +32,17 @@ LIBRARIES = {
 }
 
 
-def runtime(text: str) -> dict:
+def runtime(text: str, *, arm: bool = False) -> dict:
+    libraries = LIBRARIES | {"ld-linux-aarch64.so.1"} if arm else LIBRARIES
+    interpreter = "/lib/ld-linux-aarch64.so.1" if arm else "/lib64/ld-linux-x86-64.so.2"
+    limits = {**LIMITS, "GLIBC": (2, 38), "GLIBCXX": (3, 4, 31)} if arm else LIMITS
     imports = sorted(re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", text))
-    if not imports or set(imports) - LIBRARIES:
+    if not imports or set(imports) - libraries:
         raise ValueError(f"review training kit imports: {imports}")
-    if "[Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]" not in text:
+    if f"[Requesting program interpreter: {interpreter}]" not in text:
         raise ValueError("unexpected Linux interpreter")
     versions = {}
-    for group, limit in LIMITS.items():
+    for group, limit in limits.items():
         found = re.findall(rf"Name: {group}_([0-9.]+)", text)
         if not found:
             raise ValueError(f"missing {group} version information")
@@ -86,7 +95,7 @@ def verify(archive: Path, output: Path) -> dict:
             text=True,
             env={**os.environ, "LC_ALL": "C"},
         )
-        dependencies[tool] = runtime(result)
+        dependencies[tool] = runtime(result, arm=archive.name == ARM)
     return {"archive": archive.name, "sha256": digest, "members": hashes, "runtime": dependencies}
 
 
