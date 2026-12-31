@@ -13,7 +13,7 @@ and [Open JTalk migration](../OPENJTALK.md) for compatibility limits.
 
 ::: pymecari.compat.pyopenjtalk
     options:
-      members: [g2p, DictionaryImport, import_user_dictionary]
+      members: [g2p, g2p_batch, DictionaryImport, import_user_dictionary]
 
 ## Mapping text to speech units
 
@@ -32,7 +32,22 @@ See [the top-level API](pymecari.md) for `AnalysisMapping` and `map_analysis`.
 
 ::: pymecari.compat.g2pflow
     options:
-      members: [convert_readings]
+      members: [convert_readings, ReadingSpan, convert_spans, iter_spans]
+
+## Speech model inputs
+
+These adapters prepare inputs. For vocabulary checks and integration limits,
+see [optional speech frontends](../API.md#optional-speech-frontends).
+
+::: pymecari.compat.espnet
+    options:
+      members: [SequenceFeatures, frontend]
+
+::: pymecari.compat.mecari_vv
+    options:
+      members: [run_pymecari_batch]
+
+## Braille with an explicit reading
 
 ::: pymecari.tenji
     options:

@@ -15,7 +15,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - 依頼で許可された統合先まで進める。公開保留中はリリース PR の検証で止め、main へのマージ・自動マージ設定、タグ作成、配布は行わない。
   - 対象 SHA と必須 workflow の run ID を記録し、すべて `completed/success` を確認する。再実行直後の部分的な PR checks や `CLEAN` だけではマージしない。
   - `gh pr checks <番号> --watch` は進捗確認に使う。失敗したらログを読んで直し、同じブランチに追加コミットする。
-  - マージは `gh pr merge <番号> --merge`（マージコミット）。`--admin` で保護を回避しない。
+  - マージは `gh pr merge <番号> --merge --match-head-commit <検証した完全なSHA>`（マージコミット）。`--admin` で保護を回避しない。
 - ブランチを切り替えても submodule の作業ツリーは追従しない。`third_party/mecari` を動かした後に別のブランチへ移ったら、`git submodule update third_party/mecari` で、そのブランチの固定に戻す（`git status` に ` M third_party/mecari` が出ていたら要注意）。
 - 開始時に `git status -sb`、`git worktree list` と取得済みのリモート SHA を確認する。別作業の変更は保持し、必要なら `origin/develop` から独立した worktree を作る。
 - 上流 google/mecari、subako-nlp、gloop、uMecari へ push・PR・issue 作成をしない。上流の不具合は報告文を用意して人間に渡す。
@@ -31,12 +31,19 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 | `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main で `PYMECARI_PAGES=true` のときに Pages へ配置 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
 
-`ci.yml` と `build-wheels.yml` は Markdown と `docs/**` のみの変更を除外する。互換性と Docs は各自のパス条件を確認する。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
+`ci.yml` と `build-wheels.yml` は Markdown と `docs/**` のみの変更を除外する。`docs.yml` は `docs/**`・パッケージ・サイト設定等で動き、README や skill 単独では動かない。互換性は `compatibility.yml` のパス条件を確認する。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
 macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時間以上かかることがある（develop 向けの PR では作らない。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。マージ後の develop の Build wheels が失敗したら、すぐに直す）。待つときは `gh run watch` か Monitor を使い、短い間隔でポーリングしない。
 
 `ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。通常の PR 検証と区別する。
 `benchmark.yml` の `phase12-only` は長時間の Linux 負荷試験だけを実行する。通常は `phase12-part=all` で並行実行し、再試験は `stream`、`0x24`、`4x6` ごとに選べる。件数、出力一致、メモリと GIL の状態を別々に確認する。
+
+### 結果の確認
+
+- `ci.yml` の `quality` と `quality-aarch64` で `quality.json` のモデル別結果、分野別の第一候補・別解、句境界・核、設定ごとの採否を確認する。`profile-timing.json` は読み込み、初回解析、辞書や重複率別の計測。共有 runner の実行時間を性能保証に使わない。
+- 学習や規則を調整するときは、訓練・開発データと重複しない評価文を先に固定する。既に採点した `domain_holdout.tsv` や独立評価文で設定を選び直さない。対象外の発音とアクセント、量子化だけの影響を分ける。
+- データ連携を変更したら、CI の環境で `python -m scripts.ci.check_dataset_cache` を実行し、再利用と再計算を確認する。デモのローカル検証とホスト版での動作は分ける。
+- 負荷試験では `benchmark-phase12-stream`、`benchmark-phase12-0x24`、`benchmark-phase12-4x6` の入力ハッシュと件数を照合し、後者 2 件で全出力ハッシュを比較する。`phase12-soak-seconds` と `phase12-free-threaded` は stream ジョブ用。手順は `docs/BENCHMARKS.md` に従う。
 
 ## ローカルでのビルドと検証（Windows ホスト + WSL2 Ubuntu）
 

@@ -526,6 +526,8 @@ Windows には PSS がないので、プロセスごとの専有メモリ（USS�
 
 ### Phase 12 のクラウド負荷試験（任意）
 
+[開発版の結果と出力ハッシュ](benchmarks/v0.6.0.md)は、Wikipedia の反復試験と分けて記録しています。
+
 1,000 万行の異なる入力、プロセスツリーの PSS、長時間の再初期化、並列レイアウト、
 free-threaded Python を同じコミットの wheel で測る手動 workflow を用意しています。
 通常の push / pull request では実行しません。GitHub Actions の `Benchmark` を手動起動し、

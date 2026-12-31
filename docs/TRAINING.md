@@ -7,9 +7,9 @@
 
 ## 動作確認した環境と必要なライブラリ
 
-[PR #117 の検証記録](audit/v060.md#pr-117)では Ubuntu 24.04 x86_64 と
+[PR #117 の検証記録](audit/v060.md#pr-117)では Ubuntu 24.04 x86_64・aarch64 と
 WSL2 上の Ubuntu 24.04 x86_64 で確認しました。キットは glibc 環境用です。
-推論用 wheel とは別に、動的ローダー `/lib64/ld-linux-x86-64.so.2`、
+x86_64 では推論用 wheel とは別に、動的ローダー `/lib64/ld-linux-x86-64.so.2`、
 libc、libm、libpthread、libgcc_s、libstdc++ が必要です。学習ツールは libdl も使います。
 Alpine などの musl 環境は対象外です。
 
@@ -18,7 +18,7 @@ Alpine などの musl 環境は対象外です。
 | mecari_train_main | 2.27 | 3.4.21 | 1.3.11 |
 | quantize_model_main | 2.17 | 3.4.21 | 1.3.9 |
 
-[Linux ARM64 用のキット](https://github.com/ayutaz/pymecari/actions/runs/52886095820/job/163726531229)は Ubuntu 24.04 ARM64、CPython 3.12 のジョブで作成しました。
+[Linux ARM64 用のキット](https://github.com/ayutaz/pymecari/actions/runs/52926607210)は Ubuntu 24.04 ARM64、CPython 3.12.16 でオフライン学習を確認しました。
 ローダーは `/lib/ld-linux-aarch64.so.1` です。学習と量子化の両方に GLIBC 2.38 と GLIBCXX 3.4.31 が必要です。
 CXXABI は学習が 1.3.11、量子化が 1.3.9 です。以下の手順ではアーカイブ、チェックサム、wheel の `x86_64` を `aarch64` に読み替えます。
 
@@ -29,7 +29,9 @@ CXXABI は学習が 1.3.11、量子化が 1.3.9 です。以下の手順では�
 
 ## 入力
 
-権利を確認した UTF-8 JSONL に、1 文につき人が確認した訂正を 1 件記録します。
+権利を確認した JSONL、CSV、TSV、Parquet に、1 文につき人が確認した訂正を 1 件記録します。テキストファイルは UTF-8 です。
+`readings page` の承認済み JSONL を使えます。同じ文に複数の候補がある場合は学習用に一文一件を選んでください。CSV・TSV は JSONL と同名のヘッダーを用意し、`approved` は小文字の `true`、`start` と `end` は整数で指定します。Parquet は pyarrow が必要です。核を含むときは `--train-accent` を指定します。
+
 `train.jsonl` の例を示します。
 
 ```json
@@ -122,7 +124,7 @@ PYMECARI_OFFLINE=1 pymecari train --train train.jsonl --dev dev.jsonl \
 出力は新規ディレクトリの `candidate.bin`（fixed8）と `report.json` です。
 `--keep-unquantized` を指定した場合だけ `unquantized.bin` も残ります。
 標準出力とレポートは同じ JSON オブジェクト（`pymecari-training-v1`）です。
-`inputs` は元の JSONL、`train_sha256` と `dev_sha256` は変換後の注釈の SHA-256 です。
+`inputs` は元の入力ファイル、`train_sha256` と `dev_sha256` は変換後の注釈の SHA-256 です。
 `tools`、`base_sha256`、`unquantized_sha256`、`sha256` は順にツール、標準モデル、
 量子化前、量子化後を識別します。`optimizer` に設定、`changed_ids` と `phrase_changed_ids` に
 標準モデルから変わった検証文の ID を保存します。`quantization_` 付きの同名キーは量子化だけの差です。
@@ -187,7 +189,7 @@ print(report["sha256"], report["changed_ids"])
 
 通常の比較には上記の開発用コマンドを使用します。第2回の結果を再現する場合に限り、
 同じ比較に `--release-check --second-holdout` を追加します。
-候補の隣の `report.json`、学習・検証 JSONL、設定、標準・量子化前・量子化後モデル、
+候補の隣の `report.json`、学習・検証ファイル、設定、標準・量子化前・量子化後モデル、
 文脈辞書、回帰集合、評価集合を固定記録と照合します。不一致があると採点前に停止します。
 Linux aarch64 では量子化前のバイナリだけが x86_64 と異なるため、
 [同一設定で2回再現した記録](https://github.com/ayutaz/pymecari/actions/runs/52891539742)に基づき
@@ -231,9 +233,7 @@ Ubuntu 24.04 x86_64、CPython 3.12.16、CPU で実行しました。`scripts/ci/
 語彙を共有しているため、未知語への効果は未確認です。
 <!-- TODO(verify): 新規語彙を含む第三者評価での確認。 -->
 
-## 校正結果の取り込みと設定比較
-
-`readings page` の承認済み JSONL を使えます。同じ文に複数の候補がある場合は学習用に一文一件を選んでください。CSV・TSV は JSONL と同名のヘッダーを用意し、`approved` は小文字の `true`、`start` と `end` は整数で指定します。Parquet は pyarrow が必要です。核を含むときは `--train-accent` を指定します。
+## 学習データの分割と設定比較
 
 `training.audit_examples(rows)` で正規化後の表記・矛盾・語の偏りを確認し、`training.split_examples(rows)` で分割できます。表記・対象語を除いた文脈・近似文のいずれかが共通する例は同じ側にまとめます。近似比較は件数の二乗に比例し、独立したグループが三つ未満なら停止します。評価用の未知語を含めると学習器が候補を持たない場合があります。固定済みの評価文を設定選択には使わないでください。
 

@@ -8,15 +8,17 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 
 On the exact candidate SHA, run the compatibility workflow with
 `tenji-reference=true` and inspect its comparison artifact and upstream test.
-Ordinary push and pull request runs skip this job. Check the two Linux
-install-test jobs separately from the six wheel builds and verify the
-eight interpreters on every platform.
+Ordinary push and pull request runs skip this job. Inspect all six wheel builds and the eight
+install-test interpreters per platform. Check online retrieval, offline reuse,
+missing-model handling and the GIL state on free-threaded interpreters.
+Record the run IDs, event, head SHA and temporary merge tree in the
+[0.6 audit](audit/v060.md#pr-117). A new head needs its own checks.
 
 Keep the [training kit](TRAINING.md) separate from the six wheels and sdist.
 The Linux CI job stages the two executables, ICU data and notices as
 `training-kit-linux-x86_64` and `training-kit-linux-aarch64`. A matrix job verifies the archive and runs
 `scripts/ci/check_training.py` offline. Check the exact commit, the resolved
-link dependencies and notices, then repeat with the same archive and wheel on WSL2.
+link dependencies and notices, then repeat the x86_64 check with that archive and wheel on WSL2.
 Run `python scripts/ci/check_training.py /path/to/pymecari-training` from
 the matching checkout with the installed wheel, a populated model cache and
 no `PYTHONPATH` or `PYMECARI_NATIVE_LIB` overrides. This checks the frozen
@@ -33,8 +35,18 @@ installation and cache reuse offline. Investigate any mismatch before changing
 a pin. Check `scripts/ci/check_training_variants.py` for all model families.
 The optional `training-platforms` builds do not add release targets.
 
-For a tag push, Release retrieves the kit from that successful main run,
-compares the audit, and repeats offline training with the tag-built wheel.
+Compare `quality.json` in `quality` and `quality-aarch64`. Review the domain
+scores, setting trials and model variants separately. Check `profile-timing.json`
+for the measurement environment. Validation with `train --check` covers inputs
+only. Keep the WSL2 training result separate from installation and cache reuse.
+
+When preparing Linux audit inputs on Windows, use
+`git -c core.autocrlf=false archive` for both the selected repository commit and
+its pinned submodule commit. Compare the extracted source bytes before building
+the sdist. Investigate differences before accepting any new digest.
+
+For a tag push, Release retrieves both kits from that successful main run,
+compares their audits, and repeats offline training with the tag-built wheel.
 The draft gets both kits and their separate checksums alongside the seven Python
 archives and `SHA256SUMS.txt`. Release downloads and compares all twelve files
 before requesting PyPI approval. Review the draft, the audit artifact and
@@ -250,7 +262,7 @@ Never move or delete a pushed release tag. Never force-push.
 
 ### Before and after PyPI approval
 
-1. Inspect the ten draft assets and verify the tag wheel with the kit on
+1. Inspect the twelve draft assets and verify the x86_64 tag wheel with its kit on
    WSL2. Finish the [independent review](#matching-native-build-evidence-before-approval)
    of the tag artifacts. The maintainer approves the protected `pypi`
    deployment. Automation must never approve or bypass this step.
@@ -258,7 +270,8 @@ Never move or delete a pushed release tag. Never force-push.
    `SHA256SUMS.txt`. Install `pymecari==X.Y.Z` in a clean environment
    and run the [smoke check](#verify-a-testpypi-upload). Publish the
    reviewed draft when authorized. Download the public assets into an
-   empty directory and verify both checksum files again.
+   empty directory. Verify `SHA256SUMS.txt` for the seven Python archives
+   and the two separate `.sha256` files for the Linux kits.
 3. Record the actual publication date, comparison links and run IDs.
    Only after PyPI has the new version, update the Colab and Spaces pins.
    Run `scripts/verify_examples.py` in a dedicated environment and

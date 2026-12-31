@@ -23,6 +23,8 @@ or try the [quickstart notebook](../examples/colab/README.md).
 |---|---|
 | Inspect tokens, accents or braille | [Python and command-line API](API.md) |
 | Correct readings in context | [Overrides and dictionaries](API.md#forced-readings-and-user-dictionaries) |
+| Review proposed changes offline | [Local review and approval](API.md#review-pronunciations-before-applying-changes) |
+| Move models to an offline machine | [Cache export and import](API.md#model-cache-management) |
 | Prepare speech inputs | [Phone alignment and pitch](reference/speech.md), [piper-plus](PIPER_PLUS.md) (Japanese) |
 | Move from pyopenjtalk | [G2P and dictionary import](OPENJTALK.md) |
 | Process a corpus in batches | [Preprocessing](DATASET_PREPROCESSING.md) (Japanese), [Hugging Face Datasets example](../examples/hf_datasets.py) |

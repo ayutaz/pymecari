@@ -77,11 +77,17 @@ src/pymecari/
   _convert.py      native JSON -> types (byte -> str offsets, accent phrases); no ctypes, unit-testable
   _markup.py       forced readings and user dictionaries -> mcorpus markup (ReadingOverride, UserDictionary)
   _context.py      literal rules, boundary checks and optional NFKC matching with original spans
+  profiles.py      optional rule generation, inspection, import and priority merging
   review.py        correction import and comparison of dictionary decisions
+  _review_cli.py   readings commands and the offline editor in _review_page.py
+  registry.py      local candidates, report digests and selection history
+  _quality.py      shared quality measurements for training and review
+  _cache_cli.py    verified model transfer, inspection and removal previews
   mapping.py       text, token, mora, phoneme and accent phrase spans
   tts.py           speech features, vocabulary checks and Style-Bert-VITS2 input
   ipa.py           broad IPA display for supported phones
   compat/g2pflow.py  optional kana conversion through a caller-supplied converter
+  compat/espnet.py, compat/style_bert_vits2.py, compat/mecari_vv.py  speech adapters
   compat/pyopenjtalk.py  g2p call shape and dictionary import
   foreign.py       standalone foreign-to-kana converter
   tenji.py         Tenji converter and model-free operations
@@ -96,7 +102,7 @@ src/pymecari/
   types.py         frozen dataclasses (AnalysisResult, Token, PronPart, AccentPhrase, ModelInfo, ...)
   phonemes.py      kana -> phonemes, piper-plus prosody symbols (see PIPER_PLUS.md)
   errors.py        exception hierarchy
-  cli.py           `pymecari` command (preprocess / analyze / diagnostics / corpus / tenji / download / info / train)
+  cli.py           `pymecari` command (preprocess / analyze / diagnostics / corpus / tenji / download / cache / readings / info / train)
   __main__.py      `python -m pymecari`
   _result_cache.py SQLite cache for `pymecari preprocess --cache`
   _arrow_io.py     Parquet / Arrow IPC input and output of `preprocess` (optional pyarrow, imported lazily)
@@ -784,12 +790,12 @@ Python binding; other bindings live in their own projects.
 **Rules for every binding.**
 
 - Check `mecari_capi_abi_version()` before use.
-- Release every returned buffer with `mecari_free()`.
+- Release owned single-result buffers with `mecari_free()` and batches with `mecari_batch_destroy()`. Leave borrowed views to their owner.
 - Share one engine across threads; never destroy it while calls are in flight.
 - Treat offsets as UTF-8 bytes and convert to the host language's string units
   ([§9](#9-text-utf-8-and-offsets)).
 
-**Adopting ABI v1 minors 1–9.** The function list, output formats and
+**Adopting ABI v1 minors 1–10.** The function list, output formats and
 ownership are in [§3](#3-c-abi) and the header; they are not repeated here.
 
 - **Nothing breaks.** The twelve minor-0 functions and the JSON schema are
