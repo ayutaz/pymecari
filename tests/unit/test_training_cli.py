@@ -127,7 +127,7 @@ def test_report_separates_quantization_and_does_not_include_sentences(tmp_path, 
             pron = "before" if self.model_info.path == base else "after"
             accent = 0 if self.model_info.path.name == "user.model" else None
             phrase = SimpleNamespace(start=0, end=2, pron=pron, accent_type=accent)
-            return SimpleNamespace(pron=pron, accent_phrases=[phrase])
+            return SimpleNamespace(pron=pron, tokens=[phrase], accent_phrases=[phrase])
 
     def fit(folder, *_):
         (folder / "user.model").write_bytes(b"float")

@@ -877,7 +877,12 @@ def _cached_source(
         chunk = [r for _, r in zip(range(chunk_size), it, strict=False)]
         if not chunk:
             return
-        keys = [text_key(text) for _, text in chunk]
+        # Bound deduplication to this chunk. Repeated long inputs share both the
+        # UTF-8 conversion and digest without retaining corpus data between batches.
+        by_text = {text for _, text in chunk}
+        hashed = {text: text_key(text) for text in by_text}
+        keys = [hashed[text] for _, text in chunk]
+        del hashed, by_text
         found = cache.get_many(keys)
         # A text repeated within the chunk is analyzed once (the result is a pure
         # function of the text and the settings the cache key covers).

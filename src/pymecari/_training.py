@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import models
+from . import _quality, models
 from ._context import _unique_object
 from ._markup import UserDictionary
 from .analyzer import Analyzer
@@ -195,12 +195,20 @@ def _fit(folder: Path, tools: Path, base: Path, args: argparse.Namespace) -> Pat
     return folder / "candidate.bin"
 
 
-def _snapshot(analyzer: Analyzer, samples: list[Sample]) -> list[tuple[str, tuple[Any, ...]]]:
+def _snapshot(
+    analyzer: Analyzer, samples: list[Sample]
+) -> list[tuple[str, tuple[Any, ...], dict[str, bool | None]]]:
     results = []
     for sample in samples:
         analysis = analyzer.analyze(sample.text)
         phrases = tuple((p.start, p.end, p.pron, p.accent_type) for p in analysis.accent_phrases)
-        results.append((analysis.pron, phrases))
+        results.append(
+            (
+                analysis.pron,
+                phrases,
+                _quality.score(analysis, sample.start, sample.end, sample.pron, sample.accent_type),
+            )
+        )
     return results
 
 
@@ -333,6 +341,10 @@ def _produce(
                 summary[label + "phrase_changed_ids"] = [
                     x.key for x, b, a in zip(dev, baseline, after, strict=True) if a[1] != b[1]
                 ]
+            summary["scores"] = {
+                row.key: dict(base=b[2], unquantized=u[2], candidate=c[2])
+                for row, b, u, c in zip(dev, before, intermediate, after, strict=True)
+            }
             summary["validation_ids"] = [row.key for row in dev]
             summary["sha256"] = _hash(result)
             _publish(folder, dest, result, summary)

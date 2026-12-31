@@ -1,0 +1,323 @@
+"""Explicit, editable reading profiles. No changes to default inference."""
+
+from __future__ import annotations
+
+# ruff: noqa: PLR2004  # Japanese counters and calendar ranges
+import calendar
+import re
+from collections.abc import Iterable, Iterator
+from dataclasses import asdict
+from typing import Any
+
+from ._context import ContextDictionary, ContextRule, _fold
+
+_DIGITS = ["ぜろ", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"]
+_UNITS = {
+    "円": "えん",
+    "ドル": "どる",
+    "ユーロ": "ゆーろ",
+    "人": "にん",
+    "分": "ふん",
+    "本": "ほん",
+    "匹": "ひき",
+    "杯": "はい",
+    "個": "こ",
+    "冊": "さつ",
+    "枚": "まい",
+    "回": "かい",
+    "台": "だい",
+    "歳": "さい",
+    "件": "けん",
+    "年": "ねん",
+    "日": "にち",
+    "月": "がつ",
+    "時": "じ",
+    "秒": "びょう",
+    "度": "ど",
+    "%": "ぱーせんと",
+    "kg": "きろぐらむ",
+    "g": "ぐらむ",
+    "km": "きろめーとる",
+    "cm": "せんちめーとる",
+    "mm": "みりめーとる",
+    "m": "めーとる",
+    "ml": "みりりっとる",
+    "L": "りっとる",
+    "GB": "ぎがばいと",
+    "MB": "めがばいと",
+    "GHz": "ぎがへるつ",
+    "MHz": "めがへるつ",
+}
+_DAYS = [
+    "零",
+    "ついたち",
+    "ふつか",
+    "みっか",
+    "よっか",
+    "いつか",
+    "むいか",
+    "なのか",
+    "ようか",
+    "ここのか",
+    "とおか",
+]
+_DATE = re.compile(r"(?:(\d{1,4})年)?(\d{1,2})月(\d{1,2})日")
+_TIME = re.compile(r"(\d{1,2})(?:時|:)(\d{1,2})(?:分)?")
+_AMOUNT = re.compile(
+    r"([0-9]{1,3}(?:,[0-9]{3}){1,4}|[0-9]{1,16})(\.[0-9]{1,12})?("
+    + "|".join(sorted(_UNITS, key=len, reverse=True))
+    + ")"
+)
+_SPANS = re.compile(
+    r"(?<![a-zA-Z0-9.,:+−-])(?:"
+    + "|".join(p.pattern for p in (_DATE, _TIME, _AMOUNT))
+    + r")(?![a-zA-Z0-9.:])"
+)
+
+
+def _integer(value: int) -> str:
+    if not value:
+        return _DIGITS[0]
+    chunks = []
+    for scale in ("", "まん", "おく", "ちょう"):
+        value, group = divmod(value, 10000)
+        if not group:
+            continue
+        digits = ""
+        for factor, unit in ((1000, "せん"), (100, "ひゃく"), (10, "じゅう"), (1, "")):
+            n, group = divmod(group, factor)
+            if n:
+                digits += {
+                    300: "さんびゃく",
+                    600: "ろっぴゃく",
+                    800: "はっぴゃく",
+                    3000: "さんぜん",
+                    8000: "はっせん",
+                }.get(n * factor, ("" if n == 1 and factor != 1 else _DIGITS[n]) + unit)
+        chunks.append(digits + scale)
+    return "".join(reversed(chunks))
+
+
+def _counter(n: int, unit: str) -> str:
+    stem = _integer(n)
+    last = n % 10
+    if unit == "日":
+        if 0 < n < len(_DAYS):
+            return _DAYS[n]
+        return {14: "じゅうよっか", 20: "はつか", 24: "にじゅうよっか"}.get(n, stem + "にち")
+    if unit == "月":
+        stem = {4: "し", 7: "しち", 9: "く"}.get(n, stem)
+    if unit == "時":
+        stem = {4: "よ", 7: "しち", 9: "く"}.get(n, stem)
+    if unit == "人" and n in (1, 2):
+        return "ひとり" if n == 1 else "ふたり"
+    if unit == "歳" and n == 20:
+        return "はたち"
+    if last == 4 and unit in "人円年":
+        stem = stem.removesuffix("ん")
+    sound = _UNITS[unit]
+    if unit in "本匹杯分個件回冊歳":
+        labial = unit in "本匹杯分"
+        if stem.endswith(("いち", "はち", "じゅう")) or (
+            stem.endswith("ろく") and unit in "本匹杯分個件回"
+        ):
+            stem = stem[:-1] + "っ"
+        if labial:
+            if stem.endswith("っ") or (unit == "分" and stem.endswith("ん")):
+                sound = {"本": "ぽん", "匹": "ぴき", "杯": "ぱい", "分": "ぷん"}[unit]
+            elif stem.endswith("ん") and not stem.endswith("よん"):
+                sound = {"本": "ぼん", "匹": "びき", "杯": "ばい"}[unit]
+    return stem + sound
+
+
+def numeric_reading(surface: str) -> str | None:  # noqa: PLR0911
+    """Read one complete Japanese expression, returning None for unsupported forms."""
+    value = _fold(surface)
+    if m := _DATE.fullmatch(value):
+        y, mo, d = map(int, m.groups(default="2000"))
+        if not 1 <= mo <= 12 or y == 0 or not 1 <= d <= calendar.monthrange(y, mo)[1]:
+            return None
+        return (_counter(y, "年") if m[1] else "") + _counter(mo, "月") + _counter(d, "日")
+    if m := _TIME.fullmatch(value):
+        h, minute = map(int, m.groups())
+        if h > 23 or minute > 59 or ("時" in value) != value.endswith("分"):
+            return None
+        return _counter(h, "時") + (_counter(minute, "分") if minute else "")
+    if m := _AMOUNT.fullmatch(value):
+        digits, fraction, unit = m.groups()
+        digits = digits.replace(",", "")
+        n = int(digits)
+        if len(digits) > 1 and digits.startswith("0"):
+            return None
+        if fraction:
+            if unit in "月日時年人本匹杯個冊枚回台歳件":
+                return None
+            return (
+                _integer(n) + "てん" + "".join(_DIGITS[int(x)] for x in fraction[1:]) + _UNITS[unit]
+            )
+        if (
+            (unit == "月" and not 1 <= n <= 12)
+            or (unit == "時" and n > 23)
+            or (unit == "日" and not 1 < n <= 31)
+        ):
+            return None
+        return _counter(n, unit)
+    return None
+
+
+_TERMS = {
+    "it": {
+        "API": "えーぴーあい",
+        "AI": "えーあい",
+        "CPU": "しーぴーゆー",
+        "GPU": "じーぴーゆー",
+        "USB": "ゆーえすびー",
+        "SSD": "えすえすでぃー",
+        "RAM": "らむ",
+        "HTML": "えいちてぃーえむえる",
+        "JSON": "じぇいそん",
+        "URL": "ゆーあーるえる",
+        "CLI": "しーえるあい",
+        "GUI": "じーゆーあい",
+        "HTTP": "えいちてぃーてぃーぴー",
+        "OS": "おーえす",
+    },
+    "products": {
+        "Python": "ぱいそん",
+        "GitHub": "ぎっとはぶ",
+        "Linux": "りなっくす",
+        "Windows": "うぃんどうず",
+        "macOS": "まっくおーえす",
+        "X100": "えっくすひゃく",
+        "RTX 4090": "あーるてぃーえっくすよんぜろきゅうぜろ",
+        "Wi-Fi": "わいふぁい",
+        "Bluetooth": "ぶるーとぅーす",
+    },
+    "names": {
+        "日本橋": "にほんばし",
+        "御茶ノ水": "おちゃのみず",
+        "代々木": "よよぎ",
+        "高輪": "たかなわ",
+        "渋谷": "しぶや",
+        "池袋": "いけぶくろ",
+        "上野": "うえの",
+    },
+}
+GROUPS = (*_TERMS, "context", "numbers")
+_CONTEXT = [
+    ("人気", "ひとけ", ["のな", "の無", "を感じ", "が消", "の途絶"]),
+    ("人気", "にんき", ["が高", "を集", "の店", "が出", "を博", "を呼", "商品"]),
+    ("目下", "めした", ["の人", "の者", "の社員", "に対"]),
+    ("目下", "もっか", ["の課題", "の目標", "の問題", "の悩", "検討", "調査"]),
+    ("市場", "しじょう", ["規模", "価値", "調査", "経済", "価格", "占有率"]),
+    ("市場", "いちば", ["で買", "に仕入", "で仕入"]),
+    ("一日", "いちにち", ["中", "だけ", "かけ", "あたり", "ごと"]),
+]
+_LEFT = [
+    ("市場", "いちば", ["魚", "青果", "中央卸売", "朝の"]),
+    ("市場", "しじょう", ["海外", "国内", "株式", "金融", "証券", "世界", "新興"]),
+    ("一日", "ついたち", ["月"]),
+    (
+        "人気",
+        "ひとけ",
+        [
+            "通りには",
+            "公園には",
+            "路地には",
+            "辺りには",
+            "周囲には",
+            "建物には",
+            "港には",
+            "駅には",
+            "道には",
+            "通りに",
+            "公園に",
+            "路地に",
+            "辺りに",
+            "周囲に",
+            "建物に",
+        ],
+    ),
+    ("人気", "にんき", ["商品は", "作品は", "店は", "店の", "の間で"]),
+]
+
+
+def _rules(group: str, texts: Iterable[str]) -> Iterator[ContextRule]:
+    if group == "numbers":
+        for text in texts:
+            for m in _SPANS.finditer(_fold(text)):
+                if pron := numeric_reading(m[0]):
+                    yield ContextRule(m[0], pron)
+    elif group == "context":
+        for word, pron, contexts in _CONTEXT:
+            for right in contexts:
+                yield ContextRule(word, pron, right=right)
+        for word, pron, contexts in _LEFT:
+            for left in contexts:
+                yield ContextRule(word, pron, left=left)
+    elif group in _TERMS:
+        for word, pron in _TERMS[group].items():
+            yield ContextRule(word, pron)
+    else:
+        raise ValueError(f"unknown group: {group}")
+
+
+def profile(texts: Iterable[str] = (), *, groups: Iterable[str] = GROUPS) -> ContextDictionary:
+    """Compile a finite NFKC profile. Numeric rules cover only observed expressions."""
+    return ContextDictionary(
+        dict.fromkeys(rule for group in dict.fromkeys(groups) for rule in _rules(group, texts)),
+        normalize=True,
+    )
+
+
+def inspect_rules(rules: Iterable[ContextRule], *, normalize: bool = False) -> dict[str, Any]:
+    """Identify duplicates, tied readings and shadowed rules sharing a surface."""
+    groups: dict[str, list[tuple[int, ContextRule]]] = {}
+    issues = []
+
+    def fold(value: str) -> str:
+        return _fold(value) if normalize else value
+
+    count = 0
+    for count, rule in enumerate(rules, 1):
+        group = groups.setdefault(fold(rule.surface), [])
+        for index, prior in group:
+            left, right = fold(rule.left), fold(rule.right)
+            a, b = fold(prior.left), fold(prior.right)
+            if not (left.endswith(a) or a.endswith(left)) or not (
+                right.startswith(b) or b.startswith(right)
+            ):
+                continue
+            rank = (rule.priority, len(left) + len(right))
+            prev = (prior.priority, len(a) + len(b))
+            issue = ""
+            if prior == rule:
+                issue = "duplicate"
+            elif rank == prev and (rule.pron, rule.accent_type) != (prior.pron, prior.accent_type):
+                issue = "conflict"
+            elif (
+                rank < prev
+                and left.endswith(a)
+                and right.startswith(b)
+                and (rule.boundary or not prior.boundary)
+            ) or (
+                prev < rank
+                and a.endswith(left)
+                and b.startswith(right)
+                and (prior.boundary or not rule.boundary)
+            ):
+                issue = "shadow"
+            if issue:
+                issues.append(dict(kind=issue, rules=[index, count], surface=rule.surface))
+        group.append((count, rule))
+    return dict(total=count, surfaces=len(groups), issues=issues)
+
+
+def difference(before: ContextDictionary, after: ContextDictionary) -> dict[str, Any]:
+    old, new = set(before), set(after)
+    return dict(
+        normalization_changed=before.normalize != after.normalize,
+        removed=[asdict(r) for r in before if r not in new],
+        added=[asdict(r) for r in after if r not in old],
+        retained=len(old & new),
+    )
