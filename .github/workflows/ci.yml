@@ -267,6 +267,50 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  training-arm:
+    name: Build Linux ARM64 training tools
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/build-native
+        with:
+          cache: read-only
+      - name: Stage and inspect the ARM64 kit
+        run: |
+          (cd build/ws && bazelisk build --config=opt //mecari:mecari_train_main //mecari/tools:quantize_model_main)
+          mkdir -p build/training
+          python scripts/prepare_training_tools.py --workspace build/ws --output build/kit \
+            --archive build/training/pymecari-training-linux-aarch64.tar.gz
+          wc -c build/training/*.tar.gz
+          for exe in build/kit/bin/*; do
+            readelf -ld "$exe" | grep -E 'interpreter|NEEDED'
+            for lib in GLIBC GLIBCXX CXXABI; do
+              readelf -V "$exe" | grep -o "${lib}_[0-9.]*" | sort -Vu | tail -1
+            done
+          done
+      - name: Upload native library
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-linux-aarch64
+          path: src/pymecari/_lib/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Pass tool archive and digest to the clean installation job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: training-kit-linux-aarch64
+          path: build/training/
+          if-no-files-found: error
+          retention-days: 7
+
   training:
     name: Offline pronunciation training (Linux x86_64)
     needs: native-linux
