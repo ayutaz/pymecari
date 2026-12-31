@@ -120,3 +120,30 @@ def test_domains():
     data = fixtures()
     assert len(data) == 210
     assert any(r["unseen"] for r in data)
+
+
+def test_era_transitions():
+    accepted = {
+        "令和元年5月1日": "れいわがんねんごがつついたち",
+        "平成31年4月30日": "へいせいさんじゅういちねんしがつさんじゅうにち",
+        "昭和64年1月7日": "しょうわろくじゅうよねんいちがつなのか",
+    }
+    rejected = ["令和元年4月30日", "平成31年5月1日", "昭和64年1月8日", "令和5年2月29日"]
+    rules = profile(
+        [
+            *accepted,
+            *rejected,
+            "平成31年",
+            "31年5月1日",
+            "5月1日",
+            "4月30日",
+            "昭和64年",
+            "令和元年",
+            "8日",
+        ]
+    )
+    for text, expected in accepted.items():
+        assert [m.pron for m in rules.find(text)] == [expected]
+    for text in rejected:
+        assert numeric_reading(text) is None
+        assert not rules.find(text)

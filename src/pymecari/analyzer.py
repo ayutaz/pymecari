@@ -781,6 +781,26 @@ class Analyzer:
         results = self._batch_results(texts, num_threads)
         return results if isinstance(results, list) else list(results)
 
+    def analyze_iter_with(
+        self,
+        texts: Iterable[str],
+        *,
+        dictionary: ContextDictionary | _markup.UserDictionary,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+    ) -> Iterator[AnalysisResult]:
+        """Apply a dictionary in bounded batches, deduplicating within each batch.
+
+        Keep the dictionary unchanged while consuming the iterator. Invalid
+        input fails the current batch. No later batches are read in advance.
+        """
+        from itertools import islice  # noqa: PLC0415
+
+        threads, size = self._stream_options(num_threads, batch_size, "raise")
+        stream = iter(texts)
+        while items := list(islice(stream, size)):
+            yield from self.analyze_batch_with(items, dictionary=dictionary, num_threads=threads)
+
     def analyze_batch_with(
         self,
         texts: Iterable[str],

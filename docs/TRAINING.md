@@ -250,3 +250,5 @@ history = compare_settings(
 ```
 
 `control-1` を開発データ中の対照例の ID に置き換えてください。各試行で発音、注釈のある境界と核、量子化、対照例の変化を確認します。各ディレクトリの `report.json` とモデルのハッシュ、使用条件を一緒に保管してください。自動採用はしません。
+
+`pymecari readings register DIR NAME FOLDER --description "試行条件"` で説明とレポートのハッシュを保存します。`pymecari readings history DIR` はモデルとレポートを照合し、正解数と採点対象数を表示します。同じ開発データで比較してください。旧形式の登録はレポート未追跡として表示します。

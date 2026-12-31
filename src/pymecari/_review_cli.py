@@ -34,6 +34,7 @@ def register(parser: argparse.ArgumentParser) -> None:
         "apply": "source history before dest",
         "report": "report",
         "list": "registry",
+        "history": "registry",
         "register": "registry name folder",
         "activate": "registry name",
         "restore": "registry",
@@ -43,6 +44,8 @@ def register(parser: argparse.ArgumentParser) -> None:
         cmd = actions.add_parser(name)
         for field in fields.split():
             cmd.add_argument(field, type=str if field in {"name", "other", "text"} else Path)
+        if name == "register":
+            cmd.add_argument("--description", default="")
         if name == "merge":
             cmd.add_argument("sources", type=Path, nargs="+")
         if name == "import":
@@ -101,7 +104,9 @@ def _manage(args: argparse.Namespace) -> Any:
     store = ModelRegistry(args.registry)
     match args.action:
         case "register":
-            store.register(args.name, args.folder)
+            store.register(args.name, args.folder, description=args.description)
+        case "history":
+            return store.history()
         case "activate":
             store.activate(args.name)
         case "restore":

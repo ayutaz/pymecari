@@ -624,3 +624,6 @@ family uses no model. Forward cache keys include auxiliary SHA-256 and aligner m
 - Training input accepts equivalent CSV, TSV and Parquet columns. Only explicitly approved rows can be used. `audit_examples` and `split_examples` run without training. Splits preserve connected target and context groups. `compare_settings` writes a fresh directory for each offline trial and never activates a model.
 - `tts.frontend` returns separate inventory diagnostics and untimed mora features. `token_overlaps` flags split tokens without inferring phone counts.
 - Extended Tenji CLI responses keep original-to-reading edits separate from reading-to-braille edits. No C ABI changes.
+
+- `Analyzer.analyze_iter_with` processes one bounded batch at a time with the same dictionary precedence as `analyze_batch_with`. Results are ordered. A failing batch does not yield partial output.
+- `ModelRegistry.history` checks file digests before summing candidate metrics. Historical registrations without a report digest stay readable without claiming verified scores.

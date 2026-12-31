@@ -37,7 +37,14 @@ function download(name,records){
  link.href=URL.createObjectURL(new Blob(records.map(r=>JSON.stringify(r)+"\n"),{type:"application/x-ndjson"}));
  link.download=name+".jsonl";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 }
-function moras(r){return r.pron.match(/[ぁ-ゖー][ぁぃぅぇぉゃゅょゎ]?/gu)||[]}
+function moras(r){
+ const out=[],small="ぁぃぅぇぉゃゅょゎ";
+ for(let i=0;i<r.pron.length;i++){
+  const c=r.pron[i];
+  out.push(!(small+"ーっん").includes(c)&&i+1<r.pron.length&&small.includes(r.pron[i+1])?c+r.pron[++i]:c);
+ }
+ return out;
+}
 function valid(r){
  const chars=Array.from(r.text);
  return /^[ぁ-ゖー]+$/u.test(r.pron)&&r.reason.trim()&&(r.left||r.right)&&

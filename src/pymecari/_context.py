@@ -60,18 +60,20 @@ def _joined(inner: str, outer: str, beyond: str) -> bool:
 
 def _bounded(text: str, start: int, end: int) -> bool:
     if start and text[start].isdecimal():
+        if text.endswith(("昭和", "平成", "令和"), 0, start) and "年" in text[start:end]:
+            return False
         prev = text[start - 1]
         if prev in "+-−〜~" or (
             prev in "年月時"
             and start > 1
-            and text[start - 2].isdecimal()
+            and (text[start - 2].isdecimal() or text[start - 2] == "元")
             and text[end - 1] in "月日分"
         ):
             return False
     if (
         end < len(text)
         and text[end].isdecimal()
-        and text[start].isdecimal()
+        and (text[start].isdecimal() or text.startswith(("令和", "昭和", "平成"), start))
         and text[end - 1] in "年月時"
     ):
         return False

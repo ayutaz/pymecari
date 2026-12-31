@@ -91,7 +91,12 @@ _AMOUNT = re.compile(
     + "|".join(sorted(_UNITS, key=len, reverse=True))
     + ")"
 )
-_ERA = re.compile(r"(令和|平成|昭和)(元|[0-9]{1,2})年")
+_ERA = re.compile(r"(令和|平成|昭和)(元|[0-9]{1,2})年(?:([0-9]{1,2})月([0-9]{1,2})日)?")
+_ERAS = {
+    "昭和": ("しょうわ", (1926, 12, 25), (1989, 1, 7)),
+    "平成": ("へいせい", (1989, 1, 8), (2019, 4, 30)),
+    "令和": ("れいわ", (2019, 5, 1), None),
+}
 _DURATION = re.compile(r"1日中")
 _SIGNED = re.compile(r"([+−-])([0-9]+(?:\.[0-9]+)?)(度|%|円)")
 _RANGE = re.compile(r"([0-9]+)[~〜]([0-9]+)(度|%|円|人|本|個|時|歳|日)")
@@ -189,25 +194,36 @@ def _counter(n: int, unit: str) -> str:  # noqa: PLR0911, PLR0912
     return stem + sound
 
 
+def _era_reading(match: re.Match[str]) -> str | None:
+    era, year, month, day = match.groups()
+    prefix, first, last = _ERAS[era]
+    if year.startswith("0"):
+        return None
+    n = 1 if year == "元" else int(year)
+    y = first[0] + n - 1
+    if last is not None and y > last[0]:
+        return None
+    reading = prefix + ("がんねん" if year == "元" else _counter(n, "年"))
+    if month is None:
+        return reading
+    mo, d = int(month), int(day)
+    if not (
+        first <= (y, mo, d)
+        and (last is None or (y, mo, d) <= last)
+        and 1 <= mo <= 12
+        and 1 <= d <= calendar.monthrange(y, mo)[1]
+    ):
+        return None
+    return reading + _counter(mo, "月") + _counter(d, "日")
+
+
 def numeric_reading(surface: str) -> str | None:  # noqa: PLR0911, PLR0912
     """Read one complete Japanese expression, returning None for unsupported forms."""
     value = _fold(surface)
     if value == "1日中":
         return "いちにちじゅう"
     if m := _ERA.fullmatch(value):
-        era, year = m.groups()
-        prefix, maximum = {
-            "昭和": ("しょうわ", 64),
-            "平成": ("へいせい", 31),
-            "令和": ("れいわ", 99),
-        }[era]
-        if year == "元":
-            return prefix + "がんねん"
-        return (
-            prefix + _counter(int(year), "年")
-            if not year.startswith("0") and int(year) <= maximum
-            else None
-        )
+        return _era_reading(m)
     if m := _SIGNED.fullmatch(value):
         body = numeric_reading(m[2] + m[3])
         return (("ぷらす" if m[1] == "+" else "まいなす") + body) if body else None

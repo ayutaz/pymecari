@@ -1248,7 +1248,9 @@ For example, the sample name 日本橋 uses the Tokyo reading.
 Additional opt-in groups are `people`, `stations`, `companies`, `symbols` and
 `versions`. Supply sample texts for numeric and dotted version rules. The
 numbers group includes signed temperatures, ranges with 〜, duration units,
-era years and data rates. It cannot disambiguate all counters or calendar contexts.
+era years and data rates. Complete dates in Showa, Heisei and Reiwa check
+the [era transitions](https://houseikyoku.sangiin.go.jp/column/column104.htm)
+and leap years. It cannot disambiguate all counters or calendar contexts.
 Bounded rules skip identifier fragments joined by hyphens, dots, @ or slashes
 and numeric fragments next to signs and date components.
 
@@ -1273,6 +1275,12 @@ separated), `user_dict`, `profile` (list of group names), `threads`, `offline`,
 Choose a dictionary or repeated `--profile` options. `--progress` writes counts
 and time to stderr. `--table` writes tab-separated JSON values without headers.
 For a long stream compile a single dictionary with `readings generate`.
+In Python, `Analyzer.analyze_iter_with(texts, dictionary=rules, batch_size=256)`
+deduplicates within each batch. Keep the dictionary unchanged during iteration.
+With a local training registry, `readings register DIR NAME FOLDER --description NOTE`
+pins the training report digest. `readings history DIR` verifies each file and
+summarizes correct and annotated counts. Only compare reports on the same dev input.
+Older entries without report digests are marked as untracked.
 
 `tenji japanese-to-tenji` also accepts a dictionary or profile and `--explain`.
 Use `--overrides edits.jsonl` for one array per input line. For example,

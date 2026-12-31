@@ -227,6 +227,8 @@ def token_overlaps(
     speech = speech_features(result)
     previous = 0
     output = []
+    tokens = [t for t in speech.mapping.tokens if t.phonemes]
+    cursor = 0
     for start, end in spans:
         if (
             type(start) is not int
@@ -234,11 +236,12 @@ def token_overlaps(
             or not previous <= start < end <= len(speech.mapping.original_text)
         ):
             raise ValueError("expected ordered original text spans")
-        overlapping = [
-            t
-            for t in speech.mapping.tokens
-            if t.phonemes and t.original.start < end and start < t.original.end
-        ]
+        while cursor < len(tokens) and tokens[cursor].original.end <= start:
+            cursor += 1
+        after = cursor
+        while after < len(tokens) and tokens[after].original.start < end:
+            after += 1
+        overlapping = tokens[cursor:after]
         output.append(
             (
                 tuple(t.token_index for t in overlapping),

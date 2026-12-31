@@ -686,3 +686,7 @@ docker run --rm --network none -v "$CACHE:/cache" -v "$DATA:/work" -v "$KIT:/kit
 ```
 
 `CACHE` は `pymecari cache export` の出力先、`KIT` は検証済みの展開先、`DATA` は作業先です。すべて絶対パスで指定します。実行ユーザーに書き込み権限が必要です。分散処理には同じイメージから SIF を作り、[Slurm の例](../examples/slurm.sh)の `IMAGE`、`CACHE`、`DATA` を設定してください。配列タスクごとに異なる `part-N.jsonl` を割り当て、出力とチェックポイントを共有しないでください。キャッシュは各ノードの一時領域へ複製します。処理後の一時領域の扱いはクラスタの運用に従ってください。
+
+### データフレームの相互変換
+
+Windows 11 x64、AMD Family 25 Model 33、CPython 3.12.13、pandas 3.1.2、Polars 1.35.2、PyArrow 27.0.0 で `examples/arrow_frames.py` の `add_pronunciation` を使い、1,000 行ずつ 100 回、計 10 万行の全列を Arrow、pandas、Polars、Datasets で照合しました。ID、同じ文、空文字、欠損を含む合成データです。各バッチを比較する試験で、全行を一括で載せる場合のピークメモリは未計測です。

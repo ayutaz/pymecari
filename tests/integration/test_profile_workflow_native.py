@@ -87,3 +87,23 @@ def test_overrides_cli(tmp_path, capsys):
     assert rows[0]["output"] == "⠁⠃⠉⠋⠊"
     assert rows[0]["explicit"][0]["end"] == 1
     assert rows[1]["source_edits"][-1]["source_codepoint_end"] == 1
+
+
+@pytest.mark.model("prons_pitch")
+def test_dictionary_stream(get_analyzer):
+    analyzer = get_analyzer("prons_pitch")
+    texts = ["約8本です。", "約8本です。", "東京", "9本"]
+    dictionary = profile(texts)
+
+    def source():
+        yield from texts
+        raise RuntimeError("reached end")
+
+    stream = analyzer.analyze_iter_with(
+        source(), dictionary=dictionary, batch_size=2, num_threads=2
+    )
+    values = [next(stream) for _ in texts]
+    assert values == [analyzer.analyze_with(t, dictionary=dictionary) for t in texts]
+    assert values == analyzer.analyze_batch_with(texts, dictionary=dictionary)
+    with pytest.raises(RuntimeError, match="reached end"):
+        next(stream)

@@ -123,7 +123,11 @@ def test_registry(tmp_path):
     )
     (tmp_path / "report.json").write_text(json.dumps(report), encoding="utf-8")
     store = ModelRegistry(tmp_path / "local")
-    store.register("a", tmp_path)
+    store.register("a", tmp_path, description="trial")
+    assert store.history()["a"]["description"] == "trial"
+    (tmp_path / "report.json").write_text(json.dumps(report) + " ", encoding="utf-8")
+    with pytest.raises(ValueError, match="changed training report"):
+        store.history()
     with pytest.raises(ValueError, match="already"):
         store.register("a", tmp_path)
     store.activate("a")

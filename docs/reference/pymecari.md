@@ -37,3 +37,9 @@
 ::: pymecari.profiles
     options:
       members: [profile, numeric_reading, inspect_rules, difference, merge, import_rules, usage]
+
+## Local candidate history
+
+::: pymecari.registry.ModelRegistry
+    options:
+      members: [register, history, activate, remove, analyzer]
