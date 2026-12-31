@@ -15,12 +15,15 @@ import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from ._context import ContextDictionary, ContextMatch, ContextRule
+from ._quality import span_pron
+from .analyzer import Analyzer
 from .phonemes import split_moras
-from .types import ReadingOverride
+from .types import AnalysisResult, ReadingOverride
 
 Row = dict[str, Any]
 _PARQUET_BATCH_ROWS = 1024
@@ -37,6 +40,7 @@ __all__ = [
     "review",
     "review_file",
     "run",
+    "scan",
 ]
 
 
@@ -316,3 +320,57 @@ def apply(
 # want the same operation without importing an example script.
 run = review_file
 apply_corrections = apply
+
+
+def scan(
+    rows: Iterable[Row],
+    rules: ContextDictionary,
+    analyzer: Analyzer,
+    *,
+    compare: Analyzer | None = None,
+) -> Iterator[Row]:
+    """Suggest spans for review. No confidence is inferred from disagreement."""
+    seen: set[str] = set()
+    for number, row in enumerate(rows, 1):
+        key, text = _valid_row(row, number, seen)
+        base = analyzer.analyze(text)
+        other = compare.analyze(text) if compare else None
+        proposals: dict[tuple[int, int], tuple[str, str | None]] = {}
+        for match in rules.explain(text):
+            suggested = match.override.pron if match.override else None
+            if not suggested or suggested != span_pron(base, match.start, match.end):
+                proposals[match.start, match.end] = (
+                    "dictionary" if suggested else "conflict",
+                    suggested,
+                )
+        for m in re.finditer("人気|市場|一日|目下|生物|上手|下手|今日|明日|大人|一人|日本橋", text):
+            proposals.setdefault(m.span(), ("ambiguous", None))
+        if other:
+            # Compare complete runs ending at a shared token boundary.
+            def boundaries(result: AnalysisResult) -> set[int]:
+                return {
+                    0,
+                    len(result.text),
+                    *(t.start for t in result.tokens),
+                    *(t.end for t in result.tokens),
+                }
+
+            edges = boundaries(base) & boundaries(other)
+            for start, end in pairwise(sorted(edges)):
+                a = span_pron(base, start, end)
+                b = span_pron(other, start, end)
+                if a != b:
+                    proposals.setdefault((start, end), ("models", b))
+        for (start, end), (reason, pron) in sorted(proposals.items()):
+            yield dict(
+                id=key,
+                text=text,
+                surface=text[start:end],
+                start=start,
+                end=end,
+                reason=reason,
+                current=span_pron(base, start, end),
+                other=span_pron(other, start, end) if other else None,
+                pron=pron,
+                approved=False,
+            )

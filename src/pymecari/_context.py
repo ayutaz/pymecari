@@ -218,6 +218,11 @@ class ContextDictionary:
 
     @classmethod
     def _from_bytes(cls, data: bytes) -> ContextDictionary:
+        rules, normalize = cls._parse(data)
+        return cls(rules, normalize=normalize)
+
+    @staticmethod
+    def _parse(data: bytes) -> tuple[list[ContextRule], bool]:
         obj = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_object)
         if (
             isinstance(obj, dict)
@@ -241,7 +246,7 @@ class ContextDictionary:
                 rules.append(ContextRule(**entry))
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"rule {index}: {exc}") from exc
-        return cls(rules, normalize=normalize)
+        return rules, normalize
 
     @classmethod
     def load(cls, path: str | PathLike[str]) -> ContextDictionary:

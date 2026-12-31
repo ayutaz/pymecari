@@ -879,10 +879,13 @@ def _cached_source(
             return
         # Bound deduplication to this chunk. Repeated long inputs share both the
         # UTF-8 conversion and digest without retaining corpus data between batches.
-        by_text = {text for _, text in chunk}
-        hashed = {text: text_key(text) for text in by_text}
-        keys = [hashed[text] for _, text in chunk]
-        del hashed, by_text
+        sample = chunk[:32]
+        if len({text for _, text in sample}) == len(sample):
+            keys = [text_key(text) for _, text in chunk]
+        else:
+            hashed = {text: text_key(text) for text in {text for _, text in chunk}}
+            keys = [hashed[text] for _, text in chunk]
+            del hashed
         found = cache.get_many(keys)
         # A text repeated within the chunk is analyzed once (the result is a pure
         # function of the text and the settings the cache key covers).
@@ -2596,7 +2599,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("-q", "--quiet", action="store_true")
     p.set_defaults(func=_cmd_download)
 
-    from . import _training  # noqa: PLC0415 - CLI only
+    from . import _review_cli, _training  # noqa: PLC0415 - CLI only
+
+    _review_cli.register(
+        sub.add_parser("readings", help="manage profiles, corrections and trained models")
+    )
 
     _training.register(
         sub.add_parser("train", help="validate or train a local pronunciation model")
