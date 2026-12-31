@@ -671,3 +671,22 @@ out = Dataset.from_parquet("train.mecari.parquet")   # 元の列 + pron・accent
   列が増えても、`Dataset.from_parquet` は足した列を含めて読める（`accent_phrases` は `List({'pron', 'accent_type': int32, 'mora_count': int32})`）。
 - 確認した環境: WSL2 Ubuntu 24.04、Python 3.12.3、datasets 5.2.0、pyarrow 26.0.1。`Dataset.from_dict` で作った 50 行を
   `to_parquet` → `pymecari preprocess --fields pron,accent` → `Dataset.from_parquet` の順に処理し、元の列と生成した列が読めることを確かめた（2026-12-19）。
+
+## オフラインのコンテナと分散処理
+
+🚧 [Dockerfile](../examples/Dockerfile) は推論と学習で共用します。対象 Linux の wheel を一つだけ空のビルド用フォルダへ置き、使用する Python ベースイメージを digest で指定します。学習時はキットと互換の glibc が必要です。モデルや学習データはイメージに追加しません。
+<!-- TODO(verify): Docker / Apptainer / Slurm の実行環境ごとに検証する -->
+
+```bash
+docker build -f examples/Dockerfile --build-arg PYTHON_IMAGE="$PYTHON_IMAGE" \
+  --build-arg WHEEL_SHA256="$WHEEL_SHA256" -t pymecari-local ./wheel-only
+docker run --rm --network none -v "$CACHE:/cache" pymecari-local analyze '今日の天気'
+docker run --rm --network none -v "$CACHE:/cache" -v "$DATA:/work" -v "$KIT:/kit:ro" \
+  pymecari-local train --train train.jsonl --dev dev.jsonl --tools /kit --output trial
+```
+
+`CACHE` は `pymecari cache export` の出力先、`KIT` は検証済みの展開先、`DATA` は作業先です。すべて絶対パスで指定します。実行ユーザーに書き込み権限が必要です。分散処理には同じイメージから SIF を作り、[Slurm の例](../examples/slurm.sh)の `IMAGE`、`CACHE`、`DATA` を設定してください。配列タスクごとに異なる `part-N.jsonl` を割り当て、出力とチェックポイントを共有しないでください。キャッシュは各ノードの一時領域へ複製します。処理後の一時領域の扱いはクラスタの運用に従ってください。
+
+### データフレームの相互変換
+
+Windows 11 x64、AMD Family 25 Model 33、CPython 3.12.13、pandas 3.1.2、Polars 1.35.2、PyArrow 27.0.0 で `examples/arrow_frames.py` の `add_pronunciation` を使い、1,000 行ずつ 100 回、計 10 万行の全列を Arrow、pandas、Polars、Datasets で照合しました。ID、同じ文、空文字、欠損を含む合成データです。各バッチを比較する試験で、全行を一括で載せる場合のピークメモリは未計測です。

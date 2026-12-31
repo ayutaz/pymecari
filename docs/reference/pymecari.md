@@ -30,4 +30,16 @@
 
 ::: pymecari.training
     options:
-      members: [train, validate_training_data, load_examples, find_near_duplicates, adoption_decision, TrainingExample, TrainingValidation, AdoptionDecision, NearDuplicate]
+      members: [train, audit_examples, split_examples, compare_settings, validate_training_data, load_examples, find_near_duplicates, adoption_decision, TrainingExample, TrainingValidation, AdoptionDecision, NearDuplicate]
+
+## Reading profiles
+
+::: pymecari.profiles
+    options:
+      members: [profile, numeric_reading, inspect_rules, difference, merge, import_rules, usage]
+
+## Local candidate history
+
+::: pymecari.registry.ModelRegistry
+    options:
+      members: [register, history, activate, remove, analyzer]

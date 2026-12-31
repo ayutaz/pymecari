@@ -12,6 +12,7 @@ import argparse
 import difflib
 import re
 import unicodedata
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,9 +26,12 @@ __all__ = [
     "TrainingExample",
     "TrainingValidation",
     "adoption_decision",
+    "audit_examples",
+    "compare_settings",
     "find_near_duplicates",
     "load_examples",
     "render_report",
+    "split_examples",
     "train",
     "validate_training_data",
 ]
@@ -137,7 +141,7 @@ def load_examples(
     *,
     allow_accent: bool = False,
 ) -> tuple[TrainingExample, ...]:
-    """Load one UTF-8 JSONL file with the same checks as the CLI."""
+    """Load one JSONL, CSV, TSV or Parquet file with the same checks as the CLI."""
 
     path = Path(source)
     rows = _training._load(path, set(), set(), allow_accent=allow_accent)
@@ -341,3 +345,125 @@ def render_report(report: Mapping[str, Any]) -> str:
             f"{len(report[prefix + 'changed_ids'])} / {len(report[prefix + 'phrase_changed_ids'])}"
         )
     return "\n".join(lines)
+
+
+def audit_examples(examples: Iterable[TrainingExample]) -> dict[str, Any]:
+    """Summarize annotation conflicts, spelling variants, imbalance and near duplicates."""
+    rows = list(examples)
+    labels: dict[tuple[str, str, str], set[tuple[str, int | None]]] = defaultdict(set)
+    spelling: dict[str, set[str]] = defaultdict(set)
+    counts: Counter[str] = Counter()
+    for row in rows:
+        word = _normal_form(row.surface)
+        spelling[word].add(row.surface)
+        counts[word] += 1
+        labels[_normal_form(row.text[: row.start]), word, _normal_form(row.text[row.end :])].add(
+            (row.pron, row.accent_type)
+        )
+    return dict(
+        counts=dict(counts.most_common()),
+        variants={k: sorted(v) for k, v in spelling.items() if len(v) > 1},
+        conflicts=sorted({k[1] for k, v in labels.items() if len(v) > 1}),
+        near_duplicates=find_near_duplicates(rows),
+    )
+
+
+def split_examples(
+    examples: Iterable[TrainingExample], *, threshold: float = 0.9
+) -> TrainingValidation:
+    """Keep shared targets, identical masked contexts and similar sentences together."""
+    rows = sorted(examples, key=lambda r: r.id)
+    if len({r.id for r in rows}) != len(rows) or len({_normal_form(r.text) for r in rows}) != len(
+        rows
+    ):
+        raise ValueError("duplicate ID or normalized sentence")
+    parent = {row.id: row.id for row in rows}
+
+    def root(k: str) -> str:
+        while k != parent[k]:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    owners: dict[tuple[str, ...], str] = {}
+    for row in rows:
+        keys: list[tuple[str, ...]] = [(_normal_form(row.surface),)]
+        if row.start or row.end < len(row.text):
+            keys.append((_normal_form(row.text[: row.start]), _normal_form(row.text[row.end :])))
+        for key in keys:
+            parent[root(row.id)] = root(owners.setdefault(key, row.id))
+    pairs = find_near_duplicates(rows, threshold=threshold)
+    for pair in pairs:
+        parent[root(pair.left_id)] = root(pair.right_id)
+    clusters: dict[str, list[TrainingExample]] = defaultdict(list)
+    for row in rows:
+        clusters[root(row.id)].append(row)
+    weights = (8, 1, 1)
+    if len(clusters) < len(weights):
+        raise ValueError("need at least three independent groups for train, dev and holdout")
+    buckets: list[list[TrainingExample]] = [[], [], []]
+    for cluster in sorted(clusters.values(), key=len, reverse=True):
+        index = min(range(len(weights)), key=lambda i: len(buckets[i]) / weights[i])
+        buckets[index].extend(cluster)
+    return TrainingValidation(tuple(buckets[0]), tuple(buckets[1]), tuple(buckets[2]), pairs)
+
+
+def compare_settings(  # noqa: PLR0913
+    train_file: str | Path,
+    dev_file: str | Path,
+    output: str | Path,
+    settings: Iterable[Mapping[str, Any]],
+    *,
+    tools: str | Path,
+    protected_ids: Iterable[str] = (),
+    train_accent: bool = False,
+) -> list[dict[str, Any]]:
+    """Run offline trials in fresh directories. Preserve each report and never activate a model."""
+    data = validate_training_data(train_file, dev_file, allow_accent=train_accent)
+    protected = set(protected_ids)
+    targets = {r.id for r in data.dev} - protected
+    if not targets or not protected <= {r.id for r in data.dev}:
+        raise ValueError("expected known controls and at least one target")
+    configs = list(settings)
+    if not configs or any(set(c) - {"epochs", "arow_c", "arow_r", "margin_bonus"} for c in configs):
+        raise ValueError("supply trainer parameter settings")
+    dest = Path(output)
+    dest.mkdir(parents=True, exist_ok=False)
+    history = []
+    for index, config in enumerate(configs, 1):
+        report = train(
+            train=train_file,
+            dev=dev_file,
+            output=dest / str(index),
+            tools=tools,
+            offline=True,
+            train_accent=train_accent,
+            **config,
+        )
+        decision = adoption_decision(report, expected_ids=targets, protected_ids=protected)
+        terms: dict[str, Counter[str]] = defaultdict(Counter)
+        for row in data.dev:
+            item = report["scores"][row.id]
+            for key, initial in item["base"].items():
+                final = item["candidate"][key]
+                label = (
+                    "unchanged"
+                    if initial is final
+                    else (
+                        "improved"
+                        if final is True
+                        else ("degraded" if initial is True else "unresolved")
+                    )
+                )
+                terms[row.surface][key + "." + label] += 1
+        history.append(
+            dict(
+                index=index,
+                settings=dict(config),
+                sha256=report["sha256"],
+                accepted=decision.accepted,
+                reasons=decision.reasons,
+                terms=dict(terms),
+            )
+        )
+    return history

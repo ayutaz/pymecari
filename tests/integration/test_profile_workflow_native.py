@@ -42,3 +42,68 @@ def test_partial_tenji():
         assert result.source_edits[-1].source_end == len(result.source)
         with pytest.raises(ValueError, match="unaligned"):
             a.japanese_to_tenji_with_overrides("今日は橋を渡った。", [ReadingOverride(1, 2, "ひ")])
+
+
+@pytest.mark.model("prons_pitch")
+def test_domains_and_frontend(get_analyzer, tmp_path, capsys):
+    import json
+
+    from pymecari.cli import main
+    from pymecari.tts import frontend as render
+    from pymecari.tts import token_overlaps
+
+    a = get_analyzer("prons_pitch")
+    text = "東京、大阪。"
+    result = a.analyze(text)
+    data = render(result, {"a": {"a"}, "b": {"o"}})
+    assert data.ipa
+    assert data.phrases
+    assert data.missing["a"] != data.missing["b"]
+    assert token_overlaps(result, [(0, len(text))])[0][1] is False
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps({"profile": ["numbers"], "explain": True, "fields": "pron"}), encoding="utf-8"
+    )
+    assert main(["analyze", "3本", "8本", "--config", str(config)]) == 0
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [row["provenance"]["overrides"][0]["pron"] for row in rows] == ["さんぼん", "はっぽん"]
+
+
+@pytest.mark.model("tenji")
+def test_overrides_cli(tmp_path, capsys):
+    import json
+
+    from pymecari.cli import main
+
+    edits = tmp_path / "edits.jsonl"
+    edits.write_text(
+        json.dumps([dict(start=0, end=1, pron="あいうえお")]) + "\n[]\n", encoding="utf-8"
+    )
+    assert (
+        main(["tenji", "japanese-to-tenji", "愛", "猫", "--overrides", str(edits), "--explain"])
+        == 0
+    )
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert rows[0]["output"] == "⠁⠃⠉⠋⠊"
+    assert rows[0]["explicit"][0]["end"] == 1
+    assert rows[1]["source_edits"][-1]["source_codepoint_end"] == 1
+
+
+@pytest.mark.model("prons_pitch")
+def test_dictionary_stream(get_analyzer):
+    analyzer = get_analyzer("prons_pitch")
+    texts = ["約8本です。", "約8本です。", "東京", "9本"]
+    dictionary = profile(texts)
+
+    def source():
+        yield from texts
+        raise RuntimeError("reached end")
+
+    stream = analyzer.analyze_iter_with(
+        source(), dictionary=dictionary, batch_size=2, num_threads=2
+    )
+    values = [next(stream) for _ in texts]
+    assert values == [analyzer.analyze_with(t, dictionary=dictionary) for t in texts]
+    assert values == analyzer.analyze_batch_with(texts, dictionary=dictionary)
+    with pytest.raises(RuntimeError, match="reached end"):
+        next(stream)

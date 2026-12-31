@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import hashlib
 import json
 import os
@@ -92,23 +93,46 @@ def _sample(row: dict[str, Any], *, allow_accent: bool = False) -> Sample:
     )
 
 
+def _records(source: Path) -> Any:
+    suffix = source.suffix.lower()
+    if suffix == ".parquet":
+        from .review import read_rows  # noqa: PLC0415
+
+        yield from read_rows(source, all_columns=True)
+        return
+    with source.open(encoding="utf-8-sig", newline="") as stream:
+        if suffix not in (".csv", ".tsv"):
+            for line in stream:
+                yield json.loads(line, object_pairs_hook=_unique_object)
+            return
+        reader = csv.DictReader(stream, delimiter="," if suffix == ".csv" else "\t", strict=True)
+        if not reader.fieldnames or len(set(reader.fieldnames)) != len(reader.fieldnames):
+            raise ValueError("missing or duplicate CSV header")
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError("column count differs from header")
+            obj: dict[str, Any] = dict(row)
+            for name in ("start", "end", "accent_type"):
+                if name in obj:
+                    obj[name] = int(obj[name]) if obj[name] else None
+            obj["approved"] = obj.get("approved") == "true"
+            yield obj
+
+
 def _load(
     source: Path, keys: set[str], texts: set[str], *, allow_accent: bool = False
 ) -> list[Sample]:
     samples = []
-    with source.open(encoding="utf-8-sig") as stream:
-        for line_number, line in enumerate(stream, 1):
-            try:
-                item = _sample(
-                    json.loads(line, object_pairs_hook=_unique_object), allow_accent=allow_accent
-                )
-                if item.key in keys or item.text in texts:
-                    raise ValueError("duplicate ID or sentence within or across splits")
-            except ValueError as exc:
-                raise ValueError(f"{source.name}:{line_number}: {exc}") from exc
+    try:
+        for row in _records(source):
+            item = _sample(row, allow_accent=allow_accent)
+            if item.key in keys or item.text in texts:
+                raise ValueError("duplicate ID or sentence within or across splits")
             keys.add(item.key)
             texts.add(item.text)
             samples.append(item)
+    except (ValueError, csv.Error) as exc:
+        raise ValueError(f"{source.name}:{len(samples) + 1}: {exc}") from exc
     if not samples:
         raise ValueError(f"empty input: {source.name}")
     return samples
@@ -368,6 +392,7 @@ def command(args: argparse.Namespace) -> int:
         KeyError,
         TypeError,
         RuntimeError,
+        ImportError,
         subprocess.CalledProcessError,
     ) as exc:
         print(f"pymecari train: {exc}", file=sys.stderr)
@@ -376,7 +401,9 @@ def command(args: argparse.Namespace) -> int:
 
 
 def register(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--train", required=True, type=Path, help="approved JSONL corrections")
+    parser.add_argument(
+        "--train", required=True, type=Path, help="approved JSONL, CSV, TSV or Parquet corrections"
+    )
     parser.add_argument("--dev", required=True, type=Path, help="disjoint validation corrections")
     parser.add_argument(
         "--holdout", type=Path, help="check overlap only, never passed to the trainer"

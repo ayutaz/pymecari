@@ -60,6 +60,18 @@ def analyze(
     return result.pron, phrases, " ".join(to_phonemes(result)), tokens
 
 
+def braille(text: str, kana: str) -> tuple[str, str]:
+    """Preview the first-stage reading or an explicit full reading with edited spaces."""
+    from pymecari.tenji import TenjiConverter, kana_to_tenji  # noqa: PLC0415
+
+    if not kana:
+        with TenjiConverter() as converter:
+            kana = converter.japanese_to_kana_for_tenji(text[:MAX_CHARS]).output
+    if len(kana) > MAX_CHARS:
+        raise ValueError("kana exceeds the demo input limit")
+    return kana, kana_to_tenji(kana).output
+
+
 def build() -> Any:
     import gradio as gr  # noqa: PLC0415  (optional dependency)
 
@@ -84,9 +96,24 @@ def build() -> Any:
         )
         phonemes = gr.Textbox(label="Phonemes (pymecari.g2p)")
         tokens = gr.Dataframe(headers=["surface", "pron", "start", "end"], label="Tokens")
+        other = gr.Dropdown(MODELS, value=MODELS[-1], label="Compare with")
+        compare = gr.Button("Compare readings")
+        baseline = gr.Textbox(label="Selected model without profile")
+        alternate = gr.Textbox(label="Comparison model without profile")
+        compare.click(
+            lambda t, m, o: (analyze(t, m)[0], analyze(t, o)[0]),
+            [text, model, other],
+            [baseline, alternate],
+        )
         outputs = [pron, phrases, phonemes, tokens]
         button.click(analyze, [text, model, profile], outputs, api_name="analyze")
         text.submit(analyze, [text, model, profile], outputs)
+        with gr.Accordion("Braille preview", open=False):
+            kana = gr.Textbox(
+                label="Kana and spaces (clear to regenerate from text)", max_length=MAX_CHARS
+            )
+            dots = gr.Textbox(label="Braille")
+            gr.Button("Convert to braille").click(braille, [text, kana], [kana, dots])
         gr.Examples(EXAMPLES, inputs=text)
     return demo
 

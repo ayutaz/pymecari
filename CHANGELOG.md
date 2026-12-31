@@ -20,6 +20,9 @@ and uses separate Linux x86_64 and aarch64 kits. No adapted model is installed b
 
 ### Added
 
+- Expanded optional reading groups, dictionary import and priority merging, paged review and resumable edits.
+- Added training data formats and split checks, speech inventory comparison, Tenji CLI overrides and verified offline model transfer.
+
 - Generate explicit reading profiles and inspect dictionary conflicts with
   `pymecari readings`. Review proposed changes locally in an offline HTML page.
 - Compare annotated validation targets before and after quantization, select

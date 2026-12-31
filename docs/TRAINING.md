@@ -230,3 +230,25 @@ Ubuntu 24.04 x86_64、CPython 3.12.16、CPU で実行しました。`scripts/ci/
 ピッチ付き2モデルとも、アクセント核（平板を含む）の一致は7語から8語、句境界は前後とも9語でした。
 語彙を共有しているため、未知語への効果は未確認です。
 <!-- TODO(verify): 新規語彙を含む第三者評価での確認。 -->
+
+## 校正結果の取り込みと設定比較
+
+`readings page` の承認済み JSONL を使えます。同じ文に複数の候補がある場合は学習用に一文一件を選んでください。CSV・TSV は JSONL と同名のヘッダーを用意し、`approved` は小文字の `true`、`start` と `end` は整数で指定します。Parquet は pyarrow が必要です。核を含むときは `--train-accent` を指定します。
+
+`training.audit_examples(rows)` で正規化後の表記・矛盾・語の偏りを確認し、`training.split_examples(rows)` で分割できます。表記・対象語を除いた文脈・近似文のいずれかが共通する例は同じ側にまとめます。近似比較は件数の二乗に比例し、独立したグループが三つ未満なら停止します。評価用の未知語を含めると学習器が候補を持たない場合があります。固定済みの評価文を設定選択には使わないでください。
+
+クラウド CPU では Linux の対象アーキテクチャと glibc を確認し、対応する wheel、検証したキット、`cache export` の出力、使用許可のある訓練・開発データを用意します。`PYMECARI_OFFLINE=1` と `PYMECARI_CACHE_DIR` を設定して `cache inspect` の結果を確認します。以下は新しい出力先で実行します。
+
+```python
+from pymecari.training import compare_settings
+
+history = compare_settings(
+    "train.jsonl", "dev.jsonl", "trials",
+    [{"epochs": 2}, {"epochs": 4}],
+    tools="pymecari-training", protected_ids=["control-1"],
+)
+```
+
+`control-1` を開発データ中の対照例の ID に置き換えてください。各試行で発音、注釈のある境界と核、量子化、対照例の変化を確認します。各ディレクトリの `report.json` とモデルのハッシュ、使用条件を一緒に保管してください。自動採用はしません。
+
+`pymecari readings register DIR NAME FOLDER --description "試行条件"` で説明とレポートのハッシュを保存します。`pymecari readings history DIR` はモデルとレポートを照合し、正解数と採点対象数を表示します。同じ開発データで比較してください。旧形式の登録はレポート未追跡として表示します。

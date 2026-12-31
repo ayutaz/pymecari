@@ -69,7 +69,7 @@ nav:
       - Platforms: PLATFORMS.md
       - Troubleshooting: TROUBLESHOOTING.md
   - Reference:
-      - Package, models and errors: reference/pymecari.md
+      - Package, profiles and training: reference/pymecari.md
       - Analyzer and results: reference/analyzer.md
       - Speech, mapping and phonemes: reference/speech.md
   - Evaluation:

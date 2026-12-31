@@ -4,9 +4,11 @@ from __future__ import annotations
 
 # ruff: noqa: PLR2004  # Japanese counters and calendar ranges
 import calendar
+import csv
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from pathlib import Path
 from typing import Any
 
 from ._context import ContextDictionary, ContextRule, _fold
@@ -47,6 +49,27 @@ _UNITS = {
     "MB": "めがばいと",
     "GHz": "ぎがへるつ",
     "MHz": "めがへるつ",
+    "Hz": "へるつ",
+    "kHz": "きろへるつ",
+    "TB": "てらばいと",
+    "KB": "きろばいと",
+    "Mbps": "めがびーぴーえす",
+    "Gbps": "ぎがびーぴーえす",
+    "kbps": "きろびーぴーえす",
+    "銭": "せん",
+    "ポンド": "ぽんど",
+    "元": "げん",
+    "ウォン": "うぉん",
+    "週間": "しゅうかん",
+    "時間": "じかん",
+    "日間": "にちかん",
+    "か月": "かげつ",
+    "ヶ月": "かげつ",
+    "階": "かい",
+    "足": "そく",
+    "着": "ちゃく",
+    "頭": "とう",
+    "箱": "はこ",
 }
 _DAYS = [
     "零",
@@ -68,9 +91,18 @@ _AMOUNT = re.compile(
     + "|".join(sorted(_UNITS, key=len, reverse=True))
     + ")"
 )
+_ERA = re.compile(r"(令和|平成|昭和)(元|[0-9]{1,2})年(?:([0-9]{1,2})月([0-9]{1,2})日)?")
+_ERAS = {
+    "昭和": ("しょうわ", (1926, 12, 25), (1989, 1, 7)),
+    "平成": ("へいせい", (1989, 1, 8), (2019, 4, 30)),
+    "令和": ("れいわ", (2019, 5, 1), None),
+}
+_DURATION = re.compile(r"1日中")
+_SIGNED = re.compile(r"([+−-])([0-9]+(?:\.[0-9]+)?)(度|%|円)")
+_RANGE = re.compile(r"([0-9]+)[~〜]([0-9]+)(度|%|円|人|本|個|時|歳|日)")
 _SPANS = re.compile(
     r"(?<![a-zA-Z0-9.,:+−-])(?:"
-    + "|".join(p.pattern for p in (_DATE, _TIME, _AMOUNT))
+    + "|".join(p.pattern for p in (_ERA, _DURATION, _SIGNED, _RANGE, _DATE, _TIME, _AMOUNT))
     + r")(?![a-zA-Z0-9.:])"
 )
 
@@ -113,9 +145,22 @@ def _day(n: int, stem: str) -> str:
     }.get(n, stem + "にち")
 
 
-def _counter(n: int, unit: str) -> str:
+def _counter(n: int, unit: str) -> str:  # noqa: PLR0911, PLR0912
     stem = _integer(n)
     last = n % 10
+    if unit == "日間":
+        return "いちにちかん" if n == 1 else _day(n, stem) + "かん"
+    if unit == "時間":
+        return (stem.removesuffix("ん") if last == 4 else stem) + "じかん"
+    if unit == "階" and last == 3:
+        return stem + "がい"
+    if unit in ("か月", "ヶ月", "階", "週間", "足", "着", "頭"):
+        if stem.endswith(("いち", "はち", "じゅう")) or (
+            unit in ("か月", "ヶ月", "階") and stem.endswith(("ろく", "ひゃく", "ぴゃく", "びゃく"))
+        ):
+            stem = stem[:-1] + "っ"
+        if unit == "足" and last == 3:
+            return stem + "ぞく"
     if unit == "日":
         return _day(n, stem)
     if unit == "月":
@@ -149,9 +194,43 @@ def _counter(n: int, unit: str) -> str:
     return stem + sound
 
 
-def numeric_reading(surface: str) -> str | None:  # noqa: PLR0911
+def _era_reading(match: re.Match[str]) -> str | None:
+    era, year, month, day = match.groups()
+    prefix, first, last = _ERAS[era]
+    if year.startswith("0"):
+        return None
+    n = 1 if year == "元" else int(year)
+    y = first[0] + n - 1
+    if last is not None and y > last[0]:
+        return None
+    reading = prefix + ("がんねん" if year == "元" else _counter(n, "年"))
+    if month is None:
+        return reading
+    mo, d = int(month), int(day)
+    if not (
+        first <= (y, mo, d)
+        and (last is None or (y, mo, d) <= last)
+        and 1 <= mo <= 12
+        and 1 <= d <= calendar.monthrange(y, mo)[1]
+    ):
+        return None
+    return reading + _counter(mo, "月") + _counter(d, "日")
+
+
+def numeric_reading(surface: str) -> str | None:  # noqa: PLR0911, PLR0912
     """Read one complete Japanese expression, returning None for unsupported forms."""
     value = _fold(surface)
+    if value == "1日中":
+        return "いちにちじゅう"
+    if m := _ERA.fullmatch(value):
+        return _era_reading(m)
+    if m := _SIGNED.fullmatch(value):
+        body = numeric_reading(m[2] + m[3])
+        return (("ぷらす" if m[1] == "+" else "まいなす") + body) if body else None
+    if m := _RANGE.fullmatch(value):
+        left = numeric_reading(m[1] + m[3])
+        right = numeric_reading(m[2] + m[3])
+        return left + "から" + right if left and right else None
     if m := _DATE.fullmatch(value):
         y, mo, d = map(int, m.groups(default="2000"))
         if not 1 <= mo <= 12 or y == 0 or not 1 <= d <= calendar.monthrange(y, mo)[1]:
@@ -166,16 +245,26 @@ def numeric_reading(surface: str) -> str | None:  # noqa: PLR0911
         digits, fraction, unit = m.groups()
         digits = digits.replace(",", "")
         n = int(digits)
-        if len(digits) > 1 and digits.startswith("0"):
+        if (
+            len(digits) > 1
+            and digits.startswith("0")
+            and not (len(digits) == 2 and unit in ("時", "分", "秒", "月", "日"))
+        ):
             return None
         if fraction:
-            if unit in "月日時年人本匹杯個冊枚回台歳件":
+            if unit in "月日時年人本匹杯個冊枚回台歳件階足着頭箱" or unit in (
+                "週間",
+                "か月",
+                "ヶ月",
+                "日間",
+            ):
                 return None
             return (
                 _integer(n) + "てん" + "".join(_DIGITS[int(x)] for x in fraction[1:]) + _UNITS[unit]
             )
         if (
-            (unit == "月" and not 1 <= n <= 12)
+            (unit == "日間" and not 1 <= n <= 31)
+            or (unit == "月" and not 1 <= n <= 12)
             or (unit == "時" and n > 23)
             or (unit == "日" and not 1 < n <= 31)
         ):
@@ -223,6 +312,34 @@ _TERMS = {
     },
 }
 GROUPS = (*_TERMS, "context", "numbers")
+_TERMS.update(
+    {
+        "stations": {
+            "新大阪駅": "しんおおさかえき",
+            "東京駅": "とうきょうえき",
+            "大手町駅": "おおてまちえき",
+        },
+        "people": {"佐藤": "さとう", "鈴木": "すずき", "高橋": "たかはし", "髙橋": "たかはし"},
+        "companies": {
+            "任天堂": "にんてんどう",
+            "ソニー": "そにー",
+            "日立製作所": "ひたちせいさくしょ",
+        },
+        "symbols": {
+            "😊": "えがお",
+            "∞": "むげんだい",
+            "≠": "のっといこーる",
+            "±": "ぷらすまいなす",
+        },
+        "versions": {
+            "USB-C": "ゆーえすびーしー",
+            "X100-2": "えっくすひゃくのに",
+            "HTTP/2": "えいちてぃーてぃーぴーつー",
+            "IPv6": "あいぴーぶいろく",
+        },
+    }
+)
+AVAILABLE_GROUPS = (*GROUPS, *(k for k in _TERMS if k not in GROUPS))
 _CONTEXT = [
     ("人気", "ひとけ", ["を感じ", "が消", "の途絶"]),
     (
@@ -233,7 +350,13 @@ _CONTEXT = [
             for prefix in ("のない", "の無い")
             for place in (
                 "場所",
-                "道",
+                "道を",
+                "道で",
+                "道に",
+                "道は",
+                "道が",
+                "道。",
+                "道、",
                 "通り",
                 "公園",
                 "駅",
@@ -247,6 +370,13 @@ _CONTEXT = [
         ],
     ),
     ("人気", "にんき", ["が高", "を集", "の店", "が出", "を博", "を呼", "商品"]),
+    ("生物", "せいぶつ", ["学", "の進化", "多様性", "の分類"]),
+    ("生物", "なまもの", ["ですのでお早め", "は冷蔵"]),
+    ("上手", "かみて", ["から登場", "へ退場", "側の袖"]),
+    ("上手", "じょうず", ["に話", "な人", "になっ", "に描"]),
+    ("紅葉", "こうよう", ["前線", "の見頃", "シーズン"]),
+    ("紅葉", "もみじ", ["饅頭", "おろし"]),
+    ("目下", "もっか", ["の懸案", "準備", "進行"]),
     ("目下", "めした", ["の人", "の者", "の社員", "に対"]),
     ("目下", "もっか", ["の課題", "の目標", "の問題", "の悩", "検討", "調査"]),
     ("市場", "しじょう", ["規模", "価値", "調査", "経済", "価格", "占有率"]),
@@ -295,6 +425,17 @@ def _context_rules() -> Iterator[ContextRule]:
                 yield ContextRule(word, pron, left=left)
 
 
+def _version_rules(text: str) -> Iterator[ContextRule]:
+    for m in re.finditer(
+        r"(?<![A-Za-z0-9_.])v([0-9]{1,3}(?:[.][0-9]{1,3}){1,3})(?![A-Za-z0-9_.])", _fold(text)
+    ):
+        yield ContextRule(
+            m[0],
+            "ぶい"
+            + "てん".join("".join(_DIGITS[int(d)] for d in part) for part in m[1].split(".")),
+        )
+
+
 def _rules(group: str, texts: Iterable[str]) -> Iterator[ContextRule]:
     if group == "numbers":
         for text in texts:
@@ -312,8 +453,18 @@ def _rules(group: str, texts: Iterable[str]) -> Iterator[ContextRule]:
 
 def profile(texts: Iterable[str] = (), *, groups: Iterable[str] = GROUPS) -> ContextDictionary:
     """Compile a finite NFKC profile. Numeric rules cover only observed expressions."""
+    selected = dict.fromkeys(groups)
+    compiled = dict.fromkeys(rule for group in selected for rule in _rules(group, ()))
+    dynamic = [g for g in selected if g in ("numbers", "versions")]
+    if dynamic:
+        for text in texts:
+            for group in dynamic:
+                if group == "versions":
+                    compiled.update(dict.fromkeys(_version_rules(text)))
+                else:
+                    compiled.update(dict.fromkeys(_rules(group, (text,))))
     return ContextDictionary(
-        dict.fromkeys(rule for group in dict.fromkeys(groups) for rule in _rules(group, texts)),
+        compiled,
         normalize=True,
     )
 
@@ -368,4 +519,80 @@ def difference(before: ContextDictionary, after: ContextDictionary) -> dict[str,
         removed=[asdict(r) for r in before if r not in new],
         added=[asdict(r) for r in after if r not in old],
         retained=len(old & new),
+    )
+
+
+def merge(*sources: ContextDictionary) -> ContextDictionary:
+    """Prefer later sources on equal-length surfaces. Preserve priority order within each."""
+    if not sources or len({source.normalize for source in sources}) != 1:
+        raise ValueError("supply dictionaries with the same normalization")
+    rules: list[ContextRule] = []
+    offset = 0
+    for source in sources:
+        ranks = {value: offset + i for i, value in enumerate(sorted({r.priority for r in source}))}
+        rules.extend(replace(r, priority=ranks[r.priority]) for r in source)
+        offset += len(ranks)
+    return ContextDictionary(rules, normalize=sources[0].normalize)
+
+
+def import_rules(
+    path: str | Path, *, open_jtalk: bool = False, normalize: bool = False
+) -> ContextDictionary:
+    """Read context JSON or headered CSV/TSV, or explicit Open JTalk 15-column CSV."""
+    source = Path(path)
+    if source.suffix.lower() == ".json":
+        return ContextDictionary.load(source)
+    rules = []
+    with source.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(
+            stream, delimiter="\t" if source.suffix.lower() == ".tsv" else ",", strict=True
+        )
+        header = [] if open_jtalk else next(reader, [])
+        if not open_jtalk and (
+            len(set(header)) != len(header)
+            or not {"surface", "pron"} <= set(header)
+            or set(header) - set(ContextRule.__dataclass_fields__)
+        ):
+            raise ValueError("expected surface, pron and optional context rule columns")
+        for fields in reader:
+            try:
+                if open_jtalk:
+                    from .compat.pyopenjtalk import _entry  # noqa: PLC0415
+
+                    surface, pron, accent = _entry(fields)
+                    rule = ContextRule(surface, pron, accent_type=accent)
+                else:
+                    values: dict[str, Any] = dict(zip(header, fields, strict=True))
+                    for key in ("priority", "accent_type"):
+                        if key in values:
+                            if values[key]:
+                                values[key] = int(values[key])
+                            else:
+                                del values[key]
+                    if "boundary" in values:
+                        if values["boundary"] not in ("true", "false"):
+                            raise ValueError("expected true or false")
+                        values["boundary"] = values["boundary"] == "true"
+                    rule = ContextRule(**values)
+                rules.append(rule)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{source.name}:{reader.line_num}: {exc}") from exc
+    return ContextDictionary(rules, normalize=normalize)
+
+
+def usage(dictionary: ContextDictionary, texts: Iterable[str]) -> dict[str, Any]:
+    """Report unused rules and unresolved matches on the supplied sample."""
+    counts = dict.fromkeys(dictionary, 0)
+    conflicts = 0
+    for text in texts:
+        for match in dictionary.explain(text):
+            if match.override is None:
+                conflicts += 1
+            else:
+                for rule in match.rules:
+                    counts[rule] += 1
+    return dict(
+        hits=list(counts.values()),
+        unused=[i for i, r in enumerate(dictionary, 1) if not counts[r]],
+        conflicts=conflicts,
     )
