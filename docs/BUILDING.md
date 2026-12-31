@@ -174,8 +174,11 @@ then install-tested on Python 3.11–3.15 and 3.13t–3.15t.
 
 `build-wheels.yml` selects the platforms. Each call to `wheel-platform.yml`
 builds one wheel, uploads its native evidence and starts its own installation
-jobs. The groups are 3.12 alone, 3.11/3.13/3.14, 3.15/3.15t and 3.13t/3.14t.
-Each interpreter gets a clean environment. The 3.12 job also handles optional
+jobs. Apple Silicon tests run on the build host in two concurrent groups
+(3.12/3.11/3.13/3.14 and 3.15/3.15t/3.13t/3.14t) to avoid waiting for
+another Mac. Both groups must pass. Other platforms use four fresh hosts
+for 3.12 alone, 3.11/3.13/3.14, 3.15/3.15t and 3.13t/3.14t.
+Each interpreter gets a clean environment. Python 3.12 also handles optional
 Arrow and worker checks where available. Two input formats can be checked
 concurrently. Recovery and IPC repetitions still run separately.
 Inspect **Build wheels OK** and all groups for each selected platform.

@@ -130,7 +130,6 @@ runs:
         WHEEL: ${{ inputs.name }}
         WHEEL_DIR: ${{ inputs.wheel-dir }}
       run: |
-        failed=()
         {
           echo "## Install test: ${WHEEL}"
           echo
@@ -139,48 +138,33 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
         read -r -a versions <<< "${VERSIONS:?missing versions}"
         (( ${#versions[@]} > 0 )) || exit 1
-        for v in "${versions[@]}"; do
-          var="PY${v/./}"
-          var="${var/t/T}"  # 3.13t -> PY313T (bash 3.2 on macOS has no ${x^^})
-          py="${!var}"
-          [[ -n "$py" ]] || { echo "::error::No interpreter for $v"; exit 1; }
-          if [[ "$v" == "3.11" ]]; then
-            cache="$RUNNER_TEMP/model-cache-empty-$v"
-            rm -rf "$cache"
-          else
-            cache=".model-cache"
-          fi
-          actual="$("$py" -c 'import sys, sysconfig; print("%d.%d" % sys.version_info[:2] + ("t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""))')"
-          if [[ "$actual" != "$v" ]]; then
-            echo "::error::Expected Python $v, got $actual"
-            failed+=("$v")
-            continue
-          fi
-          echo "::group::Python $v ($py, model cache: $cache)"
-          if "$py" _tests/scripts/ci/install_test.py \
-              --wheel-dir "$WHEEL_DIR" \
-              --tests-root _tests \
-              --cache-dir "$cache" \
-              --work-dir "$RUNNER_TEMP/install-test-$v"; then
-            result="OK"
-          else
-            result="FAILED"
-            failed+=("$v")
-          fi
-          echo "::endgroup::"
-          if [[ "$result" == "FAILED" ]]; then
-            echo "::error title=install test (${WHEEL}, Python $v)::install_test.py failed; expand the 'Python $v' group above"
-          fi
-          echo "Python $v: $result"
-          echo "| $v | \`$("$py" -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo '?')\` | $result |" >> "$GITHUB_STEP_SUMMARY"
-        done
-        if (( ${#failed[@]} )); then
-          echo "::error title=install test (${WHEEL})::failed on Python ${failed[*]}"
-          exit 1
+        if [[ "$WHEEL" != macos-arm64 ]]; then
+          exec bash _tests/scripts/ci/install_group.sh "${versions[@]}"
         fi
 
+        # Bash background jobs inherit SIGINT ignored, breaking Ctrl+C tests.
+        # Spawn both groups from a foreground Python and keep the logs separate.
+        "$PY312" - "${versions[@]}" <<'PY'
+        import shutil
+        import subprocess
+        import sys
+        import tempfile
+
+        versions = sys.argv[1:]
+        if len(versions) != 8 or len(set(versions)) != 8:
+            raise SystemExit("expected eight different interpreters")
+        group = ["bash", "_tests/scripts/ci/install_group.sh"]
+        with tempfile.TemporaryFile() as log:
+            with subprocess.Popen(group + versions[4:], stdout=log, stderr=subprocess.STDOUT) as second:
+                first = subprocess.run(group + versions[:4], check=False)
+                second.wait()
+            log.seek(0)
+            shutil.copyfileobj(log, sys.stdout.buffer)
+        sys.exit(int(bool(first.returncode or second.returncode)))
+        PY
+
     - name: Upload worker comparisons
-      if: always() && inputs.versions == '3.12' && env.PYMECARI_TEST_WORKER_MATRIX == '1' && inputs.name != 'windows-arm64'
+      if: always() && contains(format(' {0} ', inputs.versions), ' 3.12 ') && env.PYMECARI_TEST_WORKER_MATRIX == '1' && inputs.name != 'windows-arm64'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: worker-comparisons-${{ inputs.name }}

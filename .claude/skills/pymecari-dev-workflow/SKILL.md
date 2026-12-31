@@ -33,7 +33,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 
 `ci.yml` と `build-wheels.yml` は Markdown と `docs/**` のみの変更を除外する。`docs.yml` は `docs/**`・パッケージ・サイト設定等で動き、README や skill 単独では動かない。互換性は `compatibility.yml` のパス条件を確認する。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
-各 wheel のビルドが終わると、その OS の導入試験が 4 組に分かれて始まる。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。
+各 wheel のビルドが終わると、macOS arm64 はビルド機で 2 組を並行実行し、ほかの OS・CPU は 4 組の導入ジョブを開始する。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。
 
 遅延の調査ではジョブの作成・開始・終了を見て、キュー待ち、Bazel のキャッシュヒット、ビルド、各組の試験を分けて記録する。同一リポジトリの develop → main の PR は、ライブラリ用の Bazel disk cache をその PR 内だけで再利用できる。タグ版の Release はキャッシュの読み取りのみ。待機中は短い間隔でポーリングしない。
 
