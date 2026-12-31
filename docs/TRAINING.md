@@ -1,7 +1,7 @@
 # 発音の追加学習（0.6）
 
 `pymecari train` は手元の訂正を使い、指定したモデル（既定は `prons_pitch`）の派生モデルを新しいディレクトリに作ります。
-推論の標準モデルは変更しません。学習用ツールを実行できるのは Linux x86_64 と WSL2 の Linux x86_64 です。
+推論の標準モデルは変更しません。学習用ツールを実行できるのは Linux x86_64（WSL2 を含む）と Linux aarch64 です。
 [Linux CI と WSL2 での検証記録](audit/v060.md)と[公開条件](design/v0.6.0-plan.md)を参照してください。
 既定は読み・発音の追加学習です。アクセントも学習する場合は、後述のピッチ付きモデルと注釈を使います。
 
@@ -18,7 +18,11 @@ Alpine などの musl 環境は対象外です。
 | mecari_train_main | 2.27 | 3.4.21 | 1.3.11 |
 | quantize_model_main | 2.17 | 3.4.21 | 1.3.9 |
 
-表は PR 版の ELF を GNU readelf で確認した各シンボルの最大要求版です。
+[Linux ARM64 用のキット](https://github.com/ayutaz/pymecari/actions/runs/52886095820/job/163726531229)は Ubuntu 24.04 ARM64、CPython 3.12 のジョブで作成しました。
+ローダーは `/lib/ld-linux-aarch64.so.1` です。学習と量子化の両方に GLIBC 2.38 と GLIBCXX 3.4.31 が必要です。
+CXXABI は学習が 1.3.11、量子化が 1.3.9 です。以下の手順ではアーカイブ、チェックサム、wheel の `x86_64` を `aarch64` に読み替えます。
+
+表は PR 版の x86_64 ELF を GNU readelf で確認した各シンボルの最大要求版です。
 古いディストリビューションの動作下限は未確認です。ライブラリが見つからない場合は
 確認済みの Ubuntu 環境で、同じ版のキットと wheel を使用してください。
 <!-- TODO(verify): タグ対象と同じキットで各シンボル要件と導入を再確認する。 -->
@@ -158,14 +162,16 @@ for pair in checked.near_duplicates:
 戻り値の `accepted` が `True` でも、一般文の発音・アクセント変化を別に確認してください。
 
 `required_ids` は発音または句の変更を求める検証 ID、`protected_ids` は変化を避ける検証 ID です。
-どちらも空の場合や、検証対象に含まれない ID を渡した場合は採用できません。
-正しい読みに変わったかは、期待値と照合してください。
+`expected_ids` は変更の有無を問わず、正解との一致を要求します。新しいレポートでは `required_ids` も正解を確認します。
+原文範囲がトークンと一致しない場合や、注釈付きの句境界・アクセント核が一致しない場合は不採用です。
+採点情報がない旧レポートでは `required_ids` は変更のみを確認します。正解を必須にする場合は `expected_ids` を明示してください。
+`pymecari readings report my-python-run/report.json` で、検証文に対する改善・悪化・量子化の影響を表示できます。
 
 `--model` または Python の `model` で `readings`、`readings_pitch`、`prons`、`prons_pitch`、`tenji` を選びます。
 `tenji` は点字用のかなが対象です。分かち書きモデルは学習しません。
 `--train-accent` または `train_accent=True` は `readings_pitch` と `prons_pitch` だけで使えます。
 訓練と検証に各1件以上、`accent_type` に平板の 0 または核のモーラ位置を指定してください。
-読みと同時に学習します。独立評価は標準の `prons_pitch` の発音学習に限ります。
+読みと同時に学習します。下記の小規模比較と、従来の `prons_pitch` の固定評価は別の試験です。
 
 ```python
 from pymecari.training import train
@@ -183,4 +189,44 @@ print(report["sha256"], report["changed_ids"])
 同じ比較に `--release-check --second-holdout` を追加します。
 候補の隣の `report.json`、学習・検証 JSONL、設定、標準・量子化前・量子化後モデル、
 文脈辞書、回帰集合、評価集合を固定記録と照合します。不一致があると採点前に停止します。
+Linux aarch64 では量子化前のバイナリだけが x86_64 と異なるため、
+[同一設定で2回再現した記録](https://github.com/ayutaz/pymecari/actions/runs/52891539742)に基づき
+CPU ごとに SHA-256 を固定します。8ビット版と評価結果は両環境で同じものを要求します。
 モデルの再調整には新しい独立評価集合が必要です。
+
+## 学習モデルの切り替え
+
+```bash
+pymecari readings register local-models first my-python-run
+pymecari readings list local-models
+pymecari readings activate local-models first
+pymecari readings scan samples.jsonl draft.context.json check.jsonl --registry local-models
+pymecari readings restore local-models
+pymecari readings remove local-models first
+```
+
+登録時と使用時に候補のハッシュを確認します。信頼できる学習結果だけを登録してください。登録簿には絶対パスを保存するため、共有しないでください。
+`remove` は登録だけを削除します。別の候補も登録すれば `pymecari readings compare local-models first second "確認文"` で比較できます。
+選択が有効なのは `--registry` を指定した処理と `pymecari.registry.ModelRegistry("local-models").analyzer()` です。
+その解析器の `analyze_with(text, dictionary=rules)` で辞書を併用できます。
+
+## 5モデルの小規模比較
+
+[評価用データを固定したコミット](https://github.com/ayutaz/pymecari/commit/8363252)と
+[実行結果](https://github.com/ayutaz/pymecari/actions/runs/52886918773/job/163731961209)。
+Ubuntu 24.04 x86_64、CPython 3.12.16、CPU で実行しました。`scripts/ci/quality.py` は既存の80文を2エポック学習し、
+同形異音語、数字、英字、固有名詞、難読語、連濁、対照文を含む48文について、指定範囲のかなとの完全一致を数えます。
+辞書は評価文の表記から数字規則を作ります。正解は全モデル共通のため、長音や表記の違いも不一致に含みます。
+規則の作者が評価例を把握しており、未知データの精度推定やモデルの順位付けには使えません。
+
+| モデル | 標準 | 辞書のみ | 学習後 | 8ビット化後 | 8ビットと辞書 |
+|---|---:|---:|---:|---:|---:|
+| readings / readings_pitch（各） | 42 | 46 | 44 | 44 | 47 |
+| prons / prons_pitch（各） | 35 | 42 | 38 | 38 | 43 |
+| tenji | 35 | 43 | 37 | 37 | 44 |
+
+対照8文で発音と句の変化はなく、全48文で量子化だけによる変化もありませんでした。
+別のアクセント試験は同じ9語の句読点を変えて学習・検証し、単語だけで採点しました。
+ピッチ付き2モデルとも、アクセント核（平板を含む）の一致は7語から8語、句境界は前後とも9語でした。
+語彙を共有しているため、未知語への効果は未確認です。
+<!-- TODO(verify): 新規語彙を含む第三者評価での確認。 -->

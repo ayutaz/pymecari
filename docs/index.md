@@ -26,7 +26,7 @@ or try the [quickstart notebook](../examples/colab/README.md).
 | Prepare speech inputs | [Phone alignment and pitch](reference/speech.md), [piper-plus](PIPER_PLUS.md) (Japanese) |
 | Move from pyopenjtalk | [G2P and dictionary import](OPENJTALK.md) |
 | Process a corpus in batches | [Preprocessing](DATASET_PREPROCESSING.md) (Japanese), [Hugging Face Datasets example](../examples/hf_datasets.py) |
-| Adapt a pronunciation model | [Training kit for Linux x86_64 and WSL2](TRAINING.md) (Japanese) |
+| Adapt a pronunciation model | [Training kit for Linux x86_64, WSL2 and aarch64](TRAINING.md) (Japanese) |
 | Try an interactive app | [Gradio Space example](../examples/spaces/README.md) |
 
 The notebook and demo were tested locally. Hosted execution remains unverified.

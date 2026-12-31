@@ -198,7 +198,7 @@ when transferring to an offline machine. `pymecari.kana_to_tenji()` and
 Check `python -m pymecari info` in the active environment. Version 0.5.1
 has no `train` command. With 0.6, use `train --check` with the required
 training and development files to validate the data. Actual training needs
-the separate [Linux x86_64 kit](TRAINING.md) and a fresh output directory.
+the separate [Linux x86_64 or aarch64 kit](TRAINING.md) and a fresh output directory.
 On Windows use a Linux x86_64 environment under WSL2. Point `--tools`
 at the extracted kit and check the runtime requirements in the guide.
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import models
+from . import _quality, models
 from ._context import _unique_object
 from ._markup import UserDictionary
 from .analyzer import Analyzer
@@ -115,8 +115,13 @@ def _load(
 
 
 def _tools(root: Path) -> dict[str, str]:
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
-        raise ValueError("training requires Linux x86_64 or WSL2 x86_64")
+    if platform.system() != "Linux" or platform.machine().lower() not in {
+        "x86_64",
+        "amd64",
+        "aarch64",
+        "arm64",
+    }:
+        raise ValueError("training requires Linux x86_64 or aarch64")
     data = json.loads((root / "tools.json").read_bytes(), object_pairs_hook=_unique_object)
     if not isinstance(data, dict) or data.get("upstream") != _UPSTREAM:
         raise ValueError("unexpected training kit revision")
@@ -195,12 +200,20 @@ def _fit(folder: Path, tools: Path, base: Path, args: argparse.Namespace) -> Pat
     return folder / "candidate.bin"
 
 
-def _snapshot(analyzer: Analyzer, samples: list[Sample]) -> list[tuple[str, tuple[Any, ...]]]:
+def _snapshot(
+    analyzer: Analyzer, samples: list[Sample]
+) -> list[tuple[str, tuple[Any, ...], dict[str, bool | None]]]:
     results = []
     for sample in samples:
         analysis = analyzer.analyze(sample.text)
         phrases = tuple((p.start, p.end, p.pron, p.accent_type) for p in analysis.accent_phrases)
-        results.append((analysis.pron, phrases))
+        results.append(
+            (
+                analysis.pron,
+                phrases,
+                _quality.score(analysis, sample.start, sample.end, sample.pron, sample.accent_type),
+            )
+        )
     return results
 
 
@@ -333,6 +346,10 @@ def _produce(
                 summary[label + "phrase_changed_ids"] = [
                     x.key for x, b, a in zip(dev, baseline, after, strict=True) if a[1] != b[1]
                 ]
+            summary["scores"] = {
+                row.key: dict(base=b[2], unquantized=u[2], candidate=c[2])
+                for row, b, u, c in zip(dev, before, intermediate, after, strict=True)
+            }
             summary["validation_ids"] = [row.key for row in dev]
             summary["sha256"] = _hash(result)
             _publish(folder, dest, result, summary)
@@ -380,11 +397,11 @@ def register(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--keep-unquantized", action="store_true", help="also save unquantized.bin for comparison"
     )
-    parser.add_argument("--tools", type=Path, help="trusted local Linux x86_64 training kit")
+    parser.add_argument("--tools", type=Path, help="trusted local Linux training kit for this CPU")
     parser.add_argument(
         "--auto-tools",
         action="store_true",
-        help="download and verify the pinned Linux x86_64 kit when --tools is omitted",
+        help="download and verify the pinned Linux kit for this CPU when --tools is omitted",
     )
     parser.add_argument(
         "--offline",

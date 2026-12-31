@@ -608,3 +608,12 @@ family uses no model. Forward cache keys include auxiliary SHA-256 and aligner m
 - `training.train` and the CLI share the [training contract](../TRAINING.md).
   `training_kit` verifies optional downloads and installations. Import is offline.
   A candidate is never installed as the shared default.
+
+- `profiles.profile` produces finite rules. `review.scan` only proposes changes.
+  A browser approval must pass `review.apply` against original source offsets.
+- `registry.ModelRegistry` selects a verified reference within one directory.
+  Removing a reference preserves the candidate and the global default.
+- `training.render_report` aggregates target matches. Missing alignment is unknown.
+  `expected_ids` requires explicit positive results, including any annotated pitch.
+- Partial Tenji overrides expose original-to-reading `source_edits` separately
+  from the conversion's reading-to-braille `edits`. See [frontends](../API.md#optional-speech-frontends).

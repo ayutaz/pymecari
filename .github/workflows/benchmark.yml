@@ -379,6 +379,10 @@ jobs:
             --limit 2000 --threads 1,2,4 --apis batch,iter --rounds 1 \
             --out-json benchmarks/results/phase12/free-threaded.json \
             --out-md benchmarks/results/phase12/free-threaded.md
+          for version in 3.13t 3.14t 3.15t; do
+            ".ft-$version/bin/python" benchmarks/concurrent_soak.py "$PHASE12_CORPUS" 180 \
+              | tee "benchmarks/results/phase12/concurrent-$version.json"
+          done
 
       - name: Summarize and upload Phase 12 evidence
         if: always()

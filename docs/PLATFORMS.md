@@ -26,7 +26,9 @@ not been qualified. The manylinux tags apply only to inference wheels.
 See the
 [kit and wheel checks](audit/v060.md) for the tested builds and the
 [offline example](TRAINING.md) for setup. Inference requires no training tools.
-Native Windows, macOS and ARM training are outside this release.
+The separate Linux aarch64 archive targets Ubuntu 24.04 ARM64. Its
+[ELF requirements](TRAINING.md) differ from the x86_64 archive. Native
+Windows and macOS training are outside this release.
 
 ## v0.5.1 release evidence
 

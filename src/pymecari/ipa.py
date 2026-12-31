@@ -74,10 +74,29 @@ def phone_to_ipa(phone: str) -> str:
         raise ValueError(f"unknown phone for IPA conversion: {phone!r}") from exc
 
 
-def _render(phones: list[str], separator: str | None) -> list[str] | str:
+def _render(
+    phones: list[str], separator: str | None, long_vowels: bool, assimilate: bool
+) -> list[str] | str:
     rendered: list[str] = []
-    for phone in phones:
+    for index, original in enumerate(phones):
+        phone = original
+        if assimilate and phone == "N" and index + 1 < len(phones):
+            next_phone = phones[index + 1]
+            if next_phone in {"p", "py", "b", "by", "m", "my"}:
+                phone = "N_m"
+            elif next_phone in {"k", "ky", "kw", "g", "gy", "gw"}:
+                phone = "N_ng"
+            elif next_phone in {"n", "ny", "t", "ty", "d", "dy", "ts"}:
+                phone = "N_n"
         symbol = phone_to_ipa(phone)
+        if (
+            long_vowels
+            and phone in {"a", "i", "u", "e", "o"}
+            and rendered
+            and rendered[-1] == symbol
+        ):
+            rendered[-1] += "ː"
+            continue
         if (
             rendered
             and rendered[-1] == "ʔ"
@@ -119,13 +138,15 @@ def _render(phones: list[str], separator: str | None) -> list[str] | str:
     return rendered if separator is None else separator.join(rendered)
 
 
-def to_ipa(
+def to_ipa(  # noqa: PLR0913
     value: object,
     *,
     n_variants: bool = True,
     devoice: bool = False,
     extended: bool = False,
     separator: str | None = None,
+    long_vowels: bool = False,
+    assimilate: bool = False,
 ) -> list[str] | str:
     """Render an analysis result or phone sequence in broad IPA.
 
@@ -135,6 +156,8 @@ def to_ipa(
     symmetry with :func:`pymecari.phonemes.to_phonemes`; it is only meaningful when ``value``
     is an analysis result. A closure followed by an obstruent is rendered
     together with that consonant as one geminate. Other closures use ʔ.
+    long_vowels joins adjacent identical oral vowels, including across word
+    boundaries. assimilate applies a place heuristic to an unmarked nasal.
     """
 
     if hasattr(value, "tokens") and hasattr(value, "has_pitch_accent"):
@@ -143,7 +166,7 @@ def to_ipa(
         phones = to_phonemes(
             cast(Any, value), n_variants=n_variants, devoice=devoice, extended=extended
         )
-        return _render(phones, separator)
+        return _render(phones, separator, long_vowels, assimilate)
     if isinstance(value, (str, bytes)):
         raise TypeError("IPA input must be an analysis result or an iterable of phone strings")
     try:
@@ -154,7 +177,7 @@ def to_ipa(
         ) from exc
     if not all(isinstance(phone, str) for phone in phones):
         raise TypeError("phone sequences must contain only strings")
-    return _render(phones, separator)
+    return _render(phones, separator, long_vowels, assimilate)
 
 
 __all__ = ["phone_to_ipa", "to_ipa"]

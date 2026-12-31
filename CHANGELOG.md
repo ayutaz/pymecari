@@ -16,10 +16,16 @@ Pronunciation-to-phone mapping and braille output can change. Pin
 `pymecari==0.5.1` to reproduce earlier results or finish existing jobs.
 The Mecari source (`651b2de`), models (`models-20261226` and Tenji whitespace
 `models-20261227`) and C ABI 1 minor 10 are unchanged. Training is optional
-and uses a separate Linux x86_64 kit. No adapted model is installed by default.
+and uses separate Linux x86_64 and aarch64 kits. No adapted model is installed by default.
 
 ### Added
 
+- Generate explicit reading profiles and inspect dictionary conflicts with
+  `pymecari readings`. Review proposed changes locally in an offline HTML page.
+- Compare annotated validation targets before and after quantization, select
+  local models in a registry and evaluate combinations with dictionaries.
+- Add partial Tenji overrides with two-stage alignment, ESPnet and mecari_vv
+  adapters, optional IPA rules, pyopenjtalk batches and g2pflow spans.
 - Export aligned speech phones, pitch flags and token counts from `pymecari.tts`.
   Check a vocabulary and prepare Style-Bert-VITS2 inputs. Add broad IPA,
   an optional g2pflow adapter and explicit full-kana braille conversion.
@@ -30,7 +36,7 @@ and uses a separate Linux x86_64 kit. No adapted model is installed by default.
   on all five analyzer models and optionally supply pitch annotations on
   the two pitch models. No custom model becomes the default.
 - Add the local `pymecari train` validation, pronunciation training and fixed8
-  quantization workflow for separately provisioned Linux x86_64 tools.
+  quantization workflow for separately provisioned Linux tools.
 - Package the optional training tools with ICU data and license texts. Record
   the input hashes and optimizer settings. Compare pronunciations and accent
   phrases before and after quantization with `--keep-unquantized`.

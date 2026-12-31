@@ -92,6 +92,15 @@ def add_pron(
     return {"pron": analyzer().reading_batch(batch["text"], num_threads=num_threads)}
 
 
+def add_profile(batch: dict[str, list[Any]]) -> dict[str, list[str]]:
+    """Add a reviewed-profile preview in a separate column on 0.6 builds."""
+    from pymecari.profiles import profile  # noqa: PLC0415
+
+    texts = batch["text"]
+    rules = profile(texts)
+    return {"profile_pron": [analyzer().analyze_with(t, dictionary=rules).pron for t in texts]}
+
+
 def main() -> None:
     from datasets import Dataset  # noqa: PLC0415  (optional dependency)
 

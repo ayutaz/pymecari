@@ -5,12 +5,14 @@ from __future__ import annotations
 import csv
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, overload
 
-from .. import UserDictionary, analyze
+from .. import Analyzer, UserDictionary, analyze
 from ..phonemes import _to_katakana, split_moras, to_phonemes
+from ..types import AnalysisResult
 
 _CSV_FIELDS = 15
 
@@ -42,7 +44,12 @@ def g2p(text: str, kana: bool = False, join: bool = True) -> str | list[str]:
         raise TypeError("text must be str")
     if not text.strip():
         return "" if join else []
-    result = analyze(text, model="prons_pitch")
+    return _render(analyze(text, model="prons_pitch"), kana, join, True, "pau")
+
+
+def _render(
+    result: AnalysisResult, kana: bool, join: bool, devoice: bool, pause: str | None
+) -> str | list[str]:
     if kana:
         values = []
         for token in result.tokens:
@@ -53,7 +60,12 @@ def g2p(text: str, kana: bool = False, join: bool = True) -> str | list[str]:
             ):
                 values.append(token.surface)
     else:
-        values = to_phonemes(result, devoice=True)
+        values = []
+        for phone in to_phonemes(result, devoice=devoice):
+            if phone != "pau":
+                values.append(phone)
+            elif pause:
+                values.append(pause)
     return ("" if kana else " ").join(values) if join else values
 
 
@@ -116,3 +128,30 @@ def import_user_dictionary(path: str | Path) -> DictionaryImport:
     if not seen:
         raise ValueError("empty dictionary")
     return DictionaryImport(dictionary, len(seen), tuple(warnings))
+
+
+def g2p_batch(  # noqa: PLR0913
+    texts: Iterable[str],
+    *,
+    kana: bool = False,
+    join: bool = True,
+    devoice: bool = True,
+    pause: str | None = "pau",
+    dictionary: UserDictionary | None = None,
+) -> list[str | list[str]]:
+    """Render a batch, optionally using a reviewed CSV import and custom pause."""
+    items = list(texts)
+    if not all(isinstance(x, str) for x in items):
+        raise TypeError("expected text strings")
+    with Analyzer("prons_pitch") as reader:
+        spoken = iter(reader.analyze_batch([x for x in items if x.strip()]))
+        outputs: list[str | list[str]] = []
+        for text in items:
+            if not text.strip():
+                outputs.append("" if join else [])
+                continue
+            result = next(spoken)
+            if dictionary is not None:
+                result = reader._analyze_with(text, result, dictionary=dictionary)
+            outputs.append(_render(result, kana, join, devoice, pause))
+        return outputs

@@ -41,9 +41,17 @@ def _accent_mark(moras: tuple[str, ...], accent_type: int | None) -> str:
     return "".join(moras[:accent_type]) + "＼" + "".join(moras[accent_type:])
 
 
-def analyze(text: str, model: str) -> tuple[str, list[list[Any]], str, list[list[Any]]]:
+def analyze(
+    text: str, model: str, profile: bool = False
+) -> tuple[str, list[list[Any]], str, list[list[Any]]]:
     text = text[:MAX_CHARS]
-    result = pymecari.get_shared_analyzer(model).analyze(text)
+    analyzer = pymecari.get_shared_analyzer(model)
+    if profile:
+        from pymecari.profiles import profile as build_profile  # noqa: PLC0415
+
+        result = analyzer.analyze_with(text, dictionary=build_profile([text]))
+    else:
+        result = analyzer.analyze(text)
     phrases = [
         [p.text, p.pron, _accent_mark(p.moras, p.accent_type), p.accent_type]
         for p in result.accent_phrases
@@ -67,6 +75,7 @@ def build() -> Any:
         with gr.Row():
             text = gr.Textbox(label="Text", value=EXAMPLES[0], lines=3, max_length=MAX_CHARS)
             model = gr.Dropdown(MODELS, value=MODELS[0], label="Model")
+        profile = gr.Checkbox(label="Apply 0.6 reading profile (single line)", value=False)
         button = gr.Button("Analyze", variant="primary")
         pron = gr.Textbox(label="Reading / pronunciation (hiragana)")
         phrases = gr.Dataframe(
@@ -76,8 +85,8 @@ def build() -> Any:
         phonemes = gr.Textbox(label="Phonemes (pymecari.g2p)")
         tokens = gr.Dataframe(headers=["surface", "pron", "start", "end"], label="Tokens")
         outputs = [pron, phrases, phonemes, tokens]
-        button.click(analyze, [text, model], outputs, api_name="analyze")
-        text.submit(analyze, [text, model], outputs)
+        button.click(analyze, [text, model, profile], outputs, api_name="analyze")
+        text.submit(analyze, [text, model, profile], outputs)
         gr.Examples(EXAMPLES, inputs=text)
     return demo
 

@@ -1,6 +1,6 @@
 """Download, verify and install the optional pronunciation-training kit.
 
-The kit is a separate Linux x86_64 archive.  Importing this module never makes
+The kit is a separate Linux archive for x86_64 or aarch64.  Importing this module never makes
 a network request.  Call :func:`ensure_training_kit` explicitly, or pass
 ``--auto-tools`` to the training command, to opt in to a download.
 """
@@ -23,13 +23,19 @@ from urllib.parse import urlparse
 from .models import cache_dir
 
 TRAINING_KIT_RELEASE = "v0.6.0"
-TRAINING_KIT_ARCHIVE = "pymecari-training-linux-x86_64.tar.gz"
+_ARM = platform.system() == "Linux" and platform.machine().lower() in {"aarch64", "arm64"}
+_ARCH = "aarch64" if _ARM else "x86_64"
+TRAINING_KIT_ARCHIVE = f"pymecari-training-linux-{_ARCH}.tar.gz"
 TRAINING_KIT_CHECKSUM = TRAINING_KIT_ARCHIVE + ".sha256"
 TRAINING_KIT_FORMAT = "pymecari-training-kit-v1"
 TRAINING_KIT_UPSTREAM = "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1"
 TRAINING_KIT_ICU_SHA256 = "2800bb8bade5c348481133a99b1b23dde77835d91f769a9e0b584b3c3a0dc259"
-TRAINING_KIT_SIZE = 3_800_361
-TRAINING_KIT_SHA256 = "eed3c55b3e94d577fd193c84682b7460f4e23358712e6460af9281f16bcacb0f"
+TRAINING_KIT_SIZE = 3_829_148 if _ARM else 3_800_361
+TRAINING_KIT_SHA256 = (
+    "6937ebb4f7228def34e9feda73f79a23523f4cc41f93f7fa2af0db9fa991811d"
+    if _ARM
+    else "eed3c55b3e94d577fd193c84682b7460f4e23358712e6460af9281f16bcacb0f"
+)
 TRAINING_KIT_URL = (
     "https://github.com/ayutaz/pymecari/releases/download/"
     f"{TRAINING_KIT_RELEASE}/{TRAINING_KIT_ARCHIVE}"
@@ -95,13 +101,18 @@ class TrainingKitPaths:
 def is_supported_platform() -> bool:
     """Return whether the supplied kit can execute on this host."""
 
-    return platform.system() == "Linux" and platform.machine().lower() in {"x86_64", "amd64"}
+    return platform.system() == "Linux" and platform.machine().lower() in {
+        "x86_64",
+        "amd64",
+        "aarch64",
+        "arm64",
+    }
 
 
 def _require_supported() -> None:
     if not is_supported_platform():
         raise TrainingKitUnsupportedPlatform(
-            "the pronunciation training kit supports Linux x86_64 and WSL2 x86_64 only"
+            "the pronunciation training kit supports Linux x86_64 or aarch64 only"
         )
 
 

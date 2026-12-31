@@ -137,10 +137,19 @@ def test_holdouts_are_separate_and_unchanged(bench, tmp_path, monkeypatch):
         bench.validate_splits()
 
 
-def test_second_holdout_binds_all_inputs(bench, tmp_path, monkeypatch):
+@pytest.mark.parametrize("machine", ["x86_64", "aarch64"])
+def test_second_holdout_binds_all_inputs(bench, tmp_path, monkeypatch, machine):
+    monkeypatch.setattr(bench.platform, "machine", lambda: machine)
+    monkeypatch.setattr(bench.platform, "system", lambda: "Linux")
     import json
 
     selected = json.loads((bench.FROZEN / "adapt-selection-v2.json").read_bytes())["candidate"]
+    x86 = selected["unquantized_sha256"]
+    arm = json.loads(bench.CASES.with_name("adaptation_linux_aarch64.json").read_bytes())[
+        "unquantized_sha256"
+    ]
+    assert arm != x86
+    selected["unquantized_sha256"] = arm if machine == "aarch64" else x86
     args = SimpleNamespace(
         base=tmp_path / "base.bin",
         candidate=tmp_path / "candidate.bin",
@@ -158,6 +167,10 @@ def test_second_holdout_binds_all_inputs(bench, tmp_path, monkeypatch):
     real = bench.sha256
     monkeypatch.setattr(bench, "sha256", lambda p: models[p] if p in models else real(p))
     bench.validate_frozen_candidate(args)
+    with monkeypatch.context() as patch:
+        patch.setitem(models, args.unquantized, x86 if machine == "aarch64" else arm)
+        with pytest.raises(ValueError, match="frozen unquantized"):
+            bench.validate_frozen_candidate(args)
     for path in [
         *models,
         args.context_dict,

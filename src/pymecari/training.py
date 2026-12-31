@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import _training
+from . import _quality, _training
 
 __all__ = [
     "AdoptionDecision",
@@ -27,6 +27,7 @@ __all__ = [
     "adoption_decision",
     "find_near_duplicates",
     "load_examples",
+    "render_report",
     "train",
     "validate_training_data",
 ]
@@ -178,11 +179,12 @@ def validate_training_data(
     return TrainingValidation(result[0], result[1], result[2], near)
 
 
-def adoption_decision(
+def adoption_decision(  # noqa: PLR0912, PLR0913
     report: Mapping[str, Any],
     *,
     required_ids: Iterable[str] = (),
     protected_ids: Iterable[str] = (),
+    expected_ids: Iterable[str] = (),
     max_changed_controls: int = 0,
     max_quantization_changes: int = 0,
 ) -> AdoptionDecision:
@@ -219,6 +221,8 @@ def adoption_decision(
             values[name] = set()
         else:
             values[name] = set(value)
+            if len(values[name]) != len(value) or "" in values[name]:
+                reasons.append(f"invalid or duplicate IDs: {name}")
     changed = values.get("changed_ids", set()) | values.get("phrase_changed_ids", set())
     quantized = values.get("quantization_changed_ids", set()) | values.get(
         "quantization_phrase_changed_ids", set()
@@ -228,7 +232,23 @@ def adoption_decision(
     assessed = values["validation_ids"]
     if not assessed or not (required | protected | changed | quantized) <= assessed:
         reasons.append("missing validation IDs")
-    if not (required or protected):
+    expected = {str(value) for value in expected_ids}
+    scores = report.get("scores")
+    if "scores" in report or expected:
+        if (
+            not isinstance(scores, dict)
+            or set(scores) != assessed
+            or not all(_quality.complete(row) for row in scores.values())
+        ):
+            reasons.append("incomplete validation scores")
+        else:
+            for key in sorted(expected | required):
+                row = scores.get(key)
+                if not isinstance(row, dict) or not _quality.passed(row.get("candidate")):
+                    reasons.append(f"wrong or unaligned target: {key}")
+    if len(assessed) != report.get("dev", len(assessed)):
+        reasons.append("inconsistent validation size")
+    if not (required or protected or expected):
         reasons.append("supply explicit targets or controls")
     missing = sorted(required - changed)
     if missing:
@@ -285,3 +305,39 @@ def train(  # noqa: PLR0913
         train_accent=train_accent,
     )
     return _training._train(args, emit=False)
+
+
+def render_report(report: Mapping[str, Any]) -> str:
+    """Markdown summary of annotated dev outcomes. Contains counts, no source text."""
+    scores = report["scores"]
+    if (
+        not scores
+        or set(scores) != set(report["validation_ids"])
+        or not all(_quality.complete(row) for row in scores.values())
+    ):
+        raise ValueError("incomplete validation scores")
+    lines = [
+        "| Metric | Total | Base | Float | Fixed8 | Improved | Regressed | Unaligned (fixed8) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for name in ("pron", "boundary", "accent"):
+        rows = [
+            tuple(row[k][name] for k in ("base", "unquantized", "candidate"))
+            for row in scores.values()
+            if name in row["base"]
+        ]
+        if rows:
+            counts = [
+                len(rows),
+                *(sum(r[i] is True for r in rows) for i in range(3)),
+                sum(b is not True and c is True for b, _, c in rows),
+                sum(b is True and c is not True for b, _, c in rows),
+                sum(c is None for _, _, c in rows),
+            ]
+            lines.append("| " + name + " | " + " | ".join(map(str, counts)) + " |")
+    for label, prefix in (("Overall", ""), ("Quantization", "quantization_")):
+        lines.append(
+            f"\n{label} changes (pronunciation / phrases) "
+            f"{len(report[prefix + 'changed_ids'])} / {len(report[prefix + 'phrase_changed_ids'])}"
+        )
+    return "\n".join(lines)

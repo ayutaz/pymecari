@@ -860,6 +860,18 @@ def _plain_source(
             close()
 
 
+def _batch_keys(chunk: list[tuple[Any, str]]) -> list[bytes]:
+    # Bound deduplication to this chunk. Repeated long inputs share both the
+    # UTF-8 conversion and digest without retaining corpus data between batches.
+    sample = chunk[:32]
+    if len({text for _, text in sample}) == len(sample):
+        keys = [text_key(text) for _, text in chunk]
+    else:
+        hashed = {text: text_key(text) for text in {text for _, text in chunk}}
+        keys = [hashed[text] for _, text in chunk]
+    return keys
+
+
 def _cached_source(
     analyzer: Analyzer | TenjiPreprocessAnalyzer,
     records: Iterable[tuple[Any, str]],
@@ -877,7 +889,7 @@ def _cached_source(
         chunk = [r for _, r in zip(range(chunk_size), it, strict=False)]
         if not chunk:
             return
-        keys = [text_key(text) for _, text in chunk]
+        keys = _batch_keys(chunk)
         found = cache.get_many(keys)
         # A text repeated within the chunk is analyzed once (the result is a pure
         # function of the text and the settings the cache key covers).
@@ -2591,7 +2603,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("-q", "--quiet", action="store_true")
     p.set_defaults(func=_cmd_download)
 
-    from . import _training  # noqa: PLC0415 - CLI only
+    from . import _review_cli, _training  # noqa: PLC0415 - CLI only
+
+    _review_cli.register(
+        sub.add_parser("readings", help="manage profiles, corrections and trained models")
+    )
 
     _training.register(
         sub.add_parser("train", help="validate or train a local pronunciation model")

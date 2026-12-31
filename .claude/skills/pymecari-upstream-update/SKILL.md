@@ -24,7 +24,7 @@ git -C third_party/mecari diff --stat <固定中> <新> ; git -C third_party/mec
 ```
 
 - モデルタグとソースの固定先は別々に記録する。タグのコミットから採用候補までの差分を確認し、選定理由と互換試験を残す。Google Tenji のソースとモデルにも同じ確認を行う。
-- 推論、入力変換、補助機能に加え、trainer、辞書生成、ICU、学習キットへの影響を分けて確認する。
+- 推論、入力変換、補助機能に加え、trainer、辞書生成、ICU、両 Linux 学習キットのバイナリと固定ハッシュへの影響を分けて確認する。
 - `MODULE.bazel` で依存（subako_nlp、gloop、tcmalloc など）のコミットが変わっていないか見る。変わっていれば、
   その依存の差分（`git clone` して `git diff --stat 旧 新`）が、pymecari のパッチを当てているファイルに触れていないか確認する。
   新しい依存や削除された依存があれば `THIRD_PARTY_NOTICES.md` と `licenses/` も見直す。

@@ -267,11 +267,61 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  training-arm:
+    name: Build Linux ARM64 training tools
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/build-native
+        with:
+          cache: read-only
+      - name: Stage and inspect the ARM64 kit
+        run: |
+          (cd build/ws && bazelisk build --config=opt //mecari:mecari_train_main //mecari/tools:quantize_model_main)
+          mkdir -p build/training
+          python scripts/prepare_training_tools.py --workspace build/ws --output build/kit \
+            --archive build/training/pymecari-training-linux-aarch64.tar.gz
+          wc -c build/training/*.tar.gz
+          for exe in build/kit/bin/*; do
+            readelf -ld "$exe" | grep -E 'interpreter|NEEDED'
+            for lib in GLIBC GLIBCXX CXXABI; do
+              readelf -V "$exe" | grep -o "${lib}_[0-9.]*" | sort -Vu | tail -1
+            done
+          done
+      - name: Upload native library
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-linux-aarch64
+          path: src/pymecari/_lib/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Pass tool archive and digest to the clean installation job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: training-kit-linux-aarch64
+          path: build/training/
+          if-no-files-found: error
+          retention-days: 7
+
   training:
-    name: Offline pronunciation training (Linux x86_64)
-    needs: native-linux
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    name: Offline pronunciation training (Linux ${{ matrix.arch }})
+    needs: [native-linux, training-arm]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, os: ubuntu-24.04, suffix: ""}
+          - {arch: aarch64, os: ubuntu-24.04-arm, suffix: "-aarch64"}
+    runs-on: ${{ matrix.os }}
     env:
       PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
     steps:
@@ -283,11 +333,11 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: native-linux-x86_64
+          name: native-linux-${{ matrix.arch }}
           path: src/pymecari/_lib
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: training-kit-linux-x86_64
+          name: training-kit-linux-${{ matrix.arch }}
           path: build/training
       - name: Provision only the pinned base model and the inference package
         run: |
@@ -302,10 +352,17 @@ jobs:
       - name: Exercise the Python API with all model families
         env:
           PYMECARI_OFFLINE: "1"
-        run: python scripts/ci/check_training_variants.py
+        run: |
+          python scripts/ci/check_training_variants.py
+          python scripts/ci/quality.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: training-audit
+          name: quality${{ matrix.suffix }}
+          path: quality.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: training-audit${{ matrix.suffix }}
           path: training-audit.json
           if-no-files-found: error
 
@@ -348,6 +405,15 @@ jobs:
         run: |
           python -m pytest -p no:cacheprovider --junitxml=pytest-integration.xml tests/integration
           python scripts/ci/assert_no_skips.py pytest-integration.xml
+      - name: Exercise optional frontends and notebook without serving or publishing
+        env:
+          PYMECARI_OFFLINE: "1"
+          GRADIO_ANALYTICS_ENABLED: "False"
+          HF_HUB_OFFLINE: "1"
+        run: |
+          python -m pip install "datasets>=4,<6" "gradio==6.34.0" "g2pflow==0.5.1" "pyarrow==26.0.1"
+          python scripts/ci/check_notebook.py
+          python examples/g2pflow_readings.py
       - name: PYMECARI_OFFLINE=1 with an empty cache (ModelNotFoundError)
         env:
           PYMECARI_OFFLINE: "1"
@@ -435,7 +501,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [lint-unit, unit-platform, native-linux, training, integration]
+    needs: [lint-unit, unit-platform, native-linux, training-arm, training, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

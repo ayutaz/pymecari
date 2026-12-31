@@ -14,6 +14,7 @@ remain in one place.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,7 @@ from typing import Any, Literal
 
 from . import _native, models
 from .errors import AnalysisError, ModelNotFoundError, NativeLibraryError, PymecariError
+from .types import ReadingOverride
 
 __all__ = [
     "EditSpan",
@@ -163,12 +165,14 @@ class TenjiReadingResult:
     caller.  ``conversion`` contains the model-free kana-to-braille result.
     Its edit spans are relative to ``reading`` and never claim positions in
     ``source``.  This deliberately does not attempt to infer a kanji-to-kana
-    alignment or to replace the normal Japanese Tenji model's reading.
+    alignment for a full-text replacement. Partial overrides instead provide
+    source_edits for the original-to-edited-kana stage.
     """
 
     source: str
     reading: str
     conversion: TenjiResult
+    source_edits: tuple[EditSpan, ...] | None = None
 
     @property
     def output(self) -> str:
@@ -439,6 +443,79 @@ class TenjiConverter:
     def japanese_to_kana_for_tenji(self, text: str) -> TenjiResult:
         source = _validate_text(text, "text")
         return self._call("japanese_to_kana", source, "japanese_to_kana")
+
+    def japanese_to_tenji_with_overrides(
+        self, text: str, overrides: Iterable[ReadingOverride]
+    ) -> TenjiReadingResult:
+        """Replace whole aligned kana spans, keeping inserted spaces at the edges.
+
+        The first-stage alignment remains in original character and byte positions.
+        The returned conversion maps the edited kana to braille independently.
+        """
+        original = self.japanese_to_kana_for_tenji(text)
+        if original.supported_prefix_bytes not in (None, len(text.encode())):
+            raise ValueError("partially supported source")
+        pieces = []
+        edits = []
+        cursor = offset = byte_offset = 0
+
+        def emit(first: EditSpan, last: EditSpan, piece: str, changed: bool) -> None:
+            nonlocal offset, byte_offset
+            size = len(piece.encode())
+            edits.append(
+                EditSpan(
+                    first.source_byte_start,
+                    last.source_byte_end,
+                    byte_offset,
+                    byte_offset + size,
+                    first.source_start,
+                    last.source_end,
+                    offset,
+                    offset + len(piece),
+                    changed,
+                )
+            )
+            pieces.append(piece)
+            offset += len(piece)
+            byte_offset += size
+
+        spans = original.edits
+        for item in sorted(overrides, key=lambda o: o.start):
+            if (
+                type(item.start) is not int
+                or type(item.end) is not int
+                or not 0 <= item.start < item.end <= len(text)
+                or item.accent_type is not None
+                or not re.fullmatch("[ぁ-ゖー]+(?: [ぁ-ゖー]+)*", item.pron)
+            ):
+                raise ValueError("expected a valid source range and Tenji kana without accent")
+            while cursor < len(spans) and spans[cursor].source_end <= item.start:
+                span = spans[cursor]
+                emit(
+                    span,
+                    span,
+                    original.output[span.destination_start : span.destination_end],
+                    span.changed,
+                )
+                cursor += 1
+            if cursor == len(spans) or spans[cursor].source_start != item.start:
+                raise ValueError("overlapping or unaligned override start")
+            first = spans[cursor]
+            while cursor < len(spans) and spans[cursor].source_start < item.end:
+                cursor += 1
+            last = spans[cursor - 1]
+            if last.source_end != item.end:
+                raise ValueError("unaligned override end")
+            emit(first, last, item.pron, True)
+        for span in spans[cursor:]:
+            emit(
+                span,
+                span,
+                original.output[span.destination_start : span.destination_end],
+                span.changed,
+            )
+        reading = "".join(pieces)
+        return TenjiReadingResult(text, reading, self.kana_to_tenji(reading), tuple(edits))
 
     def japanese_to_tenji(self, text: str) -> TenjiResult:
         source = _validate_text(text, "text")
