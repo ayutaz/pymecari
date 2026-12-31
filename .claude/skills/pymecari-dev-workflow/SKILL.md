@@ -25,7 +25,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 | ワークフロー | 中身 |
 |---|---|
 | `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows/macOS 3.12、Arrow 必須）、ネイティブビルドと結合テスト、Linux x86_64・aarch64 学習キットの生成・監査と別ジョブでのオフライン再現、5モデルの品質比較、公開を伴わないデモ・ノートブック検証 |
-| `build-wheels.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
+| `build-wheels.yml`、`wheel-platform.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
 | `compatibility.yml` | Linux x86_64 / aarch64 で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル＋Tenji。Tenji は pitch/markup を要求せず、完全な点字変換は別の公式参照ベクターで確認） |
 | `benchmark.yml` | main への push 後に計測。A/B 比較（前の main の wheel）。共有 runner の時間は参考値。性能ゲートは専用 runner を設定した場合のみ |
 | `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main で `PYMECARI_PAGES=true` のときに Pages へ配置 |
@@ -33,7 +33,9 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 
 `ci.yml` と `build-wheels.yml` は Markdown と `docs/**` のみの変更を除外する。`docs.yml` は `docs/**`・パッケージ・サイト設定等で動き、README や skill 単独では動かない。互換性は `compatibility.yml` のパス条件を確認する。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
-macOS のランナーは混むので、全 6 種の wheel のビルドは 1 時間以上かかることがある（develop 向けの PR では作らない。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。マージ後の develop の Build wheels が失敗したら、すぐに直す）。待つときは `gh run watch` か Monitor を使い、短い間隔でポーリングしない。
+各 wheel のビルドが終わると、その OS の導入試験が 4 組に分かれて始まる。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。
+
+遅延の調査ではジョブの作成・開始・終了を見て、キュー待ち、Bazel のキャッシュヒット、ビルド、各組の試験を分けて記録する。同一リポジトリの develop → main の PR は、ライブラリ用の Bazel disk cache をその PR 内だけで再利用できる。タグ版の Release はキャッシュの読み取りのみ。待機中は短い間隔でポーリングしない。
 
 `ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。通常の PR 検証と区別する。
 `benchmark.yml` の `phase12-only` は長時間の Linux 負荷試験だけを実行する。通常は `phase12-part=all` で並行実行し、再試験は `stream`、`0x24`、`4x6` ごとに選べる。件数、出力一致、メモリと GIL の状態を別々に確認する。

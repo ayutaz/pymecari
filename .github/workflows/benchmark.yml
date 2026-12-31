@@ -123,7 +123,7 @@ jobs:
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           printf '%s\n' "$changed"
-          if grep -qE '^(benchmarks/|native/|patches/|third_party/|src/|\.github/actions/build-native/|\.github/workflows/(benchmark|build-wheels)\.yml$)' <<<"$changed"; then
+          if grep -qE '^(benchmarks/|native/|patches/|third_party/|src/|\.github/actions/build-native/|\.github/workflows/(benchmark|build-wheels|wheel-platform)\.yml$)' <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "run-id=$SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
             echo "Benchmarking the wheels of run $SOURCE_RUN_ID"

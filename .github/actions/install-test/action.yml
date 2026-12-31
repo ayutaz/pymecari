@@ -1,13 +1,13 @@
 name: Install test (Python 3.11–3.15, 3.13t–3.15t)
 description: >-
-  Install a built pymecari wheel into a clean venv for every supported Python in turn and
-  run the integration tests without any compiler on PATH (scripts/ci/install_test.py).
-  Only tests, their two example adapters, CI scripts and pyproject.toml go into _tests. The package
-  itself comes from the wheel. Used by the wheel build job on host runners (macOS,
-  Windows), so that the wheel is tested on the runner that built it without waiting for a
-  second runner, and by the install-test job for the Linux wheels built in containers.
+  Test a group of Python interpreters in separate clean environments without
+  compilers on PATH. Only tests, example adapters and CI scripts are checked
+  out under _tests. The installed package comes from the selected wheel.
 
 inputs:
+  versions:
+    description: Space-separated interpreter versions for this job
+    required: true
   wheel-dir:
     description: Directory that contains exactly the wheel to test
     required: true
@@ -41,48 +41,56 @@ runs:
     # interpreter that runs it.
     - name: Set up Python 3.11
       id: py311
+      if: contains(format(' {0} ', inputs.versions), ' 3.11 ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.11"
         update-environment: false
     - name: Set up Python 3.12
       id: py312
+      if: contains(format(' {0} ', inputs.versions), ' 3.12 ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.12"
         update-environment: false
     - name: Set up Python 3.13
       id: py313
+      if: contains(format(' {0} ', inputs.versions), ' 3.13 ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.13"
         update-environment: false
     - name: Set up Python 3.14
       id: py314
+      if: contains(format(' {0} ', inputs.versions), ' 3.14 ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.14"
         update-environment: false
     - name: Set up Python 3.15
       id: py315
+      if: contains(format(' {0} ', inputs.versions), ' 3.15 ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.15"
         update-environment: false
     - name: Set up Python 3.13t
       id: py313t
+      if: contains(format(' {0} ', inputs.versions), ' 3.13t ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.13t"
         update-environment: false
     - name: Set up Python 3.14t
       id: py314t
+      if: contains(format(' {0} ', inputs.versions), ' 3.14t ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.14t"
         update-environment: false
     - name: Set up Python 3.15t
       id: py315t
+      if: contains(format(' {0} ', inputs.versions), ' 3.15t ')
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.15t"
@@ -118,6 +126,7 @@ runs:
         PY313T: ${{ steps.py313t.outputs.python-path }}
         PY314T: ${{ steps.py314t.outputs.python-path }}
         PY315T: ${{ steps.py315t.outputs.python-path }}
+        VERSIONS: ${{ inputs.versions }}
         WHEEL: ${{ inputs.name }}
         WHEEL_DIR: ${{ inputs.wheel-dir }}
       run: |
@@ -128,15 +137,24 @@ runs:
           echo "| Python | interpreter | result |"
           echo "|---|---|---|"
         } >> "$GITHUB_STEP_SUMMARY"
-        for v in 3.11 3.12 3.13 3.14 3.15 3.13t 3.14t 3.15t; do
+        read -r -a versions <<< "${VERSIONS:?missing versions}"
+        (( ${#versions[@]} > 0 )) || exit 1
+        for v in "${versions[@]}"; do
           var="PY${v/./}"
           var="${var/t/T}"  # 3.13t -> PY313T (bash 3.2 on macOS has no ${x^^})
           py="${!var}"
+          [[ -n "$py" ]] || { echo "::error::No interpreter for $v"; exit 1; }
           if [[ "$v" == "3.11" ]]; then
             cache="$RUNNER_TEMP/model-cache-empty-$v"
             rm -rf "$cache"
           else
             cache=".model-cache"
+          fi
+          actual="$("$py" -c 'import sys, sysconfig; print("%d.%d" % sys.version_info[:2] + ("t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""))')"
+          if [[ "$actual" != "$v" ]]; then
+            echo "::error::Expected Python $v, got $actual"
+            failed+=("$v")
+            continue
           fi
           echo "::group::Python $v ($py, model cache: $cache)"
           if "$py" _tests/scripts/ci/install_test.py \
@@ -162,7 +180,7 @@ runs:
         fi
 
     - name: Upload worker comparisons
-      if: always() && env.PYMECARI_TEST_WORKER_MATRIX == '1' && inputs.name != 'windows-arm64'
+      if: always() && inputs.versions == '3.12' && env.PYMECARI_TEST_WORKER_MATRIX == '1' && inputs.name != 'windows-arm64'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: worker-comparisons-${{ inputs.name }}
@@ -174,7 +192,7 @@ runs:
       if: failure()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: install-test-reports-${{ inputs.name }}
+        name: install-test-reports-${{ inputs.name }}-${{ inputs.versions }}
         path: ${{ runner.temp }}/install-test-*/pytest-*.xml
         if-no-files-found: ignore
         retention-days: 7
