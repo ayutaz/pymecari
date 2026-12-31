@@ -355,10 +355,13 @@ jobs:
         run: |
           python scripts/ci/check_training_variants.py
           python scripts/ci/quality.py
+          python benchmarks/bench_profiles.py > profile-timing.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: quality${{ matrix.suffix }}
-          path: quality.json
+          path: |
+            quality.json
+            profile-timing.json
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -412,6 +415,7 @@ jobs:
           HF_HUB_OFFLINE: "1"
         run: |
           python -m pip install "datasets>=4,<6" "gradio==6.34.0" "g2pflow==0.5.1" "pyarrow==26.0.1"
+          python -m scripts.ci.check_dataset_cache
           python scripts/ci/check_notebook.py
           python examples/g2pflow_readings.py
       - name: PYMECARI_OFFLINE=1 with an empty cache (ModelNotFoundError)

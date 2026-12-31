@@ -5,10 +5,12 @@ import platform
 import tempfile
 from pathlib import Path
 
+from domain_quality import main as domains
+
 from pymecari import Analyzer
 from pymecari._quality import score
 from pymecari.profiles import profile
-from pymecari.training import render_report, train
+from pymecari.training import compare_settings, render_report, train
 from pymecari.training_kit import ensure_training_kit
 
 DATA = Path(__file__).resolve().parents[2] / "benchmarks/data"
@@ -73,11 +75,19 @@ def evaluate(model, target, accent):
 def main():
     tools = ensure_training_kit(destination="build/training", offline=True)
     result = {
+        "domains": domains(),
         "system": platform.platform(),
         "cpu": platform.processor(),
         "python": platform.python_version(),
     }
     with tempfile.TemporaryDirectory() as tmp:
+        result["trials"] = compare_settings(
+            DATA / "adaptation_train.jsonl",
+            DATA / "adaptation_dev.jsonl",
+            Path(tmp) / "grid",
+            [{"epochs": 1}, {"epochs": 2}],
+            tools=tools,
+        )
         for model in ("readings", "prons", "readings_pitch", "prons_pitch", "tenji"):
             for accent in [False, True] if model.endswith("_pitch") else [False]:
                 key = model + ("-accent" if accent else "")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import sys
@@ -24,6 +25,8 @@ def register(parser: argparse.ArgumentParser) -> None:
     for name, fields in {
         "generate": "dest",
         "inspect": "before",
+        "merge": "dest",
+        "import": "source dest",
         "diff": "before after",
         "scan": "source before dest",
         "page": "dest",
@@ -40,10 +43,17 @@ def register(parser: argparse.ArgumentParser) -> None:
         cmd = actions.add_parser(name)
         for field in fields.split():
             cmd.add_argument(field, type=str if field in {"name", "other", "text"} else Path)
+        if name == "merge":
+            cmd.add_argument("sources", type=Path, nargs="+")
+        if name == "import":
+            cmd.add_argument("--open-jtalk", action="store_true")
+            cmd.add_argument("--normalize", action="store_true")
+        if name == "inspect":
+            cmd.add_argument("--source", type=Path)
         if name == "generate":
             cmd.add_argument("--source", type=Path)
             cmd.add_argument(
-                "--groups", nargs="+", choices=profiles.GROUPS, default=profiles.GROUPS
+                "--groups", nargs="+", choices=profiles.AVAILABLE_GROUPS, default=profiles.GROUPS
             )
         if name == "scan":
             cmd.add_argument("--model", default="prons_pitch")
@@ -56,13 +66,21 @@ def _write(args: argparse.Namespace) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as folder, ExitStack() as stack:
         staged = Path(folder) / dest.name
+        if args.action in {"generate", "import", "merge"} and not dest.name.endswith(
+            ".context.json"
+        ):
+            raise ValueError("expected *.context.json")
         if args.action == "generate":
-            if not dest.name.endswith(".context.json"):
-                raise ValueError("expected *.context.json")
             texts = (
                 (row["text"] for row in review.read_rows(args.source)) if args.source else iter(())
             )
             profiles.profile(texts, groups=args.groups).save(staged)
+        elif args.action == "merge":
+            profiles.merge(*(ContextDictionary.load(path) for path in args.sources)).save(staged)
+        elif args.action == "import":
+            profiles.import_rules(
+                args.source, open_jtalk=args.open_jtalk, normalize=args.normalize
+            ).save(staged)
         elif args.action == "page":
             staged.write_text(PAGE, encoding="utf-8")
         else:
@@ -100,11 +118,18 @@ def _command(args: argparse.Namespace) -> int:
     try:
         data: Any = None
         match args.action:
-            case "generate" | "page" | "scan":
+            case "generate" | "page" | "scan" | "merge" | "import":
                 _write(args)
             case "inspect":
                 rules, normalize = ContextDictionary._parse(args.before.read_bytes())
                 data = profiles.inspect_rules(rules, normalize=normalize)
+                if args.source:
+                    data.update(
+                        profiles.usage(
+                            ContextDictionary(dict.fromkeys(rules), normalize=normalize),
+                            (row["text"] for row in review.read_rows(args.source)),
+                        )
+                    )
             case "diff":
                 data = profiles.difference(
                     ContextDictionary.load(args.before), ContextDictionary.load(args.after)
@@ -120,6 +145,6 @@ def _command(args: argparse.Namespace) -> int:
         if data is not None:
             print(json.dumps(data, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError, ImportError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, ImportError, csv.Error) as exc:
         print(f"pymecari readings: {exc}", file=sys.stderr)
         return 1

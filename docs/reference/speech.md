@@ -7,7 +7,7 @@ and [Open JTalk migration](../OPENJTALK.md) for compatibility limits.
 
 ::: pymecari.tts
     options:
-      members: [SpeechFeatures, speech_features, StyleBertVITS2Features, style_bert_vits2_features, check_inventory]
+      members: [Frontend, frontend, token_overlaps, SpeechFeatures, speech_features, StyleBertVITS2Features, style_bert_vits2_features, check_inventory]
 
 ## Open JTalk migration
 

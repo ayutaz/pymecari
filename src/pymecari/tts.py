@@ -2,20 +2,25 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import groupby
 
+from .ipa import to_ipa
 from .mapping import AnalysisMapping, map_analysis
-from .phonemes import mora_prosody
+from .phonemes import mora_prosody, to_phonemes
 from .types import AnalysisResult
 
 __all__ = [
+    "Frontend",
     "SpeechFeatures",
     "StyleBertVITS2Features",
     "check_inventory",
+    "frontend",
     "speech_features",
     "style_bert_vits2_features",
     "to_style_bert_vits2",
+    "token_overlaps",
 ]
 
 _SPAN_SIZE = 2
@@ -160,3 +165,85 @@ def check_inventory(symbols: Sequence[str], vocabulary: Collection[str]) -> tupl
         raise TypeError("pass separate symbols, not a joined string")
     known = set(vocabulary)
     return tuple(dict.fromkeys(s for s in symbols if s not in known))
+
+
+@dataclass(frozen=True, slots=True)
+class Frontend:
+    """Speech features and vocabulary checks for the same input."""
+
+    speech: SpeechFeatures
+    phones: tuple[str, ...]
+    ipa: tuple[str, ...]
+    missing: dict[str, tuple[str, ...]]
+    phrases: tuple[dict[str, object], ...]
+
+
+def frontend(
+    result: AnalysisResult,
+    inventories: Mapping[str, Collection[str]],
+    *,
+    devoice: bool = False,
+    extended: bool = False,
+) -> Frontend:
+    """Compare voice inventories and expose untimed mora structure for synthesis adapters.
+
+    Inventory checks include pauses and any requested devoicing. Pitch arrays
+    refer to speech.phones without pause tokens. No durations are predicted.
+    """
+    speech = speech_features(result, extended=extended)
+    phones = tuple(to_phonemes(result, devoice=devoice, extended=extended))
+    missing = {name: check_inventory(phones, inventory) for name, inventory in inventories.items()}
+    phrases: list[dict[str, object]] = []
+    for _, group in groupby(mora_prosody(result, extended=extended), key=lambda m: m.phrase_index):
+        items = list(group)
+        moras = []
+        for m in items:
+            if not m.phonemes:
+                raise ValueError("empty mora")
+            moras.append(
+                dict(
+                    text=m.mora,
+                    consonant="".join(m.phonemes[:-1]) or None,
+                    vowel=m.phonemes[-1],
+                    high=m.high,
+                )
+            )
+        phrases.append(
+            dict(moras=moras, accent_type=items[0].accent_type, pause_before=items[0].pause_before)
+        )
+    return Frontend(
+        speech,
+        phones,
+        tuple(to_ipa(phones, long_vowels=True, assimilate=True)),
+        missing,
+        tuple(phrases),
+    )
+
+
+def token_overlaps(
+    result: AnalysisResult, spans: Sequence[tuple[int, int]]
+) -> list[tuple[tuple[int, ...], bool]]:
+    """Map subwords to overlapping spoken token indices. Flag ambiguous split tokens."""
+    speech = speech_features(result)
+    previous = 0
+    output = []
+    for start, end in spans:
+        if (
+            type(start) is not int
+            or type(end) is not int
+            or not previous <= start < end <= len(speech.mapping.original_text)
+        ):
+            raise ValueError("expected ordered original text spans")
+        overlapping = [
+            t
+            for t in speech.mapping.tokens
+            if t.phonemes and t.original.start < end and start < t.original.end
+        ]
+        output.append(
+            (
+                tuple(t.token_index for t in overlapping),
+                any(t.original.start < start or t.original.end > end for t in overlapping),
+            )
+        )
+        previous = end
+    return output

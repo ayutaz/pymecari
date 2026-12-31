@@ -1216,7 +1216,13 @@ pymecari readings page review.html
 
 Open `review.html` locally, choose `candidates.jsonl`, and check the highlighted
 span. Edit the hiragana, the immediate left or right context, and the reason.
-Changing an entry clears its approval. Save the checked rows as `approved.jsonl`.
+Changing an entry clears its approval. Search by text or reason, filter pending
+rows or model disagreements, and sort by frequency or review reason. Bulk
+decisions affect just the visible page. Use Undo for recent edits. Save a
+`session.jsonl` file to resume later, or `approved.jsonl` for accepted rows.
+Only a page of cards is rendered, but the file and its records must fit in memory.
+The pitch contour is an editorial preview. A blank nucleus is unknown and zero
+is flat. Confirm mora counts with the Python validator before applying corrections.
 If a correction covers the entire sentence, add the reading manually to a profile
 instead. The correction workflow requires at least one context character.
 
@@ -1239,6 +1245,49 @@ counters. It preserves decimal digits, so 3.5ドル is read さんてんごど�
 its supported range. Date versus duration, proper names and product codes can
 depend on context. Inspect the generated rules and remove unsuitable ones.
 For example, the sample name 日本橋 uses the Tokyo reading.
+Additional opt-in groups are `people`, `stations`, `companies`, `symbols` and
+`versions`. Supply sample texts for numeric and dotted version rules. The
+numbers group includes signed temperatures, ranges with 〜, duration units,
+era years and data rates. It cannot disambiguate all counters or calendar contexts.
+Bounded rules skip identifier fragments joined by hyphens, dots, @ or slashes
+and numeric fragments next to signs and date components.
+
+```bash
+pymecari analyze '3本です' --profile numbers --explain --fields pron
+pymecari readings import terms.csv terms.context.json --normalize
+pymecari readings merge merged.context.json draft.context.json terms.context.json
+pymecari readings inspect merged.context.json --source samples.jsonl
+```
+
+CSV and TSV need a header with `surface` and `pron`. Optional columns are
+`left`, `right`, `priority`, `accent_type` and `boundary` (true or false).
+Use `--open-jtalk` for a headerless Open JTalk CSV. Context JSON preserves
+its normalization setting. Merge requires identical normalization. Later
+files win for equal spans, preserving relative priorities within a file.
+Inspect unused rules against a sample and keep old files to roll back.
+Read back `hits` in rule order, with exact duplicates collapsed.
+
+`analyze --config FILE` accepts a JSON object with `model`, `fields` (comma
+separated), `user_dict`, `profile` (list of group names), `threads`, `offline`,
+`explain`, `progress` and `table`. File keys override command line values.
+Choose a dictionary or repeated `--profile` options. `--progress` writes counts
+and time to stderr. `--table` writes tab-separated JSON values without headers.
+For a long stream compile a single dictionary with `readings generate`.
+
+`tenji japanese-to-tenji` also accepts a dictionary or profile and `--explain`.
+Use `--overrides edits.jsonl` for one array per input line. For example,
+`[{"start":0,"end":1,"pron":"あいうえお"}]` replaces 愛. Empty arrays preserve
+dictionary matches. Explicit overrides take precedence. Only aligned spans
+without accents are supported. The result carries separate source-to-kana
+and kana-to-braille edits. Check kana and word spacing before use.
+
+`pymecari info` includes training platform eligibility. `cache inspect` checks
+installed model sizes and hashes. `cache export prons_pitch --directory DIR`
+builds an offline cache tree. Copy it to the destination and use `cache import
+prons_pitch --directory DIR`, or point `PYMECARI_CACHE_DIR` there.
+These operations validate model bytes and leave differing existing files in
+place. `cache remove prons_pitch` previews selective removal. Add `--apply`
+only after closing users of the cache.
 
 `profiles.inspect_rules` reports duplicate, conflicting and shadowed literals
 with the same normalized surface. `profiles.difference` lists rule changes.
@@ -1250,6 +1299,15 @@ spelling differences. Counts and disagreements are review aids, never model
 probabilities.
 
 ### Optional speech frontends
+
+`pymecari.tts.frontend(result, inventories)` takes a `prons_pitch` result
+and a mapping of voice names to phone inventories. It returns unknown symbols
+per voice, broad IPA, pauses, and untimed phrases with mora and nucleus information.
+`speech.phones` excludes pauses. `phones` includes predicted interior pauses and
+optional rule-based devoicing. `token_overlaps(result, spans)` lists overlapping
+spoken token indices and flags partial tokens. Use `counts_for_spans` for exact
+counts. These structures do not predict audio durations.
+
 
 - `pymecari.compat.pyopenjtalk.g2p_batch` accepts `devoice`, `pause` (use
   `None` to omit pauses), `kana`, `join` and a validated

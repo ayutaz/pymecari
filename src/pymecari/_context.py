@@ -53,10 +53,28 @@ def _joined(inner: str, outer: str, beyond: str) -> bool:
         return False
     if _identifier(outer):
         return True
-    return inner.isdecimal() and outer in {".", ","} and beyond.isdecimal()
+    if outer in {"@", "/"} or (outer in {"-", "."} and _identifier(beyond)):
+        return True
+    return inner.isdecimal() and outer in {",", ":", "~", "〜"} and beyond.isdecimal()
 
 
 def _bounded(text: str, start: int, end: int) -> bool:
+    if start and text[start].isdecimal():
+        prev = text[start - 1]
+        if prev in "+-−〜~" or (
+            prev in "年月時"
+            and start > 1
+            and text[start - 2].isdecimal()
+            and text[end - 1] in "月日分"
+        ):
+            return False
+    if (
+        end < len(text)
+        and text[end].isdecimal()
+        and text[start].isdecimal()
+        and text[end - 1] in "年月時"
+    ):
+        return False
     return not (
         (start and _joined(text[start], text[start - 1], text[start - 2] if start > 1 else ""))
         or (end < len(text) and _joined(text[end - 1], text[end], text[end + 1 : end + 2]))

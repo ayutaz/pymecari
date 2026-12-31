@@ -40,10 +40,11 @@ import zlib
 from bisect import bisect_left
 from collections import Counter, deque
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import IO, Any, Literal, cast
 
-from . import _arrow_io, _cpu, _memory, models
+from . import _arrow_io, _cache_cli, _cpu, _memory, models, profiles
 from ._compression import open_xz
 from ._context import ContextDictionary
 from ._input_set import InputSetError, expand_inputs, identities
@@ -59,7 +60,7 @@ from .analyzer import (
 )
 from .errors import AnalysisError, PymecariError
 from .tenji import TenjiConverter, TenjiResult, kana_to_tenji, tenji_to_hiragana
-from .types import AnalysisResult
+from .types import AnalysisResult, ReadingOverride
 
 __all__ = ["main"]
 
@@ -1973,6 +1974,16 @@ def _utc_now() -> str:
 # --------------------------------------------------------------------------- other commands
 
 
+def _reading_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--profile",
+        action="append",
+        choices=profiles.AVAILABLE_GROUPS,
+        help="apply a group, repeat to combine",
+    )
+    parser.add_argument("--explain", action="store_true", help="include rule provenance")
+
+
 def _cmd_analyze(args: argparse.Namespace) -> int:
     texts: Sequence[str] | Iterator[str] = args.text or (line.rstrip("\r\n") for line in sys.stdin)
     try:
@@ -1986,8 +1997,16 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
         if bad:
             _err(f"unknown --fields {bad}")
             return 2
-        for r in analyzer.analyze_iter(texts, num_threads=args.threads or None):
-            matches = user_dict.find(r.text) if user_dict is not None else None
+        started = time.monotonic()
+        count = 0
+        if args.profile and user_dict is not None:
+            _err("choose --profile or --user-dict. Use readings merge to combine dictionaries")
+            return 2
+        for count, r in enumerate(
+            analyzer.analyze_iter(texts, num_threads=args.threads or None), 1
+        ):
+            rules = profiles.profile([r.text], groups=args.profile) if args.profile else user_dict
+            matches = rules.find(r.text) if rules is not None else None
             if matches:
                 r = analyzer._analyze_with(r.text, r, matches=matches)  # noqa: PLW2901
             obj = (
@@ -1995,7 +2014,22 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
                 if fields == ["full"]
                 else {"text": r.text, **_field_values(r, fields, {"prosody_style": "piper-plus"})}
             )
-            sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+            if args.explain:
+                obj["provenance"] = {
+                    "model": args.model,
+                    "overrides": [asdict(x) for x in matches or []],
+                    "rules": [asdict(x) for x in rules.explain(r.text)]
+                    if isinstance(rules, ContextDictionary)
+                    else [],
+                }
+            if args.table:
+                print("\t".join(json.dumps(value, ensure_ascii=False) for value in obj.values()))
+            else:
+                sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+            if args.progress and count % 1000 == 0:
+                _info(f"{count} rows")
+        if args.progress:
+            _info(f"{count} rows in {time.monotonic() - started:.3f}s")
     return 0
 
 
@@ -2195,12 +2229,21 @@ def _tenji_result_dict(result: TenjiResult) -> dict[str, Any]:
     }
 
 
-def _cmd_tenji(args: argparse.Namespace) -> int:
+def _cmd_tenji(args: argparse.Namespace) -> int:  # noqa: PLR0912, PLR0915
     texts: Sequence[str] | Iterator[str] = args.text or (line.rstrip("\r\n") for line in sys.stdin)
     operation = args.operation
+    custom = bool(args.profile or args.user_dict or args.overrides or args.explain)
+    if custom and (operation != "japanese-to-tenji" or (args.profile and args.user_dict)):
+        _err("use japanese-to-tenji with one of --profile and --user-dict")
+        return 2
+    line_number = 0
+    override_lines: IO[str] | None = None
     converter: TenjiConverter | None = None
     convert: Callable[[str], TenjiResult]
     try:
+        dictionary, _ = _load_user_dict(args.user_dict)
+        if args.overrides:
+            override_lines = args.overrides.open(encoding="utf-8-sig")
         if operation == "kana-to-tenji":
             convert = kana_to_tenji
         elif operation == "tenji-to-hiragana":
@@ -2220,14 +2263,46 @@ def _cmd_tenji(args: argparse.Namespace) -> int:
                 else converter.japanese_to_tenji
             )
         for text in texts:
+            line_number += 1
             if len(text) > args.max_text_chars:
                 raise AnalysisError(
                     f"text has {len(text):,} characters, exceeding "
                     f"--max-text-chars {args.max_text_chars:,}"
                 )
-            result = convert(text)
-            sys.stdout.write(_dumps(_tenji_result_dict(result)) + "\n")
+            if custom and converter is not None:
+                rules = (
+                    profiles.profile([text], groups=args.profile) if args.profile else dictionary
+                )
+                raw = json.loads(next(override_lines, "")) if override_lines is not None else []
+                if not isinstance(raw, list):
+                    raise ValueError("expected an array of partial overrides per line")
+                overrides = [ReadingOverride(**item) for item in raw]
+                matches = rules.find(text) if rules else []
+                matches = [
+                    m
+                    for m in matches
+                    if not any(o.start < m.end and m.start < o.end for o in overrides)
+                ]
+                edited = converter.japanese_to_tenji_with_overrides(text, [*matches, *overrides])
+                payload = asdict(edited)
+                payload["output"] = edited.output
+                if args.explain:
+                    payload["dictionary"] = [asdict(m) for m in matches]
+                    payload["explicit"] = raw
+                print(_dumps(payload))
+            else:
+                result = convert(text)
+                sys.stdout.write(_dumps(_tenji_result_dict(result)) + "\n")
+        if override_lines is not None and next(override_lines, None) is not None:
+            raise ValueError("more override lines than inputs")
+    except (ValueError, TypeError, OSError) as exc:
+        _err(
+            f"tenji line {line_number}: {exc}. Check line counts, kana and aligned character ranges"
+        )
+        return 2
     finally:
+        if override_lines is not None:
+            override_lines.close()
         if converter is not None:
             converter.close()
     return 0
@@ -2266,6 +2341,9 @@ def _cmd_info(args: argparse.Namespace) -> int:
         except PymecariError:
             cached[name] = None
     info["models"] = cached
+    from .training_kit import is_supported_platform  # noqa: PLC0415
+
+    info["training_platform_supported"] = is_supported_platform()
     sys.stdout.write(json.dumps(info, ensure_ascii=False, indent=2) + "\n")
     return 0
 
@@ -2332,6 +2410,9 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     )
     sub = ap.add_subparsers(dest="command", required=True)
 
+    _cache_cli.register(
+        sub.add_parser("cache", help="inspect, export, import or remove cached models")
+    )
     p = sub.add_parser("preprocess", help="analyze a large file in order, with resume")
     p.add_argument(
         "input",
@@ -2489,6 +2570,10 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.add_argument("text", nargs="*")
     p.add_argument("--fields", default="full", help="'full' (default) or fields as in preprocess")
     _add_model_args(p)
+    _reading_options(p)
+    p.add_argument("--progress", action="store_true")
+    p.add_argument("--table", action="store_true", help="tab-separated JSON cells")
+    p.add_argument("--config", type=Path, help="JSON settings override CLI options")
     p.set_defaults(func=_cmd_analyze)
 
     p = sub.add_parser(
@@ -2592,6 +2677,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
         default=1_000_000,
         help="reject an input line longer than N characters (default: 1,000,000)",
     )
+    _reading_options(p)
+    p.add_argument("--user-dict")
+    p.add_argument(
+        "--overrides", type=Path, help="one JSON array of partial overrides per input line"
+    )
     p.set_defaults(func=_cmd_tenji)
 
     p = sub.add_parser("download", help="download models into the cache")
@@ -2643,8 +2733,49 @@ def _sigterm_as_interrupt() -> Iterator[None]:
             signal.signal(signal.SIGTERM, old)
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def _configure(args: argparse.Namespace) -> bool:
+    if getattr(args, "config", None):
+        try:
+            options = json.loads(args.config.read_text(encoding="utf-8-sig"))
+            allowed = {
+                "model",
+                "user_dict",
+                "profile",
+                "fields",
+                "offline",
+                "threads",
+                "explain",
+                "table",
+                "progress",
+            }
+            if not isinstance(options, dict) or set(options) - allowed:
+                raise ValueError("unexpected config keys")
+            for key, value in options.items():
+                if key == "profile":
+                    if not isinstance(value, list) or not all(
+                        g in profiles.AVAILABLE_GROUPS for g in value
+                    ):
+                        raise ValueError("unknown profile group")
+                elif key == "threads":
+                    if type(value) is not int:
+                        raise ValueError("threads must be an integer")
+                elif key in {"model", "user_dict", "fields"}:
+                    if not isinstance(value, str):
+                        raise ValueError(f"expected string for {key}")
+                elif type(value) is not bool:
+                    raise ValueError(f"expected boolean for {key}")
+                setattr(args, key, value)
+        except (ValueError, OSError) as exc:
+            _err(f"--config: {exc}")
+            return False
+    return True
+
+
+def main(argv: Sequence[str] | None = None) -> int:  # noqa: PLR0911
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not _configure(args):
+        return 2
     for name in ("threads", "batch_size", "checkpoint_every", "row_group_size", "max_text_chars"):
         value = getattr(args, name, None)
         if value is not None and value < (0 if name == "threads" else 1):
