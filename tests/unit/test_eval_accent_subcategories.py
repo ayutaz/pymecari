@@ -24,3 +24,10 @@ def test_categories_mora_length_buckets() -> None:
     assert "mora_short" in categories(item(10))
     assert "mora_medium" in categories(item(11))
     assert "mora_long" in categories(item(21))
+
+
+def test_missing_accent_is_not_flat() -> None:
+    for phrases in ([], [{"accent": None}], [{"accent": 0}, {"accent": None}]):
+        labels = categories({"pron": "カタカナ", "phrases": phrases})
+        assert "flat_reference" not in labels
+        assert "missing_reference" in labels

@@ -9,15 +9,17 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import _common as C
-import datasets as D
-import eval_accuracy as E
+if __package__:
+    from . import _common as C
+    from . import datasets as D
+    from . import eval_accuracy as E
+else:
+    import _common as C
+    import datasets as D
+    import eval_accuracy as E
 
 _SMALL_KANA = set("ァィゥェォャュョヮ")
 _SHORT_MORA_MAX = 10
@@ -32,8 +34,11 @@ def categories(item: dict[str, Any]) -> set[str]:
     """Return mutually useful, independently interpretable JSUT categories."""
     phrases = item.get("phrases") or []
     moras = _ref_moras(item)
-    has_nucleus = any((p.get("accent") or 0) > 0 for p in phrases)
-    out = {"nucleus_reference" if has_nucleus else "flat_reference"}
+    accents = [phrase.get("accent") for phrase in phrases]
+    if not accents or None in accents:
+        out = {"missing_reference"}
+    else:
+        out = {"nucleus_reference" if any(a > 0 for a in accents) else "flat_reference"}
     n = len(moras)
     if n <= _SHORT_MORA_MAX:
         out.add("mora_short")

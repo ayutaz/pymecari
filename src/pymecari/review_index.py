@@ -240,7 +240,11 @@ class ReviewIndex:
         index.set_meta("text_field", text_field)
         model_info = getattr(analyzer, "model_info", None) if analyzer is not None else None
         model_to_dict = getattr(model_info, "to_dict", None)
-        model_fingerprint = _fingerprint(model_to_dict() if callable(model_to_dict) else model_info)
+        identity = model_to_dict() if callable(model_to_dict) else model_info
+        if isinstance(identity, dict) and identity.get("sha256"):
+            # Moving a verified cache leaves the model contents unchanged.
+            identity = {key: value for key, value in identity.items() if key != "path"}
+        model_fingerprint = _fingerprint(identity)
         config_fingerprint = _fingerprint(
             {
                 "parameters": {"k": k, "num_threads": num_threads},

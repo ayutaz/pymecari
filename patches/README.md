@@ -37,8 +37,9 @@ already exists) instead of patching gloop twice.
 | `0014-zlib-version.patch` | Require zlib 1.4 in the Bazel graph. | Supersedes the transitive 1.3.2 pin affected by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091). |
 | `0015-connected-whitespace.patch` | Keep valid, reachable starts and valid ends when extending a fallback span across whitespace. | Moving the start back over the space after a zero-width joiner can disconnect a valid input. |
 | `0016-dependency-safety.patch` | Adapt the XZ encoder lookup to the shared callback type and skip zero-length copies in marisa-trie. | Full instrumentation detected an indirect call through a different function type and null sources passed to memcpy. |
+| `0017-windows-stat.patch` | Map missing POSIX file predicates to the Windows CRT mode bits. | The upstream filesystem reader uses `S_ISDIR` and `S_ISREG` when built with clang-cl. |
 
-The v0.7 candidate overlay consists of 12 patches (0001, 0002, 0004, 0007 and 0009–0016) for Mecari
+The v0.7 candidate overlay consists of 13 patches (0001, 0002, 0004, 0007 and 0009–0017) for Mecari
 (`4c44452e73ad097f327999efd3e6e4d7a26811dd`). The tracked files are generated
 from the clean upstream tree and are applied in lexical order.  Patches 0003,
 0005, and 0006 were removed because their fixes are already present in the

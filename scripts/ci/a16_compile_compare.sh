@@ -65,16 +65,23 @@ import json
 import pathlib
 import sys
 
-source = pathlib.Path("benchmarks/data/quality_train.jsonl")
-holdout = pathlib.Path("benchmarks/data/quality_holdout.jsonl")
+source = pathlib.Path("benchmarks/data/adaptation_train.jsonl")
+holdout = pathlib.Path("benchmarks/data/adaptation_holdout_v2.tsv")
 
 def write(path: pathlib.Path, source_path: pathlib.Path, limit: int) -> None:
     rows = []
-    for raw in source_path.read_text(encoding="utf-8").splitlines():
-        try:
-            row = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
+    lines = source_path.read_text(encoding="utf-8").splitlines()
+    if source_path.suffix == ".tsv":
+        header = lines[0].split("\t")
+        rows_in = [dict(zip(header, line.split("\t"), strict=False)) for line in lines[1:]]
+    else:
+        rows_in = []
+        for raw in lines:
+            try:
+                rows_in.append(json.loads(raw))
+            except json.JSONDecodeError:
+                continue
+    for row in rows_in:
         text = row.get("text")
         if isinstance(text, str) and text:
             rows.append(text)
@@ -84,12 +91,12 @@ def write(path: pathlib.Path, source_path: pathlib.Path, limit: int) -> None:
         raise SystemExit(f"{source_path}: expected {limit} text rows, got {len(rows)}")
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
-write(pathlib.Path(sys.argv[1]), source, 512)
-write(pathlib.Path(sys.argv[2]), holdout, 512)
+write(pathlib.Path(sys.argv[1]), source, 64)
+write(pathlib.Path(sys.argv[2]), holdout, 16)
 PY
 
 target="//pymecari_native/tools:mecari_profile"
-common_flags=(--config=opt --jobs=2 --local_cpu_resources=2)
+common_flags=(--config=opt --jobs=4 --local_resources=cpu=4)
 case "$variant" in
   o2)
     build_flags=("${common_flags[@]}")
@@ -106,7 +113,7 @@ case "$variant" in
 esac
 
 build_profile() {
-  run_logged build-"$1" bash -c "cd \"$ws\" && bazelisk build ${build_flags[*]} $target"
+  (cd "$ws" && run_logged "build-$1" bazelisk build "${build_flags[@]}" "$target")
 }
 
 profile_bin="$ws/bazel-bin/pymecari_native/tools/mecari_profile"

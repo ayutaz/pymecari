@@ -41,6 +41,51 @@ The candidate has not yet been through that artifact-level release audit.
 Static catalog validation and unit tests do not substitute for the final
 wheel, sdist, registry-cache and OSV checks.
 
+## Local distribution checkpoint (2027-01-01)
+
+The current checkout at source SHA
+`a9041bd58f32a81d1155da69a82d77266d07f1f1` was built with `uv build --sdist`
+into a temporary, ignored audit directory. The resulting archive was
+`pymecari-0.5.1.dev103+ga9041bd58.d20270101.tar.gz` (SHA-256
+`25950083bd7838dbb38774ed2fd0bfee89610d78b582ecdb35668de23189f54a`). This
+is a source-checkout artifact, not a v0.7.0 release artifact: the branch has
+not yet supplied the final release tag/version.
+
+The archive inventory passed `scripts/audit_artifacts.py` with no forbidden
+members or warnings. It contained 1,333 members and 17 bundled license files;
+no model files (`*.bin`, `*.bin.xz`) and no native binaries (`*.so`, `*.dylib`,
+`*.dll`, `*.pyd`) were present. `scripts/ci/source_inputs.py` also matched the
+catalog: Mecari `4c44452e`, 606 vendored upstream files, all 12 patches, and
+the catalog's upstream/patch tree digests. Each of the 17 license files matched
+the corresponding checkout bytes and catalog digest.
+
+The complete six-wheel `scripts/ci/check_dist.py` gate was not run because no
+Actions wheel set was available in this checkout. The existing files under
+`.cache/site/audit/` are older development evidence and are not reused as
+v0.7.0 artifacts.
+
+## Dependency and advisory scan checkpoint
+
+`uv lock --check` passed. `uv export --all-extras --all-groups --no-emit-project`
+resolved the current 16-package lock; `pip-audit` was run through `uvx` on
+the exported requirements for the current CPython 3.14 environment and on a
+CPython 3.13 environment so the `zstandard` marker was included. Both reports
+returned **no known vulnerabilities** (`13` and `14` scanned packages,
+respectively). The local raw reports are retained under the ignored
+`.cache/audit-dist-v070/` directory.
+
+The release build requirements (`setuptools>=84.1.0` and `wheel>=0.46.2`) are
+isolated build dependencies and are not in `uv.lock`; their exact versions
+must be captured and rescanned by the release workflow. The Python scan does
+not establish safety for the statically linked native graph, patched sources,
+compiler/toolchain or the user's runtime libraries.
+
+An OSV `querybatch` against the 17 current native catalog revisions and the
+15 exact Python versions from the all-extra/dev lock returned 32 responses
+with no findings. Commit-based OSV queries do not cover local patches or
+registry archive contents, so this remains a supporting check rather than a
+complete native SBOM vulnerability audit.
+
 ## C03 training platforms
 
 The source and wheel support matrix is independent from the training kit. The

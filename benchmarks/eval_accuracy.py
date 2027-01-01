@@ -36,10 +36,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import _common as C  # noqa: E402
-import datasets as D  # noqa: E402
+if __package__:
+    from . import _common as C
+    from . import datasets as D
+else:
+    import _common as C
+    import datasets as D
 
 WORKER = str(Path(__file__).resolve().parent / "_worker.py")
 

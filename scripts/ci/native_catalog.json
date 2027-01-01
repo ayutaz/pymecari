@@ -2,7 +2,7 @@
   "lock": "38c3ec985ba2dd109bf4c2b975172a6b91b7ba6f3d25cc971a6f746e6b146b20",
   "sdist": {
     "upstream": "775e57ba7aa8d4dd4187ac4a0293ba92ffd97a5bb59d32257ef8a73c60da91b9",
-    "patches": "eb226390b8ea548bf72d58c5619f5b2c968111be0aa61f5744d8f40b2f0b919b"
+    "patches": "26e59e4f8330d52e5119d0c0589bb82117b0ad068ce6e5bcc22fe552b056ab09"
   },
   "modules": [
     "d6e3ca9907fbfb1c348b85d6d406e09ef717e786846f283c1b19858d46fd89eb",

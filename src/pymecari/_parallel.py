@@ -875,11 +875,13 @@ class _Run:
             # no worker stream part, so its staging directory is intentionally
             # absent. Hash that empty part deterministically instead of
             # turning a successful run into WinError 3 on Windows.
+            if directory.is_symlink():
+                raise _PartsError(f"refusing linked part directory {directory}")
             if not directory.exists():
                 return digest.hexdigest()
             for child in sorted(directory.iterdir(), key=lambda p: p.name):
-                if not child.is_file():
-                    continue
+                if child.is_symlink() or not child.is_file():
+                    raise _PartsError(f"refusing non-regular part {child}")
                 digest.update(child.name.encode("utf-8"))
                 with child.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1 << 20), b""):

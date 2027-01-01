@@ -8,6 +8,7 @@ import sqlite3
 import pytest
 
 from pymecari.review_index import ReviewIndex
+from pymecari.types import ModelInfo
 
 
 class _FakeModelInfo:
@@ -154,3 +155,16 @@ def test_analyzer_produces_scored_sidecar_and_resume_fingerprints(tmp_path):
         assert index.get_meta("config_fingerprint")
     with pytest.raises(ValueError, match="config differs"):
         ReviewIndex.ingest(source, db, analyzer=_FakeAnalyzer(), k=4)
+
+
+def test_identical_model_in_moved_cache_resumes_but_changed_hash_fails(tmp_path):
+    src, db = tmp_path / "rows.jsonl", tmp_path / "review.sqlite"
+    _write(src, [{"id": "a", "text": "東京"}])
+    analyzer = _FakeAnalyzer()
+    for path in ("old", "new"):
+        analyzer.model_info = ModelInfo("prons", "release", "a" * 64, path, "prons", False)
+        with ReviewIndex.ingest(src, db, analyzer=analyzer):
+            pass
+    analyzer.model_info = ModelInfo("prons", "release", "b" * 64, "new", "prons", False)
+    with pytest.raises(ValueError, match="model"):
+        ReviewIndex.ingest(src, db, analyzer=analyzer)

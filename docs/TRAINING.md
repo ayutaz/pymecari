@@ -82,10 +82,11 @@ python benchmarks/bench_training_exercise.py --size 100 --run \
 ```
 
 `--run` は Linux/WSL の学習キットを呼び出し、候補の再読込、非量子化/8ビット版の
-SHA-256、各段階の経過時間・子プロセスのピーク RSS、holdout 件数を
+SHA-256、各段階の経過時間・子プロセスのピーク RSS（Linux では `/usr/bin/time -v`）、holdout 件数を
 `exercise_report.json` に記録します。継続学習は base の非量子化モデルを親にし、pitch-only は
 独立したアクセント付き `.mcorpus` を使います。これは再現性と資源見積りの演習であり、
-精度の採用判定や固定評価の代わりにはなりません。
+精度の採用判定や固定評価の代わりにはなりません。継続学習と pitch-only の親には、
+量子化前の `unquantized.bin` を使います（fixed8 の `candidate.bin` は推論用です）。
 
 現行の上流学習器は一つの `.mcorpus` を完全に作ってから実行するため、10,000 件でも
 入力をストリーミングするとは主張しません。大規模実行ではレポートのピーク RSS と

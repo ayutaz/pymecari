@@ -15,18 +15,23 @@
 
 | 経路 | 件数 | 終了 | 経過時間 | 記録された結果 |
 |---|---:|---:|---:|---|
-| base | train 80 / dev 10 / holdout 10 | 0 | 47.199 秒 | holdout 10件、dev変更0件 |
-| 継続 | train 10 / dev 5 | 0 | 44.936 秒 | base候補を親として再読込 |
-| pitch-only | train 10 / dev 5 | 0 | 46.777 秒 | `accent_only=true`, `path_training=false` |
+| base | train 80 / dev 10 / holdout 10 | 0 | 129.372 秒 | holdout 10件、dev変更0件 |
+| 継続 | train 10 / dev 5 | 0 | 118.113 秒 | base の `unquantized.bin` を親として再読込 |
+| pitch-only | train 10 / dev 5 | 0 | 121.533 秒 | `accent_only=true`, `path_training=false` |
 
 候補の再読込は3件で成功し、独立ユーザー辞書 TSV のロードと `analyze_with` も成功しました。
 base の 8ビット量子化前後は発音変更0件、句変更0件でした。pitch-only は発音変更0件、
 句変更1件を記録しました。これは synthetic surface に対する機械的な結果であり、
 アクセントの正しさを保証するものではありません。
 
-base の子プロセス peak RSS は約 1,224,200 KiB と記録されました。継続と pitch-only の
-差分値は子プロセスの resource high-water mark の性質上、別段階の既存値に依存するため、
-絶対値ではなく同一実行内の参考値です。演習出力のディスク使用量は 215,349,000 bytes でした。
+base の発音スコアは dev 6/10、独立 holdout 7/10 で、学習前・非量子化後・量子化後の
+値はこの小規模実行では同一でした。pitch-only の dev では句変更1件を記録しましたが、
+アクセント核の採点値は `None` であり、アクセント品質の成功とは判定していません。
+
+base の子プロセス peak RSS は 1,239,784 KiB、継続は 1,243,864 KiB、pitch-only は
+1,243,844 KiB と `/usr/bin/time -v` で記録されました。演習出力のディスク使用量は
+225,763,305 bytes でした。継続と pitch-only の親には fixed8 の候補ではなく、学習を
+継続できる量子化前の `unquantized.bin` を使っています。
 候補、非量子化候補、各入力の SHA-256 と全ステージの JSON は実行時の
 `exercise_report.json` に保存されます。
 
