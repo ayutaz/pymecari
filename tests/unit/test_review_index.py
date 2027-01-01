@@ -168,3 +168,36 @@ def test_identical_model_in_moved_cache_resumes_but_changed_hash_fails(tmp_path)
     analyzer.model_info = ModelInfo("prons", "release", "b" * 64, "new", "prons", False)
     with pytest.raises(ValueError, match="model"):
         ReviewIndex.ingest(src, db, analyzer=analyzer)
+
+
+def test_resume_skips_successful_inference_and_rejects_changed_columns(tmp_path):
+    src, db = tmp_path / "rows.jsonl", tmp_path / "review.sqlite"
+    _write(src, [{"id": "a", "text": "東京", "other": "神戸"}])
+
+    class Counting(_FakeAnalyzer):
+        calls = 0
+
+        def analyze_nbest(self, text, *, k):
+            self.calls += 1
+            return super().analyze_nbest(text, k=k)
+
+    engine = Counting()
+    for _ in range(2):
+        ReviewIndex.ingest(src, db, analyzer=engine).close()
+    assert engine.calls == 1
+    with pytest.raises(ValueError, match="config differs"):
+        ReviewIndex.ingest(src, db, text_field="other", analyzer=engine)
+    assert engine.calls == 1
+
+
+def test_resume_rechecks_custom_model_contents(tmp_path):
+    src, db = tmp_path / "rows.jsonl", tmp_path / "review.sqlite"
+    _write(src, [{"id": "a", "text": "東京"}])
+    model = tmp_path / "custom.bin"
+    model.write_bytes(b"first")
+    engine = _FakeAnalyzer()
+    engine.model_info = ModelInfo("custom", "custom", None, str(model), "prons", False)
+    ReviewIndex.ingest(src, db, analyzer=engine).close()
+    model.write_bytes(b"other")
+    with pytest.raises(ValueError, match="model"):
+        ReviewIndex.ingest(src, db, analyzer=engine)

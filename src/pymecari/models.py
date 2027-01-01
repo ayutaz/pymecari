@@ -426,6 +426,37 @@ def _read_model_for_validation(path: Path, max_bytes: int) -> tuple[bytes, int, 
     return b"".join(chunks), total, digest.hexdigest()
 
 
+def _validation_target(
+    name_or_path: str | os.PathLike[str] | ModelSpec, offline: bool | None
+) -> tuple[Path, ModelSpec | None]:
+    spec: ModelSpec | None = None
+    candidate: Path | None = None
+    if isinstance(name_or_path, ModelSpec):
+        spec = name_or_path
+    elif isinstance(name_or_path, (str, os.PathLike)):
+        raw = Path(name_or_path)
+        # Path objects are always literal. A bare registry key cannot be
+        # shadowed by a file in the caller's current working directory.
+        if isinstance(name_or_path, str) and name_or_path in (*MODELS, *AUX_MODELS):
+            spec = resolve_model(name_or_path)
+        elif isinstance(name_or_path, os.PathLike) or (
+            raw.exists() or raw.parent != Path(".") or raw.suffix in {".bin", ".xz"}
+        ):
+            candidate = raw
+            with contextlib.suppress(ValueError):
+                spec = resolve_model(raw.name)
+        else:
+            spec = resolve_model(str(name_or_path))
+    else:
+        raise TypeError("name_or_path must be a model name, path or ModelSpec")
+    if spec is not None and spec.kind != "analyzer":
+        raise ValueError("validate_model requires an analyzer model")
+    if candidate is None:
+        assert spec is not None
+        candidate = ensure_model(spec, offline=offline)
+    return candidate, spec
+
+
 def validate_model(
     name_or_path: str | os.PathLike[str] | ModelSpec = "prons_pitch",
     *,
@@ -449,62 +480,32 @@ def validate_model(
         raise TypeError("max_model_bytes must be an integer")
     if max_model_bytes <= 0:
         raise ValueError("max_model_bytes must be > 0")
-    spec: ModelSpec | None = None
-    registered_spec = False
-    candidate: Path
-    if isinstance(name_or_path, ModelSpec):
-        spec = name_or_path
-        candidate = ensure_model(spec, offline=offline)
-    elif isinstance(name_or_path, (str, os.PathLike)):
-        raw = Path(name_or_path)
-        # A missing filename with a model suffix (or any directory component)
-        # is still an explicit path.  Do not reinterpret it as a registry name
-        # and unexpectedly download a different artifact.
-        is_explicit_path = isinstance(name_or_path, os.PathLike) or raw.exists()
-        if isinstance(name_or_path, str):
-            is_explicit_path = (
-                is_explicit_path
-                or raw.parent != Path(".")
-                or raw.suffix
-                in {
-                    ".bin",
-                    ".xz",
-                }
-            )
-        if is_explicit_path:
-            candidate = raw
-            with contextlib.suppress(ValueError):
-                spec = resolve_model(raw.name)
-        else:
-            spec = resolve_model(str(name_or_path))
-            candidate = ensure_model(spec, offline=offline)
-    else:
-        raise TypeError(
-            "name_or_path must be a model name, path or ModelSpec, "
-            f"not {type(name_or_path).__name__}"
-        )
-    if spec is not None:
-        registered_spec = any(spec is known for known in (*MODELS.values(), *AUX_MODELS.values()))
+    _native.check_decompression_limit(max_decompressed_bytes)
+    candidate, spec = _validation_target(name_or_path, offline)
+    registered_spec = any(spec is known for known in (*MODELS.values(), *AUX_MODELS.values()))
     # The single read below performs existence, size and digest checks.
     payload, size, digest = _read_model_for_validation(candidate, max_model_bytes)
+    expected = None
     if spec is not None:
-        if size != spec.size:
+        expected_size, expected = spec.size, spec.sha256
+        if spec.is_compressed and candidate.name == spec.filename.removesuffix(".xz"):
+            expected_size = spec.bin_size if spec.bin_size is not None else spec.size
+            expected = spec.bin_sha256 or spec.sha256
+        if size != expected_size:
             raise ModelIntegrityError(
-                f"size mismatch for {candidate}: expected {spec.size} bytes, got {size}"
+                f"size mismatch for {candidate}: expected {expected_size} bytes, got {size}"
             )
-        if digest.lower() != spec.sha256.lower():
+        if digest.lower() != expected.lower():
             raise ModelIntegrityError(
-                f"SHA-256 mismatch for {candidate}: expected {spec.sha256.lower()}, got {digest}"
+                f"SHA-256 mismatch for {candidate}: expected {expected}, got {digest}"
             )
     native = _native.validate_model(payload, max_decompressed_bytes=max_decompressed_bytes)
     return {
         "path": str(candidate),
         "size": size,
         "sha256": digest,
-        "expected_sha256": spec.sha256 if registered_spec and spec is not None else None,
-        # Registered artifacts carry an auditable release origin and expected
-        # digest.  A caller-supplied path is deliberately marked untrusted;
-        # structural validation alone is not an authenticity claim.
+        "expected_sha256": expected if registered_spec else None,
+        # Only a verified digest from the built-in registry establishes origin.
         "source": spec.url if registered_spec and spec is not None else None,
         "trusted": registered_spec,
         "native": native,

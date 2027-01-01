@@ -64,9 +64,9 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 ### Patch audit
 
-For the v0.7 candidate, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
+For the v0.7 candidate, apply 0001, 0002, 0004, 0007 and 0009 through 0017 to
 `4c44452e`. The 0013 hunk is aligned with the updated subako-nlp include block,
-and 0016 covers XZ and marisa-trie. Keep the v0.6 record in the release audit.
+0016 covers XZ and marisa-trie, and 0017 supplies the Windows CRT file predicates. Keep the v0.6 record in the release audit.
 The [training kit](TRAINING.md) is built separately on Linux x86_64 and aarch64.
 See the [release checks](RELEASING.md) for validation with an installed wheel.
 

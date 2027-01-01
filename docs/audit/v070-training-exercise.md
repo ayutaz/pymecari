@@ -7,7 +7,7 @@
 ## 100件演習（WSL2 x86_64）
 
 実行日: 2027-01-01
-環境: Ubuntu 24.04 相当の WSL2、Linux 6.18.58.1、CPython 3.12.16、x86_64
+環境: Ubuntu 24.04、AMD Ryzen 9 5900X の WSL2、Linux 6.18.58.1、CPython 3.12.16、x86_64
 上流固定: `4c44452e73ad097f327999efd3e6e4d7a26811dd`
 データ: `pymecari-synthetic-training-v1`, seed `707`
 学習キット: 4c44452e 固定 CI キット、CPU 実行（GPU なし）

@@ -529,7 +529,7 @@ def register(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--dev", required=True, type=Path, help="disjoint validation corrections")
     parser.add_argument(
-        "--holdout", type=Path, help="check overlap only, never passed to the trainer"
+        "--holdout", type=Path, help="check overlap and evaluate separately after training"
     )
     parser.add_argument(
         "--model",

@@ -50,16 +50,6 @@ def _rss_kib() -> int | None:
         return None
 
 
-def _child_rss_kib() -> int | None:
-    try:
-        import resource  # noqa: PLC0415  # type: ignore[import-not-found]
-
-        value = int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
-        return value if sys.platform != "darwin" else value // 1024
-    except (ImportError, OSError, ValueError):
-        return None
-
-
 def _encode(index: int) -> str:
     """Encode an integer as a unique five-kana synthetic surface."""
 
@@ -227,7 +217,6 @@ def _command(args: argparse.Namespace, output: Path, stage: str) -> list[str]:
 
 def _run_stage(command: list[str], output: Path, name: str) -> dict[str, Any]:
     started = time.perf_counter()
-    before = _child_rss_kib()
     stdout_path, stderr_path = output / f"{name}.stdout.log", output / f"{name}.stderr.log"
     timing_path = output / f"{name}.time.log"
     timed_command = command
@@ -235,7 +224,6 @@ def _run_stage(command: list[str], output: Path, name: str) -> dict[str, Any]:
         timed_command = ["/usr/bin/time", "-v", "-o", str(timing_path), *command]
     with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
         completed = subprocess.run(timed_command, stdout=stdout, stderr=stderr, check=False)
-    after = _child_rss_kib()
     peak_rss = None
     if timing_path.exists():
         match = re.search(
@@ -244,8 +232,6 @@ def _run_stage(command: list[str], output: Path, name: str) -> dict[str, Any]:
         )
         if match:
             peak_rss = int(match.group(1))
-    if peak_rss is None and before is not None and after is not None:
-        peak_rss = max(0, after - before)
     result = {
         "name": name,
         "returncode": completed.returncode,

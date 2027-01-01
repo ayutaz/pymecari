@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 import pymecari
-from pymecari import AnalysisResult, PymecariError
+from pymecari import AnalysisCandidate, AnalysisResult, PymecariError
 from pymecari import analyzer as analyzer_mod
 
 
@@ -194,6 +194,38 @@ def test_ambiguity_does_not_report_segmentation_only_difference(
 
     a.fake_engine.analyze_nbest = analyze_nbest  # type: ignore[attr-defined]
     assert a.analyze_ambiguity("東京", k=2).spans == ()
+
+
+def test_ambiguity_joins_common_boundary_candidates(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+
+    def analyze_nbest(text: str, k: int = 5) -> dict[str, Any]:
+        return {
+            "normalized_text": text,
+            "candidates": [
+                {
+                    "rank": 1,
+                    "pron": "もくか",
+                    "tokens": [
+                        {"start": 0, "end": 1, "surface": "目", "pron": "もく"},
+                        {"start": 1, "end": 2, "surface": "下", "pron": "か"},
+                    ],
+                },
+                {
+                    "rank": 2,
+                    "pron": "もっか",
+                    "tokens": [{"start": 0, "end": 2, "surface": "目下", "pron": "もっか"}],
+                },
+            ],
+        }
+
+    a.fake_engine.analyze_nbest = analyze_nbest  # type: ignore[attr-defined]
+    report = a.analyze_ambiguity("目下", k=2)
+    assert [(span.start, span.end, span.readings) for span in report.spans] == [
+        (0, 2, ("もくか", "もっか"))
+    ]
 
 
 def test_close_is_idempotent_and_blocks_further_use(make_analyzer: Callable[..., Any]) -> None:
@@ -483,3 +515,23 @@ def test_g2p_close_propagates_with_retained_inner_stream(make_analyzer, monkeypa
     assert next(stream) == a.g2p("東京")
     stream.close()
     assert closed == [True]
+
+
+def test_ambiguity_uses_whole_token_groups_and_separate_adjacent_spans(make_analyzer):
+    def candidate(rank, segments):
+        tokens = tuple(
+            {"start": lo, "end": hi, "surface": text[lo:hi], "pron": pron}
+            for lo, hi, pron in segments
+        )
+        return AnalysisCandidate(rank, "".join(t["pron"] for t in tokens), tokens=tokens)
+
+    text = "🌸東京橋下"
+    candidates = (
+        candidate(1, [(1, 3, "とーきょー"), (3, 4, "はし"), (4, 5, "した")]),
+        candidate(2, [(1, 2, "とー"), (2, 3, "きょー"), (3, 4, "ばし"), (4, 5, "か")]),
+    )
+    report = make_analyzer()._ambiguity_from_candidates(text, candidates)
+    assert [(s.surface, s.byte_start, s.byte_end) for s in report.spans] == [
+        ("橋", 10, 13),
+        ("下", 13, 16),
+    ]

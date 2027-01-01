@@ -113,6 +113,37 @@ def _normal_form(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip().casefold()
 
 
+def _possible_pairs(texts: list[str], threshold: float) -> Iterable[tuple[int, int]]:
+    """Filter by shared characters without changing pair order or similarity."""
+    positions: dict[str, set[int]] = defaultdict(set)
+    for i, text in enumerate(texts):
+        for char in set(text):
+            positions[char].add(i)
+    for i, text in enumerate(texts):
+        counts = Counter(text)
+        for char in counts:
+            positions[char].remove(i)
+        if not threshold or not text:
+            for j in range(i + 1, len(texts)):
+                if not threshold or not texts[j]:
+                    yield i, j
+            continue
+        candidates: set[int] = set()
+        remaining = len(text)
+        for char in sorted(counts, key=lambda c: len(positions[c])):
+            candidates.update(positions[char])
+            remaining -= counts[char]
+            # A string missing all characters chosen so far can match at
+            # most "remaining" positions. Its best possible ratio occurs
+            # when it consists of precisely those remaining characters.
+            if 2 * remaining / (len(text) + remaining) < threshold:
+                break
+        for j in sorted(candidates):
+            n, m = len(text), len(texts[j])
+            if 2 * min(n, m) / (n + m) >= threshold:
+                yield i, j
+
+
 def find_near_duplicates(
     examples: Iterable[TrainingExample], *, threshold: float = 0.9
 ) -> tuple[NearDuplicate, ...]:
@@ -128,22 +159,15 @@ def find_near_duplicates(
     rows = list(examples)
     normalized = [_normal_form(row.text) for row in rows]
     found: list[NearDuplicate] = []
-    for i, left in enumerate(normalized):
-        for j in range(i + 1, len(rows)):
-            if rows[i].text == rows[j].text:
-                continue
-            right = normalized[j]
-            # SequenceMatcher exposes two admissible upper bounds.  Applying them
-            # before the full dynamic-programming ratio keeps large review files
-            # exact while avoiding most expensive comparisons between very
-            # different strings.  The result set is unchanged because an upper
-            # bound below the threshold cannot later pass it.
-            matcher = difflib.SequenceMatcher(None, left, right, autojunk=False)
-            if matcher.real_quick_ratio() < threshold or matcher.quick_ratio() < threshold:
-                continue
-            ratio = matcher.ratio()
-            if ratio >= threshold:
-                found.append(NearDuplicate(rows[i].id, rows[j].id, round(ratio, 6)))
+    for i, j in _possible_pairs(normalized, threshold):
+        if rows[i].text == rows[j].text:
+            continue
+        matcher = difflib.SequenceMatcher(None, normalized[i], normalized[j], autojunk=False)
+        if matcher.quick_ratio() < threshold:
+            continue
+        ratio = matcher.ratio()
+        if ratio >= threshold:
+            found.append(NearDuplicate(rows[i].id, rows[j].id, round(ratio, 6)))
     return tuple(found)
 
 

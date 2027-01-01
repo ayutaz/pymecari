@@ -77,3 +77,10 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - 外部に公開される操作（PyPI への公開、タグの push、Release の公開）は、手順の中で明示されたものだけ行う。
   `pypi` 環境のデプロイ承認はユーザーが行う（auto mode の自動チェックで止められるので、別の手段で回避しない）。
 - 関連 skill: 上流の更新は `pymecari-upstream-update`、リリースは `pymecari-release`。
+
+## 0.7 の候補検証
+
+- [開発台帳](../../../docs/design/v0.7.0-plan.md) と [監査](../../../docs/audit/v070.md) に候補 SHA、使用した wheel、未検証の範囲を記録する。開発版の SCM 版名だけでソースを特定しない。
+- ABI minor 11 の検証と 12 の複数候補は `tests/integration/test_candidate_workflow.py` で 5 モデルを実行する。校正と評価の入力は分離し、パススコアを確率として出さない。
+- 学習ツール、ライセンス、THIRD_PARTY_NOTICES.md の変更後は両 Linux キットを再生成し、公開前にサイズ・SHA-256 を検証する。
+- 手動 CI の `native-review`、`training-platforms`、`a16-compile-variant` は別々に結果を確認する。実験ビルドを配布物に流用しない。

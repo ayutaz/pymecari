@@ -86,6 +86,38 @@ with no findings. Commit-based OSV queries do not cover local patches or
 registry archive contents, so this remains a supporting check rather than a
 complete native SBOM vulnerability audit.
 
+## Actions evidence checkpoint (run 53113539457)
+
+The six `native-inputs-*` reports and six wheel archives from Actions run
+`53113539457` (source SHA
+`a6e6bd1967d883eb4b495ecc3c11c83a765f55cb`) were downloaded into the ignored
+`.cache/evidence3/` directory and reconciled locally. All six reports had the
+same source SHA, the reviewed module digest (`d6e3ca...` on Unix and
+`77d43e...` on Windows), and the same lock digest
+`428487a08ca160b8838ed76fe154459142619b9339d6c7c25169033e6782abb3`.
+Each report's wheel SHA and native-library SHA matched the downloaded wheel;
+the repository set was 17 components on Unix/macOS and the expected 16 on
+Windows (zlib omitted). Registry archive counts were 11 on Unix/macOS and 10
+on Windows, and every report had non-empty link-map evidence and dynamic
+imports.
+
+The catalog lock was corrected from the stale
+`38c3ec985ba2...` value to the lock digest recorded consistently by all six
+reports. With that correction, `scripts/ci/release_evidence.py` reconciled all
+six wheels plus a locally built sdist at the same source SHA, produced seven
+per-archive SPDX documents and the aggregate SPDX, verified registry/archive
+checksums and notices, and completed 22 OSV queries with no findings. The
+aggregate explicitly remains `native_graph_resolved: false`; link-map
+observations do not prove complete attribution of inline/header/toolchain or
+runtime code.
+
+`scripts/ci/check_dist.py` also passed the six wheel + sdist set at version
+`0.5.1.dev104`. The local sdist had to use the same
+`SETUPTOOLS_SCM_OVERRIDES_FOR_PYMECARI='{ local_scheme = "no-local-version" }'`
+setting as `release.yml`; without that release setting, a dirty checkout
+produced a local-version suffix and the version-consistency gate correctly
+failed.
+
 ## C03 training platforms
 
 The source and wheel support matrix is independent from the training kit. The

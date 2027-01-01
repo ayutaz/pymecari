@@ -40,3 +40,26 @@ def test_malformed_candidate_payload_is_rejected() -> None:
         normalize_candidates({"candidates": [{"rank": 1, "pron": "x", "complete": 1}]})
     with pytest.raises(ValueError, match="candidate_completeness"):
         normalize_candidates({"candidate_completeness": "bogus", "candidates": []})
+    with pytest.raises(ValueError, match="unique"):
+        normalize_candidates(
+            {
+                "candidates": [
+                    {"rank": 1, "pron": "x"},
+                    {"rank": 1, "pron": "y"},
+                ]
+            }
+        )
+    with pytest.raises(ValueError, match="ascending"):
+        normalize_candidates(
+            {
+                "candidates": [
+                    {"rank": 2, "pron": "x"},
+                    {"rank": 1, "pron": "y"},
+                ]
+            }
+        )
+
+
+def test_rank_gaps_are_rejected():
+    with pytest.raises(ValueError, match="consecutive"):
+        normalize_candidates({"candidates": [{"rank": 2, "pron": "a"}]})

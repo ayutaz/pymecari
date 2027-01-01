@@ -654,6 +654,14 @@ def build_info() -> dict[str, Any]:
     return info
 
 
+def check_decompression_limit(value: int) -> None:
+    """Reject values that ctypes would silently truncate at the ABI boundary."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError("max_decompressed_bytes must be an integer")
+    if not 0 <= value < 1 << 64:
+        raise ValueError("max_decompressed_bytes must fit in uint64")
+
+
 def validate_model(
     data: bytes | bytearray | memoryview,
     *,
@@ -670,8 +678,7 @@ def validate_model(
         )
     if not isinstance(data, (bytes, bytearray, memoryview)):
         raise TypeError(f"data must be bytes, not {type(data).__name__}")
-    if max_decompressed_bytes < 0:
-        raise ValueError("max_decompressed_bytes must be >= 0")
+    check_decompression_limit(max_decompressed_bytes)
     payload = bytes(data)
     lib = load_library()
     out = ctypes.c_void_p()
@@ -1100,8 +1107,8 @@ class NativeEngine:
             raise TypeError("max_output_bytes must be an integer")
         if nbest_size < 1 or nbest_size > _MAX_NBEST:
             raise ValueError(f"nbest_size must be an integer from 1 through {_MAX_NBEST}")
-        if max_output_bytes < 0:
-            raise ValueError("max_output_bytes must be >= 0")
+        if not 0 <= max_output_bytes <= 16 << 20:
+            raise ValueError("max_output_bytes must be between 0 and 16 MiB")
         data = _encode(text)
         handle = self._enter()
         try:

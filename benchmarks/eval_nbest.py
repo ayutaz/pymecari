@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import statistics
 import time
 import unicodedata
@@ -38,6 +39,7 @@ MIN_LABEL_CLASSES = 2
 RIDGE = 1e-3
 DETERMINANT_EPSILON = 1e-12
 CONVERGENCE_EPSILON = 1e-8
+_TEXT_PUNCTUATION = re.compile(r"[\s、。,.!?！？・：:；;（）()「」『』【】\[\]{}<>…—–-]")
 
 
 def normalize(value: str) -> str:
@@ -45,6 +47,11 @@ def normalize(value: str) -> str:
     value = unicodedata.normalize("NFKC", str(value))
     value = "".join(chr(ord(char) - 0x60) if "ァ" <= char <= "ヶ" else char for char in value)
     return "".join(char for char in value if "ぁ" <= char <= "ゖ" or char == "ー")
+
+
+def normalize_text(value: str) -> str:
+    """Canonicalize source text for cross-split overlap checks."""
+    return _TEXT_PUNCTUATION.sub("", unicodedata.normalize("NFKC", str(value)))
 
 
 @dataclass(frozen=True)
@@ -156,6 +163,16 @@ def targets(row: Mapping[str, Any]) -> set[str]:
     return {normalize(value) for value in values}
 
 
+def check_disjoint(
+    calibration: Sequence[Mapping[str, Any]], test: Sequence[Mapping[str, Any]]
+) -> None:
+    """Reject calibration/test rows whose normalized source text is identical."""
+    calibration_texts = {normalize_text(row["text"]) for row in calibration}
+    overlap = calibration_texts & {normalize_text(row["text"]) for row in test}
+    if overlap:
+        raise ValueError(f"calibration/test overlap: {len(overlap)} normalized texts")
+
+
 def _quantile(values: Sequence[float], q: float) -> float | None:
     if not values:
         return None
@@ -259,19 +276,64 @@ def calibration_metrics(
     probabilities = [
         1 / (1 + math.exp(-max(-35.0, min(35.0, intercept + slope * value)))) for value in margins
     ]
-    order = sorted(range(len(probabilities)), key=probabilities.__getitem__, reverse=True)
     positives = sum(labels)
-    precision_recall: list[dict[str, float]] = []
-    tp = 0
-    for rank, index in enumerate(order, 1):
-        tp += int(labels[index])
-        precision_recall.append(
-            {
-                "coverage": rank / len(labels),
-                "precision": tp / rank,
-                "recall": tp / positives if positives else 0.0,
-            }
-        )
+
+    def grouped_curve(
+        scores: Sequence[float], values: Sequence[bool]
+    ) -> tuple[list[dict[str, float]], float | None, dict[str, float | int | bool | None]]:
+        positive_count = sum(values)
+        order = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+        curve: list[dict[str, float]] = []
+        seen = tp = 0
+        average_precision = 0.0
+        groups: list[tuple[int, int]] = []
+        start = 0
+        while start < len(order):
+            end = start + 1
+            score = scores[order[start]]
+            while end < len(order) and scores[order[end]] == score:
+                end += 1
+            groups.append((start, end))
+            start = end
+        for start, end in groups:
+            group = order[start:end]
+            group_positive = sum(bool(values[index]) for index in group)
+            seen += len(group)
+            tp += group_positive
+            precision = tp / seen
+            recall = tp / positive_count if positive_count else 0.0
+            curve.append(
+                {
+                    "coverage": seen / len(values),
+                    "precision": precision,
+                    "recall": recall,
+                }
+            )
+            if positive_count:
+                average_precision += group_positive / positive_count * precision
+        requested = max(1, math.ceil(len(values) * 0.10))
+        included = 0
+        reviewed_positive = 0
+        for start, end in groups:
+            group = order[start:end]
+            included += len(group)
+            reviewed_positive += sum(bool(values[index]) for index in group)
+            if included >= requested:
+                break
+        review = {
+            "requested_coverage": 0.10,
+            "coverage": included / len(values),
+            "included_rows": included,
+            "precision": reviewed_positive / included if included else 0.0,
+            "recall": reviewed_positive / positive_count if positive_count else None,
+            "tie_included": included > requested,
+        }
+        return curve, average_precision if positive_count else None, review
+
+    precision_recall, average_precision, correct_review = grouped_curve(probabilities, labels)
+    error_labels = [not label for label in labels]
+    error_probabilities = [1.0 - probability for probability in probabilities]
+    _, error_average_precision, error_review = grouped_curve(error_probabilities, error_labels)
     bins: list[list[int]] = [[] for _ in range(10)]
     for index, probability in enumerate(probabilities):
         bins[min(9, int(probability * 10))].append(index)
@@ -286,11 +348,6 @@ def calibration_metrics(
                     - statistics.mean(int(labels[i]) for i in bucket)
                 )
             )
-    average_precision = 0.0
-    for rank, index in enumerate(order, 1):
-        if labels[index]:
-            average_precision += sum(bool(labels[j]) for j in order[:rank]) / rank
-    average_precision /= positives
     return {
         "available": True,
         "mapping": {"intercept": intercept, "slope": slope, "direction": "learned"},
@@ -305,6 +362,15 @@ def calibration_metrics(
             for row in precision_recall
         ],
         "average_precision": average_precision,
+        "error_average_precision": error_average_precision,
+        "top_10_percent_review": {
+            "correctness": correct_review,
+            "errors_as_positive": error_review,
+            "tie_policy": (
+                "score ties are included as a whole boundary group; "
+                "no within-tie order is used"
+            ),
+        },
     }
 
 
@@ -343,6 +409,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
     calibration = load_rows(args.calibration) if args.calibration else None
     test = load_rows(args.test or args.input)
+    if calibration:
+        check_disjoint(calibration, test)
     model = args.model
     with pymecari.Analyzer(model, offline=args.offline) as analyzer:
         perf, test_candidates = evaluate(analyzer, test, k=args.k, repeats=args.repeat)

@@ -105,3 +105,14 @@ def test_validate_model_bounds_python_read_before_native(
     )
     with pytest.raises(ModelIntegrityError, match="validation limit"):
         models.validate_model(path, max_model_bytes=4)
+
+
+@pytest.mark.parametrize("value", [-1, 2**64, True, 1.5])
+def test_invalid_limit_precedes_lookup(value):
+    with pytest.raises((TypeError, ValueError), match="max_decompressed_bytes"):
+        models.validate_model("prons", max_decompressed_bytes=value, offline=True)
+
+
+def test_auxiliary_model_is_rejected_before_lookup():
+    with pytest.raises(ValueError, match="analyzer model"):
+        models.validate_model("pron_aligner", offline=True)

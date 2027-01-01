@@ -4,7 +4,26 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 `.github/workflows/release.yml`, using [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 (OIDC, no API tokens).
 
-## 0.6 candidate checks
+## 0.7 candidate checks
+
+Use the [candidate ledger](design/v0.7.0-plan.md), [migration guide](MIGRATING_0_7.md)
+and [release notes](release-notes/v0.7.0.md). The [0.6 record](audit/v060.md)
+is a historical baseline. Branch wheel versions are derived from the reachable
+tags. Record the exact SHA even if that version predates a published release.
+
+```bash
+gh workflow run ci.yml --ref "$BRANCH" -f native-review=true
+gh workflow run build-wheels.yml --ref "$BRANCH"
+gh workflow run compatibility.yml --ref "$BRANCH" -f tenji-reference=true
+```
+
+For the optional CPU training exercise add `-f training-exercise=true`.
+For compiler trials add `-f a16-compile-variant=all` to the CI dispatch.
+Keep experimental binaries out of release artifacts. Compare ordinary
+analysis with N-best rank one, then review candidate ordering, resource
+limits and the independent [scoring report](benchmarks/v0.7.0-candidates.md).
+Changes to notices also change the training archives. Verify both digests
+again when modifying licenses or build inputs.
 
 On the exact candidate SHA, run the compatibility workflow with
 `tenji-reference=true` and inspect its comparison artifact and upstream test.
@@ -14,7 +33,7 @@ and all four installation jobs per other wheel in `wheel-platform.yml`. Count ea
 3.16 job. Check online retrieval, offline reuse,
 missing-model handling and the GIL state on free-threaded interpreters.
 Record the run IDs, event, head SHA and temporary merge tree in the
-[0.6 audit](audit/v060.md#pr-117). A new head needs its own checks.
+[0.7 audit](audit/v070.md). A new head needs its own checks.
 
 Keep the [training kit](TRAINING.md) separate from the six wheels and sdist.
 The Linux CI job stages the two executables, ICU data and notices as
@@ -199,7 +218,7 @@ not a failure of the published release build.
 - The version comes from the git tag through setuptools-scm (`dynamic = ["version"]` in
   `pyproject.toml`; tag `v0.1.0` → `0.1.0`). There is nothing to bump by hand.
 - It is independent of the C ABI version (`MECARI_CAPI_ABI_VERSION`), the upstream Mecari
-  commit and the model release (`models-20261226` for 0.6.0). Record all three in the release notes.
+  commit and the model release (`models-20261226` for 0.7.0). Record all three in the release notes.
 
 ## One-time setup
 
@@ -260,8 +279,8 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
    [CHANGELOG.md](../CHANGELOG.md) pending and review both READMEs, the
    migration guide, output changes and the release notes.
 2. Check the [ABI](ARCHITECTURE.md#3-c-abi), [overlay](../patches/README.md),
-   [model manifest](audit/monitoring.md) and build inputs. For 0.6.0 the expected values are ABI
-   1.10, Mecari `651b2de` with 12 patches, `models-20261226` and the separate
+   [model manifest](audit/monitoring.md) and build inputs. For 0.7.0 the expected values are ABI
+   1.12, Mecari `4c44452` with 13 patches, `models-20261226` and the separate
    Google Tenji whitespace model `models-20261227`. Verify full commits,
    artifact sizes and digests. Check [notices](../THIRD_PARTY_NOTICES.md)
    against the actual inputs and bundled licenses.
@@ -272,7 +291,7 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
    Tenji run described above. Python 3.16 pre-release is informational.
    A partial list after a rerun or `mergeStateStatus=CLEAN` is insufficient.
    Recheck after every change to the candidate.
-4. Complete the [candidate checks](#06-candidate-checks). A manual branch
+4. Complete the [candidate checks](#07-candidate-checks). A manual branch
    run of Release with `publish-testpypi` off tests Python distributions.
    It skips the tag-only kit, draft and upload steps.
 

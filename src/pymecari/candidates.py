@@ -166,6 +166,13 @@ def normalize_candidates(payload: Any) -> tuple[AnalysisCandidate, ...]:
     candidates = tuple(
         candidate_from_mapping(value, index + 1) for index, value in enumerate(values)
     )
+    ranks = tuple(candidate.rank for candidate in candidates)
+    if len(set(ranks)) != len(ranks):
+        raise ValueError("candidate ranks must be unique")
+    if ranks != tuple(sorted(ranks)):
+        raise ValueError("candidate ranks must be in ascending order")
+    if ranks != tuple(range(1, len(ranks) + 1)):
+        raise ValueError("candidate ranks must be consecutive from one")
     if completeness == "unknown":
         return tuple(
             AnalysisCandidate(

@@ -202,7 +202,10 @@ def validate_release_inputs(base: Path, path: Path) -> None:
 def validate_frozen_candidate(args: argparse.Namespace) -> None:
     """Only replay the second holdout with the selected inputs, never tune on it."""
     selection = json.loads((FROZEN / "adapt-selection-v2.json").read_bytes())
-    chosen = selection["candidate"]
+    # Reuse the locked inputs, output digests and settings. The replay must
+    # identify the exact engine built by this checkout, not a previous kit.
+    upstream = (CASES.parents[2] / "native/UPSTREAM_COMMIT").read_text(encoding="ascii").strip()
+    chosen = {**selection["candidate"], "upstream": upstream}
     if platform.system() == "Linux" and platform.machine().lower() in {"aarch64", "arm64"}:
         # Replay only. The inputs, optimizer and fixed8 output remain frozen across CPUs.
         replay = json.loads(CASES.with_name("adaptation_linux_aarch64.json").read_bytes())

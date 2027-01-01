@@ -57,3 +57,11 @@ def test_arm_distinct_runtime():
         kit.runtime(arm)
     with pytest.raises(ValueError, match="increased"):
         kit.runtime(arm + "Name: GLIBC_2.39", arm=True)
+
+
+def test_other_architecture_uses_its_own_checksum(tmp_path: Path) -> None:
+    archive = tmp_path / (kit.ARM if kit.ARCHIVE != kit.ARM else kit.X86)
+    archive.write_bytes(b"wrong")
+    archive.with_name(archive.name + ".sha256").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        kit.verify(archive, tmp_path / "extracted")

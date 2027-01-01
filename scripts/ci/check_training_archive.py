@@ -15,11 +15,8 @@ from pathlib import Path
 from ..prepare_training_tools import ICU, ROOT, TOOLS
 
 ARM = "pymecari-training-linux-aarch64.tar.gz"
-ARCHIVE = (
-    ARM
-    if platform.machine().lower() in {"aarch64", "arm64"}
-    else "pymecari-training-linux-x86_64.tar.gz"
-)
+X86 = "pymecari-training-linux-x86_64.tar.gz"
+ARCHIVE = ARM if platform.machine().lower() in {"aarch64", "arm64"} else X86
 PREFIX = "pymecari-training/"
 LIMITS = {"GLIBC": (2, 27), "GLIBCXX": (3, 4, 21), "CXXABI": (1, 3, 11)}
 LIBRARIES = {
@@ -54,8 +51,13 @@ def runtime(text: str, *, arm: bool = False) -> dict:
 
 
 def verify(archive: Path, output: Path) -> dict:
+    if archive.name not in (ARM, X86):
+        raise ValueError("unexpected training archive name")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if archive.with_name(ARCHIVE + ".sha256").read_bytes() != f"{digest}  {ARCHIVE}\n".encode():
+    if (
+        archive.with_name(archive.name + ".sha256").read_bytes()
+        != f"{digest}  {archive.name}\n".encode()
+    ):
         raise ValueError("training kit checksum mismatch")
     notices = {"LICENSE", "THIRD_PARTY_NOTICES.md"}
     notices.update(f"licenses/{f.name}" for f in (ROOT / "licenses").iterdir() if f.is_file())

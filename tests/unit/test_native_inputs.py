@@ -173,6 +173,9 @@ def test_native_catalog_records_current_upstream_and_license_metadata() -> None:
     catalog = json.loads((root / "scripts/ci/native_catalog.json").read_bytes())
     repositories = catalog["repositories"]
     assert len(repositories) == 17
+    assert isinstance(catalog["lock"], str)
+    assert len(catalog["lock"]) == 64
+    assert all(isinstance(value, str) and len(value) == 64 for value in catalog["modules"])
     assert (
         repositories["workspace"]["component"]["version"]
         == (root / "native/UPSTREAM_COMMIT").read_text(encoding="utf-8").strip()

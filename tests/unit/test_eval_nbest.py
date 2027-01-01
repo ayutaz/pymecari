@@ -66,6 +66,29 @@ def test_calibration_refuses_one_class_or_short_data(bench):
     assert bench.calibration_metrics([], [], None)["available"] is False
 
 
+def test_calibration_metrics_has_no_positive_ap_without_division_by_zero(bench):
+    result = bench.calibration_metrics([1.0, 2.0, 3.0, 4.0], [False] * 4, (0.0, 1.0))
+    assert result["available"] is True
+    assert result["average_precision"] is None
+    assert result["error_average_precision"] == pytest.approx(1.0)
+    assert result["top_10_percent_review"]["errors_as_positive"]["recall"] == pytest.approx(0.25)
+
+
+def test_tied_scores_are_grouped_and_order_independent(bench):
+    first = bench.calibration_metrics([3.0, 3.0, 1.0, 1.0], [True, False, True, False], (0.0, 1.0))
+    second = bench.calibration_metrics([3.0, 3.0, 1.0, 1.0], [False, True, False, True], (0.0, 1.0))
+    assert first["average_precision"] == pytest.approx(second["average_precision"])
+    assert len(first["risk_coverage"]) == 2
+    assert first["top_10_percent_review"]["errors_as_positive"]["tie_included"] is True
+
+
+def test_check_disjoint_rejects_normalized_source_text_overlap(bench):
+    calibration = [{"text": "ＡＢＣ、", "target": "えーびーしー"}]
+    test = [{"text": "ABC", "target": "えーびーしー"}]
+    with pytest.raises(ValueError, match="calibration/test overlap"):
+        bench.check_disjoint(calibration, test)
+
+
 def test_load_rows_rejects_duplicate_ids(bench, tmp_path):
     source = tmp_path / "rows.jsonl"
     source.write_text(

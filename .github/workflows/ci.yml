@@ -27,6 +27,10 @@ on:
         description: Also run instrumented native regression tests on Linux
         type: boolean
         default: false
+      training-exercise:
+        description: Measure CPU training on synthetic inputs (100 to 10000 rows)
+        type: boolean
+        default: false
       a16-compile-variant:
         description: Run one isolated A16 native compile comparison (does not alter other jobs)
         type: choice
@@ -510,6 +514,54 @@ jobs:
           for target in capi_test tenji_test; do
             python ../../scripts/ci/assert_no_skips.py "bazel-testlogs/pymecari_native/tests/$target/test.xml"
           done
+
+  training-exercise:
+    if: github.event_name == 'workflow_dispatch' && inputs.training-exercise
+    needs: native-linux
+    name: Synthetic training and reload (Linux x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYMECARI_CACHE_DIR: ${{ github.workspace }}/.model-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-linux-x86_64
+          path: src/pymecari/_lib
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: training-kit-linux-x86_64
+          path: build/training
+      - name: Verify tool archive and prepare the pinned model
+        run: |
+          python -m scripts.ci.check_training_archive build/training --report training-audit.json
+          python scripts/ci/fetch_models.py --cache-dir .model-cache prons_pitch
+          python -m pip install --no-deps .
+      - name: Compare disjoint synthetic splits and record resource use
+        env:
+          PYMECARI_OFFLINE: "1"
+        run: |
+          for n in 100 1000 10000; do
+            extra=()
+            if [[ "$n" == 100 ]]; then extra+=(--probe-continuation --probe-pitch-only); fi
+            python benchmarks/bench_training_exercise.py --run --kit build/training/pymecari-training \
+              --size "$n" --output "build/exercise/$n" "${extra[@]}"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: synthetic-training-reports
+          path: |
+            build/exercise/*/exercise_report.json
+            build/exercise/*/base/report.json
+          if-no-files-found: warn
+          retention-days: 7
 
   # Manual, independent A16 probe. It is deliberately not a dependency of ci-ok
   # and does not alter the normal PR/push jobs. Dispatch once per variant:

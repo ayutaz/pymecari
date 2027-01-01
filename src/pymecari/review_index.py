@@ -78,6 +78,10 @@ def _validate_replace_target(source: Path, destination: Path) -> None:
         raise ValueError("source and review database must be different files")
     if destination.is_symlink() or not destination.is_file():
         raise ValueError("--replace requires an existing regular pymecari SQLite sidecar")
+    _validate_database(destination)
+
+
+def _validate_database(destination: Path) -> None:
     with destination.open("rb") as stream:
         if stream.read(16) != b"SQLite format 3\x00":
             raise ValueError("--replace refuses a non-SQLite destination")
@@ -136,6 +140,10 @@ class ReviewIndex:
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
+        if self.path.is_symlink():
+            raise ValueError("refusing a linked review database")
+        if self.path.exists() and self.path.stat().st_size:
+            _validate_database(self.path)
         self.db = sqlite3.connect(self.path, timeout=30)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
@@ -210,9 +218,9 @@ class ReviewIndex:
     ) -> ReviewIndex:
         """Stream *source* into a sidecar, preserving existing decisions on resume.
 
-        Rows must have unique, non-empty string IDs and text.  Existing rows are
-        updated with fresh candidate data while their human status is retained.
-        The source hash prevents accidental resume against a different input.
+        Rows must have unique, non-empty string IDs and text. Completed rows
+        retain their human decisions. Failed rows are retried. The source
+        digest and configuration must match when resuming.
         """
 
         src, dest = Path(source), Path(database)
@@ -220,9 +228,11 @@ class ReviewIndex:
             raise FileNotFoundError(src)
         if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= MAX_CANDIDATES:
             raise ValueError(f"k must be an integer from 1 through {MAX_CANDIDATES}")
+        if dest.exists() and src.samefile(dest):
+            raise ValueError("source and review database must be different files")
         if replace and dest.exists():
             _validate_replace_target(src, dest)
-            dest.unlink()
+            resume = False
         dest.parent.mkdir(parents=True, exist_ok=True)
         source_digest = _source_hash(src)
         index = cls(dest)
@@ -234,13 +244,12 @@ class ReviewIndex:
             index.db.execute("DELETE FROM review_records")
             index.db.execute("DELETE FROM review_meta WHERE key != 'schema_version'")
             index.db.commit()
-        index.set_meta("source_sha256", source_digest)
-        index.set_meta("source", str(src.name))
-        index.set_meta("id_field", id_field)
-        index.set_meta("text_field", text_field)
         model_info = getattr(analyzer, "model_info", None) if analyzer is not None else None
         model_to_dict = getattr(model_info, "to_dict", None)
         identity = model_to_dict() if callable(model_to_dict) else model_info
+        if isinstance(identity, dict) and not identity.get("sha256") and identity.get("path"):
+            with _close_on_error(index):
+                identity = {**identity, "sha256": _source_hash(Path(identity["path"]))}
         if isinstance(identity, dict) and identity.get("sha256"):
             # Moving a verified cache leaves the model contents unchanged.
             identity = {key: value for key, value in identity.items() if key != "path"}
@@ -248,11 +257,17 @@ class ReviewIndex:
         config_fingerprint = _fingerprint(
             {
                 "parameters": {"k": k, "num_threads": num_threads},
+                "fields": [id_field, text_field],
+                "analyze": analyzer is not None,
                 "config": dict(config) if config else {},
             }
         )
         _check_fingerprint(index, "model_fingerprint", model_fingerprint, resume)
         _check_fingerprint(index, "config_fingerprint", config_fingerprint, resume)
+        index.set_meta("source_sha256", source_digest)
+        index.set_meta("source", str(src.name))
+        index.set_meta("id_field", id_field)
+        index.set_meta("text_field", text_field)
         index.set_meta("model_fingerprint", model_fingerprint)
         index.set_meta("config_fingerprint", config_fingerprint)
         index.set_meta("candidate_count", str(k))
@@ -263,7 +278,6 @@ class ReviewIndex:
         # bounded commit interval lets a killed process be rerun without
         # keeping the whole input transaction in memory.
         index.set_meta("complete", "0")
-        ordinal = 0
         with _close_on_error(index), index.db:
             index.db.execute("DELETE FROM review_seen")
             for number, raw in enumerate(read_rows(src, all_columns=True), 1):
@@ -278,26 +292,30 @@ class ReviewIndex:
                     raise ValueError(f"row {number}: duplicate id {key!r}") from None
                 if not isinstance(text, str):
                     raise ValueError(f"row {number}: expected a string {text_field!r}")
+                old = index.db.execute(
+                    "SELECT status, ordinal, error FROM review_records WHERE id=?", (key,)
+                ).fetchone()
+                if old is not None and resume and old["error"] is None:
+                    if number % 256 == 0:
+                        index.db.commit()
+                    continue
                 enriched = dict(raw)
                 enriched["text"] = text
                 if analyzer is not None:
                     try:
                         candidates = analyzer.analyze_nbest(text, k=k)
-                        ambiguity = analyzer.analyze_ambiguity(text, k=k)
+                        summarize = getattr(analyzer, "_ambiguity_from_candidates", None)
+                        ambiguity = (
+                            summarize(text, candidates)
+                            if callable(summarize)
+                            else analyzer.analyze_ambiguity(text, k=k)
+                        )
                         enriched["candidates"] = [candidate.to_dict() for candidate in candidates]
                         enriched["ambiguity"] = ambiguity.to_dict()
                     except Exception as exc:  # model failures are reviewable rows
                         enriched["error"] = f"{type(exc).__name__}: {exc}"
                 payload = _row_payload(enriched)
-                ordinal += 1
-                old = index.db.execute(
-                    "SELECT status, ordinal FROM review_records WHERE id=?", (key,)
-                ).fetchone()
-                if old is not None and resume:
-                    status, kept_ordinal = old["status"], old["ordinal"]
-                    ordinal_value = kept_ordinal
-                else:
-                    status, ordinal_value = payload["status"], ordinal
+                status = old["status"] if old is not None and resume else payload["status"]
                 index.db.execute(
                     """INSERT INTO review_records
                     (id,ordinal,text,status,reason,confidence,candidates,ambiguity,error,updated_at)
@@ -307,7 +325,7 @@ class ReviewIndex:
                       ambiguity=excluded.ambiguity,error=excluded.error,updated_at=excluded.updated_at""",
                     (
                         key,
-                        ordinal_value,
+                        number,
                         text,
                         status,
                         payload["reason"],

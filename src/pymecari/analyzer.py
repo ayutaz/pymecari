@@ -577,13 +577,10 @@ class Analyzer:
         method = getattr(engine, "analyze_nbest", None)
         if not callable(method):
             raise PymecariError("N-best analysis needs a native library with the candidate API")
-        try:
+        if max_output_bytes:
             payload = method(text, k, max_output_bytes=max_output_bytes)
-        except TypeError:
-            try:
-                payload = method(text, k)
-            except TypeError:
-                payload = method(text, k=k)
+        else:
+            payload = method(text, k)
         if isinstance(payload, (bytes, bytearray, memoryview)):
             try:
                 payload = json.loads(bytes(payload))
@@ -597,8 +594,6 @@ class Analyzer:
             candidates = candidates[:k]
         return candidates
 
-    # The longer name is useful to callers that want to make the candidate
-    # nature explicit, while retaining the concise API requested by the plan.
     analyze_candidates = analyze_nbest
 
     def analyze_nbest_batch(
@@ -653,6 +648,13 @@ class Analyzer:
     def analyze_ambiguity(
         self, text: str, *, k: int = 5, max_output_bytes: int = 0
     ) -> AmbiguityReport:
+        """Return an ambiguity report after one native N-best call."""
+        candidates = self.analyze_nbest(text, k=k, max_output_bytes=max_output_bytes)
+        return self._ambiguity_from_candidates(text, candidates)
+
+    def _ambiguity_from_candidates(
+        self, text: str, candidates: Iterable[AnalysisCandidate]
+    ) -> AmbiguityReport:
         """Report disagreements among native N-best candidates.
 
         The report carries source-text character offsets.  It does not claim a
@@ -660,7 +662,7 @@ class Analyzer:
         not include any token spans, a disagreement is reported over the whole
         input sentence; differing token coverage is never guessed.
         """
-        candidates = self.analyze_nbest(text, k=k, max_output_bytes=max_output_bytes)
+        candidates = tuple(candidates)
         normalized = next(
             (candidate.normalized_text for candidate in candidates if candidate.normalized_text),
             text,
@@ -684,45 +686,37 @@ class Analyzer:
             for index, candidate in enumerate(candidates)
             for record in _candidate_token_records(text, candidate, index)
         ]
-        conflicts: list[tuple[int, int, set[str]]] = []
-        active: list[tuple[int, int, str, str, int]] = []
-        for current in sorted(records, key=lambda item: (item[0], item[1], item[4])):
-            left_start, left_end, _, left_pron, left_candidate = current
-            active = [record for record in active if record[1] > left_start]
-            for right in active:
-                right_start, right_end, _, right_pron, right_candidate = right
-                if left_candidate == right_candidate or left_pron == right_pron:
-                    continue
-                start, end = max(left_start, right_start), min(left_end, right_end)
-                if start < end:
-                    conflicts.append((start, end, {left_pron, right_pron}))
-            active.append(current)
-        # Merge only genuinely overlapping conflict intervals; do not turn
-        # different token coverage into a fabricated whole-sentence span.
-        conflicts.sort(key=lambda item: (item[0], item[1]))
-        for start, end, readings in conflicts:
-            if spans and start < spans[-1].end:
-                previous = spans[-1]
-                spans[-1] = AmbiguitySpan(
-                    previous.start,
-                    max(previous.end, end),
-                    text[previous.start : max(previous.end, end)],
-                    tuple(sorted(set(previous.readings) | readings)),
-                    previous.reason,
-                    previous.byte_start,
-                    len(text[: max(previous.end, end)].encode("utf-8")),
+        # A valid split cannot cut through any candidate's token. Form
+        # connected components of strictly overlapping half-open intervals.
+        # Adjacent independent differences remain separate. Walk each token
+        # once after sorting and encode each source segment at most once.
+        records.sort(key=lambda item: (item[0], item[1]))
+        pos = char_cursor = byte_cursor = 0
+        while pos < len(records):
+            start, end = records[pos][:2]
+            by_path: dict[int, list[str]] = {}
+            while pos < len(records) and records[pos][0] < end:
+                _, token_end, _, part, path = records[pos]
+                end = max(end, token_end)
+                by_path.setdefault(path, []).append(part)
+                pos += 1
+            readings = {"".join(parts) for parts in by_path.values()}
+            if len(readings) <= 1:
+                continue
+            byte_start = byte_cursor + len(text[char_cursor:start].encode("utf-8"))
+            surface = text[start:end]
+            byte_cursor = byte_start + len(surface.encode("utf-8"))
+            char_cursor = end
+            spans.append(
+                AmbiguitySpan(
+                    start,
+                    end,
+                    surface,
+                    tuple(sorted(readings)),
+                    byte_start=byte_start,
+                    byte_end=byte_cursor,
                 )
-            else:
-                spans.append(
-                    AmbiguitySpan(
-                        start,
-                        end,
-                        text[start:end],
-                        tuple(sorted(readings)),
-                        byte_start=len(text[:start].encode("utf-8")),
-                        byte_end=len(text[:end].encode("utf-8")),
-                    )
-                )
+            )
         if not spans and not records:
             fallback_readings = tuple(dict.fromkeys(c.pron for c in candidates if c.pron))
             if len(fallback_readings) > 1 and text:

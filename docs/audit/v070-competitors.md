@@ -91,3 +91,15 @@ PowerShellで独立環境のPythonを使い、benchmarks/eval_external.pyにhard
 - B17追加比較としてMarine/tsqyomiを同一入力で測る。ONNXモデルと辞書のライセンス確認が先である。
 - B18ではlibkurajiの位置mapと公式Tenjiを利用条件が確認できるfixtureで比較する。
 - リリース直前に全参照点とPyPI版を再取得する。
+
+## 実装後の再確認
+
+2027-01-01 JST に PyPI の配布メタデータを再取得した。
+[pyopenjtalk](https://pypi.org/project/pyopenjtalk/0.4.1/)、
+[pyopenjtalk-plus](https://pypi.org/project/pyopenjtalk-plus/0.4.1.post11/)、
+[Haqumei](https://pypi.org/project/haqumei/0.12.5/)、
+[Yomogi](https://pypi.org/project/yomogi/2.0.0/)、
+[g2pflow](https://pypi.org/project/g2pflow/0.5.1/) は評価時と同じ版だった。
+[g2pflow の候補表現](https://github.com/openvpi/g2pflow) との連携は任意の
+`pymecari.compat.g2pflow` に分離した。SudachiPy 0.7.0 は形態素解析の連携候補であり、
+同一タスクの発音推定器としての順位付けは行わなかった。
