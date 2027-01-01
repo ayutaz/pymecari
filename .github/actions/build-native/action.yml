@@ -112,7 +112,7 @@ runs:
     #         to reserve cache". They fall back to the library-only entry of the same recipe.
     #   repo: Bazel repository cache (downloaded archives), keyed by the upstream SHA + patches.
     #         Saved by library-only builds (the wheels); the others restore it.
-    # Only a same-repository develop -> main PR may save the library's
+    # Only a same-repository release/* -> main PR may save the library's
     # content-addressed disk cache on its own merge ref. Other PRs and
     # release builds only restore. Never save repository archives on PRs.
     - name: Compute cache keys and paths
@@ -239,7 +239,7 @@ runs:
       if: >-
         inputs.cache == 'true' && steps.restore-disk.outputs.cache-hit != 'true' &&
         (github.event_name != 'pull_request' ||
-         (github.base_ref == 'main' && github.head_ref == 'develop' &&
+         (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           steps.key.outputs.library-only == 'true'))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

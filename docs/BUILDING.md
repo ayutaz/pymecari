@@ -184,7 +184,7 @@ concurrently. Recovery and IPC repetitions still run separately.
 Inspect **Build wheels OK** and all groups for each selected platform.
 The Benchmark workflow can request builds without installation tests.
 
-For a same-repository `develop` to `main` PR, the library build can save
+For a same-repository `release/*` to `main` PR, the library build can save
 its Bazel disk cache under the PR merge ref. It is unavailable to the release
 build. Only pushes to `main` or `develop` save large repository archives.
 Record runner queue time separately from build and test time when investigating
