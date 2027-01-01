@@ -8,7 +8,15 @@ For maintainers: how pymecari is versioned and published to TestPyPI and PyPI by
 
 On the exact candidate SHA, run the compatibility workflow with
 `tenji-reference=true` and inspect its comparison artifact and upstream test.
-Ordinary push and pull request runs skip this job. Inspect all six wheel builds and the eight
+This dispatch runs only the reference job. Check the ordinary Linux comparisons
+separately on the same SHA. If the path filter skipped them, dispatch the
+compatibility workflow without the reference option. Additional sanitizer or
+training-platform dispatches likewise run only the requested jobs.
+
+For a package release, inspect the wheel jobs within CI on the PR and the
+standalone Build wheels run on main. A tag starts only the Release workflow,
+which calls the same builder once with read-only caches.
+Inspect all six wheel builds and the eight
 install-test interpreters per platform. Read both groups in the macOS arm64 build log
 and all four installation jobs per other wheel in `wheel-platform.yml`. Count each version once and exclude the informational
 3.16 job. Check online retrieval, offline reuse,

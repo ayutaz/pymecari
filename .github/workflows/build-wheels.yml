@@ -1,34 +1,50 @@
 name: Build wheels
 
-# Each platform starts its own test groups as soon as its wheel is ready.
-# Develop PRs use both Linux wheels unless labelled full-ci. The release
-# workflow, pushes and PRs to main keep the complete six-platform matrix.
+# CI selects the families for code changes. Release owns the only tag build.
+# A label-only run must never supersede an unrelated in-flight build.
 on:
+  # Keep a standalone main run for the wheel badge and Benchmark artifacts.
   push:
-    branches: [main, develop]
-    tags: ["v*"]
-    # Site-only changes run Docs. Workflow controls run Workflow checks.
-    # The native action also runs the official CLI comparison. Mixed source
-    # changes, wheel-platform changes and explicit dispatches keep full coverage.
-    # Path filters are not evaluated for tag pushes, so release tags always build.
-    paths-ignore: &lightweight
-      - "**.md"
-      - "docs/**"
-      - "mkdocs.yml"
-      - "scripts/mkdocs_hooks.py"
-      - "scripts/ci/requirements-docs.txt"
-      - ".github/workflows/docs.yml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/build-wheels.yml"
-      - ".github/workflows/benchmark.yml"
-      - ".github/workflows/workflow-checks.yml"
-      - ".github/actions/build-native/action.yml"
+    branches: [main]
+    paths:
+      - "src/**"
+      - "native/**"
+      - "third_party/**"
+      - "patches/**"
+      - "licenses/**"
+      - "LICENSE"
+      - "pyproject.toml"
+      - "MANIFEST.in"
+      - "setup.py"
+      - ".gitmodules"
+      - "scripts/**"
+      - "!scripts/mkdocs_hooks.py"
+      - "!scripts/compare_with_cli.py"
+      - "!scripts/compare_markup_with_cli.py"
+      - "!scripts/ci/requirements-docs.txt"
+      - "!scripts/ci/requirements-lint.txt"
+      - "!scripts/ci/requirements-unit.txt"
+      - "!scripts/ci/check_load_reports.py"
+      - "!scripts/ci/check_notebook.py"
+      - "!scripts/ci/check_dataset_cache.py"
+      - "!scripts/ci/probe_training_platform.py"
+      - "benchmarks/bench_nthbit.py"
+      - "tests/conftest.py"
+      - "tests/data/**"
+      - ".github/actions/**"
+      - ".github/workflows/wheel-platform.yml"
+      - ".github/workflows/release.yml"
+      - "!**.md"
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    paths-ignore: *lightweight
+    branches: [develop]
+    types: [labeled]
   workflow_dispatch:
   workflow_call:
     inputs:
+      families:
+        description: Space-separated CI platform families, empty selects all
+        type: string
+        default: ""
       caller:
         description: Name of the calling workflow (keeps concurrency groups apart)
         type: string
@@ -59,7 +75,7 @@ permissions:
 
 concurrency:
   # A called workflow must not share its caller's group (that cancels / deadlocks).
-  group: build-wheels-${{ inputs.caller || 'direct' }}-${{ github.event.pull_request.number || github.ref }}
+  group: build-wheels-${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && github.run_id || inputs.caller || 'direct' }}-${{ github.event.pull_request.number || github.ref }}
   # Pull requests and develop: only the newest commit matters. main and tags: never cancel.
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
 
@@ -72,6 +88,7 @@ jobs:
   # include list cannot be filtered: matrix.exclude runs before include and include adds
   # excluded entries back). Without inputs.wheels every entry is built, as before.
   select:
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     name: Select wheels
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -83,8 +100,7 @@ jobs:
         env:
           WHEELS: ${{ inputs.wheels }}
           SKIP_INSTALL_TESTS: ${{ inputs.skip-install-tests }}
-          # Pull requests into develop: Linux wheels only, unless labelled full-ci (see `on:`).
-          LINUX_ONLY: ${{ github.event_name == 'pull_request' && github.base_ref == 'develop' && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          FAMILIES: ${{ inputs.families }}
           # The Linux recipe is not final (TODO(platform-probe)); macOS uses Xcode clang
           # (verified with patches 0001-0003), Windows clang-cl via patches/0002. Every knob below
           # can be switched with a repository variable (Settings > Secrets and variables >
@@ -219,9 +235,12 @@ jobs:
               | if ($unknown | length) > 0 then error("unknown wheel name(s): \($unknown | join(" "))")
                 else map(select(.name | IN($want[]))) end' <<<"$MATRIX")
           fi
-          if [[ "$LINUX_ONLY" == "true" && -z "$WHEELS" ]]; then
-            include=$(jq -c 'map(select(.family == "linux"))' <<<"$include")
-            echo "::notice::Pull request into develop: Linux wheels only (label full-ci builds all six)"
+          if [[ -n "$FAMILIES" ]]; then
+            [[ -z "$WHEELS" ]] || exit 1
+            include=$(jq -c --arg families "$FAMILIES" '
+              ($families | split(" ")) as $want
+              | if (($want - map(.family)) | length) != 0 then error("unknown family")
+                else map(select(.family | IN($want[]))) end' <<<"$include")
           fi
           jq -e 'length > 0' <<<"$include" >/dev/null
           jq -r '"Selected: " + (map(.name) | join(" "))' <<<"$include"
@@ -243,7 +262,7 @@ jobs:
 
   build-wheels-ok:
     name: Build wheels OK
-    if: always()
+    if: always() && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
     needs: [select, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
