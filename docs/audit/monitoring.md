@@ -16,7 +16,10 @@ python scripts/check_upstream_updates.py \
 The [0.7 manifest](model-assets-v0.7.0.json) supplies explicit source pins.
 The [0.6 manifest](model-assets-v0.6.0.json) remains the release baseline.
 The 2027-01-01 09:12 UTC read-only check at `6b0a334` returned `ok` with
-no errors. See the [candidate upstream audit](v070-upstream.md).
+no errors. At 11:18 UTC the same check returned `drift` (exit 1).
+Only the Tenji source revision changed. Both model tags and all eight
+assets still matched. The [candidate upstream audit](v070-upstream.md)
+explains why the manifest retains the tested revision.
 Check them against `native/UPSTREAM_COMMIT` and the Tenji overlay.
 Compare its eight filenames, release tags, byte counts and SHA256 values
 with `src/pymecari/models.py` and the inventory before checking for drift.

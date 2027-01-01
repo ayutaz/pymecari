@@ -1437,6 +1437,32 @@ python scripts/verify_shard_manifest.py \
 明示的に実行し、実際の実行時間と外部終了を結果へ残す。v0.6.0の約2時間の結果は
 この新しい24時間測定とは区別する。
 
+### 1億行で推論・中断・復旧まで試す場合
+
+候補の wheel を導入し、モデルのキャッシュがある Linux 計算ノードで実行する。
+`WORK_ROOT` は永続ディスク上の書き込み可能なディレクトリに設定する。
+`--dry-run` は前処理コマンドの表示だけを行う。実行ごとに新しい作業先を使う。
+
+```bash
+work=$(mktemp -d "${WORK_ROOT:?}/probe.XXXXXXXX")
+PYMECARI_OFFLINE=1 PYMECARI_NUM_THREADS=1 python benchmarks/sharded_probe.py \
+  --rows 100000000 --workers 2 --shards 32 --interrupt-seconds 60 --workdir "$work"
+cat "$work/probe-report.json"
+```
+
+入力、全パート、結合後の出力を同時に保持できる容量が必要。
+まず `--rows 10000 --interrupt-seconds 0.75` で別ディレクトリを使い、
+`du -sb "$work"/*` で入出力を実測して行数に合わせた余裕を確保する。
+固定幅入力は1行121バイト。出力は発音によって変わる。1億行の分割だけを
+[検証した結果](audit/v070-columnar.md)と全件推論は別の試験である。
+
+`6b0a334` の Linux x86_64 wheel（Ubuntu 24.04 WSL2、Ryzen 9 5900X、
+CPU 2、3、CPython 3.12.16）で上記の1万行版を実行した。
+停止時の完了数は1/32、再開後は32/32で、件数、ID順とマニフェストが一致した。
+入力1,210,000バイト、パートディレクトリ3,056,460バイト、結合後3,002,045バイト、
+出力 SHA-256 は `56b842f85ca42b6c3aa52d07f745d555587900021c620b7060b594667535e3ac`。
+[1,000万行の独立した確認](benchmarks/v0.7.0-perf.md)も参照。
+
 ### 軽量な実経路プローブ（2027-01-01、Windows、CPython 3.12、wheel 0.6.0）
 
 クラウドや大規模入力を使わず、同じ一意ID生成・検査経路を実行した。`32` 行を

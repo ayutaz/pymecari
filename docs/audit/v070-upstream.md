@@ -6,10 +6,10 @@
 
 | 対象 | v0.6.0 固定 | 調査時点の候補 | v0.7.0 判定 |
 |---|---|---|---|
-| Mecari | `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1` | `4c44452e73ad097f327999efd3e6e4d7a26811dd` | **取り込み候補**。C++のビルド、C ABI、全回帰を完了するまで採用確定にしない |
-| Tenji | `0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2` | 同じ | **変更なし**。モデル、参照比較も変更なし |
-| gloop | `ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b` | `22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f` | **Mecari候補に合わせる**。15コミット、30ファイル差分をビルドで確認する |
-| subako-nlp | `56c1f956ba336cbff24255c93a65836b8e9fe93d` | `44921e5e8d7a62875551f6dbada50edb667d1943` | **Mecari候補に合わせる**。5コミット、27ファイル差分を確認する |
+| Mecari | `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1` | `4c44452e73ad097f327999efd3e6e4d7a26811dd` | **取り込み済み**。[公開前監査](v070.md)に C ABI と互換試験の結果を記録 |
+| Tenji | `0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2` | 同じ | **固定を維持**。最終確認時に進んだ1件の判定は末尾を参照 |
+| gloop | `ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b` | `22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f` | **Mecari候補に合わせる**。15コミット、30ファイル差分を含めてビルド済み |
+| subako-nlp | `56c1f956ba336cbff24255c93a65836b8e9fe93d` | `44921e5e8d7a62875551f6dbada50edb667d1943` | **Mecari候補に合わせる**。5コミット、27ファイル差分を含めてビルド済み |
 | Mecari モデル | `models-20261226` | 最新タグも同じ | **8ファイルのサイズ・SHA-256一致** |
 | Tenji モデル | `models-20261227` | 最新タグも同じ | **変更なし** |
 
@@ -43,7 +43,7 @@ gh api repos/abseil/gloop/compare/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b...22b
 
 ## 依存の組み合わせとパッチ
 
-`MODULE.bazel` の依存差分は gloop と subako-nlp の2つである。現行のpymecariパッチは旧依存向けに書かれているため、検証用コピーで次を確認した。
+`MODULE.bazel` の依存差分は gloop と subako-nlp の2つである。更新前のpymecariパッチは旧依存向けに書かれていたため、検証用コピーで次を確認した。
 
 - `0013-subako-lookup-memo.patch` は新しい `feature_indexer.cc` の include 位置が変わるため、`<cstring>` を含むハンクの位置を更新すれば適用できる。変更後のコードは lookup cache の挙動を変えるため、通常の5モデル比較と学習キットを別々に実行する。
 - `0016-dependency-safety.patch` は `xz_encoder_callback.patch` と `marisa_empty_copy.patch` を含む新しい `MODULE.bazel` に適用できる。
@@ -51,7 +51,7 @@ gh api repos/abseil/gloop/compare/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b...22b
 - 旧依存向けのままのパッチ適用を成功扱いにしてはいけない。パッチ適用ログ、Bazelの依存解決、ネイティブテスト、ASan/UBSan/TSanを同じ作業木で保存する。
 - subako-nlp の後続コミット `546599a4` の binary MaxEnt 損失修正は、Mecariの選択した依存組み合わせに含まれるかを確認してから別途判断する。現時点で強制的に追加しない。
 
-gloop と subako-nlp はそれぞれ Apache-2.0 としてGitHub APIで確認した。MecariとTenjiもApache-2.0である。依存の静的リンク部分、Bazel lock、SBOMはネイティブビルド後に最終成果物で再確認する。
+gloop と subako-nlp はそれぞれ Apache-2.0 としてGitHub APIで確認した。MecariとTenjiもApache-2.0である。依存の静的リンク部分、Bazel lock、SBOMの確認範囲と限界は[配布物の監査](v070-platform-audit.md)に記録した。
 
 ## モデルとTenji
 
@@ -76,7 +76,7 @@ gloop と subako-nlp はそれぞれ Apache-2.0 としてGitHub APIで確認し�
 
 ## 最終候補の再確認
 
-2027-01-01 の再取得では、Mecari `main` は `4c44452e73ad097f327999efd3e6e4d7a26811dd` のままで、v0.7候補との差分はゼロだった。Tenji `main` も `0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2` のままである。一次ソースの `git ls-remote` では、Mecari の `models-20261226` tag object は `f4c48173fb74ce88c367d1ecaa640b2e8b1fa65e`、Tenji の `models-20261227` tag object は `18dbfae69ce89557cf8c4c9a14490e8ce2849590` だった。モデルの最新公開タグは Mecari `models-20261226` と Tenji `models-20261227` で、候補の8ファイルのpinを変更する理由はない。
+2027-01-01 の最初の再取得では、Mecari `main` は `4c44452e73ad097f327999efd3e6e4d7a26811dd` のままで、v0.7候補との差分はゼロだった。Tenji `main` も `0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2` のままである。一次ソースの `git ls-remote` では、Mecari の `models-20261226` tag object は `f4c48173fb74ce88c367d1ecaa640b2e8b1fa65e`、Tenji の `models-20261227` tag object は `18dbfae69ce89557cf8c4c9a14490e8ce2849590` だった。モデルの最新公開タグは Mecari `models-20261226` と Tenji `models-20261227` で、候補の8ファイルのpinを変更する理由はない。
 
 依存の最新HEADは候補より進んでいる。Subako NLP は `546599a48ff0dd9e43ff469b10dc6209c5e7b4ac` の1コミット先で、binary MaxEntのclass 1のcross-entropy loss floorを修正している。Gloopは `697cb9aa37ed295c2f080124eec7cbab5315b14f` の3コミット先で、rollback、SWIG整理、内部変更を含む。どちらもMecari `4c44452e` が指定する依存ではない。学習結果、ABI、パッチ適用、全プラットフォームの回帰を別途確認するまで候補へ取り込まない。
 
@@ -96,3 +96,42 @@ gloop と subako-nlp はそれぞれ Apache-2.0 としてGitHub APIで確認し�
 
 Tenji と公開モデルは変更していない。上流 WebAssembly 修正の適用範囲は
 [ブラウザ対応の調査](simd.md)を参照。Google への Issue / PR は作成していない。
+
+## 11:18 UTC の検出と判断
+
+2027-01-01 11:18 UTC の再取得では [Tenji の1コミット](https://github.com/google/tenji/compare/0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2...514f4f390245629c99d7dd96f97133041c63d9c3)
+だけに変更を検出した（`drift`、終了コード1、取得エラー0）。Mecari の固定版、
+2つのモデルタグと8ファイルのサイズ・ハッシュに変化はなかった。
+
+- `MODULE.bazel` の依存更新はルートの Mecari、Gloop、Subako の選択と一致する。
+  ライセンスファイルの変更はない。
+- `tenji_tsv_reader.cc` は辞書生成ツールの依存で、`ReadLine` から直接
+  `StatusOr<bool>` を受け取るようになった。従来も Mecari `4c44452e` の
+  `mecari/filesystem.h` の互換層が失敗を保存し、読込後に `file->status()`
+  を確認する。推論時に利用者のTSVを読む経路ではない。
+- `tenji/whitespace` の BUILD、コーパス入出力、学習・テスト分割は
+  `mecari_capi` と公式 `mecari_analyze_main` の依存グラフに含まれない。
+
+Ubuntu 24.04 WSL2 x86_64、Ryzen 9 5900X、Clang 18.1.3 で
+[検証した sdist](v070-platform-audit.md) を別ディレクトリに展開し、
+`patches/0007-tenji-dependency.patch` の固定値だけを `514f4f39` に差し替えた。
+Bazel の外部ツリーで実際に読込コードが変わったことを確認した。
+同じ `--config=opt` で次の3ファイルを `cmp` で比較し、すべて一致した。
+
+| ファイル | 両版に共通する SHA-256 |
+|---|---|
+| `tenji_data.bin` | `8fd356b90742a9be8791a0fff9c9c8a238f450098c4f507fba81378221cc9b9b` |
+| `tenji_to_kana_data.bin` | `88a0a9bb2c6d904c4342e60fd3f031bf3a706e7d4084630121aa39556d2778de` |
+| `libmecari_capi.so` | `bbdc682a8e3cb9933e2af30fe5b441654e558c6e0ac83ca74e7ba0fd2c9d4b62` |
+
+次のコマンドで新しい Tenji を使う試験を再実行し、両ターゲットが通過した。
+`MECARI_TEST_MODEL_DIR` は展開済みの `models-20261226` に設定する。
+
+```bash
+python3 scripts/build_native.py --test --bazel-arg=--jobs=2 \
+  --bazel-arg=--local_resources=cpu=2 --bazel-arg=--nocache_test_results
+```
+
+今回の配布物への反映は不要と判定し、6 wheel と公式参照試験で検証した
+`0c520aff` を維持した。`514f4f39` での確認範囲は上記 Linux ビルドに限る。
+Mecari の一時互換層が削除される場合には両方の更新が必要となる。

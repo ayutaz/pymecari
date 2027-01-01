@@ -148,9 +148,11 @@ PowerShellで独立環境のPythonを使い、benchmarks/eval_external.pyにhard
 
 ## 最終再取得
 
-作業中の再取得でも、Mecari `4c44452e`、Tenji `0c520aff`、pyopenjtalk-plus
+作業中の再取得でも、Mecari `4c44452e`、pyopenjtalk-plus
 `a55a622`、Haqumei `8ace461`、Yomogi `fe1ee0d`、g2pflow `1986b6b`、
 Style-Bert-VITS2 `66de777`、LongTail-TTS `e64d128` は記録済みの参照点から
 変化しなかった。libkuraji の一覧は、実際の点字テストに使用した
 `c444a38` に揃えた。いずれも標準依存へ追加する根拠や、0.7.0で
 既存の評価をやり直すほどの契約変更は確認できなかった。
+Tenji で検出したビルド用の読み込み処理の変更は
+[上流の差分監査](v070-upstream.md)に分けて記録した。
