@@ -29,8 +29,16 @@ hide:
 
 ## 読み間違いは直せる？
 
-「人気」と「目下」を含む8文で試しました。標準のモデルは5文で正しく読みました。
-前後の言葉に合わせて読みを変える辞書を使うと6文、追加学習をすると8文で正解しました。
+「人気」と「目下」を含む8文を使い、読み方を正しく選べた文の数を比べました。
+
+<figure class="score-figure">
+  <figcaption>8文のうち、正しく読めた文の数</figcaption>
+  <div><span>標準モデル</span><i aria-hidden="true" style="--hits:5"></i><strong>5文</strong></div>
+  <div><span>文脈付き辞書</span><i aria-hidden="true" style="--hits:6"></i><strong>6文</strong></div>
+  <div><span>追加学習</span><i aria-hidden="true" style="--hits:8"></i><strong>8文</strong></div>
+</figure>
+
+標準モデルが読み間違えた3文のうち、前後の言葉に合わせて読みを変える辞書で1文、追加学習で3文を直せました。
 
 試したのは2語です。まずは自分の原稿でよく間違う言葉を集めて、辞書で直せるか試してみてください。
 

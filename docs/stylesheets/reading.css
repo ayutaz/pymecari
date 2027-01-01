@@ -64,3 +64,38 @@
   .md-typeset .md-typeset__scrollwrap { margin-inline: -.45rem }
   .md-typeset .md-typeset__table { padding-inline: .45rem }
 }
+.md-typeset .reading-pair, .md-typeset .score-figure {
+  margin: 1.2rem auto; border: 1px solid #d5e3e5; border-radius: .65rem;
+  background: #f6faf9; overflow: hidden; width: 100%; display: block;
+}
+.md-typeset .reading-pair img {
+  display: block; width: 100%; aspect-ratio: 2.2; height: auto; object-fit: cover; object-position: 50% 68%;
+}
+.md-typeset .reading-pair figcaption, .md-typeset .score-figure figcaption {
+  max-width: none; font-style: normal; margin: 0; font-weight: 700; color: #143849;
+}
+.md-typeset .reading-pair figcaption {
+  display: grid; grid-template-columns: 1fr 1fr; text-align: center; padding: .7rem 0 .5rem;
+}
+.md-typeset .reading-pair span + span { border-left: 1px solid #d5e3e5 }
+.md-typeset .reading-pair rt { font-size: .7em; color: #006b62 }
+.md-typeset .score-figure { padding: 1rem; text-align: left }
+.md-typeset .score-figure figcaption { margin-bottom: .75rem }
+.md-typeset .score-figure div {
+  display: grid; grid-template-columns: 7em minmax(0, 1fr) 2.6em; align-items: center;
+  column-gap: .55rem; font-size: .76rem; padding-block: .25rem;
+}
+.md-typeset .score-figure i {
+  display: block; height: 1.15rem; border-radius: .18rem; background:
+    repeating-linear-gradient(to right,transparent 0 calc(12.5% - 3px),#f6faf9 calc(12.5% - 3px) 12.5%),
+    linear-gradient(to right, #00766d calc(var(--hits)*12.5%), #dae6e6 0);
+}
+.md-typeset .score-figure strong { text-align: right; font-variant-numeric: tabular-nums }
+.md-typeset .score-figure.times div { grid-template-columns: 6em minmax(0, 1fr) 5.8em }
+.md-typeset .score-figure.times i { background: #215779; width: calc(100% * var(--time) / 10800) }
+@media(max-width: 32em) {
+  .md-typeset .reading-pair img { aspect-ratio: 1.65 }
+  .md-typeset .reading-pair figcaption { font-size: .74rem }
+  .md-typeset .score-figure { padding: .6rem }
+  .md-typeset .score-figure div { font-size: .7rem; column-gap: .3rem }
+}

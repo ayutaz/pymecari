@@ -6,9 +6,17 @@ hide:
 
 # Pythonで日本語の読みと発音を調べる
 
-「今日はいい天気です」の「今日は」にふりがなを付けると、**きょうは**。声に出すと、**きょーわ**。
+「人気」は、映画の評判を表すときは「にんき」、人の気配を表すときは「ひとけ」と読みます。
 
-pymecariを使うと、日本語の文章から「読み」と「発音」をそれぞれ取り出せます。
+<figure class="reading-pair">
+  <img src="illustrations/ninki-hitoke.webp" width="1536" height="1024" alt="左は映画館の前に並ぶ大勢の人。右は人通りのない夜の住宅街。" fetchpriority="high">
+  <figcaption>
+    <span><ruby>人気<rt>にんき</rt></ruby>の映画</span>
+    <span><ruby>人気<rt>ひとけ</rt></ruby>のない夜道</span>
+  </figcaption>
+</figure>
+
+pymecariは、日本語の文章から読みや発音を取り出すPythonライブラリです。
 アクセントの位置を調べたり、文章を点字に変換したりすることもできます。
 
 [まず試す](#まず試す){ .md-button .md-button--primary }
@@ -24,7 +32,8 @@ Python 3.11以上で、次のコマンドを実行します。
 pip install pymecari
 ```
 
-Pythonで同じ文を2通りに変換してみましょう。
+「今日はいい天気です」の「今日は」にふりがなを付けると「きょうは」、声に出すと「きょーわ」です。
+この違いをPythonで確かめてみましょう。
 最初の解析時に、必要なモデルをダウンロードします。
 
 ```python
@@ -47,8 +56,18 @@ print(pymecari.pronunciation(text))
 ### 名前や地名の読みを直したい
 
 決まった読み方がある言葉は、[ユーザー辞書](API.md#forced-readings-and-user-dictionaries)に登録できます。
-たとえば「人気」は、「人気の映画」では「にんき」、「夜道に人気がない」では「ひとけ」です。
-前後の言葉を条件にすると、直したい場面だけに辞書を適用できます。
+「人気」のように読み方がいくつもある語は、前後の言葉も指定しましょう。
+たとえば「夜道に人気がない」のときだけ「ひとけ」に直すには、次のように書きます。
+
+```python
+import pymecari
+
+rule = pymecari.ContextRule("人気", "ひとけ", left="夜道に", right="がない")
+dictionary = pymecari.ContextDictionary([rule])
+with pymecari.Analyzer("prons_pitch") as analyzer:
+    result = analyzer.analyze_with("夜道に人気がない", dictionary=dictionary)
+    print(result.pron)
+```
 
 [読みをまとめて確認する](API.md#review-pronunciations-before-applying-changes) · [追加学習を試す](TRAINING.md)
 
