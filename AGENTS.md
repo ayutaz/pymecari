@@ -87,7 +87,11 @@ free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行�
 - **submodule の SHA を勝手に動かさない。** 上流の更新は専用の変更で、互換テストの結果と一緒に行う。
 - **モデル（`*.bin`, `*.bin.xz`）や `.cache/` をコミットしない。** モデルは実行時に公式リリースから取得する。
 - **ビルド成果物（`src/pymecari/_lib/*`, `build/`, `dist/`, `wheelhouse/`）をコミットしない。**
-- **force push しない。** 履歴の書き換えもしない。
+- **force push しない。** 履歴と公開済みタグを維持する。両ブランチとも管理者を含め PR 必須。
+- 通常の作業と公開後の同期は `develop` へ **Merge commit**。`main` は `main` 起点の短命な
+  `release/*` から **Squash merge** のみ。`develop` を直接スカッシュしない。
+  [リリース手順](docs/RELEASING.md#release-branches) に従い、検証した `develop` とツリーの一致を確認する。
+  タグは再検証した `main` のスカッシュ SHA に付け、公開後はその履歴を `develop` に戻す。
 - **検証していないものを「対応済み」「✅」にしない。** 凡例は ✅ 検証済み / 🚧 検証中 / ❌ 非対応。
   未検証の箇所には `<!-- TODO(verify): ... -->` を付ける。
 - **ドキュメントの数値（速度・メモリ・サイズ・精度）は実測値だけを書く。** 環境（OS、CPU、Python 版）を併記する。

@@ -1,6 +1,6 @@
 ---
 name: pymecari-dev-workflow
-description: pymecari で変更を入れるときの進め方（作業ブランチ → develop → main の PR、CI 確認とマージ、WSL でのビルドと検証、ドキュメントの数値と ✅/🚧 のルール）。pymecari のコード・ドキュメント・CI を変更するとき、PR を出すとき、WSL でネイティブをビルド・計測するときに使う。
+description: pymecari で変更を入れるときの進め方（develop への通常マージ、release/* から main へのスカッシュ、公開後の同期、CI 確認とマージ、WSL でのビルドと検証、ドキュメントの数値と ✅/🚧 のルール）。pymecari のコード・ドキュメント・CI を変更するとき、PR を出すとき、WSL でネイティブをビルド・計測するときに使う。
 ---
 
 # pymecari の開発の進め方
@@ -11,11 +11,16 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 ## ブランチと PR
 
 - `main` と `develop` は保護済み（PR 必須、管理者にも適用）。直接 push しない。force push・履歴の書き換えもしない。
-- 流れ: 作業ブランチ（`feat/…`、`fix/…`、`docs/…`、`chore/…`）→ PR → `develop` → リリース PR（`develop` → `main`）→ タグ。
+- 作業ブランチ（`feat/*`、`fix/*`、`docs/*`、`chore/*`）と同期 PR は `develop` 宛て。Merge commit で開発履歴を残す。
+- `main` 宛ては同じリポジトリの `release/*` から Squash merge する。`develop` から直接送らない。
+  GitHub のルールセットはマージ方式を制限する。作成元とツリーの一致は PR ごとに確認する。
+  `docs/RELEASING.md` の「Release branches」に従い、公開後は `main` の履歴を `develop` に通常マージで戻す。
 - 依頼で許可された統合先まで進める。公開保留中はリリース PR の検証で止め、main へのマージ・自動マージ設定、タグ作成、配布は行わない。
   - 対象 SHA と必須 workflow の run ID を記録し、すべて `completed/success` を確認する。再実行直後の部分的な PR checks や `CLEAN` だけではマージしない。
   - `gh pr checks <番号> --watch` は進捗確認に使う。失敗したらログを読んで直し、同じブランチに追加コミットする。
-  - マージは `gh pr merge <番号> --merge --match-head-commit <検証した完全なSHA>`（マージコミット）。`--admin` で保護を回避しない。
+  - `gh pr view <番号> --json baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository` で統合先と両 SHA を再確認する。
+    `develop` 宛てだけ `gh pr merge <番号> --merge --match-head-commit <検証した完全なhead SHA>` を使う。
+    `main` 宛ては `pymecari-release` の `--squash` 手順に従う。`--admin` や rebase は使わない。
 - ブランチを切り替えても submodule の作業ツリーは追従しない。`third_party/mecari` を動かした後に別のブランチへ移ったら、`git submodule update third_party/mecari` で、そのブランチの固定に戻す（`git status` に ` M third_party/mecari` が出ていたら要注意）。
 - 開始時に `git status -sb`、`git worktree list` と取得済みのリモート SHA を確認する。別作業の変更は保持し、必要なら `origin/develop` から独立した worktree を作る。
 - 上流 google/mecari、subako-nlp、gloop、uMecari へ push・PR・issue 作成をしない。上流の不具合は報告文を用意して人間に渡す。
@@ -34,11 +39,11 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 Pages の本文・画像・CSS、`mkdocs.yml`、フック、文書用依存だけの変更は Docs で確認する。README や skill 単独では動かない。
 CI の起動設定を変更したときは `workflow-checks.yml` で構文と起動条件を確認する。`build-native/action.yml` には公式 CLI 比較も走る。
 ビルドや試験の手順を変更すると Workflow checks が該当するワークフローを呼び出す。タグや手動入力の動作は対象ブランチで別途確認する。
-実装を含む変更は通常の検証を行う。タグの配布試験は省略しない。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
+実装を含む変更は通常の検証を行う。タグの配布試験は省略しない。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref release/vX.Y.Z -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
 各 wheel のビルドが終わると、macOS arm64 はビルド機で 2 組を並行実行し、ほかの OS・CPU は 4 組の導入ジョブを開始する。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。
 
-遅延の調査ではジョブの作成・開始・終了を見て、キュー待ち、Bazel のキャッシュヒット、ビルド、各組の試験を分けて記録する。同一リポジトリの develop → main の PR は、ライブラリ用の Bazel disk cache をその PR 内だけで再利用できる。タグ版の Release はキャッシュの読み取りのみ。待機中は短い間隔でポーリングしない。
+遅延の調査ではジョブの作成・開始・終了を見て、キュー待ち、Bazel のキャッシュヒット、ビルド、各組の試験を分けて記録する。同一リポジトリの `release/*` → `main` の PR は、ライブラリ用の Bazel disk cache をその PR 内だけで再利用できる。タグ版の Release はキャッシュの読み取りのみ。待機中は短い間隔でポーリングしない。
 
 `ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。通常の PR 検証と区別する。
 `benchmark.yml` の `phase12-only` は長時間の Linux 負荷試験だけを実行する。通常は `phase12-part=all` で並行実行し、再試験は `stream`、`0x24`、`4x6` ごとに選べる。件数、出力一致、メモリと GIL の状態を別々に確認する。
