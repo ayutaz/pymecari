@@ -7,6 +7,7 @@ description: 上流 google/mecari の新しいコミットやモデルのリリ�
 
 AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流の更新は専用の変更で、互換テストの結果と一緒に行う」に従い、
 **この作業だけの作業ブランチ**（例: `chore/upstream-models-YYYYMMDD`）で行う。進め方の基本は `pymecari-dev-workflow` skill。
+上流追従の PR も `develop` に通常マージする。`main` への反映は `pymecari-release` の `release/*` 経由で行う。
 調査だけのときは固定値を変更しない。上流への書き込みは行わない。
 0.6 の基準は `native/UPSTREAM_COMMIT` の Mecari `651b2de`、Mecari `models-20261226`、
 Google Tenji の空白モデル `models-20261227`。作業開始時に実ファイルから再確認する。

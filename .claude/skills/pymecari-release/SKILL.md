@@ -1,12 +1,21 @@
 ---
 name: pymecari-release
-description: pymecari のリリース可否の判定、公開前検証、develop から main への PR、タグ、学習キットと配布物の監査、PyPI・GitHub Release の公開、公開後の検証や告知文の作成に使う。
+description: pymecari のリリース可否の判定、公開前検証、release/* から main へのスカッシュと develop への同期、タグ、学習キットと配布物の監査、PyPI・GitHub Release の公開、公開後の検証や告知文の作成に使う。
 ---
 
 # pymecari のリリース
 
 `AGENTS.md` と `docs/RELEASING.md` を読み、対象版の監査記録と `.github/workflows/release.yml` を照合する。ブランチ運用は `pymecari-dev-workflow` に従う。
 公開可否の質問だけなら読み取りに限る。公開保留中は許可された統合先で止め、main へのマージと自動マージ、タグ、TestPyPI を含む配布、下書き作成を行わない。
+
+## リリース PR の作成
+
+- `docs/RELEASING.md` の「Release branches」に従う。検証した `develop` と起点の `main` の完全な SHA を記録する。
+  `main` から `release/vX.Y.Z` を作り、検証済みの内容を1コミットにまとめる。`develop` を直接スカッシュしない。
+- `release: vX.Y.Z — 主な変更` の形式で英語の PR タイトルを付ける。公開後の記録だけなら
+  `release/vX.Y.Z-docs` と `docs: record vX.Y.Z publication` を使い、再タグ・再配布しない。
+- `main` の先端が変わったら新しいブランチで作り直す。修正は `develop` 宛ての PR に戻す。
+  手動の検証も実際のリリースブランチを指定する。元の `develop` とツリーが同じでも CI の SHA は別に扱う。
 
 ## 版の決め方（0.x の間）
 
@@ -20,7 +29,7 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 
 1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、`docs/release-notes/v0.6.0.md`、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。学習の採否は `docs/audit/v060.md` の固定条件と対照文で判断する。
 2. 作業 PR → develop → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
-3. リリース PR で CI、Docs、6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。SHA が変われば判定を更新する。
+3. リリース PR で CI、Docs、6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途リリースブランチの同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。SHA が変われば判定を更新する。
 4. CI の x86_64・aarch64 の学習キットを `training-audit`・`training-audit-aarch64` と各々照合し、x86_64 は同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。`training_kit.py` の固定サイズと SHA-256、オフラインでの展開と再利用、5モデルの学習ジョブを照合する。手動の追加 OS 試験は配布範囲に含めない。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
 5. `workflow_dispatch` で `publish-testpypi=false` の場合は配布せず Python パッケージを検証する。タグ専用のキット連携・下書き・再取得は対象外。TestPyPI への送信には明示的な依頼が必要。
 
@@ -35,11 +44,19 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 
 ## 公開を許可された後
 
-1. リリース PR の確認済み先端をマージし、main の実際のマージ SHA で再検証する。`tenji-reference=true` も main で再実行する。成功した同一 SHA の main push CI に両キットと監査結果が残っていることを確認する。期限切れならその CI を再実行し、再照合する。
+1. 同一リポジトリの `release/*` → `main`、検証済みの base と head、`develop` の固定 SHA とのツリー一致を再確認する。
+   公開用の名義と GitHub noreply アドレスを確認し、`gh pr merge <番号> --squash --match-head-commit <完全なhead SHA> --author-email <公開用noreply>` を使う。
+   `main` のスカッシュ SHA の親が検証済み base だけで、ツリーが候補と一致することを確認して再検証する。`tenji-reference=true` も main で再実行する。成功した同一 SHA の main push CI に両キットと監査結果が残っていることを確認する。期限切れならその CI を再実行し、再照合する。
 2. 許可された範囲で、検証済み main のコミットに手順書どおり注釈付き `vX.Y.Z` タグを作成して push する。rc も PyPI 向け。既存タグを動かさない。Release の依存ジョブを含め実行を追跡する。
 3. Release はキットを取得し、タグ版 wheel で学習を再検証する。GitHub Release 下書きへの自動添付と再取得を確認する。6 wheel と sdist、`SHA256SUMS.txt`、学習キット2種と各 `.sha256` の計12点。再実行時は既存の下書き本文が残るため、対象版のノートとの差を確認する。公開済み Release は更新しない。
 4. タグ版でも WSL2 で再現し、実ファイルの完全な SBOM と独立レビュー、権利、チェックサムの照合が終わるまで承認を保留する。**保護環境 `pypi` の承認は保守者本人が行う。** 自動承認や迂回をしない。
 5. PyPI 上の7点をハッシュ照合し、クリーン環境でインストール・推論を確認する。許可後に下書きを公開し、GitHub Release の12点を再取得し、Python 配布物の `SHA256SUMS.txt` と両キットの個別チェックサムで照合する。公開日・比較リンク・`docs/RELEASING.md` の実績、Colab と Spaces の固定版を後続 PR で更新する。`scripts/verify_examples.py` と実サービスでの確認を分けて記録する。
+
+## 公開後の同期
+
+`main` のスカッシュを `develop` に通常マージで戻す。差分がない場合は公開記録の作業ブランチで `main` を取り込み、記録と一緒に `develop` へ PR を出す。
+公開記録を `main` に反映した後も同期する。`git merge-base --is-ancestor origin/main origin/develop` と対象タグの到達性を確認する。
+同期のためにタグを付け直したり、既存ブランチを強制更新したりしない。
 
 ## 告知文（X）
 

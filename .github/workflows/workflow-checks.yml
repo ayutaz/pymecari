@@ -1,0 +1,120 @@
+name: Workflow checks
+
+on:
+  pull_request:
+    paths: &automation
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  push:
+    branches: [main, develop]
+    paths: *automation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Check workflows and composite actions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.scope.outputs.test }}
+      wheels: ${{ steps.scope.outputs.wheels }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check GitHub Actions syntax and expressions
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck="" -pyflakes=""
+      - name: Check automation metadata and trigger coverage
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: ruby {0}
+        run: |
+          require "yaml"
+          require "open3"
+          def load_yaml(path)
+            YAML.safe_load_file(path, aliases: true)
+          end
+
+          Dir[".github/actions/*/action.yml"].each do |path|
+            runs = load_yaml(path).fetch("runs")
+            abort path unless runs.fetch("using") == "composite" && !runs.fetch("steps").empty?
+          end
+          # Psych reads an unquoted YAML 1.1 "on" as true.
+          def triggers(name)
+            data = load_yaml(".github/workflows/#{name}.yml")
+            data.fetch("on") { data.fetch(true) }
+          end
+          %w[pull_request push].each do |event|
+            site = triggers("docs").fetch(event).fetch("paths") - ["src/pymecari/**"]
+            controls = %w[ci build-wheels].map do |name|
+              triggers(name).fetch(event).fetch("paths-ignore").sort
+            end
+            abort "CI and wheel path filters differ" unless controls.uniq.one?
+            ignored = controls.first
+            abort "site path triggers a native build" unless (site - ignored).empty?
+            %w[src/pymecari/x.py native/x.cc patches/x.patch pyproject.toml scripts/build_native.py .github/workflows/wheel-platform.yml].each do |file|
+              abort "ignored package input #{file}" if ignored.any? { |glob| File.fnmatch?(glob, file, File::FNM_DOTMATCH) }
+            end
+          end
+          abort "missing wheel tag trigger" unless triggers("build-wheels").dig("push", "tags").include?("v*")
+
+          # The controllers already run on mixed changes. For configuration-only
+          # changes, exercise the affected build if its executable steps changed.
+          def git(*args)
+            text, status = Open3.capture2("git", *args)
+            abort "git comparison failed" unless status.success?
+            text
+          end
+          exit if ENV["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+          base, head = ENV.fetch("BASE"), ENV.fetch("HEAD")
+          abort "unknown commit" unless [base, head].all? { |sha| sha.match?(/\A[0-9a-f]{40}\z/) }
+          if ENV["GITHUB_EVENT_NAME"] == "pull_request"
+            base = git("merge-base", base, head).strip
+          end
+          paths = git("diff", "--name-only", "--no-renames", "-z", base, head).split("\0")
+          exclusions = triggers("ci").fetch("push").fetch("paths-ignore")
+          exit unless paths.all? { |f| exclusions.any? { |g| File.fnmatch?(g, f, File::FNM_DOTMATCH) } }
+
+          def recipe(ref, file)
+            data = YAML.safe_load(git("show", "#{ref}:#{file}"), aliases: true)
+            if file.end_with?("action.yml")
+              # Cache upload policy cannot change compiled outputs.
+              data.fetch("runs").fetch("steps").each do |step|
+                step.delete("if") if step["uses"].to_s.start_with?("actions/cache/save@")
+              end
+            else
+              data.delete(true)
+              data.delete("on")
+            end
+            data
+          end
+          changed = ->(file) { paths.include?(file) && recipe(base, file) != recipe(head, file) }
+          native = changed.call(".github/actions/build-native/action.yml")
+          File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |out|
+            out.puts "test=#{native || changed.call('.github/workflows/ci.yml')}"
+            out.puts "wheels=#{native || changed.call('.github/workflows/build-wheels.yml')}"
+          end
+
+  test:
+    needs: lint
+    if: needs.lint.outputs.test == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  wheels:
+    needs: lint
+    if: needs.lint.outputs.wheels == 'true'
+    uses: ./.github/workflows/build-wheels.yml
+    with:
+      caller: workflow-checks
