@@ -262,9 +262,16 @@ mkdocstrings) needs no native library:
 
 ```bash
 python -m pip install -r scripts/ci/requirements-docs.txt
-python -m mkdocs build --strict      # writes build/site/
+python -m mkdocs build --strict      # writes build/site/ and build/site/ja/
 python -m mkdocs serve               # http://127.0.0.1:8000/
 ```
+
+English pages use `name.md`. Place the Japanese version beside each page as
+`name.ja.md`. Update both titles in `mkdocs.yml` when changing the navigation.
+The build checks that both files exist for every navigation entry and verifies
+the main language links, search indexes and social cards.
+For pages that summarize a longer record, link to the original with its language
+clearly marked.
 
 Links from `docs/` to files outside it (`../README.md`, `../examples/...`) point at the
 repository on the site (`scripts/mkdocs_hooks.py`). The `Docs site` workflow (`docs.yml`) builds

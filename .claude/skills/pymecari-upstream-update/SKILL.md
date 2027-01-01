@@ -12,6 +12,9 @@ AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流�
 0.6 の基準は `native/UPSTREAM_COMMIT` の Mecari `651b2de`、Mecari `models-20261226`、
 Google Tenji の空白モデル `models-20261227`。作業開始時に実ファイルから再確認する。
 
+上流の変更を採用したら `pymecari-dev-workflow` の「開発と同時に Pages を更新する」に従う。モデル一覧、読みの例、
+差分がある測定値と移行時の注意を日英で更新する。同じ条件で再計測していない数値に新しいモデル名を付けない。公開済みの事実と候補版を区別する。
+
 ## 1. 調べる
 
 `docs/audit/monitoring.md` の手順で対象コミットの台帳を作る。0.6 は `docs/audit/model-assets-v0.6.0.json` と比較する。終了コード 1 は上流との差、2 は確認失敗。新しい配布元を採用する場合は版別の台帳にも反映し、過去の測定記録を残す。
