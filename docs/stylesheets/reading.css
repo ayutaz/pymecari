@@ -99,3 +99,19 @@
   .md-typeset .score-figure { padding: .6rem }
   .md-typeset .score-figure div { font-size: .7rem; column-gap: .3rem }
 }
+
+.md-header .language-switch {
+  color: #fff; font-weight: 600; font-size: .7rem; line-height: 1.5;
+  border: 1px solid #86b5bf; border-radius: .35rem; padding: .2rem .54rem;
+  white-space: nowrap; margin-inline: .25rem; min-height: 1.7rem;
+  display: inline-flex; align-items: center;
+}
+.md-header .language-switch:is(:hover, :focus-visible) { color: #103446; background: white }
+.md-typeset .reading-pair small { color: #345762; font-weight: 500 }
+html[lang=en] .md-typeset { line-break: auto; line-height: 1.68 }
+html[lang=en] .md-typeset .reading-pair small { font-size: .86em }
+@media (max-width: 36em) {
+  .md-header__title { margin-inline: .1rem }
+  .md-header .language-switch { margin-inline: .1rem; padding-inline: .35rem }
+  .md-typeset .reading-pair small { display: inline-block; max-width: 95% }
+}

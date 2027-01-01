@@ -27,6 +27,9 @@ description: pymecari のリリース可否の判定、公開前検証、release
 
 ## 公開前の確認
 
+`pymecari-dev-workflow` の「開発と同時に Pages を更新する」に従い、候補版の機能、移行手順、配布環境、測定値を英語と日本語で照合する。
+main の対象変更は自動公開される。公開予定日や未配布の版を公開済みと書かない。公開後の記録を反映するときに、PyPI の版、日英のトップ、検索、ポスト用の画像と説明を再確認する。
+
 1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、`docs/release-notes/v0.6.0.md`、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。学習の採否は `docs/audit/v060.md` の固定条件と対照文で判断する。
 2. 作業 PR → develop → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
 3. リリース PR では CI 内の wheel ジョブと Docs を確認する。main のパッケージ更新では独立した Build wheels、タグでは Release 配下の一組だけを確認する。6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途リリースブランチの同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。Tenji の手動実行は通常の公式 CLI 比較を含まない。SHA が変われば判定を更新する。
