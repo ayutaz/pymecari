@@ -26,6 +26,7 @@ or try the [quickstart notebook](../examples/colab/README.md).
 | Review proposed changes offline | [Local review and approval](API.md#review-pronunciations-before-applying-changes) |
 | Move models to an offline machine | [Cache export and import](API.md#model-cache-management) |
 | Prepare speech inputs | [Phone alignment and pitch](reference/speech.md), [piper-plus](PIPER_PLUS.md) (Japanese) |
+| Compare speed and reading accuracy | [Benchmarks by version](BENCHMARKS.md) (Japanese) · [Six G2P libraries on CPU and chibi-yomi on GPU](benchmarks/v0.7.0-g2p.md) (0.7 preview) |
 | Move from pyopenjtalk | [G2P and dictionary import](OPENJTALK.md) |
 | Process a corpus in batches | [Preprocessing](DATASET_PREPROCESSING.md) (Japanese), [Hugging Face Datasets example](../examples/hf_datasets.py) |
 | Adapt a pronunciation model | [Training kit for Linux x86_64, WSL2 and aarch64](TRAINING.md) (Japanese) |

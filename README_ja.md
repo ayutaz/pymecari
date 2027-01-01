@@ -1,6 +1,6 @@
 # pymecari
 
-[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [ドキュメント](https://ayutaz.github.io/pymecari/) · [使用例](https://github.com/ayutaz/pymecari/tree/main/examples/)
+[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [ドキュメント](https://ayutaz.github.io/pymecari/) · [ベンチマーク](https://ayutaz.github.io/pymecari/BENCHMARKS/) · [使用例](https://github.com/ayutaz/pymecari/tree/main/examples/)
 
 [![PyPI](https://img.shields.io/pypi/v/pymecari?label=PyPI)](https://pypi.org/project/pymecari/)
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
