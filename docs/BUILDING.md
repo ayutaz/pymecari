@@ -284,6 +284,7 @@ conditions alone do not need to rebuild the package.
 Changes to the package, build scripts or platform workflow still trigger the
 normal checks. Tag builds are independent of these path filters.
 
-The published home page returned HTTP 200 with guide navigation on 2026-12-24.
-This checks the deployed main site; candidate documentation is published only after
-its main merge and successful Docs workflow.
+On 2027-01-01, the [Pages deployment](https://github.com/ayutaz/pymecari/actions/runs/53153263870)
+published the illustrated guide and benchmark charts. The live site was checked
+at desktop and mobile widths, including the illustration, benchmark details
+and search index.
