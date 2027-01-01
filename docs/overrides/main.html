@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block extrahead %}
+  {{ super() }}
+  {% if page and page.canonical_url %}
+    {% set ja = config.theme.language == "ja" %}
+    {% set title = (page.meta.title or page.title) ~ " · " ~ config.site_name %}
+    {% set description = page.meta.description or config.site_description %}
+    {% set image = "https://ayutaz.github.io/pymecari/illustrations/share-" ~ ("ja" if ja else "en") ~ ".png" %}
+    {% set alt = "人気の映画と人気のない夜道。読み方は「にんき」と「ひとけ」。" if ja else "Two readings of 人気. A popular film (ninki) and a deserted street (hitoke)." %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config.site_name | e }}">
+    <meta property="og:locale" content="{{ 'ja_JP' if ja else 'en_US' }}">
+    <meta property="og:url" content="{{ page.canonical_url | e }}">
+    <meta property="og:title" content="{{ title | e }}">
+    <meta property="og:description" content="{{ description | e }}">
+    <meta property="og:image" content="{{ image }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ alt | e }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ title | e }}">
+    <meta name="twitter:description" content="{{ description | e }}">
+    <meta name="twitter:image" content="{{ image }}">
+    <meta name="twitter:image:alt" content="{{ alt | e }}">
+  {% endif %}
+  {% if page and config.theme.language == "en" %}
+    <script>
+      // Keep Japanese deep links shared before the language split.
+      document.addEventListener("DOMContentLoaded", () => {
+        const target = document.querySelector("a.language-switch[hreflang=ja]");
+        if (!target || !location.hash) return;
+        let fragment;
+        try { fragment = decodeURIComponent(location.hash.slice(1)); }
+        catch { return; }
+        if (/[ぁ-んァ-ン一-龠]/u.test(fragment) && !document.getElementById(fragment)) {
+          const url = new URL(target.href);
+          url.hash = location.hash;
+          location.replace(url);
+        }
+      });
+    </script>
+  {% endif %}
+{% endblock %}

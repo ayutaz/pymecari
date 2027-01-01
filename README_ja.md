@@ -1,6 +1,6 @@
 # pymecari
 
-[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [ドキュメント](https://ayutaz.github.io/pymecari/) · [ベンチマーク](https://ayutaz.github.io/pymecari/BENCHMARKS/) · [使用例](https://github.com/ayutaz/pymecari/tree/main/examples/)
+[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [ドキュメント](https://ayutaz.github.io/pymecari/ja/) · [ベンチマーク](https://ayutaz.github.io/pymecari/ja/BENCHMARKS/) · [使用例](https://github.com/ayutaz/pymecari/tree/main/examples/)
 
 [![PyPI](https://img.shields.io/pypi/v/pymecari?label=PyPI)](https://pypi.org/project/pymecari/)
 [![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
@@ -26,7 +26,7 @@ print(pymecari.reading(text))        # きょうはいいてんきです
 print(pymecari.pronunciation(text))  # きょーわいーてんきです
 ```
 
-初回の解析時に必要なモデルをダウンロードし、SHA256 を照合します。次回からは保存済みのモデルを使います。 [オフラインで使う方法](https://github.com/ayutaz/pymecari/blob/main/docs/MODELS.md#offline-and-air-gapped-use)
+初回の解析時に必要なモデルをダウンロードし、SHA256 を照合します。次回からは保存済みのモデルを使います。 [オフラインで使う方法](https://ayutaz.github.io/pymecari/ja/MODELS/#offline-and-air-gapped-use)
 
 ## アクセントを調べる
 
@@ -52,27 +52,27 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent
 ```
 
 `out.jsonl` の各行には、原文（`text`）、発音（`pron`）、アクセント句（`accent_phrases`）が入ります。
-中断したら、同じコマンドの末尾に `--resume` を付けて再開できます。 [一括処理と Parquet の使い方](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md)
+中断したら、同じコマンドの末尾に `--resume` を付けて再開できます。 [一括処理と Parquet の使い方](https://ayutaz.github.io/pymecari/ja/DATASET_PREPROCESSING/)
 
 ## 目的別ガイド
 
 | やりたいこと | 使う機能 |
 |---|---|
-| インストールとモデルをオフラインで確認する | [`pymecari doctor`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#model-cache-management) |
-| 前後の文に応じて読みを直す | [読みの指定と辞書](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#forced-readings-and-user-dictionaries) |
+| インストールとモデルをオフラインで確認する | [`pymecari doctor`](https://ayutaz.github.io/pymecari/ja/API/#model-cache-management) |
+| 前後の文に応じて読みを直す | [読みの指定と辞書](https://ayutaz.github.io/pymecari/ja/API/#forced-readings-and-user-dictionaries) |
 | 金額を小数読みと通貨読みに切り替える | [用途別の辞書例](https://github.com/ayutaz/pymecari/blob/main/examples/term_profiles.py) |
-| 音声合成用に音素と高さを取り出す | [`speech_features`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#speech-features-06) |
-| 日本語を点字に変換する | [`TenjiConverter`](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#tenji-conversion) |
-| pyopenjtalk から移行する | [音素変換と辞書の取り込み](https://github.com/ayutaz/pymecari/blob/main/docs/OPENJTALK.md) |
-| 誤読の候補を探して手元で校正する | [読みの辞書とオフライン校正画面](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#review-pronunciations-before-applying-changes) |
-| 確認済みのモデルをオフライン環境に移す | [キャッシュの書き出しと取り込み](https://github.com/ayutaz/pymecari/blob/main/docs/API.md#model-cache-management) |
-| 手元の訂正データで発音を調整する | [追加学習キット（Linux x86_64・WSL2・aarch64）](https://github.com/ayutaz/pymecari/blob/main/docs/TRAINING.md) |
+| 音声合成用に音素と高さを取り出す | [`speech_features`](https://ayutaz.github.io/pymecari/ja/API/#speech-features-06) |
+| 日本語を点字に変換する | [`TenjiConverter`](https://ayutaz.github.io/pymecari/ja/API/#tenji-conversion) |
+| pyopenjtalk から移行する | [音素変換と辞書の取り込み](https://ayutaz.github.io/pymecari/ja/OPENJTALK/) |
+| 誤読の候補を探して手元で校正する | [読みの辞書とオフライン校正画面](https://ayutaz.github.io/pymecari/ja/API/#review-pronunciations-before-applying-changes) |
+| 確認済みのモデルをオフライン環境に移す | [キャッシュの書き出しと取り込み](https://ayutaz.github.io/pymecari/ja/API/#model-cache-management) |
+| 手元の訂正データで発音を調整する | [追加学習キット（Linux x86_64・WSL2・aarch64）](https://ayutaz.github.io/pymecari/ja/TRAINING/) |
 
 対象は東京方言を基にした標準語です。品詞や原形の推定には対応していません。
 
-**0.6 に更新する方へ**　音素の対応付けや点字の出力が変わる場合があります。0.5.1 で始めた処理は `pymecari==0.5.1` のまま完了してください。 [移行手順](https://github.com/ayutaz/pymecari/blob/main/docs/MIGRATING_0_6.md)
+**0.6 に更新する方へ**　音素の対応付けや点字の出力が変わる場合があります。0.5.1 で始めた処理は `pymecari==0.5.1` のまま完了してください。 [移行手順](https://ayutaz.github.io/pymecari/ja/MIGRATING_0_6/)
 
-[API](https://github.com/ayutaz/pymecari/blob/main/docs/API.md) · [サンプル](https://github.com/ayutaz/pymecari/tree/main/examples/) · [対応環境](https://github.com/ayutaz/pymecari/blob/main/docs/PLATFORMS.md) · [トラブル解決](https://github.com/ayutaz/pymecari/blob/main/docs/TROUBLESHOOTING.md) · [変更履歴](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [開発に参加する](https://github.com/ayutaz/pymecari/blob/main/CONTRIBUTING.md)
+[API](https://ayutaz.github.io/pymecari/ja/API/) · [サンプル](https://github.com/ayutaz/pymecari/tree/main/examples/) · [対応環境](https://ayutaz.github.io/pymecari/ja/PLATFORMS/) · [トラブル解決](https://ayutaz.github.io/pymecari/ja/TROUBLESHOOTING/) · [変更履歴](https://github.com/ayutaz/pymecari/blob/main/CHANGELOG.md) · [開発に参加する](https://github.com/ayutaz/pymecari/blob/main/CONTRIBUTING.md)
 
 ## ライセンス
 
