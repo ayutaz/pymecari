@@ -153,6 +153,16 @@ CallResult Create(const std::string& data, MecariEngine** engine,
   return Take(rc, nullptr, 0, err);
 }
 
+CallResult ValidateModel(const std::string& data, uint64_t max_bytes = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_validate_model(
+      reinterpret_cast<const uint8_t*>(data.data()), data.size(), max_bytes, 0,
+      &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
 CallResult Analyze(const MecariEngine* engine, const std::string& text) {
   char* out = nullptr;
   char* err = nullptr;
@@ -160,6 +170,17 @@ CallResult Analyze(const MecariEngine* engine, const std::string& text) {
   const int rc = mecari_engine_analyze_json(engine, text.data(), text.size(),
                                             &out, &len, &err);
   if (rc == MECARI_OK) EXPECT_EQ(err, nullptr);
+  return Take(rc, out, len, err);
+}
+
+CallResult AnalyzeNBest(const MecariEngine* engine, const std::string& text,
+                        size_t nbest_size, uint64_t max_output_bytes = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_analyze_nbest_json(
+      engine, text.data(), text.size(), nbest_size, max_output_bytes, &out,
+      &len, &err);
   return Take(rc, out, len, err);
 }
 
@@ -303,6 +324,11 @@ TEST(CapiTest, NullArguments) {
             MECARI_INVALID_ARGUMENT);
   mecari_free(err);
   err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_nbest_json(nullptr, "a", 1, 1, 0, &out,
+                                             &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  err = nullptr;
   EXPECT_EQ(mecari_normalize(nullptr, 5, 0, &out, &len, &err),
             MECARI_INVALID_ARGUMENT);
   mecari_free(err);
@@ -380,6 +406,35 @@ TEST(CapiModelTest, CorruptRealModels) {
   ASSERT_EQ(ok.rc, MECARI_OK) << ok.err;
   EXPECT_EQ(Analyze(engine, "今日").rc, MECARI_OK);
   mecari_engine_destroy(engine);
+}
+
+TEST(CapiModelTest, ValidateModelRejectsCorruptionAndReportsMetadata) {
+  REQUIRE_MODEL(xz, "readings");
+  const std::string raw = XzDecompressForTest(*xz);
+  ASSERT_FALSE(raw.empty());
+
+  const CallResult valid = ValidateModel(raw);
+  ASSERT_EQ(valid.rc, MECARI_OK) << valid.err;
+  EXPECT_FALSE(valid.out.empty());
+  EXPECT_NE(valid.out.find("model_kind"), std::string::npos);
+
+  const std::string truncated = raw.substr(0, raw.size() / 2);
+  const CallResult bad_truncated = ValidateModel(truncated);
+  EXPECT_EQ(bad_truncated.rc, MECARI_INVALID_ARGUMENT) << bad_truncated.err;
+  EXPECT_TRUE(bad_truncated.out.empty());
+  EXPECT_FALSE(bad_truncated.err.empty());
+
+  std::string wrong_id = raw;
+  ASSERT_GE(wrong_id.size(), 8u);
+  std::memcpy(wrong_id.data() + 4, "ZZZZ", 4);
+  const CallResult bad_header = ValidateModel(wrong_id);
+  EXPECT_EQ(bad_header.rc, MECARI_INVALID_ARGUMENT) << bad_header.err;
+  EXPECT_TRUE(bad_header.out.empty());
+  EXPECT_FALSE(bad_header.err.empty());
+
+  const CallResult over_limit = ValidateModel(raw, raw.size() - 1);
+  EXPECT_EQ(over_limit.rc, MECARI_RESOURCE_EXHAUSTED) << over_limit.err;
+  EXPECT_TRUE(over_limit.out.empty());
 }
 
 class PerModelTest : public ::testing::TestWithParam<const char*> {};
@@ -542,6 +597,26 @@ TEST_P(PerModelTest, InfoReportsExactPronTypeAndPitchCapability) {
                       (has_pitch ? "true" : "false")),
             std::string::npos)
       << info;
+  mecari_engine_destroy(engine);
+}
+
+TEST_P(PerModelTest, NBestIsBoundedAndCarriesCandidateMetadata) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+  const CallResult result = AnalyzeNBest(engine, "今日はいい天気です。", 2);
+  ASSERT_EQ(result.rc, MECARI_OK) << result.err;
+  EXPECT_NE(result.out.find("\"requested\":2"), std::string::npos);
+  EXPECT_NE(result.out.find("\"returned\":"), std::string::npos);
+  EXPECT_NE(result.out.find("\"candidate_completeness\":\"unknown\""),
+            std::string::npos);
+  EXPECT_NE(result.out.find("\"rank\":1"), std::string::npos);
+  EXPECT_NE(result.out.find("\"pron\":"), std::string::npos);
+  EXPECT_NE(result.out.find("\"score\":"), std::string::npos);
+  EXPECT_NE(result.out.find("\"tokens\":["), std::string::npos);
+  EXPECT_NE(result.out.find("\"normalized_text\":"), std::string::npos);
+  EXPECT_EQ(AnalyzeNBest(engine, "a", 0).rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(AnalyzeNBest(engine, "a", 65).rc, MECARI_INVALID_ARGUMENT);
   mecari_engine_destroy(engine);
 }
 

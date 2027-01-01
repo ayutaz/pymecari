@@ -191,7 +191,7 @@ MECARI_CAPI_EXPORT int mecari_engine_analyze_corpus(const MecariEngine* engine,
  * ------------------------------------------------------------------------ */
 
 /* Minor version of the C ABI: bumped when functions are added compatibly. */
-#define MECARI_CAPI_ABI_MINOR_VERSION 10
+#define MECARI_CAPI_ABI_MINOR_VERSION 12
 
 /* Returns MECARI_CAPI_ABI_MINOR_VERSION of the loaded library. */
 MECARI_CAPI_EXPORT uint32_t mecari_capi_abi_minor_version(void);
@@ -550,6 +550,46 @@ MECARI_CAPI_EXPORT void mecari_foreign_to_kana_destroy(
 MECARI_CAPI_EXPORT int mecari_foreign_to_kana_convert(
     const MecariForeignToKanaAdapter* adapter, const char* text,
     size_t text_len, char** out_json, size_t* out_len, char** err_msg);
+
+/* ------------------------------------------------------------------------
+ * Additions in ABI v1, minor version 11: explicit model validation.
+ * ------------------------------------------------------------------------ */
+
+/*
+ * Validate a model without retaining an engine handle.  The model may be a
+ * raw FlatBuffer or an XZ stream.  This performs the same bounded structural,
+ * semantic and feature-index validation used before inference, then returns
+ * the model information JSON on success.  The result is released with
+ * mecari_free().  A successful call does not make an untrusted model safe to
+ * execute indefinitely: callers should verify its published SHA-256 and use
+ * process isolation for attacker-controlled bytes.
+ *
+ * `flags` must be zero for now. `max_decompressed_bytes == 0` selects the
+ * library default. The output has the same schema as mecari_engine_info_json.
+ */
+MECARI_CAPI_EXPORT int mecari_engine_validate_model(
+    const uint8_t* data, size_t len, uint64_t max_decompressed_bytes,
+    uint32_t flags, char** out_json, size_t* out_len, char** err_msg);
+
+/* ------------------------------------------------------------------------
+ * Addition in ABI v1, minor version 12: bounded N-best candidates.
+ * ------------------------------------------------------------------------ */
+
+/*
+ * Runs an opt-in N-best analysis. The result has normalized_text,
+ * has_normalization_changes, has_pitch_accent, requested, returned,
+ * candidate_completeness (currently "unknown"), and candidates. Each
+ * candidate has rank, pron, score, tokens, complete and analysis. `score` is
+ * the raw finite Viterbi path score (not a probability or confidence). It is
+ * included for ranking/debugging only; no calibrated score contract is
+ * provided. Candidate order is the upstream Viterbi decoder order.
+ * `nbest_size` is limited to [1, 64]. A zero output limit uses 1 MiB and the
+ * maximum is 16 MiB. The ordinary top-1 APIs do not pay this cost.
+ */
+MECARI_CAPI_EXPORT int mecari_engine_analyze_nbest_json(
+    const MecariEngine* engine, const char* text, size_t text_len,
+    size_t nbest_size, uint64_t max_output_bytes, char** out_json,
+    size_t* out_len, char** err_msg);
 
 /*
  * Splits a pronunciation into moras (non-mora chars become individual code

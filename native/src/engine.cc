@@ -706,12 +706,33 @@ uint32_t CharAt(const std::vector<uint32_t>& table, size_t byte_offset) {
                        : table[std::min(byte_offset, table.size() - 1)];
 }
 
+// The N-best decoder returns paths as vectors of node pointers.  Mecari's
+// scorer is exactly the node score (see
+// JapaneseAnalyzerWithLinearNodeScorer::NBest), so summing the path nodes
+// recovers the raw Viterbi path score without inventing a probability model.
+// Keep this separate from the established top-1 serializer.
+template <typename NodeT>
+absl::StatusOr<double> PathScore(absl::Span<const NodeT* const> nodes) {
+  double total = 0.0;
+  for (const NodeT* node : nodes) {
+    if (node == nullptr || !std::isfinite(node->score)) {
+      return absl::InternalError("N-best path contains a non-finite score");
+    }
+    total += static_cast<double>(node->score);
+    if (!std::isfinite(total)) {
+      return absl::InternalError("N-best path score is non-finite");
+    }
+  }
+  return total;
+}
+
 // Everything the serializers need from one analysis.
 struct AnalysisOut {
   std::string normalized_text;
   bool has_normalization_changes = false;
   std::string trailing_whitespace;
   std::vector<TokenOut> tokens;
+  std::optional<double> score;
 };
 
 std::string SerializeJson(const AnalysisOut& a, bool has_pitch_accent,
@@ -872,6 +893,35 @@ std::string SerializePron(const AnalysisOut& a) {
       if (!mecari::IsSpecialPron(p.pron)) out.append(p.pron);
     }
   }
+  return out;
+}
+
+// Candidate token metadata intentionally uses code-point offsets, while the
+// regular analysis schema retains both byte and code-point offsets elsewhere.
+// This compact projection is sufficient for ambiguity review and avoids
+// changing the established top-1 JSON schema.
+std::string SerializeCandidateTokens(const AnalysisOut& a,
+                                     absl::string_view raw_input) {
+  const std::vector<uint32_t> chars = CharIndexTable(raw_input);
+  std::string out("[");
+  for (size_t i = 0; i < a.tokens.size(); ++i) {
+    if (i != 0) out.push_back(',');
+    const TokenOut& token = a.tokens[i];
+    absl::StrAppend(&out, "{\"surface\":");
+    AppendJsonString(&out, token.surface);
+    out.append(",\"start\":");
+    absl::StrAppend(&out, CharAt(chars, token.orig_byte_begin));
+    out.append(",\"end\":");
+    absl::StrAppend(&out, CharAt(chars, token.orig_byte_end));
+    out.append(",\"pron\":");
+    std::string pron;
+    for (const PronPart& part : token.pron_parts) {
+      if (!mecari::IsSpecialPron(part.pron)) pron.append(part.pron);
+    }
+    AppendJsonString(&out, pron);
+    out.push_back('}');
+  }
+  out.push_back(']');
   return out;
 }
 
@@ -1167,8 +1217,12 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
         Slot(profile, &CreateProfile::resources_ns));
     absl::StatusOr<mecari::OwnedJapaneseAnalyzerLinearResources> resources =
         mecari::OwnedJapaneseAnalyzerLinearResources::BuildFromRoot(
-            static_cast<const void*>(buf.data()));
+            static_cast<const void*>(buf.data()), buf.size());
     ABSL_RETURN_IF_ERROR(AsModelError(resources.status()));
+    // The sized upstream overload validates the outer FlatBuffer envelope.
+    // Validate() then checks the remaining Elias--Fano tables and payloads
+    // before any analyzer call can dereference them.
+    ABSL_RETURN_IF_ERROR(AsModelError(resources->Validate()));
     resources_timer.Stop();
     ScopedStageTimer analyzer_timer(Slot(profile, &CreateProfile::analyzer_ns));
     LinearAnalyzer& analyzer =
@@ -1203,8 +1257,9 @@ absl::StatusOr<std::unique_ptr<Engine>> Engine::Create(
     absl::StatusOr<mecari::OwnedJapaneseAnalyzerLinearPronOnlyResources>
         resources =
             mecari::OwnedJapaneseAnalyzerLinearPronOnlyResources::BuildFromRoot(
-                static_cast<const void*>(buf.data()));
+                static_cast<const void*>(buf.data()), buf.size());
     ABSL_RETURN_IF_ERROR(AsModelError(resources.status()));
+    ABSL_RETURN_IF_ERROR(AsModelError(resources->Validate()));
     resources_timer.Stop();
     ScopedStageTimer analyzer_timer(Slot(profile, &CreateProfile::analyzer_ns));
     PronOnlyAnalyzer& analyzer =
@@ -1316,6 +1371,160 @@ absl::StatusOr<std::string> Engine::AnalyzeDiagnostics(
   if (out.size() > output_limit) {
     return absl::ResourceExhaustedError(
         "diagnostics output exceeds the configured limit");
+  }
+  return out;
+}
+
+absl::StatusOr<std::string> Engine::AnalyzeNBestJson(
+    absl::string_view raw_input, size_t nbest_size,
+    uint64_t max_output_bytes) const {
+  constexpr size_t kMaxNBest = 64;
+  constexpr uint64_t kDefaultMaxOutputBytes = 1ULL << 20;
+  constexpr uint64_t kMaxOutputBytes = 16ULL << 20;
+  constexpr uint64_t kMaxInputBytes = 4ULL << 20;
+  const uint64_t output_limit = max_output_bytes == 0
+                                    ? kDefaultMaxOutputBytes
+                                    : max_output_bytes;
+  if (nbest_size == 0 || nbest_size > kMaxNBest) {
+    return absl::InvalidArgumentError("nbest_size must be between 1 and 64");
+  }
+  if (output_limit == 0 || output_limit > kMaxOutputBytes) {
+    return absl::InvalidArgumentError(
+        "N-best output limit must be between 1 and 16777216 bytes");
+  }
+  if (raw_input.size() > kMaxInputBytes) {
+    return absl::ResourceExhaustedError(
+        "N-best input exceeds the 4 MiB limit");
+  }
+  ABSL_RETURN_IF_ERROR(ValidateUtf8(raw_input));
+
+  icu::Edits edits;
+  ABSL_ASSIGN_OR_RETURN(
+      std::string normalized,
+      mecari::NormalizeAndRewrite(
+          mecari::NormalizeTextOptions{.for_braille =
+                                           (pron_type_ == PronType::kTenji)},
+          raw_input, &edits));
+  const absl::string_view lattice_input =
+      ::mecari_util::StripTrailingWhitespace(normalized);
+  // A returned path is a vector of node pointers.  Bound the vector storage
+  // before invoking the decoder, rather than collecting an unbounded number
+  // of long paths and only then checking an output limit.  This is a
+  // conservative estimate (one node per input byte) and does not affect the
+  // ordinary top-1 API.
+  constexpr uint64_t kMaxNBestPathBytes = 64ULL << 20;
+  const uint64_t max_path_refs = kMaxNBestPathBytes / sizeof(void*);
+  const uint64_t max_input_bytes_for_path =
+      std::max<uint64_t>(1, lattice_input.size());
+  if (nbest_size > max_path_refs / max_input_bytes_for_path) {
+    return absl::ResourceExhaustedError(
+        "N-best path storage estimate exceeds the 64 MiB limit");
+  }
+  std::vector<AnalysisOut> candidates;
+  if (lattice_input.empty()) {
+    AnalysisOut out;
+    out.normalized_text = normalized;
+    out.has_normalization_changes = static_cast<bool>(edits.hasChanges());
+    out.trailing_whitespace = std::string(raw_input);
+    out.score = 0.0;
+    candidates.push_back(std::move(out));
+  } else {
+    ABSL_RETURN_IF_ERROR(std::visit(
+        absl::Overload{
+            [&](const std::monostate&) -> absl::Status {
+              return absl::FailedPreconditionError("Engine is not loaded.");
+            },
+            [&](const LinearAnalyzer& analyzer) -> absl::Status {
+              JapaneseLatticeMecari lattice;
+              ABSL_ASSIGN_OR_RETURN(
+                  std::vector<std::vector<JapaneseNodeMecari*>> paths,
+                  analyzer.Analyze(lattice_input, &lattice, nbest_size,
+                                   /*diagnostics=*/nullptr));
+              for (const auto& path : paths) {
+                ABSL_RETURN_IF_ERROR(
+                    analyzer.PredictAccents(&lattice, path,
+                                           /*diagnostics=*/nullptr));
+                AnalysisOut out;
+                out.normalized_text = normalized;
+                out.has_normalization_changes =
+                    static_cast<bool>(edits.hasChanges());
+                ABSL_RETURN_IF_ERROR(ExtractTokens<
+                    JapaneseNodeMecari, /*kIncludeAccents=*/true>(
+                    raw_input, normalized, edits, lattice,
+                    absl::MakeConstSpan(path), &out.tokens,
+                    &out.trailing_whitespace));
+                ABSL_ASSIGN_OR_RETURN(
+                    out.score,
+                    PathScore<JapaneseNodeMecari>(absl::MakeConstSpan(path)));
+                candidates.push_back(std::move(out));
+              }
+              return absl::OkStatus();
+            },
+            [&](const PronOnlyAnalyzer& analyzer) -> absl::Status {
+              JapaneseLatticeMecariPronOnly lattice;
+              ABSL_ASSIGN_OR_RETURN(
+                  std::vector<std::vector<JapaneseNodeMecariPronOnly*>> paths,
+                  analyzer.Analyze(lattice_input, &lattice, nbest_size,
+                                   /*diagnostics=*/nullptr));
+              for (const auto& path : paths) {
+                AnalysisOut out;
+                out.normalized_text = normalized;
+                out.has_normalization_changes =
+                    static_cast<bool>(edits.hasChanges());
+                ABSL_RETURN_IF_ERROR(ExtractTokens<
+                    JapaneseNodeMecariPronOnly, /*kIncludeAccents=*/false>(
+                    raw_input, normalized, edits, lattice,
+                    absl::MakeConstSpan(path), &out.tokens,
+                    &out.trailing_whitespace));
+                ABSL_ASSIGN_OR_RETURN(
+                    out.score, PathScore<JapaneseNodeMecariPronOnly>(
+                                   absl::MakeConstSpan(path)));
+                candidates.push_back(std::move(out));
+              }
+              return absl::OkStatus();
+            },
+        },
+        impl_->analyzer));
+  }
+  if (candidates.empty()) {
+    return absl::InternalError("N-best decoder returned no complete path.");
+  }
+
+  std::string out;
+  out.reserve(256 + candidates.size() * 256);
+  out.append("{\"normalized_text\":");
+  AppendJsonString(&out, normalized);
+  out.append(",\"has_normalization_changes\":");
+  AppendBool(&out, static_cast<bool>(edits.hasChanges()));
+  out.append(",\"has_pitch_accent\":");
+  AppendBool(&out, has_pitch_accent());
+  absl::StrAppend(&out, ",\"requested\":", nbest_size, ",\"returned\":",
+                  candidates.size(),
+                  ",\"candidate_completeness\":\"unknown\",\"candidates\":[");
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    if (i != 0) out.push_back(',');
+    out.append("{\"rank\":");
+    absl::StrAppend(&out, i + 1, ",\"pron\":");
+    AppendJsonString(&out, SerializePron(candidates[i]));
+    out.append(",\"score\":");
+    if (candidates[i].score.has_value() &&
+        std::isfinite(*candidates[i].score)) {
+      absl::StrAppend(&out, *candidates[i].score);
+    } else {
+      return absl::InternalError("N-best candidate score is unavailable");
+    }
+    out.append(",\"tokens\":");
+    out.append(SerializeCandidateTokens(candidates[i], raw_input));
+    out.append(",\"complete\":true,\"normalized_text\":");
+    AppendJsonString(&out, candidates[i].normalized_text);
+    out.append(",\"analysis\":");
+    out.append(SerializeJson(candidates[i], has_pitch_accent(), raw_input.size()));
+    out.push_back('}');
+  }
+  out.append("]}");
+  if (out.size() > output_limit) {
+    return absl::ResourceExhaustedError(
+        "N-best output exceeds the configured limit");
   }
   return out;
 }
