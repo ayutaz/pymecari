@@ -85,10 +85,14 @@ gloop と subako-nlp はそれぞれ Apache-2.0 としてGitHub APIで確認し�
 - [Linux x86_64 CLI比較](https://github.com/ayutaz/pymecari/actions/runs/53110453213/job/164462984584) 成功
 - [Linux aarch64 CLI比較](https://github.com/ayutaz/pymecari/actions/runs/53110453213/job/164462984588) 成功
 - [統合・オフライン試験](https://github.com/ayutaz/pymecari/actions/runs/53110447503/job/164465850381) 成功
-- 同じ候補SHAのWindows、macOS、Python lint、Linux ARM64学習ツール、Tenji参照は、この取得時点で失敗、実行中、または未完了のジョブが残っている。互換比較の成功だけで候補全体をDONEにはしない。
 
-## 現時点の結論
+## 取り込み後の確認
 
-上流4コミットと依存更新は、A01/A02の取り込み候補として価値がある。特にサイズ付きモデル読み込みと `Validate()` はA03/A04の基礎になる。ただし、この文書の作成だけではDONEにしない。Bazelビルド、C ABIへの公開、Python例外変換、破損モデル試験、全wheel回帰が完了するまで状態は `INCOMPLETE` とする。
+`4c44452e` のサイズ付き読み込みと `Validate()` を C ABI と Python に接続した。
+テンプレート引数のマクロ展開と Windows の CRT 互換の修正を含む `a6e6bd1` で
+ネイティブ試験を実行し、WSL2 で5モデルが各411件の公式 CLI 比較に合格した。
+`137b383` は同じネイティブソースを使用する。配布物を含む判定は
+[公開前監査](v070.md) でコミットごとに記録する。
 
-Tenjiと公開モデルは変更不要であり、上流のWebAssembly修正はpymecariの対象外である。Google公式リポジトリへのIssue/PRは作成しない。Mecariの出力が変わる場合は、変更理由と独立評価をCHANGELOGとv0.7.0監査へ追記してから採用判断する。
+Tenji と公開モデルは変更していない。上流 WebAssembly 修正の適用範囲は
+[ブラウザ対応の調査](simd.md)を参照。Google への Issue / PR は作成していない。

@@ -122,6 +122,29 @@ def test_diagnostics_is_explicit_and_bounded(make_analyzer: Callable[..., Any]) 
         a.diagnostics("東京", max_output_bytes=-1)
 
 
+@pytest.mark.parametrize("limit", [-1, (16 << 20) + 1, 2**64, 2**64 + 1])
+def test_bounded_json_rejects_invalid_limits_before_dispatch(
+    make_analyzer: Callable[..., Any], limit: int
+) -> None:
+    with make_analyzer() as a:
+        for method in (a.diagnostics, a.analyze_nbest):
+            with pytest.raises(ValueError, match="max_output_bytes"):
+                method("東京", max_output_bytes=limit)
+
+
+def test_candidate_byte_spans_share_utf8_cursor() -> None:
+    tokens = (
+        {"surface": "𠮷", "pron": "よし", "orig_byte_begin": 0, "orig_byte_end": 4},
+        {"surface": "野", "pron": "の", "orig_byte_begin": 4, "orig_byte_end": 7},
+        {"surface": "野", "pron": "の", "orig_byte_begin": 5, "orig_byte_end": 7},
+    )
+    candidate = AnalysisCandidate(rank=1, pron="よしの", tokens=tokens)
+    assert analyzer_mod._candidate_token_records("𠮷野", candidate, 0) == (
+        (0, 1, "𠮷", "よし", 0),
+        (1, 2, "野", "の", 0),
+    )
+
+
 def test_nbest_and_ambiguity_are_opt_in(make_analyzer: Callable[..., Any]) -> None:
     a = make_analyzer()
 

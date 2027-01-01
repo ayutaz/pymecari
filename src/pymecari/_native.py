@@ -513,6 +513,14 @@ def load_library() -> ctypes.CDLL:
 # --------------------------------------------------------------------------- helpers
 
 
+def validate_output_limit(max_output_bytes: int) -> None:
+    """Reject values outside the native bounds before ctypes converts to uint64."""
+    if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
+        raise TypeError("max_output_bytes must be an integer")
+    if not 0 <= max_output_bytes <= 16 << 20:
+        raise ValueError("max_output_bytes must be between 0 and 16 MiB")
+
+
 def _encode(text: str, what: str = "text") -> bytes:
     if not isinstance(text, str):
         raise TypeError(f"{what} must be str, not {type(text).__name__}")
@@ -1072,10 +1080,7 @@ class NativeEngine:
             raise NativeLibraryError(
                 "the native library is too old for diagnostics (needs C ABI v1 minor >= 7)"
             )
-        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
-            raise TypeError("max_output_bytes must be an integer")
-        if max_output_bytes < 0:
-            raise ValueError("max_output_bytes must be >= 0")
+        validate_output_limit(max_output_bytes)
         data = _encode(text)
         handle = self._enter()
         try:
@@ -1103,12 +1108,9 @@ class NativeEngine:
             )
         if isinstance(nbest_size, bool) or not isinstance(nbest_size, int):
             raise TypeError("nbest_size must be an integer")
-        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
-            raise TypeError("max_output_bytes must be an integer")
+        validate_output_limit(max_output_bytes)
         if nbest_size < 1 or nbest_size > _MAX_NBEST:
             raise ValueError(f"nbest_size must be an integer from 1 through {_MAX_NBEST}")
-        if not 0 <= max_output_bytes <= 16 << 20:
-            raise ValueError("max_output_bytes must be between 0 and 16 MiB")
         data = _encode(text)
         handle = self._enter()
         try:

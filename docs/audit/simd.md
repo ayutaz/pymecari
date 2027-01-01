@@ -173,7 +173,7 @@ resolved upstream `.bazelrc` supplies the C++20, no-exceptions and portable
 Gloop flags, and the build output reports `-O2` for the normal optimized
 actions. `native/pymecari.bazelrc` adds the static C++ runtime setting used by
 the Linux wheel. There is no `-flto`, `-fprofile-generate`, or
-`-fprofile-use` in the project or workflow configuration. The Windows clang-cl
+`-fprofile-use` in the production wheel configuration. The Windows clang-cl
 configuration also does not enable `/arch:AVX2` or BMI2.
 
 The existing Nthbit implementation is the only production ISA dispatch found
@@ -200,12 +200,28 @@ does not justify enabling BMI2 in a generic wheel. The previous Gloop-specific
 probe on a hosted Xeon reported 3.505× for the same isolated operation, which
 is consistent with the order of magnitude and has the same limitation.
 
-PGO was not enabled. A useful PGO run would need a representative training
-corpus and an independent held-out corpus, followed by the complete native
-and Python regression suites on every supported baseline. No such profile
-artifact or end-to-end speedup was available in this audit. Enabling PGO or
-`-march=native` for release wheels is therefore **REJECTED** for v0.7.0.
-The portable `opt` build and runtime ISA dispatch remain **ALREADY_DONE**.
+#### Isolated compiler runs
+
+[Four successful comparison jobs](https://github.com/ayutaz/pymecari/actions/runs/53113535731)
+at `a6e6bd1` ran `scripts/ci/a16_compile_compare.sh`. These are individual
+jobs in a run whose separate adaptation check failed. Each used a separate
+Ubuntu 24.04 x86_64 hosted VM, Clang 18.1.3 and a Python 3.12 driver.
+The VM CPU model was not recorded. The single-threaded C++ `mecari_profile`
+used `prons_pitch`, compact output, 64 profile texts and 16 disjoint test
+texts, one warm-up and three measured passes.
+
+| Build | Profiler bytes | Held-out calls/s | Errors |
+|---|---:|---:|---:|
+| O2 | 5,886,224 | 2,040.93 | 0 |
+| O3 | 6,034,184 | 2,259.88 | 0 |
+| ThinLTO | 5,949,032 | 2,385.22 | 0 |
+| PGO | 6,194,320 | 2,175.82 | 0 |
+
+All four jobs had identical SHA-256 digests of their training and test
+output files, respectively `d046ac45…` and `ff9f5d7b…`. With only 48 measured
+calls per variant on different VMs, the ordering is insufficient evidence
+for a change to release flags. These sizes describe the profiler executable.
+We retain the portable `opt` build and existing runtime ISA dispatch.
 
 ### C09, Pyodide and WebAssembly
 

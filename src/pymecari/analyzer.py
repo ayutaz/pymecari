@@ -21,7 +21,13 @@ from typing import Any, Literal, Protocol, cast
 
 from . import _cpu, _markup, _native, models
 from ._context import ContextDictionary
-from ._convert import build_result, build_result_compact, select_parts, select_tokens
+from ._convert import (
+    ByteToCharMapper,
+    build_result,
+    build_result_compact,
+    select_parts,
+    select_tokens,
+)
 from .candidates import (
     AmbiguityReport,
     AmbiguitySpan,
@@ -37,19 +43,6 @@ _SURROGATE = re.compile(r"[\ud800-\udfff]")
 _MAX_NBEST = 64
 
 
-def _byte_to_codepoint(text: str, offset: Any) -> int | None:
-    """Convert a UTF-8 byte boundary to a Python string offset."""
-    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
-        return None
-    raw = text.encode("utf-8")
-    if offset > len(raw):
-        return None
-    try:
-        return len(raw[:offset].decode("utf-8"))
-    except UnicodeDecodeError:
-        return None
-
-
 def _candidate_token_records(
     text: str, candidate: AnalysisCandidate, candidate_index: int
 ) -> tuple[tuple[int, int, str, str, int], ...]:
@@ -60,12 +53,22 @@ def _candidate_token_records(
         if isinstance(nested, list) and all(isinstance(item, Mapping) for item in nested):
             values = list(nested)
     records: list[tuple[int, int, str, str, int]] = []
+    mapper: ByteToCharMapper | None = None
     for token in values:
         start = token.get("start")
         end = token.get("end")
+        if isinstance(start, bool) or isinstance(end, bool):
+            continue
         if not (isinstance(start, int) and isinstance(end, int)):
-            start = _byte_to_codepoint(text, token.get("orig_byte_begin"))
-            end = _byte_to_codepoint(text, token.get("orig_byte_end"))
+            begin, finish = token.get("orig_byte_begin"), token.get("orig_byte_end")
+            if type(begin) is not int or type(finish) is not int:
+                continue
+            if mapper is None:
+                mapper = ByteToCharMapper(text)
+            try:
+                start, end = mapper(begin), mapper(finish)
+            except AnalysisError:
+                continue
         surface = token.get("surface")
         if not isinstance(surface, str) or not isinstance(start, int) or not isinstance(end, int):
             continue
@@ -537,10 +540,7 @@ class Analyzer:
         """
         if not isinstance(text, str):
             raise TypeError(f"text must be str, not {type(text).__name__}")
-        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
-            raise TypeError("max_output_bytes must be an integer")
-        if max_output_bytes < 0:
-            raise ValueError("max_output_bytes must be >= 0")
+        _native.validate_output_limit(max_output_bytes)
         engine = self._engine
         if engine is None:
             raise PymecariError("the analyzer is closed")
@@ -567,10 +567,7 @@ class Analyzer:
             raise TypeError(f"text must be str, not {type(text).__name__}")
         if isinstance(k, bool) or not isinstance(k, int) or k < 1 or k > _MAX_NBEST:
             raise ValueError(f"k must be an integer from 1 through {_MAX_NBEST}")
-        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
-            raise TypeError("max_output_bytes must be an integer")
-        if max_output_bytes < 0:
-            raise ValueError("max_output_bytes must be >= 0")
+        _native.validate_output_limit(max_output_bytes)
         engine = self._engine
         if engine is None:
             raise PymecariError("the analyzer is closed")

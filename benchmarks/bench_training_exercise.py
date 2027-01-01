@@ -25,7 +25,7 @@ from typing import Any
 KATAKANA = "アイウエオカキクケコサシスセソタチツテトナニヌネノ"
 HIRAGANA = "あいうえおかきくけこさしすせそたちつてとなにぬねの"
 SIZES = (100, 1_000, 10_000)
-GENERATOR_VERSION = "pymecari-synthetic-training-v1"
+GENERATOR_VERSION = "pymecari-synthetic-training-v2"
 
 
 def _hash(path: Path) -> str:
@@ -122,8 +122,13 @@ def _generate(output: Path, size: int, seed: int) -> dict[str, Any]:
         path = data / f"{name}.jsonl"
         _write_jsonl(path, rows)
         files[name] = path
-    # This is intentionally separate from every training split.  It exercises
-    # the user-dictionary path without leaking a dictionary row into training.
+    # Keep this inference-only rule out of the trainer. It uses a holdout label
+    # only to check the explicit override after scoring.
+    training_entry = _row(700_000, seed=seed)
+    files["training_dictionary"] = data / "training_dictionary.tsv"
+    files["training_dictionary"].write_text(
+        f"{training_entry['surface']}\t{training_entry['pron']}\n", encoding="utf-8", newline="\n"
+    )
     dictionary_path = data / "independent_dictionary.tsv"
     dictionary_path.write_text(
         f"{holdout[0]['surface']}\t{holdout[0]['pron']}\n", encoding="utf-8", newline="\n"
@@ -195,6 +200,8 @@ def _command(args: argparse.Namespace, output: Path, stage: str) -> list[str]:
         "--epochs",
         str(args.epochs),
     ]
+    if stage == "base":
+        command.extend(("--user-dictionary", str(data / "training_dictionary.tsv")))
     if stage == "continuation":
         # The trainer needs the mutable float model, not the fixed8 inference
         # artifact.  Keep the quantized candidate for reload/evaluation only.
@@ -305,6 +312,10 @@ def _execute(args: argparse.Namespace, output: Path, metadata: dict[str, Any]) -
     base_report_path = output / "base" / "report.json"
     if base_report_path.exists():
         base_report = json.loads(base_report_path.read_text(encoding="utf-8"))
+        if base_report["inputs"]["user_dictionary"] != _hash(
+            output / "data" / "training_dictionary.tsv"
+        ):
+            raise ValueError("the trainer did not record the independent dictionary")
         report["controls"].update(
             {
                 "dev_changed_count": len(base_report.get("changed_ids", [])),

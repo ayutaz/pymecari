@@ -1,7 +1,7 @@
 # v0.7.0 reading, numeric and Unicode follow-up
 
-This note records the reading-side changes made on the `chore/upstream-v070`
-worktree. The standard Mecari model and the default `profiles()` groups remain
+This note records the reading-side changes made on the `feat/v070`
+branch. The standard Mecari model and the default `profiles()` groups remain
 unchanged.
 
 ## Implemented

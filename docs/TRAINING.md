@@ -1,4 +1,4 @@
-# 発音の追加学習（0.6）
+# 発音の追加学習（0.7）
 
 `pymecari train` は手元の訂正を使い、指定したモデル（既定は `prons_pitch`）の派生モデルを新しいディレクトリに作ります。
 推論の標準モデルは変更しません。学習用ツールを実行できるのは Linux x86_64（WSL2 を含む）と Linux aarch64 です。
@@ -64,6 +64,26 @@ pymecari train --train train.jsonl --dev dev.jsonl --check
 
 `--check` はデータの形式と重複だけを検査します。`--holdout held.jsonl` は同じ形式で指定します。`--check` では重複検査、実際の学習時には学習後の独立評価に使います。
 モデルのダウンロードや学習は起きません。上の短い例は入力確認用です。
+
+### 独立したユーザー辞書
+
+学習データに含まれない読みを学習器の辞書へ追加する場合は、`--user-dictionary`
+で UTF-8 の TSV または CSV を指定します。各行は表記と発音の2列で、発音は
+ひらがなです。学習用辞書は上流の `dictionary.ltsv` 形式に合わせるため、
+`accent_type` 付きの行は受け付けません。重複した表記や、承認済み学習データと
+異なる発音の衝突は、学習前と `--check` の両方でエラーになります。同じ表記と
+発音が学習データと追加辞書の両方にある場合は1件に統合します。
+
+```sh
+pymecari train --check --train train.jsonl --dev dev.jsonl \
+  --user-dictionary user-dictionary.tsv
+pymecari train --train train.jsonl --dev dev.jsonl \
+  --user-dictionary user-dictionary.tsv --tools "$KIT" --output user-run
+```
+
+レポートには辞書ファイルの SHA-256、エントリ数、dev と holdout で表記が一致した件数を記録します。評価時は重なりを確認してください。辞書の内容は
+入力データとは別に管理し、学習結果の `report.json` に文や表記そのものは保存しません。
+学習用辞書は学習器の補助入力で、推論時に自動適用される `UserDictionary` ではありません。
 
 ### 合成データによる再現可能な演習
 

@@ -639,8 +639,16 @@ family uses no model. Forward cache keys include auxiliary SHA-256 and aligner m
 
 ## Optional N-best and ambiguity contracts in 0.7
 
+- `training.train(..., user_dictionary=path)` and `train --user-dictionary`
+  merge a separate pronunciation lexicon with the approved training pairs.
+  Only the opt-in path records its SHA-256, entry count and surface matches
+  against development and holdout examples. Duplicate surfaces inside the
+  file, conflicts with approved pronunciations, and accent annotations fail
+  during preflight. A matching holdout surface warrants a leakage review.
 - `Analyzer.analyze_nbest(text, k=5, max_output_bytes=0)` is opt-in and
-  bounded (`1 <= k <= 64`). `analyze_nbest_batch` and `analyze_nbest_iter`
+  bounded (`1 <= k <= 64`). Both this method and `diagnostics` check
+  `0 <= max_output_bytes <= 16 MiB` before crossing the ABI. Zero selects
+  the native default. `analyze_nbest_batch` and `analyze_nbest_iter`
   preserve input order. The regular top-1 API does not call this path.
 - `AnalysisCandidate.score` is the native decoder's raw path score when
   available; it is not a probability or calibrated confidence. The native

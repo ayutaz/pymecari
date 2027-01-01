@@ -1407,6 +1407,8 @@ PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
 - アクセントの正解は、辞書的に確かな 9 文（箸/橋/端、雨/飴、柿/牡蠣、紙/神）だけに付けた。形式は「句の発音:核の位置」を `/` で区切る（0 = 平板）。
 - 正解は作成者の判断で、第三者の検証は受けていない。
 
+<!-- DATASETS:END -->
+
 ## v0.7.0 大規模分割・復旧・連続稼働
 
 `pymecari preprocess --workers N --shards N` は、入力をレコード境界の
@@ -1443,6 +1445,13 @@ python scripts/verify_shard_manifest.py \
 `c4d4e6bb2b9d985ee1e3da939d856e91b7b6b7db7e38c272eda7ed940dcf7c4e` だった。
 `20,000` 行ではマニフェスト作成後に停止し、停止直後は `state=running, done=0`
 となった後、`--resume` で4/4完了・ID順・件数・SHA-256を検証できた。これは性能値
-ではなく、停止・再開の機械的な再現結果である。同じサイズの part を1 byteだけ
-変更する検査も、v0.7.0 の `output_sha256` により拒否された。
-<!-- DATASETS:END -->
+ではなく、停止・再開の機械的な再現結果である。
+
+同じ Windows 11 Education x64、Ryzen 9 5900X、CPython 3.12.13 で、開発版
+`a6e6bd1` の Windows x64 wheel でも 20,000 行を再試験した。
+`--workers 2 --shards 4 --interrupt-seconds 1.8 --exercise-corruption` を指定。
+中断時は `running` で 0/4、再開後は `merged` で 4/4、エラー 0 件。
+全行の ID 順と件数を検査し、出力 SHA-256 は
+`721fd4aa1908212a6af3c872c3b0c50e4e040a752af2f0ed6fd60ae620086f3c`。
+同じサイズの part を 1 byte だけ変更した場合に検査が失敗することも確認した。
+この規模では完了済みシャードがある場合の再開や 1 億行での挙動は評価できない。

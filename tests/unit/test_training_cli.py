@@ -43,6 +43,49 @@ def test_validate_no_tools_or_models(tmp_path, capsys):
     assert _training._sample(sample()).markup() == "[目下]{もっか}の課題"
 
 
+def test_user_training_dictionary_is_validated_and_recorded(tmp_path, capsys):
+    args = inputs(tmp_path)
+    dictionary = tmp_path / "dictionary.tsv"
+    dictionary.write_text("固有語\tこゆうご\n", encoding="utf8")
+    assert cli.main([*args, "--check", "--user-dictionary", str(dictionary)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["user_dictionary_entries"] == 1
+    assert report["user_dictionary_dev_matches"] == 0
+    assert report["user_dictionary_holdout_matches"] == 0
+    assert report["inputs"]["user_dictionary"] == _training._hash(dictionary)
+
+
+@pytest.mark.parametrize(
+    ("contents", "message"),
+    [
+        ("固有語\tこゆうご\n固有語\tこゆうご\n", "duplicate surface"),
+        ("固有語\tこゆうご\t1\n", "accent_type"),
+        ("目下\tめした\n", "conflicts with approved"),
+    ],
+)
+def test_user_training_dictionary_rejects_duplicates_accent_and_conflicts(
+    tmp_path, contents, message, capsys
+):
+    args = inputs(tmp_path)
+    dictionary = tmp_path / "dictionary.tsv"
+    dictionary.write_text(contents, encoding="utf8")
+    assert cli.main([*args, "--check", "--user-dictionary", str(dictionary)]) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_user_training_dictionary_is_merged_deterministically(tmp_path):
+    dictionary = tmp_path / "dictionary.tsv"
+    dictionary.write_text("固有語\tこゆうご\n目下\tもっか\n", encoding="utf8")
+    folder = tmp_path / "run"
+    folder.mkdir()
+    train = [_training._sample(sample())]
+    extra = _training._load_user_training_dictionary(dictionary)
+    _training._write_training_dictionary(folder, train, extra)
+    assert (folder / "dictionary.ltsv").read_text(encoding="utf8") == (
+        "surface:固有語\tpron:こゆうご\nsurface:目下\tpron:もっか\n"
+    )
+
+
 @pytest.mark.parametrize(
     "changes",
     [

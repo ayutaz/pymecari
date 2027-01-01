@@ -32,6 +32,8 @@ _MAX_EPOCHS = 100
 _MIN_PARAMETER = 1e-8
 _MAX_PARAMETER = 1e4
 _MAX_LATTICE_THREADS = 256
+_ASCII_CONTROL_MIN = 0x20
+_ASCII_DELETE = 0x7F
 # Mecari's pinned trainer constructs ``std::mt19937_64`` with its standard
 # default seed.  The trainer does not expose a seed flag, so record the pinned
 # default rather than pretending that callers can choose one.
@@ -41,6 +43,57 @@ _UPSTREAM_DEFAULT_SEED = 5489
 def _hash(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _load_user_training_dictionary(path: Path | None) -> dict[str, str]:
+    """Load an independent pronunciation dictionary for the upstream trainer."""
+    if path is None:
+        return {}
+    source = path.expanduser().resolve(strict=True)
+    if not source.is_file():
+        raise ValueError("--user-dictionary must refer to a regular file")
+    try:
+        dictionary = UserDictionary.load(source, duplicate="error")
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"invalid user training dictionary {source}: {exc}") from exc
+    entries: dict[str, str] = {}
+    for surface, pron, accent in dictionary:
+        if any(
+            ord(char) < _ASCII_CONTROL_MIN or ord(char) == _ASCII_DELETE for char in surface + pron
+        ):
+            raise ValueError(
+                f"user training dictionary {source} contains a control character for {surface!r}"
+            )
+        if accent is not None:
+            raise ValueError(
+                f"user training dictionary {source} contains accent_type for {surface!r}; "
+                "the upstream training dictionary accepts pronunciations only"
+            )
+        entries[surface] = pron
+    if not entries:
+        raise ValueError(f"user training dictionary {source} is empty")
+    return entries
+
+
+def _write_training_dictionary(folder: Path, train: list[Sample], extra: dict[str, str]) -> None:
+    _validate_training_dictionary(train, extra)
+    entries = {(sample.surface, sample.pron) for sample in train}
+    entries.update(extra.items())
+    (folder / "dictionary.ltsv").write_bytes(
+        "".join(f"surface:{surface}\tpron:{pron}\n" for surface, pron in sorted(entries)).encode()
+    )
+
+
+def _validate_training_dictionary(train: list[Sample], extra: dict[str, str]) -> None:
+    approved: dict[str, set[str]] = defaultdict(set)
+    for sample in train:
+        approved[sample.surface].add(sample.pron)
+    for surface, pron in extra.items():
+        previous = approved.get(surface)
+        if previous and pron not in previous:
+            raise ValueError(
+                f"user training dictionary conflicts with approved training data for {surface!r}"
+            )
 
 
 @dataclass(frozen=True)
@@ -318,7 +371,7 @@ def _settings(args: argparse.Namespace) -> dict[str, float]:
     return settings
 
 
-def _train(  # noqa: PLR0912
+def _train(  # noqa: PLR0912, PLR0915
     args: argparse.Namespace, *, emit: bool = True
 ) -> dict[str, Any]:
     if args.tools is not None and getattr(args, "auto_tools", False):
@@ -346,6 +399,8 @@ def _train(  # noqa: PLR0912
     train = _load(args.train, keys, texts, allow_accent=args._allow_accent)
     dev = _load(args.dev, keys, texts, allow_accent=args._allow_accent)
     held = _load(args.holdout, keys, texts, allow_accent=args._allow_accent) if args.holdout else []
+    user_dictionary = _load_user_training_dictionary(getattr(args, "user_dictionary", None))
+    _validate_training_dictionary(train, user_dictionary)
     if args._allow_accent:
         for label, rows in (("train", train), ("dev", dev)):
             if not any(row.accent_type is not None for row in rows):
@@ -406,11 +461,22 @@ def _train(  # noqa: PLR0912
             "machine": platform.machine(),
         },
     }
+    if getattr(args, "user_dictionary", None) is not None:
+        summary["inputs"]["user_dictionary"] = _hash(
+            Path(args.user_dictionary).expanduser().resolve(strict=True)
+        )
+        summary["user_dictionary_entries"] = len(user_dictionary)
+        summary["user_dictionary_dev_matches"] = sum(
+            sample.surface in user_dictionary for sample in dev
+        )
+        summary["user_dictionary_holdout_matches"] = sum(
+            sample.surface in user_dictionary for sample in held
+        )
     if args.accent_only_train:
         summary["inputs"]["accent_only_train"] = _hash(Path(args.accent_only_train))
         summary["inputs"]["accent_only_dev"] = _hash(Path(args.accent_only_dev))
     if not args.check:
-        _produce(args, train, dev, held, spec, summary)
+        _produce(args, train, dev, held, spec, summary, user_dictionary)
     if emit:
         print(json.dumps(summary))
     return summary
@@ -423,6 +489,7 @@ def _produce(  # noqa: PLR0913, PLR0915, PLR0917
     held: list[Sample],
     spec: models.ModelSpec,
     summary: dict[str, Any],
+    user_dictionary: dict[str, str],
 ) -> None:
     model_name = summary["model"]
     initial_model = (
@@ -446,10 +513,7 @@ def _produce(  # noqa: PLR0913, PLR0915, PLR0917
                 file = folder / f"{name}.mcorpus"
                 file.write_bytes(_corpus(rows))
                 summary[name + "_sha256"] = _hash(file)
-            dictionary = sorted({(s.surface, s.pron) for s in train})
-            (folder / "dictionary.ltsv").write_bytes(
-                "".join(f"surface:{s}\tpron:{p}\n" for s, p in dictionary).encode()
-            )
+            _write_training_dictionary(folder, train, user_dictionary)
             if initial_model is not None:
                 standard_analyzer = Analyzer(model_name, model_path=initial_model, offline=True)
             else:
@@ -563,6 +627,11 @@ def register(parser: argparse.ArgumentParser) -> None:
         "--initial-model",
         type=Path,
         help="custom compatible model to continue training from; never modified",
+    )
+    parser.add_argument(
+        "--user-dictionary",
+        type=Path,
+        help="independent UTF-8 TSV or CSV surface/pron dictionary to add to training",
     )
     parser.add_argument(
         "--allow-uptraining-alignment-failures",
