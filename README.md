@@ -1,6 +1,10 @@
 # pymecari
 
-[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [Documentation](https://ayutaz.github.io/pymecari/) · [PyPI](https://pypi.org/project/pymecari/)
+[English](https://github.com/ayutaz/pymecari/blob/main/README.md) · [日本語](https://github.com/ayutaz/pymecari/blob/main/README_ja.md) · [Documentation](https://ayutaz.github.io/pymecari/) · [Examples](https://github.com/ayutaz/pymecari/tree/main/examples/)
+
+[![PyPI](https://img.shields.io/pypi/v/pymecari?label=PyPI)](https://pypi.org/project/pymecari/)
+[![CI](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/ayutaz/pymecari/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![Build wheels](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml/badge.svg?branch=main&event=push)](https://github.com/ayutaz/pymecari/actions/workflows/build-wheels.yml?query=branch%3Amain+event%3Apush)
 
 Get the **reading, pronunciation and pitch accent** of Japanese text in Python. In 「今日はいい天気です」, the written reading of 「今日は」 is **きょうは**, while the spoken form is **きょーわ**.
 

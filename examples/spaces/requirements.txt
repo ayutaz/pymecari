@@ -1,2 +1,2 @@
-pymecari==0.5.1
+pymecari==0.6.0
 gradio==6.34.0
