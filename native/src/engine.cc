@@ -714,7 +714,11 @@ uint32_t CharAt(const std::vector<uint32_t>& table, size_t byte_offset) {
 template <typename NodeT>
 absl::StatusOr<double> PathScore(absl::Span<const NodeT* const> nodes) {
   double total = 0.0;
-  for (const NodeT* node : nodes) {
+  // TextLatticeViterbiDecoder accumulates `gx` from EOS towards BOS.  Keep
+  // the same order so the reported finite double matches the decoder's
+  // floating-point ranking as closely as possible.
+  for (size_t i = nodes.size(); i > 0; --i) {
+    const NodeT* node = nodes[i - 1];
     if (node == nullptr || !std::isfinite(node->score)) {
       return absl::InternalError("N-best path contains a non-finite score");
     }
@@ -1448,11 +1452,11 @@ absl::StatusOr<std::string> Engine::AnalyzeNBestJson(
                 out.normalized_text = normalized;
                 out.has_normalization_changes =
                     static_cast<bool>(edits.hasChanges());
-                ABSL_RETURN_IF_ERROR(ExtractTokens<
+                ABSL_RETURN_IF_ERROR((ExtractTokens<
                     JapaneseNodeMecari, /*kIncludeAccents=*/true>(
                     raw_input, normalized, edits, lattice,
                     absl::MakeConstSpan(path), &out.tokens,
-                    &out.trailing_whitespace));
+                    &out.trailing_whitespace)));
                 ABSL_ASSIGN_OR_RETURN(
                     out.score,
                     PathScore<JapaneseNodeMecari>(absl::MakeConstSpan(path)));
@@ -1471,11 +1475,11 @@ absl::StatusOr<std::string> Engine::AnalyzeNBestJson(
                 out.normalized_text = normalized;
                 out.has_normalization_changes =
                     static_cast<bool>(edits.hasChanges());
-                ABSL_RETURN_IF_ERROR(ExtractTokens<
+                ABSL_RETURN_IF_ERROR((ExtractTokens<
                     JapaneseNodeMecariPronOnly, /*kIncludeAccents=*/false>(
                     raw_input, normalized, edits, lattice,
                     absl::MakeConstSpan(path), &out.tokens,
-                    &out.trailing_whitespace));
+                    &out.trailing_whitespace)));
                 ABSL_ASSIGN_OR_RETURN(
                     out.score, PathScore<JapaneseNodeMecariPronOnly>(
                                    absl::MakeConstSpan(path)));

@@ -164,8 +164,8 @@ class Engine {
   absl::StatusOr<std::string> AnalyzeDiagnostics(
       absl::string_view text, uint64_t max_output_bytes = 0) const;
 
-  // Opt-in bounded N-best analysis. Candidate scores are intentionally not
-  // exposed because Mecari has no stable calibrated score contract here.
+  // Opt-in bounded N-best analysis. Candidate scores are finite raw Viterbi
+  // path scores, never calibrated probabilities.
   absl::StatusOr<std::string> AnalyzeNBestJson(
       absl::string_view text, size_t nbest_size,
       uint64_t max_output_bytes = 0) const;
