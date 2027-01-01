@@ -2,7 +2,7 @@ name: Compare Python CPU readers
 on:
   push:
     branches: [chore/v070-chibi-benchmark]
-    paths: ['benchmarks/compare_chibi.py', '.github/workflows/compare-chibi.yml']
+    paths: ['benchmarks/compare_g2p.py', 'benchmarks/compare_chibi.py', '.github/workflows/compare-chibi.yml']
 permissions:
   contents: read
   actions: read
@@ -52,10 +52,26 @@ jobs:
           uv pip install wheel/*.whl 'torch==2.9.1+cpu' numpy safetensors --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
           uv pip install --no-deps 'git+https://github.com/simulacra-inc/chibi-yomi.git@14a55e047fb4457ca527c20e04637280786b8268'
           python -c 'import pymecari; pymecari.download_model("prons_pitch")'
+          uv pip install 'haqumei==0.12.5' 'yomogi==2.0.0' 'pyopenjtalk-plus==0.4.1.post11'
+      - name: Check extra readers and CPU scaling
+        env:
+          PYMECARI_OFFLINE: "1"
+          RAYON_NUM_THREADS: "1"
+        run: |
+          for engine in haqumei yomogi pyopenjtalk-plus scaling; do
+            .comparison/bin/python -u benchmarks/compare_g2p.py "$engine"
+          done
+      - name: Check original Open JTalk in its own import path
+        run: |
+          uv pip install --python .comparison/bin/python --target original --no-deps pyopenjtalk==0.4.1
+          uv pip install --python .comparison/bin/python tqdm
+          PYTHONPATH=original .comparison/bin/python -u benchmarks/compare_g2p.py pyopenjtalk
       - name: Measure paired readings, accents and latency
         run: PYMECARI_OFFLINE=1 .comparison/bin/python -u benchmarks/compare_chibi.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: comparison-aggregates
-          path: paired.json
+          path: |
+            paired.json
+            reports/*.json
           if-no-files-found: error
