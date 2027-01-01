@@ -1,0 +1,61 @@
+name: Compare Python CPU readers
+on:
+  push:
+    branches: [chore/v070-chibi-benchmark]
+    paths: ['benchmarks/compare_chibi.py', '.github/workflows/compare-chibi.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PYMECARI_NUM_THREADS: "1"
+      PYTHONHASHSEED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-linux-x86_64
+          path: wheel
+          run-id: 53117232695
+          github-token: ${{ github.token }}
+      - name: Verify inputs
+        run: |
+          echo "79bade6583d675dbf732a4dc15fc0962bf08d89cd093fc8c7f387699f5fb4a0a  $(echo wheel/*.whl)" | sha256sum -c -
+          mkdir -p model text_kana e2e_symbol
+          get() { curl --retry 3 -fsSL "$1" -o "$2"; }
+          for file in config.json model.safetensors; do
+            get "https://huggingface.co/simulacra-inc/chibi-yomi/resolve/d76d99c3c193db5bdd3086cb1723e80fb70749fd/$file" "model/$file"
+          done
+          echo 'e39c28fdb8f839eb19b36f0d000b7000e5476e68c3a26f4c409241d8578037c0  model/model.safetensors' | sha256sum -c -
+          test "$(git hash-object model/config.json)" = bf304cdb1f69d36603ea82f6b708ec6d2f783e42
+          for file in text_kana/basic5000.yaml e2e_symbol/phoneme.yaml; do
+            get "https://raw.githubusercontent.com/sarulab-speech/jsut-label/1978271ca6212e1ea742da8f149160f5679e8971/$file" "$file"
+          done
+          get https://huggingface.co/datasets/Parakeet-Inc/joyo-kanji-yomi-benchmark-parakeet/resolve/7d2d6a1c6df53d109bfe7386e7ecfa4d2b406e75/data/common_kanji_source.jsonl jkyb.jsonl
+          echo '95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863  jkyb.jsonl' | sha256sum -c -
+      - name: Install Python readers in isolation
+        run: |
+          python -m pip install uv
+          uv venv .comparison
+          source .comparison/bin/activate
+          uv pip install wheel/*.whl 'torch==2.9.1+cpu' numpy safetensors --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          uv pip install --no-deps 'git+https://github.com/simulacra-inc/chibi-yomi.git@14a55e047fb4457ca527c20e04637280786b8268'
+          python -c 'import pymecari; pymecari.download_model("prons_pitch")'
+      - name: Measure paired readings, accents and latency
+        run: PYMECARI_OFFLINE=1 .comparison/bin/python -u benchmarks/compare_chibi.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: comparison-aggregates
+          path: paired.json
+          if-no-files-found: error
