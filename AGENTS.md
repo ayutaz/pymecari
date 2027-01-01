@@ -65,6 +65,8 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 
 ### CI と配布検証の境界
 
+`develop` への PR では `.github/ci/scope.py` が変更に応じて試験を選ぶ。マージ直後の再実行は行わない。
+パッケージのリリース PR は CI 内、main への反映後は Build wheels、タグは Release 内で各 wheel の結果を確認する。
 `build-wheels.yml` の設定上は、Linux x86_64/aarch64、macOS arm64/x86_64、
 Windows x86_64/arm64 の6 wheelを作り、各 wheel で CPython 3.11–3.15 と
 free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行する。macOS arm64 はビルド機で 2 組、それ以外は別のランナーで 4 組に分ける。これは設定された
