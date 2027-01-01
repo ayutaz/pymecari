@@ -74,7 +74,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - 数値（速度・メモリ・サイズ・精度）は実測値だけ。測った環境（OS、CPU、Python、モデルの版）を併記する。
   過去の測定記録（BENCHMARKS.md の表、PIPER_PLUS.md の実測）は、当時の版のまま残す。書き換えるのは測り直したときだけ。
 - 未検証は 🚧 と `<!-- TODO(verify): … -->`。検証してから ✅ にする。
-- README.md と README_ja.md は同じ内容に保つ。両方の冒頭に PyPI、CI、Build wheels のバッジを残し、CI と Build wheels は `main` への push の結果を表示する。Pages の入口は日本語と英語、API リファレンスは英語。ベンチマーク、DATASET_PREPROCESSING、PIPER_PLUS、TRAINING は日本語で要点を説明する。
+- README.md と README_ja.md は同じ内容に保つ。両方の冒頭に PyPI、CI、Build wheels のバッジを残し、CI と Build wheels は `main` への push の結果を表示する。
 - Pages の記事は読み手が知りたいことから書く。最初に具体例と答えを置き、1文で伝えることを1つに絞る。
   精度は何を何件中何件正しく読めたか、速度は何を出力し、どの時間を含めたかを明記する。
   公開版と開発版を区別し、測定条件・再現手順・元データへ案内する。Wiki に同じ表を転記しない。
@@ -82,6 +82,19 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - 公開 API の変更は `docs/design/python_api_contract.md`、`docs/API.md`、`docs/reference/`、`mkdocs.yml`、使用例にも反映する。`python -m mkdocs build --strict` を実行する。手順変更時には `AGENTS.md` と関連する全 skill を照合する。
 - 「非公式」「コミュニティ」を明記し、Google 公式と誤認させる表現を使わない。
 - LICENSE は Apache-2.0 の原文のまま（末尾の `Copyright [yyyy] [name of copyright owner]` は APPENDIX の雛形なので書き換えない）。
+
+## 開発と同時に Pages を更新する
+
+- 機能や検証結果に変更があれば、依頼を待たずに同じ作業で利用者向けの差分を反映する。作業日誌の追記は不要。
+  機能・CLI の変更なら使い方と実行例、モデル更新なら出力例と移行手順、実測更新なら `BENCHMARKS` と版別の測定記録、対応環境なら `PLATFORMS` を確認する。
+- 公開の既定は英語（`docs/<名前>.md`）、日本語は `docs/<名前>.ja.md`。新しい画面は両方用意し、`mkdocs.yml` の英語ナビと `nav_translations` を同時に更新する。
+  見出し、表、ボタン、説明、画像の代替文は各言語で書き、別言語の原典を示すときはリンクに言語を明記する。サンプルの日本語入力や API 名は翻訳しない。
+- 速度・精度・メモリは同じ実測ファイルと実行環境を両言語で照合する。例文は該当の公開版で実行する。
+  新機能の原稿は候補ブランチで検証し、公開許可前の版を公開サイトに含めない。非公開の計画やログは `docs/` に入れない。
+- `scripts/ci/requirements-docs.txt` の環境で `python -m mkdocs build --strict`。英語と日本語の同じページを往復し、
+  スマホ幅とPC幅でリンク、検索、図表、コード、OGP・Xカードを確認する。主画像や紹介文の変更時は `docs/illustrations/share-{en,ja}.png` と各ページのメタ情報も更新する。
+- PR の Docs site が成功したら依頼された統合先まで進める。develop では公開されない。main に反映した対象パスの変更は `docs.yml` が自動で公開するので、重複した手動実行は不要。
+  デプロイ成功後、公開 URL の `/pymecari/` と `/pymecari/ja/`、変更したページ、共有画像、検索結果を確認する。外部への投稿や配布は別途許可された範囲に限る。
 
 ## ユーザーとのやりとり
 

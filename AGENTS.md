@@ -106,6 +106,8 @@ free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行�
 - `accent_type` の `0`（平板）と `None`（アクセント情報なし）を混同しない。
 - Mecari は品詞推定器ではない。品詞・原形を出す機能を足さない。
 - README.md と README_ja.md は同じ内容に保つ。
+- 機能・モデル・測定値を変更したら `pymecari-dev-workflow` の「開発と同時に Pages を更新する」に従い、
+  英語（既定）と日本語（`.ja.md`）のガイドを同時に見直す。main からの自動公開前に未公開版の混入を確認する。
 
 ## Claude Code の skill
 
