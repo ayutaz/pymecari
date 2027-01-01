@@ -1,5 +1,41 @@
 # Python API contract (internal, v0)
 
+### Pronunciation adaptation (0.6)
+
+The [train command](../TRAINING.md) and `pymecari.training.train` share the
+private `_training` driver. It consumes approved character spans in disjoint
+JSONL, CSV, TSV (UTF-8) or Parquet inputs. Parquet requires PyArrow. Validation never invokes the tools. A successful fit writes
+a `pymecari-training-v1` report and publishes the fixed8 candidate last.
+The optional pre-quantization file is for diagnostics. The holdout is checked
+for overlap and excluded from optimizer input and model selection.
+Loading a candidate requires an explicit `Analyzer(model_path=...)`.
+
+### Speech feature alignment (0.6)
+
+`pymecari.tts.speech_features` requires a `prons_pitch` analysis. It returns
+immutable phone and pitch tuples, pause offsets, token counts and the original
+`AnalysisMapping`. Phone count equals pitch count and the sum of token counts.
+An inconsistent mapping or a consumer span that splits a spoken token fails.
+
+### Ordered phone streams (0.6)
+
+`Analyzer.g2p_iter` inherits lazy consumption, batch limits and first-error
+ordering from `analyze_iter`. Each element matches `g2p` on the same text.
+`g2p_batch` validates every input before inference and returns a list.
+The native GIL-enabled path now consumes structured results as they arrive.
+The free-threaded batch path retains parallel Python result construction.
+
+### Open JTalk migration (0.6)
+
+`pymecari.compat.pyopenjtalk.g2p(text, kana=False, join=True)` uses
+`prons_pitch` and returns a string when joined, otherwise a list of strings.
+The kana units are Mecari tokens with punctuation. Phone mode uses the
+existing devoicing heuristic. `pymecari.g2p` remains list-valued and returns
+moras in kana mode. `import_user_dictionary(path)` validates a 15-field
+UTF-8 CSV into an in-memory `DictionaryImport(dictionary, accepted, warnings)`.
+It has no global effect and writes nothing. See [migration](../OPENJTALK.md).
+
+
 Shared by every module owner. Change only by agreement (update this file in the same change).
 
 ## Native layer: `pymecari._native`
@@ -38,7 +74,8 @@ AUX_MODELS: dict[str, ModelSpec]   # "pron_aligner", "foreign_to_kana", "tenji_w
 # aliases accepted: "mecari_prons_pitch", "mecari_prons_pitch.bin.xz", "mecari_prons_pitch.bin"
 @dataclass(frozen=True, slots=True) class ModelSpec: name, filename, sha256, size, url, pron_type: PronType, has_pitch_accent,
                                           bin_size: int | None = None, bin_sha256: str | None = None,  # uncompressed .bin (pinned)
-                                          kind: str = "analyzer"                                       # or "pron_aligner"
+                                          kind: str = "analyzer", release: str = MODEL_RELEASE,
+                                          project: str = "google/mecari", cache_namespace: str | None = None
     is_compressed: bool                      # property: release filename ends in .xz
 def resolve_model(name: str | ModelSpec) -> ModelSpec   # unknown name -> ValueError; other types -> TypeError
 def cache_dir() -> Path                       # PYMECARI_CACHE_DIR > XDG_CACHE_HOME/pymecari (absolute only) > %LOCALAPPDATA%\pymecari\Cache (Windows) / ~/.cache/pymecari
@@ -202,6 +239,9 @@ pymecari.analyzer.usable_cpu_count() -> int  # PYMECARI_NUM_THREADS, affinity, c
   `split_moras` passed to `Analyzer._from_engine` keeps the original path.
 - `analyze_iter()` keeps at most two batches in memory, raises (or yields, with `on_error="return"`)
   per-text errors, and cancels pending work when closed or interrupted.
+  Lone surrogates are per-text AnalysisError values with no native status.
+  Type errors and input iterator exceptions surface after the valid prefix.
+  They are terminal even in return mode. Stream indices count from zero across batches.
 - `num_threads=None` now follows `usable_cpu_count()` (still capped at 32); before it ignored cgroup quotas.
 
 ## Additions for memory-mapped model loading (2026-12-17, ABI v1 minor 2)
@@ -243,6 +283,9 @@ Public:
 ```python
 pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | None = None)  # types
 pymecari.UserDictionary(entries=())            # pymecari._markup; .add(), .load(path), .save(path), .find(text)
+pymecari.ContextRule(surface, pron, left="", right="", accent_type=None)
+pymecari.ContextMatch(start, end, rules, override)
+pymecari.ContextDictionary(rules)
 Analyzer.analyze_with(text, overrides=(), *, dictionary=None) -> AnalysisResult
 Analyzer.to_markup(text, overrides=(), *, dictionary=None) -> str
 Analyzer.analyze_markup(markup, *, ignore_accent=False) -> AnalysisResult
@@ -265,7 +308,39 @@ atomic replacement. `copy()`, `snapshot()`, `with_entry()`, `updated()`, `withou
 `remove()` return independent dictionaries and do not mutate the source. A dictionary snapshot is
 used for one analysis configuration, so concurrent updates cannot change an in-flight lookup.
 
-`pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False)` returns an
+ContextDictionary is a separate, read-only snapshot of ContextRule values.
+It exposes iteration in input order, find(text), explain(text), save(path)
+and load(path). Report original Python str offsets even when `normalize=True`
+enables NFKC matching. By default, `boundary=True` prevents matches inside
+ASCII identifiers and decimal or thousands groups, including wide forms.
+Scan left to right, skip ineligible surfaces, prefer the longest surface,
+then highest integer `priority` (default 0), then the largest combined length of immediately adjacent literal left and right contexts.
+Reserve the matched span even for ties. Equal (pron, accent_type) outputs
+collapse to one ReadingOverride. Distinct outputs mean no override at this
+span. ContextMatch.rules records the top-ranked rules in input order and
+ContextMatch.override records the choice before explicit overrides are applied.
+
+The CLI recognizes the case-insensitive suffix `.context.json` for `--user-dict`.
+Read `pymecari-context-v1` with `format` and `rules` (array) and default
+normalization off. Write `pymecari-context-v2` with the additional boolean
+`normalize`. Rules may include integer `priority` and boolean `boundary`.
+Each rule requires `surface` and `pron`, with optional `left`, `right`
+(single-line strings defaulting to empty) and `accent_type` (integer >= 0 or null).
+Unknown fields, duplicate keys, identical duplicate rules and invalid readings
+are rejected. Output is atomic UTF-8 JSON with LF line endings. Input accepts
+a UTF-8 BOM. Checkpoints use the SHA-256 of the original file bytes.
+
+When requested, `include_accent=True` returns the original and normalized
+token envelopes and half-open indices into the flattened mora and phoneme
+sequences for each phrase. The mapper reuses the converter's grouping by
+pronunciation part. Two phrases can cover the same token without duplicating
+output units. The nucleus is a global zero-based mora index only when the
+kana sequence agrees and the accent has a known fall. The mapping preserves
+the original accent type including 0 and None. No phrases gives an empty tuple.
+Without the option, `AnalysisMapping.accent_phrases` is None and serialization
+retains its previous keys.
+
+`pymecari.map_analysis(result, *, extended=False, aligner=None, robust=False, include_accent=False)` returns an
 `AnalysisMapping` containing token, mora, phoneme, and uncovered-text records. `TextSpan.start`
 and `end` are Python code-point offsets; `byte_start` and `byte_end` are UTF-8 byte offsets.
 Without `aligner`, mora and phoneme spans are deliberately token-granular (`exact=False`). An
@@ -292,13 +367,14 @@ uncovered text is `ignored`, special pronunciation markers are `pause` or `ignor
 character-level alignment is invented for any of them. A normalized string is not a reversible
 representation of the original string.
 
-## Additions for auxiliary models (2026-12-24, ABI v1 minor 5 candidate)
+## Additions for auxiliary models (2026-12-24, ABI v1 minor 4)
 
 Native (`pymecari._native`), available when `abi_minor_version() >= 4`:
 
 ```python
 def has_aux_api() -> bool
-def has_tenji_api() -> bool
+def has_tenji_api() -> bool               # minor >= 5
+def has_standalone_foreign_api() -> bool # minor >= 6
 class NativeEngine:
     def foreign_to_kana(self, text: str) -> list[dict[str, Any]]   # [{"surface", "pron" | None}]
 class NativePronAligner:                                          # mecari_pron_aligner_*
@@ -308,8 +384,8 @@ class NativePronAligner:                                          # mecari_pron_
     def close(self) -> None
 ```
 
-Models: `pymecari.models.AUX_MODELS = {"pron_aligner": ModelSpec(...)}`; `ModelSpec.kind`
-(`"analyzer"` for `MODELS`, `"pron_aligner"`). `resolve_model` and the cache functions accept aux
+`ModelSpec.kind` is `"analyzer"` for `MODELS` and the corresponding key for
+`AUX_MODELS` (`"pron_aligner"`, `"foreign_to_kana"` or `"tenji_whitespace"`). `resolve_model` and the cache functions accept aux
 names; `Analyzer` raises `ValueError` for them before touching the cache.
 
 Public:
@@ -331,21 +407,44 @@ aligner raises `NativeLibraryError` with a library older than minor 4 and `Pymec
 ## Command line: `pymecari.cli` (`pymecari`, `python -m pymecari`)
 
 ```text
-pymecari preprocess INPUT -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arrow]
+pymecari preprocess INPUT [--input-file PATH|GLOB ...] -o OUTPUT [--format auto|txt|jsonl|csv|tsv|parquet|arrow]
          [--output-format jsonl|csv|tsv|parquet|arrow] [--compression auto|none|gzip|zstd|xz]
          [--row-group-size 10000] [--text-field text] [--fields pron] [--prosody-style piper-plus|espnet] [--batch-size 1024]
          [--checkpoint-every 10000] [--resume] [--overwrite] [--keep-checkpoint] [--no-meta]
          [--on-error fail|skip|record] [--retry-errors] [--on-input-error fail|skip] [--replace-fields]
          [--limit N] [--cache FILE] [--progress SEC] [--workers N|auto [--shards N]]
          [--memory-limit BYTES|KiB|MiB|GiB|TiB] [--max-text-chars N] <model args>
-pymecari analyze [TEXT ...] [--fields full] <model args>
+         [--whitespace-model-path FILE] [--pron-aligner-model-path FILE]
+         [--use-pron-aligner] [--max-decompressed-bytes N]
+pymecari analyze [TEXT ...] [--fields full] [--config FILE] [--profile GROUP ...]
+         [--explain] [--progress] [--table] <model args>
+pymecari readings ACTION ...
+pymecari cache ACTION [MODEL ...] [--directory DIR] [--apply]
+pymecari diagnostics [TEXT ...] [--max-output-bytes N] <model args>
+pymecari corpus INPUT [-o OUTPUT] [--input-format plain|corpus|ltsv|detect]
+         [--output-format json|compact|pron|mcorpus|ltsv] [--on-error fail|skip]
+         [--max-text-chars N] <model args>
+pymecari tenji OPERATION [TEXT ...] [--model-path FILE] [--offline]
+         [--profile GROUP ... | --user-dict FILE] [--overrides FILE] [--explain]
+         [--whitespace-model-path FILE] [--pron-aligner-model-path FILE]
+         [--use-pron-aligner] [--max-decompressed-bytes N] [--max-text-chars N]
+pymecari train --train TRAIN --dev DEV [--holdout FILE] [--check]
+         [--model MODEL] [--train-accent | --no-train-accent] [--offline]
+         [--tools KIT | --auto-tools] [--output DIRECTORY] [--keep-unquantized]
+         [--epochs N] [--arow-r R] [--arow-c C] [--margin-bonus M]
 pymecari download [MODEL ...] [-q/--quiet]    # default: every key of MODELS (tenji included)
 pymecari info
-<model args>: [--user-dict TSV] [-m/--model prons_pitch] [--model-path PATH] [--offline] [-t/--threads 0]
+<model args>: [--user-dict FILE] [-m/--model prons_pitch] [--model-path PATH] [--offline] [-t/--threads 0]
 ```
 
+- Repeat `--input-file` with `--workers`. The primary input comes first,
+  then each extra path or sorted glob in argument order. Resume checks the
+  ordered file identities. Stdin and duplicate files are invalid.
+- For training data, validation mode, parameters and exit codes see
+  [the training guide](../TRAINING.md). For corpus flags and Tenji
+  operations see the [command reference](../API.md#command-line).
 - `--fields`: comma-separated `pron`, `moras`, `accent`, `phonemes`, `prosody`, `normalized`,
-  `tokens`, or the Tenji-only fields `tenji_kana`, `tenji`, `tenji_kana_edits`,
+  `tokens`, or the Tenji-only fields `tenji_kana`, `tenji`, `tenji_kana_edits`, `tenji_edits`,
   `tenji_hiragana`, and `tenji_hiragana_edits`; `analyze` also takes `full` (`to_dict()`).
   `-t 0` = `usable_cpu_count()` (max 32).
 - Exit status: 0 success, 1 `PymecariError` or an I/O error (or the input changed during a run), 2 usage
@@ -407,7 +506,7 @@ pymecari info
 
 The four boolean options map directly to the upstream flags. Markup options require corpus input. The native method is optional and requires C ABI v1 minor 6; existing `Analyzer.analyze()` and older native libraries retain their previous behavior.
 
-### Columnar process additions (v0.4.0 candidate; ABI unchanged)
+### Columnar process additions (0.4.0; ABI unchanged)
 
 - `Shard.unit` defaults to `"bytes"` (old manifests remain readable), or `"rows"`.
   Row manifests add `range_unit: "rows"` and `input_rows`, with contiguous half-open
@@ -431,7 +530,7 @@ The four boolean options map directly to the upstream flags. Markup options requ
   accepts the original request or actual shard count when fewer boundaries exist.
   Symlink/junction staging roots and nested worker staging are refused.
 
-### Advisory preprocessing memory budget (v0.4.0 candidate)
+### Advisory preprocessing memory budget (0.4.0)
 
 - `_memory.memory_report()` reports current host/cgroup available bytes and
   `advisory_only`. `_memory.cgroup_memory(root, proc_cgroup)` returns smallest
@@ -450,7 +549,7 @@ The four boolean options map directly to the upstream flags. Markup options requ
   Execution plans go in metadata, not checkpoint settings: changing a budget is
   resume-compatible. Analyzer public API/defaults and native ABI are unchanged.
 
-## Tenji conversion contract (ABI minor 5 candidate)
+## Tenji conversion contract (ABI minor 5)
 
 `pymecari.tenji.TenjiConverter` is the explicit bridge to Google Tenji. It does not silently add
 foreign-script conversion to the `tenji` analyzer. The model-backed methods are:
@@ -466,11 +565,9 @@ tenji_to_hiragana(tenji) -> TenjiResult
 validated Python code-point spans. It does not promise recovery of the original kanji or other
 information removed by normalization. `kana_to_tenji` and `tenji_to_hiragana` are model-free.
 The native model-backed path requires `mecari_tenji.bin` and `ja_tenji_whitespace.bin`, with the
-pronunciation aligner optional. The local Linux native build and independent upstream reference
-comparison cover 29 Tenji conversion cases and 411 structured-analysis cases. The final installed
-wheel matrix remains a release gate; this contract does not claim that 0.5.0 has been published.
+pronunciation aligner optional. See the [0.6 audit](../audit/v060.md#pr-117) for the independent reference comparison.
 
-## Standalone foreign-to-kana contract (ABI minor 4 candidate)
+## Standalone foreign-to-kana contract (ABI minor 6)
 
 `pymecari.ForeignToKanaConverter` explicitly loads the separate
 `mecari_foreign_to_kana.bin` model. It is independent of `Analyzer` and is never
@@ -489,12 +586,9 @@ The result order and surfaces come directly from upstream's whitespace-delimited
 path for that word; pymecari does not guess or substitute a pronunciation.
 Raw and XZ models are verified by the native FlatBuffers adapter, which owns a
 16-byte aligned model copy. `close()` is idempotent, and a handle inherited
-across a process boundary must be recreated in the child. The local auxiliary
-reference comparison covered five foreign-to-kana inputs and four alignment/
-pronunciation operations with zero mismatches. The final installed-wheel matrix
-remains a release gate; this contract does not claim that 0.5.0 has been published.
+across a process boundary must be recreated in the child. See [platform coverage](../PLATFORMS.md) for the installed wheel checks.
 
-### Corpus streaming and failed-record selection (0.5 candidate)
+### Corpus streaming and failed-record selection (0.5)
 
 The `corpus` subcommand maps each nonempty line to one `analyze_options` call.
 Filename detection selects mcorpus for `.mcorpus` and LTSV for `.ltsv`.
@@ -506,3 +600,39 @@ structured output before cache lookup and inference. It writes a separate
 ordered subset and records the selection in checkpoint identity.
 Forward and reverse Tenji field families are mutually exclusive. The reverse
 family uses no model. Forward cache keys include auxiliary SHA-256 and aligner mode.
+
+## Optional workflows in 0.6
+
+- `Analyzer.analyze_batch_with` preserves order and shares immutable results for duplicates.
+- `pymecari.review` compares decisions and verifies approved JSONL or Parquet corrections.
+- `to_ipa` is a broad transcription. `tts.style_bert_vits2_features` requires
+  caller-supplied original spans and known pitch. `tts.check_inventory`
+  reports missing symbols. `compat.g2pflow.convert_readings` takes an explicit converter.
+- `tenji.japanese_to_tenji_with_reading` maps a user-supplied full reading
+  to braille, with edit positions relative to that reading.
+- `training.train` and the CLI share the [training contract](../TRAINING.md).
+  `training_kit` verifies optional downloads and installations. Import is offline.
+  A candidate is never installed as the shared default.
+  Within a split, non-overlapping corrections to the same text form one corpus
+  line. Repeated sentence IDs become `id@start-end` for per-span evaluation.
+  Training counts are corrections. `sentences` counts unique texts by split.
+  `split_examples` keeps same-text corrections with distinct IDs together.
+
+- `profiles.profile` produces finite rules. `review.scan` only proposes changes.
+  A browser approval must pass `review.apply` against original source offsets.
+- `registry.ModelRegistry` selects a verified reference within one directory.
+  Removing a reference preserves the candidate and the global default.
+- `training.render_report` aggregates target matches. Missing alignment is unknown.
+  `expected_ids` requires explicit positive results, including any annotated pitch.
+- Partial Tenji overrides expose original-to-reading `source_edits` separately
+  from the conversion's reading-to-braille `edits`. See [frontends](../API.md#optional-speech-frontends).
+
+## Additional 0.6 contracts
+
+- `profiles.merge` preserves surface length precedence and ranks later dictionaries higher within an equal span. `usage` counts only resolved matches. `import_rules` validates input before returning a snapshot.
+- Training input accepts equivalent CSV, TSV and Parquet columns. Only explicitly approved rows can be used. `audit_examples` and `split_examples` run without training. Splits preserve connected target and context groups. `compare_settings` writes a fresh directory for each offline trial and never activates a model.
+- `tts.frontend` returns separate inventory diagnostics and untimed mora features. `token_overlaps` flags split tokens without inferring phone counts.
+- Extended Tenji CLI responses keep original-to-reading edits separate from reading-to-braille edits. No C ABI changes.
+
+- `Analyzer.analyze_iter_with` processes one bounded batch at a time with the same dictionary precedence as `analyze_batch_with`. Results are ordered. A failing batch does not yield partial output.
+- `ModelRegistry.history` checks file digests before summing candidate metrics. Historical registrations without a report digest stay readable without claiming verified scores.

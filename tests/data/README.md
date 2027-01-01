@@ -62,6 +62,9 @@ CLI をビルドできない環境（macOS など。CLI は Linux でのみビ�
 
 ## golden/
 
+0.6 の推論テストは 0.5.1 で固定した次の出力を引き継ぎます。
+音素の変換や点字の空白位置、追加学習の評価は[別の検証記録](../../docs/audit/v060.md)を参照してください。
+
 `tests/data/test_sentences.tsv` の全文について、4 つのモデル（readings、readings_pitch、prons、prons_pitch）の
 期待出力を固定したファイルです。`tests/integration/test_golden_outputs.py` が全 OS でこれと照合します
 （CI のインストールテストでは 6 種類の wheel × Python 3.11〜3.15、3.13t〜3.15t で実行）。

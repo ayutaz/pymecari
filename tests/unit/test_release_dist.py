@@ -18,6 +18,8 @@ Version: 0.5.0
 License-Expression: Apache-2.0
 Summary: fixture
 Requires-Python: >=3.11
+
+[Docs](https://example.org/)
 """
 
 
@@ -90,3 +92,33 @@ def test_sdist_uses_pinned_bytes_without_editing_checkout(
     build_native.prepare_sdist_upstream(release)
     assert source.read_bytes() == b"module()\r\n"
     assert member.read_bytes() == b"module()\n"
+
+
+@pytest.mark.parametrize("link", ["[docs](docs/API.md)", "[ja]: README_ja.md", "[ex](/examples/)"])
+def test_relative_project_links_are_rejected(link: str) -> None:
+    errors: list[str] = []
+    check_dist.description(META.decode() + link, "fixture", errors)
+    assert len(errors) == 1
+    assert "relative project link" in errors[0]
+
+
+def test_readme_links_match_in_both_languages() -> None:
+    import re
+
+    links = []
+    for filename in ("README.md", "README_ja.md"):
+        readme = (Path(__file__).parents[2] / filename).read_text(encoding="utf-8")
+        errors: list[str] = []
+        check_dist.description("\n" + readme, filename, errors)
+        assert not errors
+        links.append(sorted(re.findall(r"\]\(([^)]+)\)", readme)))
+    assert links[0] == links[1]
+
+
+def test_description_normalizes_windows_metadata() -> None:
+    errors: list[str] = []
+    text = META.decode() + "Another line.\n"
+    assert check_dist.description(text, "linux", errors) == check_dist.description(
+        text.replace("\n", "\r\n"), "windows", errors
+    )
+    assert not errors

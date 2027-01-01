@@ -41,15 +41,35 @@ def _accent_mark(moras: tuple[str, ...], accent_type: int | None) -> str:
     return "".join(moras[:accent_type]) + "＼" + "".join(moras[accent_type:])
 
 
-def analyze(text: str, model: str) -> tuple[str, list[list[Any]], str, list[list[Any]]]:
+def analyze(
+    text: str, model: str, profile: bool = False
+) -> tuple[str, list[list[Any]], str, list[list[Any]]]:
     text = text[:MAX_CHARS]
-    result = pymecari.get_shared_analyzer(model).analyze(text)
+    analyzer = pymecari.get_shared_analyzer(model)
+    if profile:
+        from pymecari.profiles import profile as build_profile  # noqa: PLC0415
+
+        result = analyzer.analyze_with(text, dictionary=build_profile([text]))
+    else:
+        result = analyzer.analyze(text)
     phrases = [
         [p.text, p.pron, _accent_mark(p.moras, p.accent_type), p.accent_type]
         for p in result.accent_phrases
     ]
     tokens = [[t.surface, t.pron, t.start, t.end] for t in result.tokens]
     return result.pron, phrases, " ".join(to_phonemes(result)), tokens
+
+
+def braille(text: str, kana: str) -> tuple[str, str]:
+    """Preview the first-stage reading or an explicit full reading with edited spaces."""
+    from pymecari.tenji import TenjiConverter, kana_to_tenji  # noqa: PLC0415
+
+    if not kana:
+        with TenjiConverter() as converter:
+            kana = converter.japanese_to_kana_for_tenji(text[:MAX_CHARS]).output
+    if len(kana) > MAX_CHARS:
+        raise ValueError("kana exceeds the demo input limit")
+    return kana, kana_to_tenji(kana).output
 
 
 def build() -> Any:
@@ -67,6 +87,7 @@ def build() -> Any:
         with gr.Row():
             text = gr.Textbox(label="Text", value=EXAMPLES[0], lines=3, max_length=MAX_CHARS)
             model = gr.Dropdown(MODELS, value=MODELS[0], label="Model")
+        profile = gr.Checkbox(label="Apply 0.6 reading profile (single line)", value=False)
         button = gr.Button("Analyze", variant="primary")
         pron = gr.Textbox(label="Reading / pronunciation (hiragana)")
         phrases = gr.Dataframe(
@@ -75,9 +96,24 @@ def build() -> Any:
         )
         phonemes = gr.Textbox(label="Phonemes (pymecari.g2p)")
         tokens = gr.Dataframe(headers=["surface", "pron", "start", "end"], label="Tokens")
+        other = gr.Dropdown(MODELS, value=MODELS[-1], label="Compare with")
+        compare = gr.Button("Compare readings")
+        baseline = gr.Textbox(label="Selected model without profile")
+        alternate = gr.Textbox(label="Comparison model without profile")
+        compare.click(
+            lambda t, m, o: (analyze(t, m)[0], analyze(t, o)[0]),
+            [text, model, other],
+            [baseline, alternate],
+        )
         outputs = [pron, phrases, phonemes, tokens]
-        button.click(analyze, [text, model], outputs, api_name="analyze")
-        text.submit(analyze, [text, model], outputs)
+        button.click(analyze, [text, model, profile], outputs, api_name="analyze")
+        text.submit(analyze, [text, model, profile], outputs)
+        with gr.Accordion("Braille preview", open=False):
+            kana = gr.Textbox(
+                label="Kana and spaces (clear to regenerate from text)", max_length=MAX_CHARS
+            )
+            dots = gr.Textbox(label="Braille")
+            gr.Button("Convert to braille").click(braille, [text, kana], [kana, dots])
         gr.Examples(EXAMPLES, inputs=text)
     return demo
 

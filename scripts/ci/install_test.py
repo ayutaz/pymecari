@@ -84,6 +84,8 @@ def worker_matrix(py: Path, work: Path, env: dict[str, str], *, pandas: bool = F
             "-X",
             "faulthandler",
             HERE / "check_worker_matrix.py",
+            "--jobs",
+            "2",
             "--ipc-repetitions",
             "12" if windows else "1",
             "--report",

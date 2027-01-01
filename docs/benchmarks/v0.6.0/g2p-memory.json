@@ -1,0 +1,164 @@
+[
+  {
+    "mode": "legacy",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.622009899932891,
+    "rows_s": 1887.8647255018727,
+    "peak_rss": [
+      101068800,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "batch",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 1.86541169998236,
+    "rows_s": 2653.569718709714,
+    "peak_rss": [
+      76169216,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "iter",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.0305238999426365,
+    "rows_s": 2437.7945022660606,
+    "peak_rss": [
+      76099584,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "legacy",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.413659999961965,
+    "rows_s": 2050.8273742275233,
+    "peak_rss": [
+      101097472,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "batch",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.5266120000742376,
+    "rows_s": 1959.1452901571581,
+    "peak_rss": [
+      75452416,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "iter",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.353287599980831,
+    "rows_s": 2103.440310500221,
+    "peak_rss": [
+      75739136,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "legacy",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.58260079997126,
+    "rows_s": 1916.6725264141035,
+    "peak_rss": [
+      100950016,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "batch",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.181989000062458,
+    "rows_s": 2268.572389621721,
+    "peak_rss": [
+      75804672,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  },
+  {
+    "mode": "iter",
+    "threads": 4,
+    "model": "prons_pitch",
+    "rows": 4950,
+    "seconds": 2.2021652000257745,
+    "rows_s": 2247.7877681211494,
+    "peak_rss": [
+      75460608,
+      "psutil.memory_info().peak_wset"
+    ],
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu": "AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD",
+    "python": "3.12.13",
+    "cpus": 24,
+    "gil": true,
+    "sha256": "a68dd17da7e96d79ecd4c09e495a45cd991ae679308ebe4b58e514dd6fb7d9e6"
+  }
+]

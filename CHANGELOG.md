@@ -10,6 +10,74 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+## [0.6.0] - Pending publication
+
+Pronunciation-to-phone mapping and braille output can change. Pin
+`pymecari==0.5.1` to reproduce earlier results or finish existing jobs.
+The Mecari source (`651b2de`), models (`models-20261226` and Tenji whitespace
+`models-20261227`) and C ABI 1 minor 10 are unchanged. Training is optional
+and uses separate Linux x86_64 and aarch64 kits. No adapted model is installed by default.
+
+### Added
+
+- Check the native library and required models offline with `pymecari doctor`.
+  Named cache inspections fail for missing files. Config files respect offline requests.
+- Preview affected IDs with `readings inspect --against` and `--source`.
+  The review page warns about unsaved work. Training accepts multiple
+  non-overlapping corrections in one sentence.
+
+- Expanded optional reading groups, dictionary import and priority merging, paged review and resumable edits.
+- Validate JSONL, CSV, TSV and Parquet training data, compare settings and inspect candidate history.
+- Stream dictionary-based analysis with `Analyzer.analyze_iter_with`. Inspect or transfer verified models with `pymecari cache`.
+- Compare speech inventories and apply explicit Tenji overrides from the CLI.
+- Generate explicit reading profiles and inspect dictionary conflicts with
+  `pymecari readings`. Review proposed changes locally in an offline HTML page.
+- Compare annotated validation targets before and after quantization, select
+  local models in a registry and evaluate combinations with dictionaries.
+- Add partial Tenji overrides with two-stage alignment, ESPnet and mecari_vv
+  adapters, optional IPA rules, pyopenjtalk batches and g2pflow spans.
+- Export aligned speech phones, pitch flags and token counts from `pymecari.tts`.
+  Check a vocabulary and prepare Style-Bert-VITS2 inputs. Add broad IPA,
+  an optional g2pflow adapter and explicit full-kana braille conversion.
+- Review dictionary changes with `pymecari.review`. Add ordered priorities,
+  numeric and identifier boundaries, optional NFKC matching and
+  `Analyzer.analyze_batch_with` for repeated sentences.
+- Add `pymecari.training` and verified opt-in kit installation. Adapt readings
+  on all five analyzer models and optionally supply pitch annotations on
+  the two pitch models. No custom model becomes the default.
+- Add the local `pymecari train` validation, pronunciation training and fixed8
+  quantization workflow for separately provisioned Linux tools.
+- Package the optional training tools with ICU data and license texts. Record
+  the input hashes and optimizer settings. Compare pronunciations and accent
+  phrases before and after quantization with `--keep-unquantized`.
+- Stream phonemes with `Analyzer.g2p_iter` and reduce the number of live
+  analysis objects during native `g2p_batch` calls.
+- Offer opt-in pyopenjtalk-style return types and Open JTalk pronunciation CSV
+  previews in `pymecari.compat.pyopenjtalk`. The native G2P API is unchanged.
+- Map pitch phrases to original and normalized text, mora and phoneme
+  ranges with `map_analysis(..., include_accent=True)`.
+- Add literal context rules for pronunciation and pitch overrides with
+  `ContextRule`, `ContextDictionary` and `ContextMatch`. The CLI accepts
+  `--user-dict words.context.json` for analysis and preprocessing.
+
+### Fixed
+
+- Preserve valid rows before stream errors. Report unencodable text per row
+  with `on_error="return"` and support `preprocess --on-error record` and
+  `skip` on the native batch path.
+- Reject invalid readings and out-of-range accents in the correction import
+  example. Explain how to retry when a cached JSON result is damaged.
+
+- Use absolute documentation links in the PyPI description and check the
+  training archive separately from the Python distributions.
+- Use the correct XZ encoder callback type and skip empty copies in marisa-trie
+  (overlay 0016). The Mecari pin and public C ABI are unchanged.
+
+- Retain long-vowel context across token boundaries until a pause when
+  mapping pronunciations to phonemes.
+- Update Google Tenji to `0c520af` for whitespace candidates at the beginning
+  and end of a node. The pinned model files remain unchanged.
+
 ## [0.5.1] - 2026-12-29
 
 Pin `pymecari==0.5.0` to reproduce old readings, accents and braille or resume
@@ -495,7 +563,8 @@ only; no package was published for it.
   Linux / macOS. Fixed by `patches/0005-subako-nlp-entry-decoder-eval-order.patch`; Linux / macOS
   output is unchanged.
 
-[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.5.1...develop
+[Unreleased]: https://github.com/ayutaz/pymecari/compare/v0.6.0...develop
+[0.6.0]: https://github.com/ayutaz/pymecari/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/ayutaz/pymecari/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ayutaz/pymecari/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ayutaz/pymecari/compare/v0.3.0...v0.4.0

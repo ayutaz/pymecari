@@ -1,0 +1,9 @@
+{"id": "dev0", "text": "箸、", "surface": "箸", "pron": "はし", "accent_type": 1, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev1", "text": "橋、", "surface": "橋", "pron": "はし", "accent_type": 2, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev2", "text": "端、", "surface": "端", "pron": "はし", "accent_type": 0, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev3", "text": "雨、", "surface": "雨", "pron": "あめ", "accent_type": 1, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev4", "text": "飴、", "surface": "飴", "pron": "あめ", "accent_type": 0, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev5", "text": "柿、", "surface": "柿", "pron": "かき", "accent_type": 0, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev6", "text": "牡蠣、", "surface": "牡蠣", "pron": "かき", "accent_type": 1, "start": 0, "end": 2, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev7", "text": "紙、", "surface": "紙", "pron": "かみ", "accent_type": 2, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}
+{"id": "dev8", "text": "神、", "surface": "神", "pron": "かみ", "accent_type": 1, "start": 0, "end": 1, "approved": true, "reason": "Synthetic lexical accent fixture"}

@@ -26,6 +26,8 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 TENJI_ROOT = REPO_ROOT / ".cache" / "v051" / "tenji"
 REFERENCE_ROOT = REPO_ROOT / ".cache" / "v051" / "reference"
 REFERENCE_SOURCE = REPO_ROOT / "scripts" / "reference" / "tenji_reference.cc"
-REFERENCE_REVISION = "26ff4c953eceb3d5200496da91abebb0b4b26d7b"
+REFERENCE_REVISION = "0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2"
 ANALYZER_INPUT = REPO_ROOT / "tests" / "data" / "test_sentences.tsv"
 
 DEFAULT_MODELS = {
@@ -92,7 +94,7 @@ CASES: dict[str, list[str]] = {
 }
 
 
-def build_reference() -> Path:
+def build_reference(bazel_args: tuple[str, ...] = ()) -> Path:
     """Copy the tracked source into the fixed upstream tree and build it."""
 
     if not REFERENCE_SOURCE.is_file():
@@ -135,7 +137,10 @@ cc_binary(
 """,
         encoding="utf-8",
     )
-    command = ["bazel", "build", "--config=opt", "//reference:tenji_reference"]
+    bazel = shutil.which("bazelisk") or shutil.which("bazel")
+    if bazel is None:
+        raise RuntimeError("install bazelisk or bazel to build the reference")
+    command = [bazel, "build", "--config=opt", *bazel_args, "//reference:tenji_reference"]
     result = subprocess.run(command, cwd=TENJI_ROOT, check=False)
     if result.returncode != 0:
         raise RuntimeError(f"official Tenji reference build failed: {command!r}")
@@ -234,26 +239,31 @@ def _analyzer_projection(result: Any) -> dict[str, Any]:
     }
 
 
-def python_result(stage: str, text: str, args: argparse.Namespace) -> dict[str, Any]:
-    # Rule-only comparisons must remain usable before pymecari's native
-    # overlay is built. Model-backed stages still load it lazily here.
-    from pymecari import _native  # noqa: PLC0415
+@contextmanager
+def binding(stage: str, args: argparse.Namespace) -> Iterator[Callable[[str], dict[str, Any]]]:
+    """Load each model once and close it even on a failed comparison."""
+    from pymecari import Analyzer, _native
 
-    if stage == "kana_to_tenji":
-        return _native.kana_to_tenji(text)
-    if stage == "tenji_to_hiragana":
-        return _native.tenji_to_hiragana(text)
-    adapter = _native.NativeTenjiAdapter(
-        args.mecari_model.read_bytes(),
-        args.whitespace_model.read_bytes(),
-        args.aligner_model.read_bytes() if args.aligner_model else None,
-    )
-    try:
-        if stage == "japanese_to_kana":
-            return adapter.japanese_to_kana(text)
-        return adapter.japanese_to_tenji(text)
-    finally:
-        adapter.close()
+    if stage == "analyzer":
+        with Analyzer("tenji", model_path=args.mecari_model, offline=True) as analyzer:
+            yield lambda text: _analyzer_projection(analyzer.analyze(text))
+    elif stage == "kana_to_tenji":
+        yield _native.kana_to_tenji
+    elif stage == "tenji_to_hiragana":
+        yield _native.tenji_to_hiragana
+    else:
+        adapter = _native.NativeTenjiAdapter(
+            args.mecari_model.read_bytes(),
+            args.whitespace_model.read_bytes(),
+            args.aligner_model.read_bytes() if args.aligner_model else None,
+        )
+        try:
+            if stage == "japanese_to_kana":
+                yield adapter.japanese_to_kana
+            else:
+                yield adapter.japanese_to_tenji
+        finally:
+            adapter.close()
 
 
 def compare_stage(
@@ -261,24 +271,9 @@ def compare_stage(
 ) -> dict[str, Any]:
     reference_results = run_reference(reference, stage, texts, args)
     cases: list[dict[str, Any]] = []
-    if stage == "analyzer":
-        from pymecari import Analyzer  # noqa: PLC0415
-
-        with Analyzer("tenji", offline=True) as analyzer:
-            for index, (text, expected) in enumerate(zip(texts, reference_results, strict=True)):
-                actual = _analyzer_projection(analyzer.analyze(text))
-                cases.append(
-                    {
-                        "index": index,
-                        "input": text,
-                        "equal": actual == expected,
-                        "expected": expected,
-                        "actual": actual,
-                    }
-                )
-    else:
+    with binding(stage, args) as convert:
         for index, (text, expected) in enumerate(zip(texts, reference_results, strict=True)):
-            actual = python_result(stage, text, args)
+            actual = convert(text)
             equal = actual == expected
             cases.append(
                 {
@@ -300,9 +295,16 @@ def compare_stage(
 def main() -> int:  # noqa: PLR0911
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--bazel-arg", action="append", default=[], help="build flag (repeatable)")
     parser.add_argument("--build", action="store_true", help="build the direct upstream reference")
     parser.add_argument("--stage", choices=["all", *CASES], default="all")
-    parser.add_argument(
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument(
+        "--include-corpus",
+        action="store_true",
+        help="also compare the full analyzer corpus for both Japanese conversion stages",
+    )
+    inputs.add_argument(
         "--text", action="append", help="replace the stage vectors with this text (repeatable)"
     )
     parser.add_argument("--mecari-model", type=Path, default=DEFAULT_MODELS["mecari"])
@@ -314,7 +316,7 @@ def main() -> int:  # noqa: PLR0911
 
     if args.build:
         try:
-            args.reference = build_reference()
+            args.reference = build_reference(tuple(args.bazel_arg))
         except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
             print(f"setup error: {exc}", file=sys.stderr)
             return 2
@@ -342,10 +344,13 @@ def main() -> int:  # noqa: PLR0911
     try:
         for stage in stages:
             texts = args.text if args.text is not None else CASES[stage]
-            if stage == "analyzer" and args.text is None:
+            if args.text is None and (
+                stage == "analyzer" or (args.include_corpus and stage.startswith("japanese_"))
+            ):
                 from compare_with_cli import build_units, load_sentences  # noqa: PLC0415
 
-                texts = [unit.text for unit in build_units(load_sentences(ANALYZER_INPUT))[0]]
+                corpus = [unit.text for unit in build_units(load_sentences(ANALYZER_INPUT))[0]]
+                texts = [*texts, *corpus]
             report["stages"].append(compare_stage(stage, args.reference, texts, args))
     except (OSError, RuntimeError, ValueError, ImportError) as exc:
         print(f"comparison error: {exc}", file=sys.stderr)

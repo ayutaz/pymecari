@@ -1,6 +1,12 @@
 # 大量テキストの前処理（数百万〜数億文）
 
 
+## 0.6 に移行するとき
+
+[移行手順](MIGRATING_0_6.md)に沿って、0.5.1 の処理は同じ版で完了してください。
+辞書だけを変えたときは、下記の手順で影響を受けた行を確認できます。
+[追加学習](TRAINING.md)でモデルを変えたときは対象語を含まない文も変わり得るため、全件を再処理してください。
+
 ## 0.5 の追加機能
 
 0.4 から更新する場合は[移行手順](MIGRATING_0_5.md)を参照。
@@ -71,8 +77,14 @@ with open("out.tsv", "w", encoding="utf-8") as out:
 - `on_error="return"`: 解析できない文（たとえば孤立したサロゲートを含む文字列）で止めず、
   その位置に `AnalysisError` を返す。既定の `"raise"` では、その前までの結果を返してから例外を出す。
 - `break` でジェネレータを閉じたときや `KeyboardInterrupt` のときは、まだ始まっていない文の解析を取り消す。
+- 文字列以外の入力や入力元の読み取り例外は、直前までの正常な結果を返してから送出する。
+  `on_error="return"` で継続できるのは文ごとの解析エラーに限る。
 
 ## 3. コマンドライン（`pymecari preprocess`）
+
+キャッシュ内の JSON が壊れている場合は、エラーに表示されたファイルを保管して
+`--cache` を外すか、新しいキャッシュを指定してください。チェックポイントがある場合は
+同じ入力と解析設定で `--resume` を使えます。既存のキャッシュは自動削除しません。
 
 Python を書かずに、ファイルをまとめて処理できる。中身は `analyze_iter` と同じ処理。
 
@@ -98,16 +110,16 @@ pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         
 | `--resume` | チェックポイントから再開する。出力に影響するものが 1 つでも違えば、違う項目を表示して拒否する（下記）。チェックポイントより後に書かれた出力は切り捨てる |
 | `--no-meta` | 完了時に `<出力>.meta.json`（件数・エラー数・チェックポイントと同じ設定）を書かない |
 | `--on-error fail\|skip\|record` | 解析できない文で止める（既定）／その行を落とす／`error` 欄つきで出力する |
-| `--retry-errors` | 0.5 候補。前回の `error` が空でない行だけを再処理。`--replace-fields --on-error record` が必要 |
+| `--retry-errors` | 前回の `error` が空でない行だけを再処理。`--replace-fields --on-error record` が必要 |
 | `--on-input-error fail\|skip` | 壊れた入力レコード（不正な JSON、テキストの欄が無い・null、列数の違う CSV 行）で止める（既定、終了コード 2）／落として数える（最初の 10 件は標準エラーに出す） |
 | `--replace-fields` | 出力する項目と同じ名前（`pron`・`moras` など）の入力の欄・列を、生成した値で置き換えてよい。指定しなければ拒否する（元の値を黙って上書きしない） |
 | `--threads`, `--batch-size` | `analyze_iter` と同じ |
 | `--progress SEC` | SEC 秒ごとに進み具合を標準エラーに出す |
 | `--workers N\|auto` | 入力をシャード（連続したレコードの範囲）に分け、N 個のワーカープロセスで処理してから 1 つの出力にまとめる（§4.1）。テキスト出力は逐次処理とバイト単位で照合し、列指向出力は型・メタデータ・順序・全行の値で照合する。`auto` は CPU 予算を基に、利用可能メモリも考慮する。`--threads` はワーカー 1 つあたりのスレッド数（既定は CPU の数 ÷ N、最大 32）。TXT・JSONL・CSV・TSV（gzip / zstd / XZ は一時展開）、Parquet / Arrow IPC ファイルと IPC ストリーム入力も対象 |
-| `--shards N` | `--workers` のときに要求するシャードの数。既定はテキストでワーカー数、開発版の Parquet / Arrow で最大ワーカー数 × 4。入力の境界が少なければ減る |
+| `--shards N` | `--workers` のときに要求するシャードの数。既定はテキストでワーカー数、Parquet / Arrow で最大ワーカー数 × 4。入力の境界が少なければ減る |
 | `--input-file PATH\|GLOB` | 主入力の後ろに追加する入力。引数の順序を保持し、glob は辞書順に展開する。TXT / JSONL / CSV / TSV の同形式・同圧縮だけを許可し、CSV/TSV はヘッダーが完全一致している必要がある。`--workers` が必要 |
 | `--cache FILE` | 処理済みの文のキャッシュ（SQLite）。前に処理した文（同じモデル・`--fields`・オプション・ユーザー辞書・pymecari とネイティブの版）は解析せずに結果を使う。ファイルが無ければ作る |
-| `--memory-limit 2GiB` | 開発版。全処理の目標メモリ予算。OS の強制上限ではない。利用可能メモリと推定値で自動ワーカー数・バッチサイズを抑える。明示したワーカー数の推定最低量が収まらなければ、出力を作る前に拒否する |
+| `--memory-limit 2GiB` | 全処理の目標メモリ予算。OS の強制上限ではない。利用可能メモリと推定値で自動ワーカー数・バッチサイズを抑える。明示したワーカー数の推定最低量が収まらなければ、出力を作る前に拒否する |
 | `--max-text-chars N` | 正の整数。デコード済み解析対象を Python の `len`（Unicode コードポイント数）で数え、超過時はキャッシュ参照・推論の前に必ず入力エラーで停止する。skip/record 指定でも行を落として続行しない。既定は無制限。読み込み・Arrow バッファ・他の列の上限ではない。再開には同じ値が必要で、変更する場合は新規実行する |
 
 - 出力の順序は入力と同じ。テキストの空行も 1 件として扱うので、行の対応はずれない。
@@ -197,7 +209,7 @@ pymecari preprocess data.jsonl.gz -o decompressed.jsonl                         
 `pymecari analyze "今日はいい天気です。"` は 1 文ずつ JSON を出す。`pymecari info` は、版・ネイティブライブラリ・キャッシュの場所と、
 使える CPU の内訳（`cpu`: affinity、cgroup の CPU 上限、`PYMECARI_NUM_THREADS`、`--workers auto` の割り当て）を表示する。
 
-### 3.1 目標メモリ予算（開発版）
+### 3.1 目標メモリ予算
 
 ```bash
 pymecari preprocess data.parquet -o out.parquet --workers auto --memory-limit 2GiB
@@ -325,6 +337,62 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
   速度は形式によらずほぼ同じ（解析が大半を占める）。Parquet を使うと pyarrow の分だけ RSS が 78〜155 MiB 増え、
   出力は JSONL の約 1/7 になる（Parquet の既定の snappy 圧縮）。
 
+### 3.3 文脈付き辞書の差分を確認する（0.6）
+
+辞書を更新するときは、前の版を残して[文脈付き辞書](API.md#context-dependent-dictionaries-06)の新しい版を保存します。例えば「目下の人」の「目下」だけを「めした」にするには、次のように指定します。
+
+```python
+from pymecari import ContextDictionary, ContextRule
+
+before = ContextDictionary([ContextRule("目下", "もっか")])
+after = ContextDictionary([*before, ContextRule("目下", "めした", right="の人")])
+before.save("before.context.json")
+after.save("after.context.json")
+```
+
+`pymecari.review`（利用例は `examples/review_readings.py`）はモデルを読み込まず、辞書を変更したときの適用規則を比較します。入力は一意の空でない文字列 `id` と文字列 `text` を含む JSONL または Parquet です。出力先は新しいファイルを指定します。`review()` は、規則の根拠を `before` / `after` に保存し、解決済みの差分だけを `reprocess=true` として選びます。競合は `conflict=true` で残り、自動再処理には含めません。
+
+```sh
+python examples/review_readings.py input.jsonl before.context.json after.context.json \
+  --report review.jsonl --changed changed.jsonl
+pymecari preprocess changed.jsonl -o updated.jsonl --user-dict after.context.json
+```
+
+- `review.jsonl` には規則が変わった行と競合が残る行が入ります。`before` と `after` は、原文上の位置（Python の文字位置）、選ばれた規則と読み指定を収めた JSON 文字列です。`conflict` が真の場合は規則の優先度が同じで読みかアクセントが異なり、その範囲を辞書で強制しません。行内に競合が1つでもあれば、以前の読み指定が外れた場合も含めて自動再処理から除外します。競合を解消してから、最初の辞書と再比較してください。
+- `changed.jsonl` は有効な読み指定またはアクセント指定が変わった行（`reprocess` が真）の `id` と `text` だけを含みます。行 ID で元データに対応付け、再計算結果を確認してください。入力や元の解析結果は上書きしません。
+- 出力はそれぞれ拡張子を `.parquet` にすると Parquet にできます。Parquet では PyArrow が必要です。出力先はハードリンクを作成できるファイルシステムに限ります。照合用のメモリは一意の ID 数に応じて増えます。
+- この方法は、同一の入力、モデル、設定で、変更点が辞書だけの場合に使えます。本文やモデルを変更した場合は全件を再計算します。辞書の内容を変更した後は古いチェックポイントから再開できません。
+
+### 3.4 確認済みの訂正を辞書に追加する（0.6）
+
+「目下の人」を「めしたのひと」と読ませる例です。前節の `before.context.json` を使い、次の 2 行を `input.jsonl` に保存します。
+
+```jsonl
+{"id":"a","text":"目下の人"}
+{"id":"b","text":"目下の課題"}
+```
+
+人が確認した訂正だけを `approved.jsonl` に記録します。元の行 ID と全文を残し、訂正の根拠を `reason` に書きます。ライブラリの `pymecari.review.apply()`（利用例は `examples/apply_corrections.py`）は、履歴を検証してから新しい辞書を原子的に作ります。必要な場合だけ整数の `priority` と真偽値の `boundary` も指定できます。訂正履歴そのものは上書きせず、同じ履歴を再実行して検査できます。
+
+```jsonl
+{"id":"a","text":"目下の人","start":0,"end":2,"surface":"目下","pron":"めした","right":"の人","approved":true,"reason":"上下関係を表す名詞"}
+```
+
+- `start` と `end` は正規化前の Python 文字位置です。`text[start:end]` が `surface` と一致することを確認します。
+- `left` と `right` は直前・直後の文字列です。少なくとも片方を指定します。使わない側は空文字にするか列ごと省略します。
+- `pron` はひらがなと長音符で指定します。`accent_type` は省略または `null` で指定なし、`0` で平板です。
+  核の位置は 1 からモーラ数までです。「きょー」は 2 モーラなので 3 は取り込み時に拒否します。
+  訂正行と ID を確認して履歴を修正してください。エラー時は新しい辞書を保存しません。
+- 入力と訂正履歴はそれぞれ Parquet でも渡せます。行 ID は元データで一意にします。同じ行の複数箇所を訂正するときは範囲ごとに履歴を作ります。
+
+```sh
+python examples/apply_corrections.py input.jsonl approved.jsonl before.context.json reviewed.context.json
+python examples/review_readings.py input.jsonl before.context.json reviewed.context.json \
+  --report decisions.jsonl --changed selected.jsonl
+```
+
+未承認の訂正、本文の変更、該当 ID の欠落、競合などで訂正が適用できない場合は、新しい辞書を作らずに終了します。元の辞書と履歴は残ります。新しい辞書に保存するのは規則だけです。訂正した行以外にも同じ文脈の規則が適用されるため、`decisions.jsonl` で影響範囲を確認してください。この例では `selected.jsonl` に行 `a` だけが入ります。
+
 ## 4. 複数プロセス
 
 **まず 1 プロセスで `analyze_iter`（または `pymecari preprocess`）を試す。** この節の計測では、1 プロセス × 24 スレッドでも、
@@ -384,7 +452,7 @@ Parquet はファイルの末尾にフッター（行グループの一覧）を
 
 ```bash
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 -t 6 --progress 30
-pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers auto   # CPU 予算から決める（開発版はメモリも考慮）
+pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers auto   # CPU 予算から決める（メモリも考慮）
 pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent --workers 4 --resume   # 続きから
 ```
 
@@ -454,7 +522,7 @@ PSS は全プロセスの合計の最大、RSS は 1 プロセスの最大。`W 
 
 **CPU の割り当て**: 使える CPU の数（`PYMECARI_NUM_THREADS`、なければ CPU affinity を cgroup の CPU 上限で抑えた数。cgroup v2 の `cpu.max` と
 v1 の `cpu.cfs_quota_us` に対応し、親の cgroup の上限も見る）を予算として、`--workers auto` は `max(1, CPU 数 ÷ 6)` 個のワーカーにし、
-スレッドを均等に配る（1 ワーカー最大 32）。開発版では、ここからメモリ予算に応じてワーカー数・バッチサイズを減らし、
+スレッドを均等に配る（1 ワーカー最大 32）。ここからメモリ予算に応じてワーカー数・バッチサイズを減らし、
 スレッドを再配分する。`info` の CPU 欄の提案と実行時の最終設定は異なる場合がある。6 スレッドは、上の表（24 論理 CPU で全結果なら 4 × 6 が最速）による。
 ワーカー × スレッドが CPU の数を超えると、警告を出して（そのまま）実行する。
 <!-- TODO(verify): auto の割り当ては 24 論理 CPU の 1 台でしか測っていない。 -->
@@ -523,6 +591,10 @@ if __name__ == "__main__":
 - この例を 4,000 文で動かし、`pron` が分けずに処理した場合と全件一致することを確かめた。
 
 ## 5. HPC / オフライン
+
+モデルの移送は[キャッシュの書き出しと取り込み](API.md#model-cache-management)を参照してください。
+モデルのキャッシュ、`preprocess --cache` の処理結果、再開用のチェックポイントは別々に管理します。
+大規模処理の例は[開発版の 1,000 万行試験](benchmarks/v0.6.0.md)に入力と出力の照合条件を記載しています。
 
 - モデルを先に取得し、展開済みの `.bin` まで作っておく（共有ストレージが計算ノードから読み取り専用でも、mmap で読める）:
   `python -c "import pymecari.models as m; m.ensure_model_bin('prons_pitch')"`。
@@ -603,3 +675,22 @@ out = Dataset.from_parquet("train.mecari.parquet")   # 元の列 + pron・accent
   列が増えても、`Dataset.from_parquet` は足した列を含めて読める（`accent_phrases` は `List({'pron', 'accent_type': int32, 'mora_count': int32})`）。
 - 確認した環境: WSL2 Ubuntu 24.04、Python 3.12.3、datasets 5.2.0、pyarrow 26.0.1。`Dataset.from_dict` で作った 50 行を
   `to_parquet` → `pymecari preprocess --fields pron,accent` → `Dataset.from_parquet` の順に処理し、元の列と生成した列が読めることを確かめた（2026-12-19）。
+
+## オフラインのコンテナと分散処理
+
+🚧 [Dockerfile](../examples/Dockerfile) は推論と学習で共用します。対象 Linux の wheel を一つだけ空のビルド用フォルダへ置き、使用する Python ベースイメージを digest で指定します。学習時はキットと互換の glibc が必要です。モデルや学習データはイメージに追加しません。
+<!-- TODO(verify): Docker / Apptainer / Slurm の実行環境ごとに検証する -->
+
+```bash
+docker build -f examples/Dockerfile --build-arg PYTHON_IMAGE="$PYTHON_IMAGE" \
+  --build-arg WHEEL_SHA256="$WHEEL_SHA256" -t pymecari-local ./wheel-only
+docker run --rm --network none -v "$CACHE:/cache" pymecari-local analyze '今日の天気'
+docker run --rm --network none -v "$CACHE:/cache" -v "$DATA:/work" -v "$KIT:/kit:ro" \
+  pymecari-local train --train train.jsonl --dev dev.jsonl --tools /kit --output trial
+```
+
+`CACHE` は `pymecari cache export` の出力先、`KIT` は検証済みの展開先、`DATA` は作業先です。すべて絶対パスで指定します。実行ユーザーに書き込み権限が必要です。分散処理には同じイメージから SIF を作り、[Slurm の例](../examples/slurm.sh)の `IMAGE`、`CACHE`、`DATA` を設定してください。配列タスクごとに異なる `part-N.jsonl` を割り当て、出力とチェックポイントを共有しないでください。キャッシュは各ノードの一時領域へ複製します。処理後の一時領域の扱いはクラスタの運用に従ってください。
+
+### データフレームの相互変換
+
+Windows 11 x64、AMD Family 25 Model 33、CPython 3.12.13、pandas 3.1.2、Polars 1.35.2、PyArrow 27.0.0 で `examples/arrow_frames.py` の `add_pronunciation` を使い、1,000 行ずつ 100 回、計 10 万行の全列を Arrow、pandas、Polars、Datasets で照合しました。ID、同じ文、空文字、欠損を含む合成データです。各バッチを比較する試験で、全行を一括で載せる場合のピークメモリは未計測です。

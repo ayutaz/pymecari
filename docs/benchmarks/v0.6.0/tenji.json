@@ -1,0 +1,31 @@
+{
+  "reference_revision": "0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2",
+  "stages": [
+    {
+      "stage": "kana_to_tenji",
+      "count": 5,
+      "mismatch_count": 0
+    },
+    {
+      "stage": "tenji_to_hiragana",
+      "count": 4,
+      "mismatch_count": 0
+    },
+    {
+      "stage": "japanese_to_kana",
+      "count": 423,
+      "mismatch_count": 0
+    },
+    {
+      "stage": "japanese_to_tenji",
+      "count": 423,
+      "mismatch_count": 0
+    },
+    {
+      "stage": "analyzer",
+      "count": 411,
+      "mismatch_count": 0
+    }
+  ],
+  "mismatch_count": 0
+}

@@ -4,23 +4,22 @@ pymecari is licensed under the Apache License 2.0 (see [LICENSE](LICENSE)).
 pymecari is an unofficial community project and is not an official Google product.
 
 The native library shipped in pymecari wheels (`libmecari_capi.so`, `libmecari_capi.dylib`,
-`mecari_capi.dll`) is built from the upstream Mecari source and **statically links** the
-third-party components listed below. This file lists each component, the version pinned by the
-build, its license and where the license text comes from.
+`mecari_capi.dll`) uses the upstream Mecari sources and the
+[overlay patches](patches/README.md), including changes to XZ and marisa-trie.
+The tables below cover configured native components, build inputs and license
+texts. Which objects are retained depends on the platform and toolchain.
 
-The v0.5.1 build uses the
-Mecari `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1` overlay and the pinned
-license files. It pins Google Tenji at
-`26ff4c953eceb3d5200496da91abebb0b4b26d7b`. The historical Linux x86_64 RC1
-dependency graph was checked with target-specific Bazel `cquery` closures and
-the native ELF `readelf`/`ldd` result; the latter reports only system runtime
-libraries because the Mecari/Tenji stack is statically represented in the
-closure. 🚧 macOS, Windows and Linux aarch64 link scans remain open, and the
-isolated full module-graph replay reported a `googleapis/envoy_api` extension
-error. See [`docs/audit/dependency-audit.md`](docs/audit/dependency-audit.md)
-and [`docs/audit/sbom-components-v0.5.0.json`](docs/audit/sbom-components-v0.5.0.json)
-for the exact SHA-256 evidence and unresolved scope. The RC1 package-build
-source was detached at `863d9858c3ccffdc6c0693d677fea6669ae0e049`.
+For 0.6 the [component catalog](scripts/ci/native_catalog.json) records the
+pinned versions. Compare each wheel with its own build record as described
+in the [release checks](docs/RELEASING.md). The [candidate audit](docs/audit/v060.md)
+covers six wheel builds. Configured headers and link inputs alone cannot
+establish every contribution to the binary. The [0.5 audit](docs/audit/dependency-audit.md)
+and its [inventory](docs/audit/sbom-components-v0.5.0.json) describe earlier builds.
+
+The separate Linux x86_64 [training kit](docs/TRAINING.md) includes two tools,
+ICU data, this notice and license files. Check its own archive and runtime
+requirements independently of the wheels. No training data or trained model
+is distributed in that kit.
 
 Every wheel ships the full license texts: see section 4.
 
@@ -48,16 +47,15 @@ The models (`mecari_*.bin` in the current release, with legacy `.bin.xz` accepte
 Google under the Apache License 2.0. pymecari does **not** bundle them; they are downloaded from the
 official release at runtime and verified with SHA256.
 
-### Google Tenji (candidate v0.5 integration)
+### Google Tenji
 
 The optional Tenji converter follows the separate [google/tenji](https://github.com/google/tenji)
-project. Its source is pinned for the v0.5 candidate at commit
-`26ff4c953eceb3d5200496da91abebb0b4b26d7b` and its license text is retained in
+project. Its source is pinned at commit
+`0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2` and its license text is retained in
 `licenses/tenji-LICENSE`. The whitespace model `ja_tenji_whitespace.bin` is downloaded from the
-Tenji `models-20261227` release and is not redistributed. The Linux x86_64 candidate graph includes
-the Tenji path; other platform link scans remain unverified and are not implied by this notice.
+Tenji `models-20261227` release and is not redistributed.
 
-## 2. Statically linked into the native library
+## 2. Native library dependencies
 
 Versions are the Bazel module versions requested by upstream `MODULE.bazel`. Where upstream uses
 `git_override`, the overriding commit is what is actually built (the overlay build keeps upstream as
@@ -129,7 +127,7 @@ license files come from the resolved Bazel repositories.
 | BoringSSL, gRPC | Gloop dependencies outside the inspected link action | Apache-2.0 & others / Apache-2.0 |
 | googletest, Google Benchmark, protobuf-matchers, fuzztest | test / benchmark only (dev dependencies) | BSD-3-Clause / Apache-2.0 / Apache-2.0 / Apache-2.0 |
 | emsdk | WebAssembly toolchain for the upstream web demo only | MIT / NCSA (Emscripten) |
-| Bazel rules (`platforms`, `bazel_skylib`, `rules_cc`, `rules_license`, `rules_shell`, `rules_proto`, `rules_python`, ...) | build rules only | Apache-2.0 |
+| Bazel rules (`platforms`, `bazel_skylib`, `rules_license`, `rules_shell`, `rules_proto`, `rules_python`, ...) | build rules only | Apache-2.0 |
 
 Python runtime dependencies: none (`dependencies = []` in `pyproject.toml`).
 

@@ -1,0 +1,22 @@
+{
+  "dataset": "parakeet",
+  "sha256": "95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863",
+  "engine": "pymecari",
+  "version": "0.5.1.dev12+g2797de699.d20261229",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "readings",
+  "rows": 13536,
+  "nonempty": 13536,
+  "empty": 0,
+  "strict_hits": 4299,
+  "loose_hits": 4392,
+  "chars": 326546,
+  "edits": 11021,
+  "cer": 0.03375022202078727,
+  "moras": 314556,
+  "mora_edits": 10929,
+  "mer": 0.034744210887727466,
+  "marked": 13536,
+  "target_hits": 13169
+}

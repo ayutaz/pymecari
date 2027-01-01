@@ -1,0 +1,26 @@
+{
+  "dataset": "parakeet",
+  "sha256": "95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863",
+  "engine": "sudachi",
+  "version": "0.7.0",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "readings",
+  "settings": {
+    "mode": "C",
+    "core": "20261015"
+  },
+  "rows": 13536,
+  "nonempty": 13536,
+  "empty": 0,
+  "strict_hits": 4110,
+  "loose_hits": 4191,
+  "chars": 326546,
+  "edits": 12700,
+  "cer": 0.03889191721840108,
+  "moras": 314556,
+  "mora_edits": 12588,
+  "mer": 0.04001831152481593,
+  "marked": 13536,
+  "target_hits": 13136
+}

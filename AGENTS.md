@@ -19,6 +19,12 @@ src/pymecari/           Python パッケージ（_native.py = ctypes、analyzer.
                         cli.py、aligner.py、_markup.py = 強制読み・ユーザー辞書、_result_cache.py、_convert.py、
                         _arrow_io.py = preprocess の Parquet / Arrow 入出力。pyarrow は任意依存、
                         _parallel.py = preprocess --workers、_cpu.py = CPU の予算と cgroup、_memory.py = 目標メモリ予算）
+  _context.py、mapping.py、tts.py、compat/pyopenjtalk.py（文脈辞書、位置対応、音声合成向け変換）
+  profiles.py、review.py、_review_cli.py、_review_page.py（辞書生成・統合、候補の校正と保存）
+  foreign.py、tenji.py、_tenji_preprocess.py（補助変換と点字）、ipa.py（音声記号）
+  training.py、_training.py、training_kit.py、registry.py（学習・キット検証・候補履歴）
+  _cache_cli.py（モデルキャッシュの検査・移送。preprocess の結果キャッシュとは別）
+  _input_set.py、_compression.py（入力ファイル集合と圧縮）、cli.py の corpus（コーパス変換）
   _lib/                 ビルド済みネイティブライブラリ（git 管理外）
 scripts/build_native.py ネイティブビルドの入口
 patches/                上流に当てる最小パッチ（git archive 後に辞書順で適用。一覧は patches/README.md）
@@ -61,12 +67,21 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 
 `build-wheels.yml` の設定上は、Linux x86_64/aarch64、macOS arm64/x86_64、
 Windows x86_64/arm64 の6 wheelを作り、各 wheel で CPython 3.11–3.15 と
-free-threaded 3.13t–3.15t の install-testを実行する。これは設定された
-マトリクスであり、実際の run が `completed/success` になるまで v0.5 の
+free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行する。macOS arm64 はビルド機で 2 組、それ以外は別のランナーで 4 組に分ける。これは設定された
+マトリクスであり、実際の run が `completed/success` になるまで対象版の
 対応実績とは扱わない。install-test はオンライン取得、オフライン再利用、
 空キャッシュ時の `ModelNotFoundError`、free-threaded での GIL 状態を別々に
 確認する。Tenji と5モデルの native/CLI 比較も、同じ最終 SHA の成功 run を
-確認するまで未検証とする。
+確認するまで未検証とする。通常の互換 CI とは別に `compatibility.yml` を
+`tenji-reference=true` で実行し、上流テストと参照比較を確認する。
+学習キットは Linux x86_64 と aarch64 用の独立配布物。`training_kit.py` の固定値と CI アーカイブを照合する。
+追加 OS の試験や発音・アクセントの学習成功だけでは、配布対応や精度改善と扱わない。
+両方のキットを `training-audit`、`training-audit-aarch64` とそれぞれ照合し、x86_64 は WSL2 でも確認する。
+`train --check` は入力検査のみ。複数訂正の件数と文数を分ける。`doctor` は取得や推論を行わない。
+`quality.json` の `regression.losses` は評価行ごとに確認する。`quality` と `quality-aarch64` の `quality.json` で学習・評価を確認し、
+`profile-timing.json` の計測、公開候補の独立評価を区別する。
+詳細は [学習](docs/TRAINING.md)、[移行](docs/MIGRATING_0_6.md)、
+[監査](docs/audit/v060.md)、[リリース](docs/RELEASING.md) を参照。
 
 - **上流 google/mecari へ push / PR / issue 作成をしない。** 上流の不具合は報告文を用意して人間に渡す。
 - **submodule の SHA を勝手に動かさない。** 上流の更新は専用の変更で、互換テストの結果と一緒に行う。
@@ -77,9 +92,9 @@ free-threaded 3.13t–3.15t の install-testを実行する。これは設定さ
   未検証の箇所には `<!-- TODO(verify): ... -->` を付ける。
 - **ドキュメントの数値（速度・メモリ・サイズ・精度）は実測値だけを書く。** 環境（OS、CPU、Python 版）を併記する。
 - **Google 公式と誤認させる表現を使わない。** 「非公式」「コミュニティ」を明記し、上流への帰属（Copyright Google LLC、Apache-2.0）を残す。
-- **import 時にネットワーク通信をしない。** モデル取得は初回推論か `pymecari.download_model()` のときだけ。
+- **import 時にネットワーク通信をしない。** モデル取得は必要なモデルの初回利用か明示的な取得操作に限る。学習キットの取得も明示指定時に限る。
 - 例外を C ABI の境界に出さない（上流は `-fno-exceptions`）。ネイティブ側は stdout/stderr に書かず、不正入力で abort しない。
-- ネイティブが返すバッファは必ず `mecari_free()` で解放する（`mecari_build_info()` の戻り値だけは解放しない）。
+- C ABI の所有権に従い、単独の返却バッファは `mecari_free()`、バッチは `mecari_batch_destroy()` で解放する。借用したビューや `mecari_build_info()` の戻り値は解放しない。
 - 上流の `japanese_analyzer_file_loader.h` は使わない（上流が本番非推奨と明記）。モデルはメモリ上のバイト列から、XZ 上限と FlatBuffers Verifier を通して読む。
 - オフセットは Python の `str` 位置（`start`/`end`）と UTF-8 バイト位置（`byte_start`/`byte_end`）を混同しない。
 - `accent_type` の `0`（平板）と `None`（アクセント情報なし）を混同しない。

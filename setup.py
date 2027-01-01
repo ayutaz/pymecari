@@ -31,10 +31,12 @@ import platform
 import runpy
 import subprocess
 import sys
-from importlib.metadata import version
+from importlib.metadata import distribution
 from pathlib import Path
 from typing import Any
 
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 from setuptools import setup
 from setuptools.command.build_py import build_py as _build_py
 from setuptools.command.sdist import sdist as _sdist
@@ -106,7 +108,20 @@ def _ensure_native_library() -> None:
 def _record_backend() -> None:
     """Record only public tool names and versions from the isolated PEP 517 process."""
     if os.environ.get("PYMECARI_RECORD_BACKEND") == "1":
-        packages = {name: version(name) for name in ("setuptools", "setuptools-scm", "wheel")}
+        pending = ["setuptools", "setuptools-scm", "wheel"]
+        packages: dict[str, str] = {}
+        while pending:
+            name = pending.pop()
+            if name in packages:
+                continue
+            if name not in {"setuptools", "setuptools-scm", "wheel", "packaging", "vcs-versioning"}:
+                raise RuntimeError("Review new isolated build dependency before recording it")
+            dist = distribution(name)
+            packages[name] = dist.version
+            for raw in dist.requires or ():
+                req = Requirement(raw)
+                if req.marker is None or req.marker.evaluate({"extra": ""}):
+                    pending.append(canonicalize_name(req.name))
         record = {"source_sha": os.environ["GITHUB_SHA"], "packages": packages}
         (ROOT / "backend.json").write_text(json.dumps(record) + "\n", encoding="utf-8")
 

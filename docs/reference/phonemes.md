@@ -1,3 +1,0 @@
-# `pymecari.phonemes`
-
-::: pymecari.phonemes

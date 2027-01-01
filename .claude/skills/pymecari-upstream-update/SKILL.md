@@ -7,11 +7,13 @@ description: 上流 google/mecari の新しいコミットやモデルのリリ�
 
 AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流の更新は専用の変更で、互換テストの結果と一緒に行う」に従い、
 **この作業だけの作業ブランチ**（例: `chore/upstream-models-YYYYMMDD`）で行う。進め方の基本は `pymecari-dev-workflow` skill。
-0.2.1 の更新例（`8c688b8` / `models-20261212` から `00416d6` / `models-20261217`）を
-踏まえ、現行の更新では実行時点の固定 SHA とモデルタグを必ず再取得する。v0.5候補の比較点は
-Mecari `e6e47b6bf48fe26dff37d8eb224374674626a676` と `models-20261223` である。
+調査だけのときは固定値を変更しない。上流への書き込みは行わない。
+0.6 の基準は `native/UPSTREAM_COMMIT` の Mecari `651b2de`、Mecari `models-20261226`、
+Google Tenji の空白モデル `models-20261227`。作業開始時に実ファイルから再確認する。
 
 ## 1. 調べる
+
+`docs/audit/monitoring.md` の手順で対象コミットの台帳を作る。0.6 は `docs/audit/model-assets-v0.6.0.json` と比較する。終了コード 1 は上流との差、2 は確認失敗。新しい配布元を採用する場合は版別の台帳にも反映し、過去の測定記録を残す。
 
 ```bash
 gh api repos/google/mecari/commits --jq '.[0:10][]|.sha[0:7]+" "+.commit.committer.date+" "+(.commit.message|split("\n")[0])'
@@ -21,89 +23,52 @@ git -C third_party/mecari fetch -q origin
 git -C third_party/mecari diff --stat <固定中> <新> ; git -C third_party/mecari diff <固定中> <新> -- MODULE.bazel .bazelrc ci/
 ```
 
-- **submodule は、モデルのリリースタグが指すコミットに合わせる**（モデルと推論コードの組を上流と同じにするため）。
-- 推論に関係する変更か見る: `mecari/web_demo/` や `trainer`、`importers/` は推論に影響しない。`counter_suffix/`、`semiotic/`、
-  `*.proto`、`pitch_accent/`（学習用を除く）、`io.cc` は影響しうる。
+- モデルタグとソースの固定先は別々に記録する。タグのコミットから採用候補までの差分を確認し、選定理由と互換試験を残す。Google Tenji のソースとモデルにも同じ確認を行う。
+- 推論、入力変換、補助機能に加え、trainer、辞書生成、ICU、両 Linux 学習キットのバイナリと固定ハッシュへの影響を分けて確認する。
 - `MODULE.bazel` で依存（subako_nlp、gloop、tcmalloc など）のコミットが変わっていないか見る。変わっていれば、
   その依存の差分（`git clone` して `git diff --stat 旧 新`）が、pymecari のパッチを当てているファイルに触れていないか確認する。
   新しい依存や削除された依存があれば `THIRD_PARTY_NOTICES.md` と `licenses/` も見直す。
 
 ## 2. 新しいモデルを取得して検証する
 
-```bash
-mkdir -p <scratchpad>/mYYYYMMDD && cd <scratchpad>/mYYYYMMDD
-for f in SHA256SUMS.txt mecari_readings.bin mecari_readings_pitch.bin mecari_prons.bin mecari_prons_pitch.bin mecari_tenji.bin mecari_pron_aligner.bin mecari_foreign_to_kana.bin; do
-  curl -sSLf -o $f https://github.com/google/mecari/releases/download/models-YYYYMMDD/$f; done
-sha256sum -c SHA256SUMS.txt
-```
-
-展開後のサイズと SHA256（`ModelSpec.bin_size` / `bin_sha256` に使う。tenji と補助モデルも
-省略せず、実際の形式に合わせて記録する）:
-
-```python
-import hashlib
-import lzma
-from pathlib import Path
-
-for n in ["readings", "readings_pitch", "prons", "prons_pitch", "tenji",
-          "pron_aligner", "foreign_to_kana"]:
-    path = Path(f"mecari_{n}.bin")
-    if not path.exists():
-        path = path.with_suffix(".bin.xz")
-    raw = path.read_bytes()
-    decoded = lzma.decompress(raw) if path.suffix == ".xz" else raw
-    print(n, hashlib.sha256(raw).hexdigest(), len(raw),
-          len(decoded), hashlib.sha256(decoded).hexdigest())
-```
-
-まず今のライブラリのまま `Analyzer(model_path=…)` で 5 つのモデルを読めるか試すと、形式の互換性が早くわかる
-旧版モデルとの互換性は履歴として記録し、現行候補の5モデルと補助モデルを実モデルで検証する。
+Google Mecari と Google Tenji の各リリースで、実在する配布名、形式、公開チェックサムを確認し、専用の空キャッシュに取得する。
+Mecari の解析5種、`pron_aligner`、`foreign_to_kana` と、別配布の `tenji_whitespace` を区別する。
+各ファイルのバイト数と SHA256 を配布元と照合する。XZ は上限付きで展開して生データの値も測る。生の `.bin` は配布物自体が検証対象になる。
+モデルやキャッシュを Git に追加しない。
 
 ## 3. submodule とパッチ
 
 ```bash
-git switch -c chore/upstream-models-YYYYMMDD develop
-git -C third_party/mecari checkout -q <新コミット全桁>
-printf '<新コミット全桁>\n' > native/UPSTREAM_COMMIT     # 合わないと build_native.py が止まる
+set -euo pipefail
+# 新規作業ブランチで、採用する完全な commit ID を NEW_SHA に指定しておく
+git -C third_party/mecari checkout --detach "${NEW_SHA:?}"
+git -C third_party/mecari rev-parse HEAD > native/UPSTREAM_COMMIT
+scratch=$(mktemp -d)
+git -C third_party/mecari -c core.autocrlf=false archive HEAD | tar -x -C "$scratch"
+git -C "$scratch" init -q
+for p in "$PWD"/patches/*.patch; do
+  git -C "$scratch" apply --whitespace=nowarn "$p"
+done
 ```
 
-パッチの試し当て（scratchpad に書き出して確かめる。`build/ws` は使わない）:
+差分と適用順を確認し、上流で修正済みの変更は重ねない。`patches/README.md` に目的と根拠を残す。
+依存側のパッチも Bzlmod の順に確認する。特に 0007 の Tenji と 0016 の XZ・marisa-trie を確認する。
 
-```bash
-S=<scratchpad>; rm -rf $S/ws_new && mkdir -p $S/ws_new
-git -C third_party/mecari archive HEAD | tar -x -C $S/ws_new
-cd $S/ws_new && git init -q
-for p in <repo>/patches/*.patch; do GIT_CEILING_DIRECTORIES=$S git apply -p1 --whitespace=nowarn "$p" && echo "OK $p" || echo "NG $p"; done
-```
+## 4. 固定値と CI
 
-- 当たらないときは、多くがハンクの前後の行（例: `MODULE.bazel` の依存の `commit = "…"` 行）が変わったため。
-  その行だけを新しい値に直す（0.2.1 では 0005 の subako_nlp のコミット行）。後のパッチ（0006）は前のパッチを前提にしているので、
-  前のパッチが当たれば連鎖して当たる。
-- パッチの中身（`ci/*.patch` が当てる依存側のファイル）が変わった場合は、`patches/README.md` の説明も更新する。
+- `src/pymecari/models.py` の配布元、リリース、ファイル名、サイズと SHA256 を更新する。`scripts/ci/fetch_models.py` は同じ定義を読む。
+- `src/pymecari/_training.py`、キットの生成・監査、ICU、`scripts/ci/native_catalog.json` と `scripts/ci/source_inputs.py`、同梱許諾文を確認する。実際のソース、パッチとビルド入力を照合してから記録を更新する。
+- `git grep` で旧 SHA、モデル版、サイズを検索し、テスト、Actions のキャッシュ、配布検証、例を確認する。過去の測定値は残す。
 
-## 4. コードと CI の値を書き換える
-
-次のファイルの旧い版・SHA256・サイズを、新しい値に置き換える（旧値で grep して漏れを探す）:
-
-- `src/pymecari/models.py`（`MODEL_RELEASE`、各 `_spec` の sha256・size・bin_size・bin_sha256）
-- `scripts/ci/fetch_models.py`（`RELEASE`、`MODELS`）、`scripts/compare_with_cli.py`（使用例）
-- `tests/unit/test_models.py`、`tests/unit/test_convert.py`、`tests/integration/test_model_mmap.py`（展開後サイズ）
-- `.github/actions/install-test/action.yml`、`.github/workflows/{ci,benchmark,compatibility}.yml`（キャッシュキーとモデルのパス）
-
-```bash
-grep -rnE "<旧版>|<旧コミット短縮>|<旧 SHA256 の先頭 8 桁>|<旧サイズ>" --exclude-dir=third_party --exclude-dir=.git --exclude-dir=build --exclude-dir=__pycache__ --exclude-dir=.mypy_cache --exclude-dir=_lib .
-```
+学習ツールの変更時は `src/pymecari/training_kit.py` の上流・ICU・アーカイブの固定値と通知一覧を検査する。`scripts/ci/check_training_variants.py` で5モデルの再読み込みとピッチ付き2モデルの学習を確認する。数値が変わった場合は原因を調べ、固定した評価集合の使い回しで再調整しない。
 
 ## 5. ビルドと検証（WSL）
 
 WSL の作業コピーに同期して、上流を同じコミットにし、`build_native.py --with-cli --test` でライブラリと公式 CLI を作る
 （WSL はスクリプトファイルで実行する。`pymecari-dev-workflow` 参照）。続けて:
 
-1. 公式 CLI との一致（4 読み・発音モデル＋tenji。tenji は pitch/markup を要求せず、点字変換は Tenji 参照系で別比較）:
-   `scripts/compare_with_cli.py --cli build/bin/mecari_analyze_main --model <M>/mecari_<m>.bin --input tests/data/test_sentences.tsv --backend pymecari`
-   と `scripts/compare_markup_with_cli.py`。すべて一致してから次へ。
-2. golden の作り直し: `PYMECARI_CACHE_DIR=… PYTHONPATH=src python scripts/update_golden.py`（Linux か macOS で。Windows では作らない）。
-   差分（`git diff --stat tests/data/golden`）を見て、変わった文と内容を把握する。CHANGELOG に書く材料になる。
+1. `.github/workflows/compatibility.yml` の比較手順で `scripts/ci/fetch_models.py --print-path` の結果を使用する。5モデルの `compare_with_cli.py`、読み・発音4モデルの `compare_markup_with_cli.py` を実行する。tenji は `--no-predict-accents --no-accent-metrics` を付ける。Linux 2系統を確認し、同じ SHA で `tenji-reference=true` の比較と上流テストを別途確認する。
+2. 変更前の golden と差分を調べ、根拠がある場合だけ Linux または macOS で `PYMECARI_CACHE_DIR=… PYTHONPATH=src python scripts/update_golden.py` を実行する。追加学習の固定評価は別管理とし、再調整する前に新しい評価文と条件を固定する。`docs/TRAINING.md` の手順でキットの再現性も確認する。
 3. テスト: `pytest tests`（WSL。`PYMECARI_CACHE_DIR`、`PYMECARI_OFFLINE=1`、`PYTHONPATH=src`、`MECARI_TEST_MODEL_DIR` に新モデルのディレクトリ）。
    ruff と mypy は現在の仮想環境を確認し、CI と同じ依存で実行する。過去のエラー件数を許容基準にしない。
    既存問題との切り分けには独立した変更前の checkout を使い、無関係な作業を stash しない。
@@ -111,11 +76,18 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
    **WSL の `src/` を同期してから実行する。** 同期前の `models.py`（古い `MODEL_RELEASE`）のままだと、キャッシュにある旧モデルで動き、
    「変わっていない」と誤って判断してしまう（0.2.1 の作業で一度起きた）。実行時に `pymecari.models.MODEL_RELEASE` を表示して確かめる。
 
+### 0.6 の比較対象
+
+- モデル版や評価集合が変わる場合は `benchmarks/data/domain_baseline.json` の流用を避ける。両 Linux の変更行と採点対象を確認し、`docs/RELEASING.md` に沿って基準を更新する。
+- CI の `quality` と `quality-aarch64` で `quality.json` を保存し、更新前後で同じ入力・設定・モデル種別を比較する。`readings_pitch` と `prons_pitch` は読みと発音の正解を分け、第一候補・別解、境界・核をそれぞれ照合する。`profile-timing.json` は性能の参考値とする。
+- モデル配布が変わる場合は、専用キャッシュで `pymecari cache inspect`、`cache export` と別の空キャッシュへの `cache import` を確認する。`PYMECARI_OFFLINE=1` で読み直す。旧キャッシュは比較用に残す。
+- 点字は上流ソース、分かち書きモデル、読みモデルを別々に記録する。辞書・部分指定を使う場合は原文からかな、かなから点字の位置をそれぞれ検査する。
+- `benchmark.yml` の `external-evaluation=true` で外部評価を再測定する場合は、wheel の元の SHA、入力ハッシュと比較対象を記録する。異なるデータセットの件数を独立標本として合算しない。
+
 ### 出力の変化の扱い
 
 - golden の差分は、文の id ごとに、変わったトークンを並べて読む（良くなったものと悪くなったものの両方がある）。
-- 原因の切り分け: **古いライブラリ（前の上流コミット）+ 新しいモデル** で同じ文を解析する。同じ出力なら原因はモデル、違えば推論コード。
-  Windows ホストの `src/pymecari/_lib/mecari_capi.dll` は前の版のままのことが多いので、`Analyzer(model_path=…)` ですぐ試せる。
+- 形式に互換性がある場合は、版を確認した新旧ライブラリと新旧モデルの組合せで同じ文を比較し、モデルと推論コードの影響を切り分ける。
 - 既存テストの期待値が新しいモデルで外れたとき:
   - 正しい出力に変わった → 期待値を直す。
   - 誤った出力に変わった（例: 0.2.1 の「鉛筆を二本」→ ふたほん）→ `pytest.mark.xfail(strict=True, reason=…)` にする。

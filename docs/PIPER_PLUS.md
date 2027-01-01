@@ -1,10 +1,15 @@
 # pymecari と piper-plus（音素・韻律記号）
 
+0.6 の[音素・ピッチとトークンの対応](API.md#speech-features-06)と
+[Open JTalk からの移行](OPENJTALK.md)も参照してください。
+既存データとの比較には[版ごとの変更点](MIGRATING_0_6.md)を確認してください。
+
 このページは、`pymecari.phonemes` で Mecari の解析結果を音素列や韻律記号列に変え、
 [piper-plus](https://github.com/ayutaz/piper-plus) などの TTS に渡すための説明です。
 `pymecari.phonemes` は、発音・アクセント句の始まり・下がり目から、OpenJTalk 風の音素列と、piper-plus と同じ韻律記号つきの記号列を作ります。
 使うのは標準ライブラリだけです。ここでは既存の変換規則と当時の比較を説明します。
-v0.4.0 で外部 piper-plus への新規統合や、その最新版との互換性検証は行っていません。
+0.6.0 では外部 piper-plus の固定版と1音声モデルで、記号語彙、音素数、空でないPCMを確認しました。
+音質や未確認の音声モデルとの互換性は保証しません。
 
 > **OpenJTalk のフルコンテキストラベルとの完全互換は主張しません。**
 > 合わせているのは、音素の種類（inventory）、かな→音素の表、A1/A2/A3 の定義、piper-plus の記号規則です。
@@ -17,6 +22,31 @@ v0.4.0 で外部 piper-plus への新規統合や、その最新版との互換�
 - [Mecari のアクセントの扱い](#mecari-のアクセントの扱い)
 - [Mecari が予測しないので作らない情報](#mecari-が予測しないので作らない情報)
 - [実測（pyopenjtalk との一致）](#実測pyopenjtalk-との一致)
+
+## 0.6 の実モデルでの確認
+
+Windows 11 x64、Ryzen 9 5900X、CPython 3.13.13、ONNX Runtime 1.32.0 の
+CPU 実行で、piper-plus `5f5c9ca` とローカルの
+`tsukuyomi-chan-6lang-fp16.onnx` を使用しました。Mecari `651b2de` の
+`prons_pitch`（`models-20261226`）から得た3文の韻律記号を変換し、
+語彙に欠けた記号がないこと、全件で 22,050 Hz の空でない非定数の PCM が
+得られることを確認しました。話者埋め込みは指定していません。
+音質や読みの正しさ、他のモデルとの互換性は未評価です。
+
+使用したモデルの SHA-256 は
+`5289e9b6eaf21080803b7fe1c4dc85b5491d4c216121207a41df18dd5f68e5d7`、
+隣接する `.onnx.json` は
+`7f95b801651714290cf18877fcca38cdee46e25ad11c39f91ee77845621dda66` です。
+モデルと音声は同梱しません。利用条件を確認したモデル、設定、piper-plus と
+キャッシュ済みの Mecari モデルがある環境で次を実行します。
+
+```sh
+python scripts/ci/check_speech_frontends.py --piper-model /path/to/model.onnx
+```
+
+検査は `speech_features` のトークン別音素数も照合します。合成には
+`to_prosody_symbols` の文頭・文末記号を除いた列を渡し、piper-plus 側で
+複合音素の符号化、文頭・文末記号の付加とパディングを行います。
 
 ## 使い方
 
@@ -52,6 +82,9 @@ mora_prosody(result)        # モーラごとの A1/A2/A3、句番号、高低�
 | `apply_n_variants(tokens)` | `N` を後ろの音素に応じて `N_m` / `N_n` / `N_ng` / `N_uvular` に置き換える（piper-plus と同じ規則） |
 | `devoice_vowels(tokens)` | 母音の無声化（`I`、`U`）。**経験則で、既定ではどこでも使わない**（[無声化の経験則](#無声化の経験則devoice_vowels)） |
 | `question_marker(text)` | 文末の記号 `$` / `?` / `?!` / `?.` / `?~`（piper-plus と同じ判定） |
+| `to_ipa(value, *, n_variants=True, devoice=False, extended=False, separator=None)` | Mecari/OpenJTalk形式の音素を広いIPA表記へ変換。既定はトークン列、separator指定時は文字列。未知音素は黙って捨てず `ValueError`。 |
+
+`to_ipa` は音声学的な長さ、同化、F0を推定しません。表示用の広い転写です。
 
 ## piper-plus との対応表
 

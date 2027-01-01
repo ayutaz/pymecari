@@ -79,3 +79,34 @@ def test_real_normalization_keeps_coordinate_spaces_separate(
             token.normalized.text
             == result.normalized_text[token.normalized.start : token.normalized.end]
         )
+
+
+@pytest.mark.model("prons_pitch")
+@pytest.mark.parametrize(
+    "text", ["今日は晴れ。", " ㈱ＡＢＣ 3.5ドル", "か\u3099くせい 😀", "東京、京都。", "  "]
+)
+def test_phrase_mapping_preserves_original_offsets_and_output_ranges(
+    get_analyzer: Callable[[str], Analyzer], text: str
+) -> None:
+    r = get_analyzer("prons_pitch").analyze(text)
+    mapped = map_analysis(r, include_accent=True)
+    assert mapped.accent_phrases is not None
+    previous_mora = previous_phone = 0
+    for ref, phrase in zip(r.accent_phrases, mapped.accent_phrases, strict=True):
+        _assert_span(phrase.original, text)
+        _assert_span(phrase.normalized, r.normalized_text)
+        assert phrase.original.text == ref.text
+        assert phrase.accent_type == ref.accent_type
+        assert phrase.mora_start == previous_mora
+        assert phrase.phoneme_start == previous_phone
+        units = mapped.moras[phrase.mora_start : phrase.mora_end]
+        assert (
+            tuple(p for m in units for p in m.phonemes)
+            == mapped.phonemes[phrase.phoneme_start : phrase.phoneme_end]
+        )
+        if phrase.nucleus_mora_index is not None:
+            assert ref.accent_type
+            assert mapped.moras[phrase.nucleus_mora_index].value == ref.moras[ref.accent_type - 1]
+        previous_mora, previous_phone = phrase.mora_end, phrase.phoneme_end
+    assert previous_mora == len(mapped.moras)
+    assert previous_phone == len(mapped.phonemes)

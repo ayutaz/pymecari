@@ -64,6 +64,40 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 ### Patch audit
 
+For 0.6, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
+`651b2de`. The additional patch covers XZ and marisa-trie.
+The [training kit](TRAINING.md) is built separately on Linux x86_64 and aarch64.
+See the [release checks](RELEASING.md) for validation with an installed wheel.
+
+### Optional training kit acquisition
+
+Import and inference never download training tools.  On Linux x86_64 or aarch64, an
+explicit `pymecari train --auto-tools ...` downloads the pinned
+`pymecari-training-linux-<arch>.tar.gz` release asset, verifies its SHA-256
+sidecar and manifest, and extracts only the expected regular files into the
+training-kit cache.  Set `PYMECARI_TRAINING_KIT_URL` when testing a trusted
+mirror.  `PYMECARI_TRAINING_KIT_CACHE_DIR` selects the cache root.
+
+Set `PYMECARI_OFFLINE=1` or pass `--offline` to use a previously verified
+archive without network access.  Missing or corrupt files fail before a tool
+is executed.  The kit is supported on Linux x86_64 (including WSL2) and aarch64. Native
+Windows and macOS training remain outside the supported release path.
+In the [macOS ARM64 trial](https://github.com/ayutaz/pymecari/actions/runs/52750469205/job/163265885818)
+the training target required a Gloop futex implementation that includes
+`syscall.h`. The [Intel macOS trial](https://github.com/ayutaz/pymecari/actions/runs/52750469205/job/163265886029)
+failed at the same include. The [Windows x64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071563)
+and [Windows ARM64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071241)
+trials stopped at Gloop's `poll.h` and `timeval` dependencies, respectively.
+Changing headers alone cannot provide these platforms with Linux process and
+synchronization semantics. The pinned [Gloop futex implementation](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/futex.h)
+has fatal non-Linux wait paths, and [process state](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/process_state.cc)
+uses POSIX signals and resource limits. A port needs a working backend or a
+trainer without these dependencies, followed by end-to-end output comparison.
+These failures affect training targets. The inference build uses separate targets.
+Experimental builds for another host must be produced and tested separately
+with `scripts/prepare_training_tools.py` and the archive checks before any
+claim of support is made.
+
 For 0.5.1, patches 0001, 0002, 0004, 0007 and 0009 through 0015 apply to
 `651b2de`. See the [overlay list](../patches/README.md).
 
@@ -137,6 +171,24 @@ Release wheels are built by `.github/workflows/build-wheels.yml` (called by
 `release.yml` with read-only build caches by default; `no-cache: true` disables them). Each wheel is checked with
 `scripts/ci/check_wheel.py` and `scripts/ci/check_native_deps.py --strict-exports`,
 then install-tested on Python 3.11–3.15 and 3.13t–3.15t.
+
+`build-wheels.yml` selects the platforms. Each call to `wheel-platform.yml`
+builds one wheel, uploads its native evidence and starts its own installation
+jobs. Apple Silicon tests run on the build host in two concurrent groups
+(3.12/3.11/3.13/3.14 and 3.15/3.15t/3.13t/3.14t) to avoid waiting for
+another Mac. Both groups must pass. Other platforms use four fresh hosts
+for 3.12 alone, 3.11/3.13/3.14, 3.15/3.15t and 3.13t/3.14t.
+Each interpreter gets a clean environment. Python 3.12 also handles optional
+Arrow and worker checks where available. Two input formats can be checked
+concurrently. Recovery and IPC repetitions still run separately.
+Inspect **Build wheels OK** and all groups for each selected platform.
+The Benchmark workflow can request builds without installation tests.
+
+For a same-repository `develop` to `main` PR, the library build can save
+its Bazel disk cache under the PR merge ref. It is unavailable to the release
+build. Only pushes to `main` or `develop` save large repository archives.
+Record runner queue time separately from build and test time when investigating
+slow runs. A cache miss can still require a full native compilation.
 
 | Wheel | Runner | Build environment | Post-processing |
 |---|---|---|---|

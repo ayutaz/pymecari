@@ -20,11 +20,14 @@ from dataclasses import dataclass
 from typing import Any, Literal, SupportsIndex, cast
 
 from . import phonemes
+from ._convert import _group_parts, _is_kana_mora
+from .types import AnalysisResult
 
 SpanGranularity = Literal["token", "aligned", "exact"]
 GapKind = Literal["whitespace", "ignored", "pause"]
 
 __all__ = [
+    "AccentPhraseMapping",
     "AnalysisMapping",
     "GapMapping",
     "MoraMapping",
@@ -179,6 +182,42 @@ class TokenMapping:
 
 
 @dataclass(frozen=True, slots=True)
+class AccentPhraseMapping:
+    """Phrase envelope and half-open ranges into flattened moras and phonemes.
+
+    The same token can contribute parts to multiple phrases. The text spans
+    cover whole tokens and may overlap, while output ranges are disjoint.
+    """
+
+    original: TextSpan
+    normalized: TextSpan
+    token_indices: tuple[int, ...]
+    pron: str
+    accent_type: int | None
+    mora_start: int
+    mora_end: int
+    phoneme_start: int
+    phoneme_end: int
+    nucleus_mora_index: int | None
+    moras_match: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "original": self.original.to_dict(),
+            "normalized": self.normalized.to_dict(),
+            "token_indices": list(self.token_indices),
+            "pron": self.pron,
+            "accent_type": self.accent_type,
+            "mora_start": self.mora_start,
+            "mora_end": self.mora_end,
+            "phoneme_start": self.phoneme_start,
+            "phoneme_end": self.phoneme_end,
+            "nucleus_mora_index": self.nucleus_mora_index,
+            "moras_match": self.moras_match,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class AnalysisMapping:
     """Structured mapping for one :class:`~pymecari.types.AnalysisResult`."""
 
@@ -186,6 +225,7 @@ class AnalysisMapping:
     normalized_text: str
     tokens: tuple[TokenMapping, ...]
     gaps: tuple[GapMapping, ...]
+    accent_phrases: tuple[AccentPhraseMapping, ...] | None = None
 
     @property
     def moras(self) -> tuple[MoraMapping, ...]:
@@ -196,12 +236,15 @@ class AnalysisMapping:
         return tuple(p for t in self.tokens for p in t.phonemes)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "original_text": self.original_text,
             "normalized_text": self.normalized_text,
             "tokens": [t.to_dict() for t in self.tokens],
             "gaps": [g.to_dict() for g in self.gaps],
         }
+        if self.accent_phrases is not None:
+            data["accent_phrases"] = [p.to_dict() for p in self.accent_phrases]
+        return data
 
 
 @dataclass(frozen=True, slots=True)
@@ -413,11 +456,11 @@ def _map_token(  # noqa: PLR0913, PLR0917
     normalized: TextSpan,
     extended: bool,
     aligned_spans: list[TextSpan | tuple[TextSpan, TextSpan] | None] | None = None,
-) -> tuple[TokenMapping, tuple[GapMapping, ...]]:
+    previous_phoneme: str | None = None,
+) -> tuple[TokenMapping, tuple[GapMapping, ...], str | None]:
     mapped_moras: list[MoraMapping] = []
     special_gaps: list[GapMapping] = []
     mora_index = 0
-    previous_phoneme: str | None = None
     for part_index, part in enumerate(token.pron_parts):
         if part.is_special:
             # A pause, unknown, or omitted pronunciation has no mora or
@@ -433,7 +476,8 @@ def _map_token(  # noqa: PLR0913, PLR0917
                     pron=part.pron,
                 )
             )
-            previous_phoneme = None
+            if phonemes._is_pause_pron(part.pron):
+                previous_phoneme = None
             continue
         for mora in _part_moras(part.pron):
             if mora == "ー":
@@ -492,7 +536,73 @@ def _map_token(  # noqa: PLR0913, PLR0917
             moras=tuple(mapped_moras),
         ),
         tuple(special_gaps),
+        previous_phoneme,
     )
+
+
+def _map_phrases(
+    result: AnalysisResult,
+    mapped: Sequence[TokenMapping],
+    original: _TextIndex,
+    normalized: _TextIndex,
+) -> tuple[AccentPhraseMapping, ...]:
+    if not result.accent_phrases:
+        return ()
+
+    # Use the converter's grouping with part ordinals instead of token indices.
+    # One token can span two phrases, so slicing by token alone would count
+    # the same moras twice. Special parts contribute zero output units.
+    parts = []
+    owners = []
+    offsets = [0]
+    moras: list[MoraMapping] = []
+    phones = [0]
+    for i, token in enumerate(result.tokens):
+        counts = [0] * len(token.pron_parts)
+        for mora in mapped[i].moras:
+            counts[mora.part_index] += 1
+            moras.append(mora)
+            phones.append(phones[-1] + len(mora.phonemes))
+        for part, count in zip(token.pron_parts, counts, strict=True):
+            parts.append(part)
+            owners.append(i)
+            offsets.append(offsets[-1] + count)
+
+    out = []
+    groups = _group_parts(enumerate(parts))
+    for phrase, group in zip(result.accent_phrases, groups, strict=True):
+        first, last = owners[group.first], owners[group.last]
+        if (
+            phrase.token_indices != tuple(range(first, last + 1))
+            or phrase.start != mapped[first].original.start
+            or phrase.end != mapped[last].original.end
+            or phrase.pron != "".join(group.prons)
+            or phrase.moras != tuple(group.moras)
+        ):
+            raise ValueError("accent phrase does not match its token parts")
+        start, end = offsets[group.first], offsets[group.last + 1]
+        kana = [i for i in range(start, end) if _is_kana_mora(moras[i].value)]
+        match = tuple(moras[i].value for i in kana) == phrase.moras
+        accent = phrase.accent_type
+        nucleus = kana[accent - 1] if match and accent and 0 < accent <= len(kana) else None
+        out.append(
+            AccentPhraseMapping(
+                original=original.span(phrase.start, phrase.end),
+                normalized=normalized.span(
+                    mapped[first].normalized.start, mapped[last].normalized.end
+                ),
+                token_indices=phrase.token_indices,
+                pron=phrase.pron,
+                accent_type=accent,
+                mora_start=start,
+                mora_end=end,
+                phoneme_start=phones[start],
+                phoneme_end=phones[end],
+                nucleus_mora_index=nucleus,
+                moras_match=match,
+            )
+        )
+    return tuple(out)
 
 
 def map_analysis(
@@ -501,6 +611,7 @@ def map_analysis(
     extended: bool = False,
     aligner: Any | None = None,
     robust: bool = False,
+    include_accent: bool = False,
 ) -> AnalysisMapping:
     """Map an ``AnalysisResult`` to token, mora, phoneme and gap records.
 
@@ -511,6 +622,10 @@ def map_analysis(
     when one source character covers multiple pronunciation moras.  The
     aligner is never created or downloaded by this function.  ``robust`` is
     passed only to that explicit aligner.
+
+    With ``include_accent=True``, map accent phrases to the flattened mora
+    and phoneme sequences. Text spans cover whole tokens. Without this
+    option the serialized mapping retains its original fields.
 
     A ``TypeError`` is raised for objects without the result fields used here;
     ``ValueError`` is raised when a supplied span is inconsistent with either
@@ -527,6 +642,8 @@ def map_analysis(
         raise TypeError("result text and normalized_text must be str")
     original_index = _TextIndex.build(original_text)
     normalized_index = _TextIndex.build(normalized_text)
+    # A long mark can begin a token. Only an actual pause resets the preceding phone.
+    previous_phoneme: str | None = None
 
     mapped_tokens: list[TokenMapping] = []
     gaps: list[GapMapping] = []
@@ -557,13 +674,14 @@ def map_analysis(
             gaps.append(gap)
 
         aligned_spans = _aligned_mora_spans(token, original, normalized, aligner, robust=robust)
-        mapped_token, special_gaps = _map_token(
+        mapped_token, special_gaps, previous_phoneme = _map_token(
             token,
             token_index,
             original,
             normalized,
             extended,
             aligned_spans,
+            previous_phoneme,
         )
         mapped_tokens.append(mapped_token)
         gaps.extend(special_gaps)
@@ -586,4 +704,9 @@ def map_analysis(
         normalized_text=normalized_text,
         tokens=tuple(mapped_tokens),
         gaps=tuple(gaps),
+        accent_phrases=(
+            _map_phrases(result, mapped_tokens, original_index, normalized_index)
+            if include_accent
+            else None
+        ),
     )

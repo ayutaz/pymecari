@@ -1,5 +1,7 @@
 # ベンチマークと精度評価
 
+[0.6 開発版の実測と再現方法](benchmarks/v0.6.0.md)に、独立データの比較、音素生成のメモリ、100 万行と 1,000 万行の前処理をまとめました。
+
 0.5 の[比較と復旧試験](benchmarks/v0.5.0.md)では、同一モデルの速度と、正解データに対する精度を分けて報告しています。
 以下の過去の測定値は、各節に明記したモデル・版・環境に対するものです。
 
@@ -521,6 +523,35 @@ Windows には PSS がないので、プロセスごとの専有メモリ（USS�
 
 - 同じ時間帯に別のビルドやテストも動かしていたので、処理速度は記録しない。約 2 時間ではメモリの増加傾向は見られなかった。これより長い稼働は確認していない。
 - 24 時間の連続稼働試験は、メンテナが不要と判断したため行わない（2026-12-17）。
+
+### Phase 12 のクラウド負荷試験（任意）
+
+[開発版の結果と出力ハッシュ](benchmarks/v0.6.0.md)は、Wikipedia の反復試験と分けて記録しています。
+
+1,000 万行の異なる入力、プロセスツリーの PSS、長時間の再初期化、並列レイアウト、
+free-threaded Python を同じコミットの wheel で測る手動 workflow を用意しています。
+通常の push / pull request では実行しません。GitHub Actions の `Benchmark` を手動起動し、
+`phase12-load` を有効にしてください。Linux の負荷試験だけを実行する場合は `phase12-only` を選びます。既定の `phase12-rows` は 10,000,000、
+`phase12-soak-seconds` は 0 です。
+`phase12-part=all` はストリーム、0x24、4x6 を別々のジョブで並行実行します。
+6時間の制限はジョブ単位です。完了後は各ジョブの入力の SHA-256 と件数、
+両ワーカー構成の全出力の SHA-256 を照合します。再試験は `phase12-part` で
+`stream`、`0x24`、`4x6` のいずれかを選べます。単独実行での比較には
+同じ入力・同じ版の結果を使ってください。連続実行と free-threaded 比較は
+`stream` ジョブで実施します。
+`phase12-soak-seconds` を正の値にすると `benchmarks/soak.py` を追加で実行し、
+`phase12-free-threaded` を有効にすると CPython 3.13t / 3.14t / 3.15t と対応するGILあり版の比較を追加します。
+
+workflow は `benchmarks/phase12_load.py` を使って `gen_corpus.py` の固定 seed 0 から入力を生成し、
+各行に一意な `phase12-<連番>` を付けます。生成ファイルの SHA-256、
+`bench_scale.py` のストリーム処理、`bench_preprocess_workers.py` の 0x24 / 4x6 レイアウトを成果物へ保存します。
+ストリーム件数と各レイアウトの全出力行数を照合し、レイアウト間で全出力の SHA-256 を比較します。別に先頭2,000行の出力も保存します。soakは10M本体を読み込まず、
+そのサンプルだけを繰り返します。free-threaded比較はCPython 3.13t、3.14t、3.15tを各専用venvにwheel導入して測定します。
+各結果は共有 runner の参考値で、速度の合否判定には使いません。PSS は Linux の
+`/proc/<pid>/smaps_rollup` からプロセスツリー合計を測ります。free-threaded の比較は
+10,000 行に制限し、長時間の負荷試験と同じ測定とは扱いません。
+
+<!-- TODO(verify): phase12-load を最終版の main で実行し、結果の commit、runner、入力 SHA-256 とともに記録する。 -->
 
 ## Free-threaded Python（3.13t/3.14t/3.15t）の性能
 

@@ -4,7 +4,7 @@
 # carries native/, patches/, scripts/ and the pinned upstream sources in third_party/mecari
 # (about 4.5 MB of source; the models are not part of it).
 
-include LICENSE README.md CHANGELOG.md CONTRIBUTING.md pyproject.toml setup.py MANIFEST.in
+include LICENSE README.md README_ja.md CHANGELOG.md CONTRIBUTING.md pyproject.toml setup.py MANIFEST.in
 include THIRD_PARTY_NOTICES.md
 graft licenses
 
@@ -16,6 +16,8 @@ graft third_party/mecari
 graft tests
 graft docs
 graft examples
+include benchmarks/eval_adaptation.py
+include benchmarks/data/adaptation*.tsv benchmarks/data/adaptation*.jsonl benchmarks/data/adaptation.context.json
 
 # Generated / local artifacts.
 prune src/pymecari/_lib

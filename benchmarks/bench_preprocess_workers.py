@@ -155,6 +155,7 @@ def main() -> None:
         for _ in range(args.repeat):
             for layout in args.layouts.split(","):
                 r = run_layout(args.corpus, layout, args.fields, args.model, Path(tmp))
+                (Path(tmp) / f"out-{layout}.jsonl").unlink()
                 reference = reference or r["sha256"]
                 r["identical_to_first"] = r["sha256"] == reference
                 res["runs"].append(r)

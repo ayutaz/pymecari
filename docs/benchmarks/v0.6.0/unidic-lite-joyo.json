@@ -1,0 +1,28 @@
+{
+  "dataset": "joyo",
+  "sha256": "32a843f662c55f1876baf64f8dc3475cc7b777c576a8fea6b43a2343ff46e897",
+  "engine": "unidic-lite",
+  "version": "1.0.8",
+  "python": "3.12.13",
+  "os": "Windows-11-10.0.22631-SP0",
+  "model": "prons",
+  "settings": {
+    "dictionary": "2.1.2",
+    "fugashi": "1.5.2",
+    "field": "pron",
+    "fallback": "surface"
+  },
+  "rows": 13095,
+  "nonempty": 13095,
+  "empty": 0,
+  "strict_hits": 8866,
+  "loose_hits": 10981,
+  "chars": 317427,
+  "edits": 6758,
+  "cer": 0.021289934378613037,
+  "moras": 305682,
+  "mora_edits": 6663,
+  "mer": 0.021797161756335014,
+  "marked": 13088,
+  "target_hits": 12628
+}

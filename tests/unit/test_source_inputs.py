@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import tarfile
 from pathlib import Path
 
@@ -57,3 +58,17 @@ def test_sdist_matches_reviewed_inputs(tmp_path: Path, change: str) -> None:
             source_inputs(path, catalog)
     else:
         assert source_inputs(path, catalog)["upstream_file_count"] == 1
+
+
+def test_checkout_matches_release_patch_manifest():
+    root = Path(__file__).resolve().parents[2]
+    catalog = json.loads((root / "scripts/ci/native_catalog.json").read_bytes())
+    patches = {
+        p.relative_to(root).as_posix(): _sha(p.read_bytes())
+        for p in (root / "patches").rglob("*.patch")
+    }
+    assert patches
+    assert tree_hash(patches) == catalog["sdist"]["patches"]
+    revision = catalog["repositories"]["tenji+"]["component"]["version"]
+    assert revision in (root / "patches/0007-tenji-dependency.patch").read_text(encoding="utf-8")
+    assert revision in (root / "scripts/compare_tenji.py").read_text(encoding="utf-8")

@@ -1,0 +1,4 @@
+{"id": "dev0", "text": "目下の課題を整理する。", "surface": "目下", "pron": "もっか", "start": 0, "end": 2, "reason": "synthetic validation fixture", "approved": true}
+{"id": "dev1", "text": "目下の人に気を配る。", "surface": "目下", "pron": "めした", "start": 0, "end": 2, "reason": "synthetic validation fixture", "approved": true}
+{"id": "dev2", "text": "人気がある俳優だ。", "surface": "人気", "pron": "にんき", "start": 0, "end": 2, "reason": "synthetic validation fixture", "approved": true}
+{"id": "dev3", "text": "人気のない広場に着く。", "surface": "人気", "pron": "ひとけ", "start": 0, "end": 2, "reason": "synthetic validation fixture", "approved": true}

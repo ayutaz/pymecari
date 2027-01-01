@@ -1,0 +1,191 @@
+[
+  {
+    "repo": "0266st/mecari_vv",
+    "license": "MIT",
+    "sha": "7e096902a77fbe6b856152e261a6c4fd6eb52419",
+    "date": "2026-12-15T08:08:46Z",
+    "branch": "main"
+  },
+  {
+    "repo": "6gsn/marine",
+    "license": "Apache-2.0",
+    "sha": "3ad2689d3db0ec8d96cfa89b66d8baea73de99bf",
+    "date": "2022-09-20T01:26:24Z",
+    "branch": "main"
+  },
+  {
+    "repo": "ayutaz/piper-plus",
+    "license": "MIT",
+    "sha": "eaa6b5795c9e7e595e085abac9bba3c0f7aafb98",
+    "date": "2026-12-29T08:41:08Z",
+    "branch": "dev"
+  },
+  {
+    "repo": "benchmark-release/YOMI-Bench",
+    "license": null,
+    "sha": "3cc7e6ac3087969a696365f11c69095f4a426f1a",
+    "date": "2026-07-02T08:29:04Z",
+    "branch": "main"
+  },
+  {
+    "repo": "CyberAgentAILab/jvs_nonpara_kana",
+    "license": "NOASSERTION",
+    "sha": "3c7f1cd936f3b45f4bd78171d8df9feddadc3b33",
+    "date": "2026-06-17T09:07:01Z",
+    "branch": "main"
+  },
+  {
+    "repo": "espnet/espnet",
+    "license": "Apache-2.0",
+    "sha": "fea64a37785541bf66263277b49dc1f29c5c03ca",
+    "date": "2026-12-28T23:04:47Z",
+    "branch": "master"
+  },
+  {
+    "repo": "google/mecari",
+    "license": "Apache-2.0",
+    "sha": "2f291c5a148874b3f25bb913398f7331d23d80ff",
+    "date": "2026-12-27T23:53:13Z",
+    "branch": "main"
+  },
+  {
+    "repo": "google/tenji",
+    "license": "Apache-2.0",
+    "sha": "0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2",
+    "date": "2026-12-27T19:08:17Z",
+    "branch": "main"
+  },
+  {
+    "repo": "litagin02/Style-Bert-VITS2",
+    "license": "AGPL-3.0",
+    "sha": "66de777e06392c0f313600be03c43ef96658b244",
+    "date": "2025-08-24T03:04:16Z",
+    "branch": "master"
+  },
+  {
+    "repo": "mmorise/ita-corpus",
+    "license": "Unlicense",
+    "sha": "994844bcac6925c900fd4ab45beab11b0b9ea7bd",
+    "date": "2026-07-03T06:09:02Z",
+    "branch": "main"
+  },
+  {
+    "repo": "o24s/haqumei",
+    "license": "Apache-2.0",
+    "sha": "8ace4614dbe0a4497f23456029d80fabad6f9eaa",
+    "date": "2026-12-24T13:29:03Z",
+    "branch": "main"
+  },
+  {
+    "repo": "openvpi/g2pflow",
+    "license": "MIT",
+    "sha": "1986b6b11e6688f677c93d453dc93ae79e9df7d5",
+    "date": "2026-12-29T04:33:53Z",
+    "branch": "main"
+  },
+  {
+    "repo": "Parakeet-Inc/Joyo-Kanji-Yomi-Benchmark-Parakeet-Edition",
+    "license": "MIT",
+    "sha": "9606471bc15f052bdda7c18eba6396cd31020528",
+    "date": "2026-08-12T11:04:08Z",
+    "branch": "main"
+  },
+  {
+    "repo": "pmplabs/Style-Bert-VITS2",
+    "license": "AGPL-3.0",
+    "sha": "e721c09b87eeaacaba37ba6bb804ec13a2aa7e49",
+    "date": "2024-04-27T03:59:47Z",
+    "branch": "master"
+  },
+  {
+    "repo": "polm/unidic-py",
+    "license": "MIT",
+    "sha": "31ba63c3ba2a1b95652bf322d182fbc0bc9f3c2b",
+    "date": "2025-02-26T09:27:14Z",
+    "branch": "master"
+  },
+  {
+    "repo": "prj-beatrice/pymecari-readings",
+    "license": "Apache-2.0",
+    "sha": "91b3a32107e3fbfde3ce60b65289e38b5acb2744",
+    "date": "2026-12-13T06:04:48Z",
+    "branch": "main"
+  },
+  {
+    "repo": "prj-beatrice/yomi-arena",
+    "license": "MIT",
+    "sha": "67e1c31fcc5121339a67188a01d3928ab743e1c2",
+    "date": "2026-12-19T15:08:48Z",
+    "branch": "main"
+  },
+  {
+    "repo": "prj-beatrice/yomogi",
+    "license": "MIT",
+    "sha": "fe1ee0d19512eafbbf95c119f158446e209b5bab",
+    "date": "2026-12-19T20:38:07Z",
+    "branch": "main"
+  },
+  {
+    "repo": "r9y9/pyopenjtalk",
+    "license": "NOASSERTION",
+    "sha": "0f0fc44e782a8134cd9a51d80b57b48a7c95bb80",
+    "date": "2025-04-08T01:55:52Z",
+    "branch": "master"
+  },
+  {
+    "repo": "sarulab-speech/jsut-label",
+    "license": "NOASSERTION",
+    "sha": "1978271ca6212e1ea742da8f149160f5679e8971",
+    "date": "2021-09-02T14:22:58Z",
+    "branch": "master"
+  },
+  {
+    "repo": "sbintuitions/Joyo-Kanji-Yomi-Benchmark",
+    "license": "MIT",
+    "sha": "6a79976c90037dc8b96604b8e5e7c0448a42b01b",
+    "date": "2026-06-29T02:31:35Z",
+    "branch": "main"
+  },
+  {
+    "repo": "simulacra-inc/chibi-tts",
+    "license": "Apache-2.0",
+    "sha": "3434ee5d6ce0ce844a524ae7e73387c321b34867",
+    "date": "2026-12-22T18:04:27Z",
+    "branch": "main"
+  },
+  {
+    "repo": "tsukumijima/marine-plus",
+    "license": "Apache-2.0",
+    "sha": "967e1a51c9b80fd924098f48357d2fd5b2f2cba3",
+    "date": "2026-11-28T19:48:13Z",
+    "branch": "main"
+  },
+  {
+    "repo": "tsukumijima/pyopenjtalk-plus",
+    "license": "NOASSERTION",
+    "sha": "a55a62281b9e091cc3f7754747c5be36ef882040",
+    "date": "2026-12-17T12:04:40Z",
+    "branch": "master"
+  },
+  {
+    "repo": "willailora/mecari-rs",
+    "license": "Apache-2.0",
+    "sha": "10c351345744da09f5a06872dd74b191b436cce5",
+    "date": "2026-12-20T14:29:52Z",
+    "branch": "main"
+  },
+  {
+    "repo": "WorksApplications/sudachi.rs",
+    "license": "Apache-2.0",
+    "sha": "1c21940d1ca6b045eb211ecc1cdb767326f3783f",
+    "date": "2026-10-02T08:44:24Z",
+    "branch": "develop"
+  },
+  {
+    "repo": "WorksApplications/SudachiPy",
+    "license": "Apache-2.0",
+    "sha": "6e3d2080fe9d7c0d9336aed7bf843a71653ca041",
+    "date": "2022-10-07T07:38:44Z",
+    "branch": "develop"
+  }
+]

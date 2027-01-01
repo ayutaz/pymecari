@@ -47,9 +47,15 @@ __all__ = [
     "mora_prosody",
     "question_marker",
     "split_moras",
+    "to_ipa",
     "to_phonemes",
     "to_prosody_symbols",
 ]
+
+# Re-export the pure IPA renderer here so callers can keep all phone-format
+# helpers under ``pymecari.phonemes``.  The implementation itself is separate
+# to avoid importing analysis code when only a phone list is being rendered.
+from .ipa import to_ipa
 
 # --------------------------------------------------------------------------
 # Duck-typed views of pymecari.types (no import, so this module stays usable

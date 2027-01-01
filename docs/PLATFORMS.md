@@ -6,6 +6,50 @@ and the CI runs behind each mark in the README.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+## 0.6 development wheels
+
+The [PR #117 matrix at `03eb2b1`](https://github.com/ayutaz/pymecari/actions/runs/52926607240)
+passed all 48 install combinations across the six wheel platforms.
+The 18 free-threaded combinations also checked GIL state. Optional Arrow
+on Windows ARM64 was excluded. See the [audit](audit/v060.md#pr-117)
+for the separate CLI, Tenji and training runs. Tagged wheels require a
+fresh verification.
+<!-- TODO(verify): Record the 0.6.0 release matrix after the tag build. -->
+
+## 0.6 training kit
+
+The optional x86_64 kit was tested on Ubuntu 24.04 x86_64 and Ubuntu 24.04
+under WSL2. It requires the glibc loader, glibc, libgcc_s and libstdc++.
+The PR kit references symbols up to GLIBC_2.27, GLIBCXX_3.4.21 and
+CXXABI_1.3.11. These are ELF requirements. Older distributions have
+not been qualified. The manylinux tags apply only to inference wheels.
+See the
+[kit and wheel checks](audit/v060.md) for the tested builds and the
+[offline example](TRAINING.md) for setup. Inference requires no training tools.
+The separate Linux aarch64 archive passed offline training on Ubuntu 24.04 ARM64. Its
+[ELF requirements](TRAINING.md) differ from the x86_64 archive. Native
+Windows and macOS training are outside this release.
+
+## v0.5.1 release evidence
+
+The [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52457614139)
+for `1d6aba14b0e800b41540cf39a4d3fad8f0c82ae1` built six wheels and passed
+all 48 installation checks. Each platform ran CPython 3.11 through 3.15
+and free-threaded 3.13t through 3.15t. Each interpreter passed online
+model retrieval, offline reuse and the empty-cache error check. The
+free-threaded checks also verified that the GIL stayed disabled.
+
+| Platform | x86_64 job | Arm64 job |
+|---|---|---|
+| Linux | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162320641931) | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162320641932) |
+| macOS | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189999) | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189940) |
+| Windows | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189946) | [8 passed](https://github.com/ayutaz/pymecari/actions/runs/52457614139/job/162281189927) |
+
+[CI](https://github.com/ayutaz/pymecari/actions/runs/52417739837)
+and the [five-model CLI comparison](https://github.com/ayutaz/pymecari/actions/runs/52417739771)
+on Linux x86_64 and aarch64 passed on the same revision.
+See the [publication record](RELEASING.md#051-publication-record) for the PyPI checks.
+
 ## v0.5.0 release evidence
 
 The [tagged Release workflow](https://github.com/ayutaz/pymecari/actions/runs/52296159070)
@@ -133,12 +177,17 @@ In that environment it:
 
 1. downloads the official models (SHA256-checked) and runs a smoke test that requires the package and the native
    library to load from site-packages,
-2. runs `tests/integration` (495 passed in every job; any skip counts as a failure),
+2. runs `tests/integration` (495 passed per job in that first run, unexpected skips fail the job),
 3. repeats the smoke test with `PYMECARI_OFFLINE=1` from the cache,
 4. checks that `PYMECARI_OFFLINE=1` with an empty cache raises `ModelNotFoundError`.
 
-The separate Linux install jobs use Ubuntu runners; macOS/Windows install tests
-run inside their wheel jobs. Older glibc
+Checks start separately for each platform. The macOS arm64 build host runs
+two groups concurrently. Other platforms download their wheel on four fresh
+hosts. Python 3.12 handles the extra columnar tests where available. Python 3.16
+and 3.16t remain informational on Linux x86_64. See the
+[wheel build procedure](BUILDING.md) for the full matrix.
+
+Older glibc
 (2.28, Rocky / AlmaLinux 8) was checked by hand; see
 [the manual checks](#linux-distributions-and-python-versions-manual-checks).
 <!-- TODO(verify): an older glibc distribution in CI; arm64 hardware with glibc 2.28 (only QEMU so far). -->
@@ -309,11 +358,17 @@ the ICU version installed on your OS.
 
 ## Source-tree CI
 
+For the 0.6 candidate see [CI and wheel evidence](audit/v060.md#pr-117).
+The following early runs document how the checks were introduced.
+
 [CI run 49481571287](https://github.com/ayutaz/pymecari/actions/runs/49481571287) also passed:
 ruff + mypy, unit tests on Python 3.11–3.14, native build + gtest on Linux x86_64, integration tests with models,
 and offline mode without models.
 
 ## Matches the official CLI
+
+The [0.6 comparison](audit/v060.md#pr-117) covers five models. The following
+runs predate the addition of Tenji.
 
 [Compatibility run 49510446754](https://github.com/ayutaz/pymecari/actions/runs/49510446754)
 (PR #2, commit `9c15783`, Linux x86_64 in the manylinux_2_28 container):

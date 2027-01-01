@@ -1,0 +1,20 @@
+{
+  "format": "pymecari-training-v1",
+  "train": 16,
+  "dev": 4,
+  "upstream": "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1",
+  "model": "prons_pitch",
+  "epochs": 10,
+  "tools": {
+    "mecari_train_main": "f5d55dc83d2982e02f5817f25abbc6f508861a799e6caee147d350804bc1a243",
+    "quantize_model_main": "a17643344ea14959687224dbdb8cdd018f091866332e79c5bedd905ef69577ad"
+  },
+  "train_sha256": "8f0601c29ecc73b5e4600d8cc1123cbb137717adec9b9e25ba7f9f7a96d8b542",
+  "dev_sha256": "5421b4d4b9f43e7a56b36b02ec5a97bfa85ed7975996aac81891e245b56e3657",
+  "base_sha256": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+  "changed_ids": [
+    "dev0",
+    "dev1"
+  ],
+  "sha256": "d460fe706d4a0c9247c73eae61a2e5491ad2b366fcc39a5171c5899ae34338ae"
+}

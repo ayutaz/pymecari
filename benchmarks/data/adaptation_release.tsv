@@ -1,0 +1,17 @@
+id	group	text	target	pron
+final01	target	資料の整理が目下の急務です。	目下	もっか
+final02	target	復旧作業は目下進行中だ。	目下	もっか
+final03	target	目上の人にも目下の人にも礼を尽くす。	目下	めした
+final04	target	目下の者を呼び捨てにしない。	目下	めした
+final05	target	この作家は海外でも人気を集めている。	人気	にんき
+final06	target	新作の人気は投票数にも表れた。	人気	にんき
+final07	target	深夜の境内にはまったく人気がなかった。	人気	ひとけ
+final08	target	廃屋の中にかすかな人気を感じた。	人気	ひとけ
+keep01	control	神戸から京都まで電車で移動した。	-	-
+keep02	control	山田さんが原稿を受け取った。	-	-
+keep03	control	申込書を二枚と封筒を一枚ください。	-	-
+keep04	control	合計は税込みで1,280円です。	-	-
+keep05	control	USBケーブルを机の上に置いた。	-	-
+keep06	control	気温は昨日より低い。	-	-
+keep07	control	先頭の文字を消してください。	-	-
+keep08	control	読書の時間が一番好きだ。	-	-

@@ -1,16 +1,31 @@
 # Opt-in upstream monitoring
 
-The reproducible source inventory is offline by design. Run
-`scripts/audit_upstream.py` in normal CI and do not give that job network
-access. A separate maintainer-only check can query the public GitHub API when
-an upstream update is being considered:
+Use a checkout of the candidate with `third_party/mecari` initialized at
+the recorded gitlink. Generate the inventory locally from the committed
+tree. The second command queries public upstream metadata and is opt-in.
 
-```console
+```bash
+mkdir -p .cache
+python scripts/audit_upstream.py snapshot --candidate --output .cache/inventory.json
 python scripts/check_upstream_updates.py \
-  --snapshot docs/audit/inventory.json \
-  --manifest docs/audit/model-assets.json \
+  --snapshot .cache/inventory.json \
+  --manifest docs/audit/model-assets-v0.6.0.json \
   --output .cache/upstream-monitor.json
 ```
+
+The [0.6 manifest](model-assets-v0.6.0.json) supplies explicit source pins.
+Check them against `native/UPSTREAM_COMMIT` and the Tenji overlay.
+Compare its eight filenames, release tags, byte counts and SHA256 values
+with `src/pymecari/models.py` and the inventory before checking for drift.
+Keep [inventory.json](inventory.json) and [model-assets.json](model-assets.json)
+as historical inputs to the 0.5 audit.
+
+On 2026-12-31 JST the monitor for `0e1ac09` again returned `1`. Both release
+tags and all eight asset sizes and digests matched. Tenji matched its
+source pin. [Mecari was two commits ahead](https://github.com/google/mecari/compare/651b2de4fb15f51c9ceccc2aceebbc10442ab7a1...0bfeb424cf5bd2497935fb41243595b6ab9b1dca)
+with changes to the web demo, counter suffix data and importer exclusions.
+Review source changes in a dedicated update with compatibility tests.
+This comparison does not change the candidate pins.
 
 The command is read-only. It compares the pinned Mecari commit with the
 selected branch, checks the explicitly pinned Mecari and Google Tenji commits,
@@ -35,6 +50,8 @@ timestamp. It contains
 no source checkout path or credentials. The monitor is intentionally not part
 of the offline unit-test path; its deterministic behavior is tested with an
 in-process API fixture in `tests/unit/test_check_upstream_updates.py`.
+
+## Historical 0.5 check
 
 The opt-in monitor was also executed on 2026-12-24 against the candidate manifest.
 Both fixed source revisions, latest model tags and recorded asset metadata matched

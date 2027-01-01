@@ -60,65 +60,39 @@ nav:
   - Home: index.md
   - Guide:
       - API overview: API.md
+      - Upgrading from 0.5.1: MIGRATING_0_6.md
+      - Open JTalk migration: OPENJTALK.md
+      - Pronunciation training (Japanese): TRAINING.md
       - Dataset preprocessing (Japanese): DATASET_PREPROCESSING.md
       - Models: MODELS.md
       - piper-plus (Japanese): PIPER_PLUS.md
       - Platforms: PLATFORMS.md
       - Troubleshooting: TROUBLESHOOTING.md
-      - Use cases: USE_CASES.md
   - Reference:
-      - pymecari: reference/pymecari.md
-      - Analyzer: reference/analyzer.md
-      - Types: reference/types.md
-      - Models: reference/models.md
-      - Phonemes: reference/phonemes.md
-      - Errors: reference/errors.md
-  - Performance:
+      - Package, profiles and training: reference/pymecari.md
+      - Analyzer and results: reference/analyzer.md
+      - Speech, mapping and phonemes: reference/speech.md
+  - Evaluation:
+      - 0.6 measurements (Japanese): benchmarks/v0.6.0.md
       - Benchmarks (Japanese): BENCHMARKS.md
-      - v0.5.0 measurements (in progress): benchmarks/v0.5.0.md
-      - v0.5.0 official CLI comparison: benchmarks/v0.5.0/official-cli-comparison-20261224.md
-      - v0.5.0 Tenji/quality measurement: benchmarks/v0.5.0/quality-ita-jsut-20261225.md
-      - v0.5.0 Windows comparison: benchmarks/v0.5.0/perf_windows_v040_rc1.md
-      - v0.4.0 measurements:
-          - Report: benchmarks/2026-12-22/README.md
-          - 10k rows: benchmarks/2026-12-22/columnar-10k.md
-          - 100k rows: benchmarks/2026-12-22/columnar-100k.md
-          - 1M rows: benchmarks/2026-12-22/columnar-1m.md
-          - 1M rows with cache: benchmarks/2026-12-22/columnar-1m-cache.md
-          - 10M rows: benchmarks/2026-12-22/columnar-10m.md
-          - Final 100k comparison: benchmarks/2026-12-22/final-100k.md
-          - Advisory memory budget: benchmarks/2026-12-22/memory-1m-cache.md
-  - Project:
+      - Platform and model checks (Japanese): audit/v060.md
+  - Contributing:
       - Building: BUILDING.md
       - Architecture: ARCHITECTURE.md
-      - Releasing: RELEASING.md
       - Python API contract: design/python_api_contract.md
-      - v0.4.0 development status: design/v0.4.0-status.md
-      - v0.4.0 integration history: design/v0.4.0-pr-plan.md
-      - v0.4.0 release draft: release-notes/v0.4.0-draft.md
-      - 0.4 to 0.5 migration: MIGRATING_0_5.md
-  - v0.5.0 audit (in progress):
-      - Scope and open gates: audit/remaining-scope.md
-      - RC2 stability checks: audit/rc2-stability.md
-      - 0.5.1 upstream comparison: audit/upstream-0.5.1.md
-      - Upstream parity: audit/upstream-parity.md
-      - Dependencies: audit/dependency-audit.md
-      - Comparators: audit/competitor-comparison.md
-      - Dataset matrix: audit/dataset-matrix.md
-      - Corpus APIs: audit/corpus-api.md
-      - Platforms: audit/platform-compatibility.md
-      - Security: audit/security-audit.md
-      - Threading: audit/threading.md
-      - Python review: audit/python-review.md
-      - Independent references: audit/reference-testing.md
-      - Fuzz testing: audit/fuzz-testing.md
-      - Dependency security: audit/dependency-security.md
       - Upstream monitoring: audit/monitoring.md
-      - Monitoring: audit/monitoring.md
-      - Artifact verification: audit/artifact-verification.md
-      - Auxiliary reference: audit/auxiliary-reference.md
-      - CLI parity: audit/cli-parity.md
-      - Concurrency: audit/concurrency.md
-      - 0.4 to 0.5 inventory: audit/inventory-0.4-to-0.5.md
-      - SIMD: audit/simd.md
-      - Sdist verification: audit/sdist-verification.md
+      - Releasing: RELEASING.md
+      - 0.6.0 release notes: release-notes/v0.6.0.md
+  - Archive:
+      - 0.4 to 0.5 migration: MIGRATING_0_5.md
+      - 0.5.1 upstream changes: audit/upstream-0.5.1.md
+      - 0.5 audit: audit/remaining-scope.md
+      - 0.5 measurements: benchmarks/v0.5.0.md
+      - 0.4 measurements: benchmarks/2026-12-22/README.md
+      - 0.4 development record: design/v0.4.0-status.md
+
+# Detailed evidence stays searchable and linked from the corresponding reports.
+not_in_nav: |
+  /audit/*.md
+  /benchmarks/v0.5.0/*.md
+  /design/v0.6.0-*.md

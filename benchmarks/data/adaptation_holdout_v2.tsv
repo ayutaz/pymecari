@@ -1,0 +1,17 @@
+id	group	text	target	pron
+blind01	target	次の公演の日程は目下調整中です。	目下	もっか
+blind02	target	人材の確保が目下の課題となっている。	目下	もっか
+blind03	target	目下の者にも丁寧な言葉を使います。	目下	めした
+blind04	target	課長は目下の人の意見にも耳を傾けた。	目下	めした
+blind05	target	地元で人気のパン屋に並んだ。	人気	にんき
+blind06	target	新しい遊具は子どもたちに人気がある。	人気	にんき
+blind07	target	人気のない夜の公園を通り抜けた。	人気	ひとけ
+blind08	target	玄関の奥に人の話し声がして、ようやく人気を感じた。	人気	ひとけ
+guard01	control	朝六時半のバスで町を出た。	-	-
+guard02	control	上野駅の中央改札で落ち合おう。	-	-
+guard03	control	お釣りは百五十円です。	-	-
+guard04	control	片手で数えられるほどしか残っていない。	-	-
+guard05	control	本日の受付は終了しました。	-	-
+guard06	control	校庭に並んだ桜が咲き始めました。	-	-
+guard07	control	新潟の友人からお米が届いた。	-	-
+guard08	control	来週の会議はオンラインで行います。	-	-

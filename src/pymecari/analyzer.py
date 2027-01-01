@@ -5,13 +5,12 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import hashlib
-import itertools
 import json
 import mmap
 import os
+import re
 import sys
 import threading
-from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as _FutureTimeout
@@ -20,11 +19,53 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
 from . import _cpu, _markup, _native, models
+from ._context import ContextDictionary
 from ._convert import build_result, build_result_compact, select_parts, select_tokens
 from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
 
 __all__ = ["Analyzer"]
+
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
+
+def _stream_chunks(
+    it: Iterator[object], size: int, on_error: str
+) -> Iterator[list[str] | AnalysisError]:
+    """Split at invalid rows so one UTF-8 error cannot abort a native batch."""
+    chunk: list[str] = []
+    index = 0
+    while True:
+        try:
+            text = next(it)
+        except StopIteration:
+            if chunk:
+                yield chunk
+            return
+        except Exception:
+            if chunk:
+                yield chunk
+            raise
+        if not isinstance(text, str):
+            if chunk:
+                yield chunk
+            raise TypeError(f"texts[{index}] must be str, not {type(text).__name__}")
+        if _SURROGATE.search(text):
+            if chunk:
+                yield chunk
+                chunk = []
+            error = AnalysisError(
+                f"text is not valid Unicode (cannot be encoded as UTF-8) at texts[{index}]"
+            )
+            if on_error == "raise":
+                raise error
+            yield error
+        else:
+            chunk.append(text)
+            if len(chunk) == size:
+                yield chunk
+                chunk = []
+        index += 1
 
 
 class _Engine(Protocol):
@@ -553,13 +594,13 @@ class Analyzer:
         text: str,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
         *,
-        dictionary: _markup.UserDictionary | None = None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None = None,
     ) -> AnalysisResult:
         """Analyze ``text`` with pronunciations forced on some spans.
 
         ``overrides`` are :class:`ReadingOverride` (or ``(start, end, pron[,
         accent_type])`` tuples) with ``str`` offsets into ``text``; ``dictionary``
-        adds the matches of a :class:`UserDictionary` (an explicit override wins
+        adds matches from a UserDictionary or ContextDictionary (an explicit override wins
         where both cover the same characters). Every other token keeps the
         pronunciation of the ordinary analysis, and accents (pitch models) are
         predicted again around the forced spans. Without any override this is
@@ -579,7 +620,7 @@ class Analyzer:
         text: str,
         base: AnalysisResult,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
-        dictionary: _markup.UserDictionary | None = None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None = None,
         *,
         matches: list[ReadingOverride] | None = None,
     ) -> AnalysisResult:
@@ -627,7 +668,7 @@ class Analyzer:
         text: str,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]] = (),
         *,
-        dictionary: _markup.UserDictionary | None = None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None = None,
     ) -> str:
         """The mcorpus markup line :meth:`analyze_with` analyzes for these arguments.
 
@@ -648,7 +689,7 @@ class Analyzer:
         text: str,
         base: AnalysisResult,
         overrides: Iterable[ReadingOverride | tuple[Any, ...]],
-        dictionary: _markup.UserDictionary | None,
+        dictionary: _markup.UserDictionary | ContextDictionary | None,
         *,
         require_spans: bool = True,
         matches: list[ReadingOverride] | None = None,
@@ -737,6 +778,58 @@ class Analyzer:
         build the results in parallel; otherwise on native threads, with the
         results built by the calling thread. The results are the same.
         """
+        results = self._batch_results(texts, num_threads)
+        return results if isinstance(results, list) else list(results)
+
+    def analyze_iter_with(
+        self,
+        texts: Iterable[str],
+        *,
+        dictionary: ContextDictionary | _markup.UserDictionary,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+    ) -> Iterator[AnalysisResult]:
+        """Apply a dictionary in bounded batches, deduplicating within each batch.
+
+        Keep the dictionary unchanged while consuming the iterator. Invalid
+        input fails the current batch. No later batches are read in advance.
+        """
+        from itertools import islice  # noqa: PLC0415
+
+        threads, size = self._stream_options(num_threads, batch_size, "raise")
+        stream = iter(texts)
+        while items := list(islice(stream, size)):
+            yield from self.analyze_batch_with(items, dictionary=dictionary, num_threads=threads)
+
+    def analyze_batch_with(
+        self,
+        texts: Iterable[str],
+        *,
+        dictionary: ContextDictionary | _markup.UserDictionary,
+        num_threads: int | None = None,
+    ) -> list[AnalysisResult]:
+        """Batch unique sentences, then constrain only matches and restore input order.
+
+        As with analyze_batch, keep input and results in memory. Duplicate
+        sentences share their immutable result. Keep the dictionary unchanged
+        until the call returns.
+        """
+        items = list(texts)
+        for index, text in enumerate(items):
+            if not isinstance(text, str):
+                raise TypeError(f"texts[{index}] must be str, not {type(text).__name__}")
+        unique = list(dict.fromkeys(items))
+        original = self.analyze_batch(unique, num_threads=num_threads)
+        results = {}
+        for text, base in zip(unique, original, strict=True):
+            matches = dictionary.find(text)
+            results[text] = self._analyze_with(text, base, matches=matches) if matches else base
+        return [results[text] for text in items]
+
+    def _batch_results(
+        self, texts: Iterable[str], num_threads: int | None
+    ) -> list[AnalysisResult] | Iterator[AnalysisResult]:
+        """Validate the entire input before invoking any parallel batch backend."""
         items = list(texts)
         for i, t in enumerate(items):
             if not isinstance(t, str):
@@ -753,7 +846,7 @@ class Analyzer:
             return self._batch_python_threads(items, num_threads)
         if self._fast:
             size = _pipeline_batch_size(len(items))
-            return list(self._iter_native(iter(items), num_threads, size, "result", "raise"))
+            return self._iter_native(iter(items), num_threads, size, "result", "raise")
         if num_threads == 1:
             return [self.analyze(t) for t in items]
         with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
@@ -843,21 +936,28 @@ class Analyzer:
         self, it: Iterator[str], num_threads: int, batch_size: int, output: _Output, on_error: str
     ) -> Iterator[Any]:
         """analyze_iter() without the native batch API (older library / test fakes)."""
-        while chunk := list(itertools.islice(it, batch_size)):
-            for i, t in enumerate(chunk):
-                if not isinstance(t, str):
-                    raise TypeError(f"texts[{i}] must be str, not {type(t).__name__}")
-            if on_error == "raise":
-                results: list[Any] = self.analyze_batch(chunk, num_threads=num_threads)
-            else:
-                results = []
-                for t in chunk:
-                    try:
-                        results.append(self.analyze(t))
-                    except AnalysisError as exc:
-                        results.append(exc)
-            for r in results:
-                yield r.pron if output == "pron" and isinstance(r, AnalysisResult) else r
+
+        def analyze(text: str) -> AnalysisResult | AnalysisError:
+            try:
+                return self.analyze(text)
+            except AnalysisError as exc:
+                if on_error == "raise":
+                    raise
+                return exc
+
+        with ThreadPoolExecutor(max_workers=num_threads, thread_name_prefix="pymecari") as pool:
+            for chunk in _stream_chunks(it, batch_size, on_error):
+                if isinstance(chunk, AnalysisError):
+                    yield chunk
+                    continue
+                # The CLI's return mode buffers a complete chunk before checkpointing.
+                results: Iterable[AnalysisResult | AnalysisError]
+                if on_error == "return":
+                    results = [analyze(text) for text in chunk]
+                else:
+                    results = map(analyze, chunk) if num_threads == 1 else pool.map(analyze, chunk)
+                for r in results:
+                    yield r.pron if output == "pron" and isinstance(r, AnalysisResult) else r
 
     def _iter_native(  # noqa: PLR0912, PLR0913
         self,
@@ -877,14 +977,7 @@ class Analyzer:
             fmt = _native.OUTPUT_PARTS_JSON
         info = self._model_info
         cancel = ctypes.c_int32(0)
-        offset = 0  # index of the first text of the next chunk (for messages)
-
-        def next_chunk() -> list[str]:
-            chunk = list(itertools.islice(it, batch_size))
-            for i, t in enumerate(chunk):
-                if not isinstance(t, str):
-                    raise TypeError(f"texts[{offset + i}] must be str, not {type(t).__name__}")
-            return chunk
+        chunks = _stream_chunks(it, batch_size, on_error)
 
         def run(chunk: list[str]) -> tuple[list[int], list[bytes]]:
             return cast(_BatchEngine, engine).analyze_many(
@@ -894,17 +987,24 @@ class Analyzer:
         # One Python worker thread calls the library (the GIL is released for the
         # whole native batch); this thread builds results of the previous batch.
         pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pymecari-batch")
-        pending: deque[tuple[list[str], Future[tuple[list[int], list[bytes]]]]] = deque()
+        pending: Future[tuple[list[int], list[bytes]]] | None = None
         try:
-            chunk = next_chunk()
-            if chunk:
-                pending.append((chunk, pool.submit(run, chunk)))
-            while pending:
-                texts_c, fut = pending.popleft()
-                offset += len(texts_c)
-                nxt = next_chunk()
-                if nxt:
-                    pending.append((nxt, pool.submit(run, nxt)))
+            chunk = next(chunks, None)
+            while chunk is not None:
+                if isinstance(chunk, AnalysisError):
+                    yield chunk
+                    chunk = next(chunks, None)
+                    continue
+                texts_c = chunk
+                fut = pending if pending is not None else pool.submit(run, texts_c)
+                # A failure while prefetching must not overtake the current batch.
+                failure = None
+                try:
+                    chunk = next(chunks, None)
+                except Exception as exc:
+                    failure = exc
+                    chunk = None
+                pending = pool.submit(run, chunk) if isinstance(chunk, list) else None
                 statuses, items = _wait(fut)
                 for t, st, raw in zip(texts_c, statuses, items, strict=True):
                     if st != 0:
@@ -920,10 +1020,12 @@ class Analyzer:
                         yield select_parts(json.loads(raw), selected)
                     else:
                         yield build_result_compact(json.loads(raw), t, info)
+                if failure is not None:
+                    raise failure
         finally:
             _set_cancel_flag(engine, cancel)
-            for _, fut in pending:
-                fut.cancel()
+            if pending is not None:
+                pending.cancel()
             pool.shutdown(wait=True)
 
     # -- shortcuts ------------------------------------------------------------------
@@ -951,12 +1053,36 @@ class Analyzer:
         self, texts: Iterable[str], *, kana: bool = False, num_threads: int | None = None
     ) -> list[list[str]]:
         """:meth:`g2p` of many texts (in input order)."""
+        return list(self._phones(self._batch_results(texts, num_threads), kana))
+
+    @staticmethod
+    def _phones(results: Iterable[AnalysisResult], kana: bool) -> Iterator[list[str]]:
         from .phonemes import to_phonemes  # noqa: PLC0415
 
-        out: list[list[str]] = []
-        for r in self.analyze_batch(texts, num_threads=num_threads):
-            out.append([_to_katakana(m) for m in r.moras] if kana else list(to_phonemes(r)))
-        return out
+        try:
+            for result in results:
+                yield [_to_katakana(m) for m in result.moras] if kana else to_phonemes(result)
+        finally:
+            close = getattr(results, "close", None)
+            if close is not None:
+                close()
+
+    def g2p_iter(
+        self,
+        texts: Iterable[str],
+        *,
+        kana: bool = False,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+    ) -> Iterator[list[str]]:
+        """Yield phones or katakana moras in order, buffering at most two input batches.
+
+        Like analyze_iter, this consumes the input lazily and raises at the
+        first failing text. Keep the analyzer open while consuming the stream.
+        """
+        return self._phones(
+            self.analyze_iter(texts, num_threads=num_threads, batch_size=batch_size), kana
+        )
 
     def reading(self, text: str) -> str:
         """Hiragana reading/pronunciation of ``text`` (depends on the model type)."""

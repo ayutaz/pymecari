@@ -1,3 +1,0 @@
-# `pymecari.models`
-
-::: pymecari.models

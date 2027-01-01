@@ -1,0 +1,33 @@
+{
+  "changed_context_controls": [],
+  "matches": {
+    "base": 3,
+    "fixed": 4,
+    "candidate": 7,
+    "context": 8
+  },
+  "unaligned": {
+    "base": 0,
+    "fixed": 0,
+    "candidate": 0,
+    "context": 0
+  },
+  "changed_controls": [
+    "ctl06"
+  ],
+  "regression": {
+    "total": 389,
+    "pron_changed": 22,
+    "other_pron_changed": 20
+  },
+  "sha256": {
+    "cases": "290540ab4492cb7f250a1b18d191113556f88ca130dde29a2d096aabd6e858c9",
+    "base": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+    "candidate": "d460fe706d4a0c9247c73eae61a2e5491ad2b366fcc39a5171c5899ae34338ae",
+    "regression": "7d39241d16324ddf99a5a5e46e390c01333c441d93527a449a5e9a0942ada043",
+    "context": "d8caee12d7b17a380d318ebd71c090da29eff7a9b860eb2fb6fd65241054782f"
+  },
+  "cases": "adaptation.tsv",
+  "target_count": 8,
+  "control_count": 8
+}
