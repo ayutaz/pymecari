@@ -1,0 +1,110 @@
+{
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "python": "3.12.16",
+  "torch": "2.9.1+cpu",
+  "pymecari": "0.5.1.dev106",
+  "sha": "d603dc1136fb33fa935a7e8f1e68d9f826ea2e6d",
+  "threads": 1,
+  "batch": 64,
+  "jsut": {
+    "rows": 1000,
+    "correct": {
+      "pymecari": 940,
+      "chibi": 835
+    },
+    "common_sentences": 832,
+    "common_phrases": 4266,
+    "correct_phrases": {
+      "pymecari": 4175,
+      "chibi": 3647
+    },
+    "unreadable": {
+      "pymecari": 0,
+      "chibi": 0
+    },
+    "upstream_table": [
+      "### JSUT（1000 文、正解は jsut-label）",
+      "",
+      "| | 読みが一致した文 | アクセント型 |",
+      "|---|---|---|",
+      "| pymecari | 940 | 97.9% |",
+      "| chibi | 835 | 85.5% |",
+      "",
+      "アクセント型は、すべてのシステムの読みが一致した 832 文の中で、すべてのシステムと jsut-label の区切りが同じ 4266 句の高低が一致した割合。",
+      ""
+    ],
+    "missing_accent_phrases_pymecari": 0
+  },
+  "jkyb": {
+    "rows": 13536,
+    "pymecari": {
+      "correct": 13227,
+      "unreadable": 0
+    },
+    "chibi": {
+      "correct": 13190,
+      "unreadable": 0
+    },
+    "upstream_table": [
+      "### JKYB（13536 文、対象の漢字を自然な読みで読んだ割合）",
+      "",
+      "| | 全体 | 音読み | 訓読み | 付表の語 |",
+      "|---|---|---|---|---|",
+      "| pymecari | 97.7% | 98.9% | 96.6% | 94.1% |",
+      "| chibi | 97.4% | 97.7% | 97.2% | 95.7% |",
+      ""
+    ],
+    "missing_accent_phrases_pymecari": 0
+  },
+  "timings": [
+    {
+      "engine": "pymecari",
+      "p50_ms": 1.036355,
+      "p95_ms": 2.5068,
+      "batch_rows_s": 874.1140781703332
+    },
+    {
+      "engine": "chibi",
+      "p50_ms": 11.7965935,
+      "p95_ms": 24.694829,
+      "batch_rows_s": 38.184903399543465
+    },
+    {
+      "engine": "chibi",
+      "p50_ms": 11.201933499999999,
+      "p95_ms": 24.118737,
+      "batch_rows_s": 38.06142576584704
+    },
+    {
+      "engine": "pymecari",
+      "p50_ms": 1.051688,
+      "p95_ms": 2.677767,
+      "batch_rows_s": 869.4727448065463
+    },
+    {
+      "engine": "pymecari",
+      "p50_ms": 0.9971475,
+      "p95_ms": 2.409666,
+      "batch_rows_s": 837.3821135344676
+    },
+    {
+      "engine": "chibi",
+      "p50_ms": 11.099380499999999,
+      "p95_ms": 24.099655,
+      "batch_rows_s": 38.43712614093224
+    },
+    {
+      "engine": "chibi",
+      "p50_ms": 11.273062,
+      "p95_ms": 24.425176,
+      "batch_rows_s": 38.822499686066706
+    },
+    {
+      "engine": "pymecari",
+      "p50_ms": 1.019655,
+      "p95_ms": 2.472478,
+      "batch_rows_s": 880.839204754231
+    }
+  ]
+}
