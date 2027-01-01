@@ -3,7 +3,7 @@
 @@ -121,6 +121,8 @@
  git_override(
      module_name = "subako_nlp",
-     commit = "56c1f956ba336cbff24255c93a65836b8e9fe93d",
+     commit = "44921e5e8d7a62875551f6dbada50edb667d1943",
 +    patch_strip = 1,
 +    patches = ["//ci:subako_lookup_memo.patch"],
      remote = "https://github.com/google/subako-nlp.git",
@@ -22,14 +22,15 @@ diff --git a/ci/subako_lookup_memo.patch b/ci/subako_lookup_memo.patch
 new file mode 100644
 --- /dev/null
 +++ b/ci/subako_lookup_memo.patch
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,86 @@
 +--- a/subako_nlp/structured_perceptron/feature_indexer.cc
 ++++ b/subako_nlp/structured_perceptron/feature_indexer.cc
-+@@ -17,6 +17,7 @@
++@@ -17,7 +17,8 @@
 + #include <algorithm>
 + #include <cstddef>
 + #include <cstdint>
 ++#include <cstdlib>
++ #include <cstring>
 + #include <iterator>
 + #include <memory>
 + #include <new>

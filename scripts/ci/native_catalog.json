@@ -12,7 +12,7 @@
     "workspace": {
       "component": {
         "name": "Google Mecari",
-        "version": "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1",
+        "version": "4c44452e73ad097f327999efd3e6e4d7a26811dd",
         "license": "Apache-2.0",
         "source": "https://github.com/google/mecari"
       },
@@ -39,7 +39,7 @@
     "gloop+": {
       "component": {
         "name": "Gloop",
-        "version": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b",
+        "version": "22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f",
         "license": "Apache-2.0",
         "source": "https://github.com/abseil/gloop"
       },
@@ -48,7 +48,7 @@
     "subako_nlp+": {
       "component": {
         "name": "Subako NLP",
-        "version": "56c1f956ba336cbff24255c93a65836b8e9fe93d",
+        "version": "44921e5e8d7a62875551f6dbada50edb667d1943",
         "license": "Apache-2.0",
         "source": "https://github.com/google/subako-nlp"
       },
