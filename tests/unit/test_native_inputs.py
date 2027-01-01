@@ -167,6 +167,30 @@ def test_registry_sources_rejects_invalid_bcr_source_hash() -> None:
         )
 
 
+def test_native_catalog_records_current_upstream_and_license_metadata() -> None:
+    """Keep the SBOM input catalog aligned with the pinned Mecari graph."""
+    root = Path(__file__).parents[2]
+    catalog = json.loads((root / "scripts/ci/native_catalog.json").read_bytes())
+    repositories = catalog["repositories"]
+    assert len(repositories) == 17
+    assert (
+        repositories["workspace"]["component"]["version"]
+        == (root / "native/UPSTREAM_COMMIT").read_text(encoding="utf-8").strip()
+    )
+    module = root / "third_party/mecari/MODULE.bazel"
+    for repo, expected in {
+        "gloop+": "22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f",
+        "subako_nlp+": "44921e5e8d7a62875551f6dbada50edb667d1943",
+    }.items():
+        if module.exists():  # Pure-Python CI runs without a submodule checkout.
+            assert expected in module.read_text(encoding="utf-8")
+        assert repositories[repo]["component"]["version"] == expected
+    for entry in repositories.values():
+        component = entry["component"]
+        assert component["license"]
+        assert len(entry["notice"]) == 64
+
+
 def test_query_works_through_windows_bazelisk_shim(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
