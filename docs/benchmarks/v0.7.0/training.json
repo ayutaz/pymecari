@@ -1,0 +1,158 @@
+{
+  "source_sha": "6b0a334f2b6d176258f268ab9b74edbd930deb13",
+  "run": 53117226973,
+  "generator": "pymecari-synthetic-training-v2",
+  "seed": 707,
+  "scores_order": [
+    "base",
+    "unquantized",
+    "candidate"
+  ],
+  "environment": {
+    "python": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 4
+  },
+  "results": [
+    {
+      "rows": 100,
+      "stages": [
+        {
+          "returncode": 0,
+          "seconds": 17.185,
+          "child_peak_rss_kib": 1241152
+        },
+        {
+          "returncode": 0,
+          "seconds": 17.294,
+          "child_peak_rss_kib": 1244912
+        },
+        {
+          "returncode": 0,
+          "seconds": 17.451,
+          "child_peak_rss_kib": 1244628
+        }
+      ],
+      "storage": {
+        "output_tree_bytes": 225764078
+      },
+      "quant": {
+        "requested": true,
+        "keep_unquantized": true,
+        "changed_count": 0,
+        "phrase_changed_count": 0
+      },
+      "counts": {
+        "train_count": 80,
+        "dev_count": 10,
+        "holdout_count": 10,
+        "holdout_disjoint": true,
+        "dev_changed_count": 0,
+        "holdout_scored_count": 10
+      },
+      "candidate": "98c1879196145e9328d14bda9b4e59bc02f4fd101106c86576dba4ebd235587e",
+      "overlap": [
+        0,
+        0
+      ],
+      "reloaded": true,
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "holdout_scores": [
+        7,
+        7,
+        7
+      ]
+    },
+    {
+      "rows": 1000,
+      "stages": [
+        {
+          "returncode": 0,
+          "seconds": 17.565,
+          "child_peak_rss_kib": 1235884
+        }
+      ],
+      "storage": {
+        "output_tree_bytes": 71267953
+      },
+      "quant": {
+        "requested": true,
+        "keep_unquantized": true,
+        "changed_count": 0,
+        "phrase_changed_count": 0
+      },
+      "counts": {
+        "train_count": 800,
+        "dev_count": 100,
+        "holdout_count": 100,
+        "holdout_disjoint": true,
+        "dev_changed_count": 0,
+        "holdout_scored_count": 100
+      },
+      "candidate": "d26bfa1ac60c2b9bcd97ef889fc42eb25b5410fe6d5dab437731dbf45a1246b5",
+      "overlap": [
+        0,
+        0
+      ],
+      "reloaded": true,
+      "scores": [
+        90,
+        90,
+        90
+      ],
+      "holdout_scores": [
+        90,
+        90,
+        90
+      ]
+    },
+    {
+      "rows": 10000,
+      "stages": [
+        {
+          "returncode": 0,
+          "seconds": 20.085,
+          "child_peak_rss_kib": 1259168
+        }
+      ],
+      "storage": {
+        "output_tree_bytes": 74470559
+      },
+      "quant": {
+        "requested": true,
+        "keep_unquantized": true,
+        "changed_count": 0,
+        "phrase_changed_count": 0
+      },
+      "counts": {
+        "train_count": 8000,
+        "dev_count": 1000,
+        "holdout_count": 1000,
+        "holdout_disjoint": true,
+        "dev_changed_count": 0,
+        "holdout_scored_count": 1000
+      },
+      "candidate": "812fe2f49d469af2181d6c91be8a217653307af2dd07764c81ffcad15ce8fbdf",
+      "overlap": [
+        0,
+        0
+      ],
+      "reloaded": true,
+      "scores": [
+        933,
+        933,
+        933
+      ],
+      "holdout_scores": [
+        938,
+        938,
+        938
+      ]
+    }
+  ]
+}

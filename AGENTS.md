@@ -80,8 +80,8 @@ free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行�
 `train --check` は入力検査のみ。複数訂正の件数と文数を分ける。`doctor` は取得や推論を行わない。
 `quality.json` の `regression.losses` は評価行ごとに確認する。`quality` と `quality-aarch64` の `quality.json` で学習・評価を確認し、
 `profile-timing.json` の計測、公開候補の独立評価を区別する。
-詳細は [学習](docs/TRAINING.md)、[移行](docs/MIGRATING_0_6.md)、
-[v0.7上流監査](docs/audit/v070-upstream.md)、[v0.6監査](docs/audit/v060.md)、
+詳細は [学習](docs/TRAINING.md)、[移行](docs/MIGRATING_0_7.md)、
+[v0.7台帳](docs/design/v0.7.0-plan.md)、[候補の検証](docs/audit/v070.md)、[v0.7上流監査](docs/audit/v070-upstream.md)、[v0.6監査](docs/audit/v060.md)、
 [リリース](docs/RELEASING.md) を参照。v0.6 の記録は比較用の履歴として扱う。
 
 - **上流 google/mecari へ push / PR / issue 作成をしない。** 上流の不具合は報告文を用意して人間に渡す。

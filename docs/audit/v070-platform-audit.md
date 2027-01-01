@@ -59,7 +59,7 @@ catalog: Mecari `4c44452e`, 606 vendored upstream files, all 12 patches, and
 the catalog's upstream/patch tree digests. Each of the 17 license files matched
 the corresponding checkout bytes and catalog digest.
 
-The complete six-wheel `scripts/ci/check_dist.py` gate was not run because no
+At that initial checkpoint the six-wheel `scripts/ci/check_dist.py` gate was pending because no
 Actions wheel set was available in this checkout. The existing files under
 `.cache/site/audit/` are older development evidence and are not reused as
 v0.7.0 artifacts.
@@ -126,3 +126,55 @@ inference wheel on Windows or macOS does not establish training support there.
 The candidate keeps the tested Linux x86_64 and Linux aarch64 paths and marks
 Windows/macOS training as unsupported until a separate toolchain, archive,
 license inventory and real training run exist.
+
+## Final candidate package audit
+
+The [`6b0a334` wheel build](https://github.com/ayutaz/pymecari/actions/runs/53117232695)
+produced six wheels. The source distribution used a separate, clean clone
+of exactly that commit and the recorded submodule. The isolated build ran
+with the release workflow's SCM local-version setting. `check_dist.py`
+accepted all seven files at `0.5.1.dev106` after isolating uv's directory
+marker from the upload set. [File sizes and SHA-256](../benchmarks/v0.7.0/distribution.json)
+are recorded for those files only.
+
+`twine check --strict` passed on all seven files.
+`audit_artifacts.py` and `scripts.ci.release_evidence` reconciled the
+archive inventory, native reports, registry and backend inputs. Seven
+per-file SPDX reports and one aggregate were generated. OSV returned no
+findings in 22 query pages on 2027-01-01 at 09:17 UTC. The result covers
+only the queried identifiers. The aggregate remains a partial account
+of native code, with `native_graph_resolved: false`. Publication-time
+provenance, signing and final artifact digests need a separate review.
+
+### Rebuild from the source archive
+
+On Ubuntu 24.04 WSL2 x86_64, Ryzen 9 5900X, CPython 3.12.16, Clang 18.1.3,
+we extracted the same `0.5.1.dev106` sdist into an empty directory. With
+the model cache populated and a local Bazel disk cache, `python3
+scripts/build_native.py --test --bazel-arg=--jobs=2 --bazel-arg=--local_resources=cpu=2`
+passed both tests. The C ABI test executed, the Tenji test reused a cached
+result. `python -m build --wheel --no-isolation` produced a Linux wheel.
+A new venv installed it without dependencies and passed
+`scripts/ci/smoke_installed.py --phase offline --require-site-packages`
+with no library override. This local artifact is separate from the manylinux
+wheels and is excluded from the upload directory.
+
+### Optional training portability failures
+
+These manual trials compiled the upstream training and quantization targets
+outside the distribution jobs. Each failure prevents a portable training kit.
+
+| Host | First blocking dependency | Trial |
+|---|---|---|
+| macOS arm64 | Gloop `thread/logger.cc` requires `base_logging::Logger` and logger accessors omitted by the portable logging configuration | [a9041bd](https://github.com/ayutaz/pymecari/actions/runs/53112800700/job/164470292880) |
+| macOS x86_64 | Gloop `base/futex.h` requires `syscall.h` | [a9041bd](https://github.com/ayutaz/pymecari/actions/runs/53112800700/job/164470293154) |
+| Windows x64 | Gloop `base/process_state.cc` requires `poll.h` | [137b383](https://github.com/ayutaz/pymecari/actions/runs/53115837047/job/164482114733) |
+| Windows ARM64 | Gloop `base/futex.h` requires `syscall.h` | [137b383](https://github.com/ayutaz/pymecari/actions/runs/53115837047/job/164482114713) |
+
+Reproduce via `ci.yml` with `training-platforms=true` and `training-hosts=all`.
+The Windows CRT compatibility change made the inference library buildable,
+but the trainer needs portable process, threading and logging support.
+Replacing those functions with empty stubs risks silent failures. Before
+adding a new host, verify an actual fit, quantization, reload and relocation
+with offline data and audit the resulting dependencies. Use Linux or WSL2
+for the current tools.

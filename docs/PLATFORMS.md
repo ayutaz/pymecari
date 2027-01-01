@@ -17,10 +17,10 @@ the package and its dependencies.
 
 | Capability | Candidate status | Boundary |
 |---|---|---|
-| Inference wheels | 🚧 inherited matrix | A v0.7.0 release run is required before this becomes a verified release claim |
-| Free-threaded Python | 🚧 inherited matrix | The existing GIL-state checks remain required for the new native ABI |
+| Inference wheels | [Candidate verified](audit/v070.md) | Six development wheels passed 48 install tests. Tag builds still require separate verification |
+| Free-threaded Python | [Candidate verified](audit/v070.md) | All 18 free-threaded interpreters retained the disabled GIL |
 | Optional Arrow / Parquet | 🚧 platform-dependent | The optional dependency is not required by the base install. Windows ARM64 remains excluded where no compatible Arrow wheel exists |
-| Training kit | 🚧 Linux only | The checked-in kit flow targets Linux x86_64 and aarch64. Windows and macOS training are not supported |
+| Training kit | [Linux candidate verified](audit/v070.md) | Training and reload passed on x86_64 and aarch64. Windows and macOS training are unsupported |
 | musllinux / Alpine | ❌ | No musllinux wheel or validated source build is provided |
 
 The v0.7 candidate pins Mecari `4c44452e`, Gloop
@@ -28,9 +28,8 @@ The v0.7 candidate pins Mecari `4c44452e`, Gloop
 `44921e5e8d7a62875551f6dbada50edb667d1943`. The native catalog contains 17
 reviewed components, their license identifiers and notice digests. The CI
 release evidence scripts bind the catalog to the Bazel module lock, configured
-link inputs, packaged native library and per-archive SPDX reports. A complete
-release SBOM still requires the six candidate wheels and sdist from the same
-source SHA.
+link inputs, packaged native library and per-archive SPDX reports. The [candidate audit](audit/v070-platform-audit.md) covers six wheels and a
+matching sdist. Static-link attribution remains partial.
 
 The candidate has not been published. Do not treat the inherited v0.6.0
 release links below as v0.7 evidence.

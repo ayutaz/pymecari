@@ -82,13 +82,13 @@ compares their audits, and repeats offline training with the tag-built wheel.
 The draft gets both kits and their separate checksums alongside the seven Python
 archives and `SHA256SUMS.txt`. Release downloads and compares all twelve files
 before requesting PyPI approval. Review the draft, the audit artifact and
-the [0.6.0 notes](release-notes/v0.6.0.md) before approval. Re-running
+the [0.7.0 notes](release-notes/v0.7.0.md) before approval. Re-running
 the upload preserves any manual edits to the draft text. Keep the release
 date pending until the publication date is known and record the actual date
 in the changelog and publication record. Never use the candidate build date.
 
-Before opening the release PR, review the [quality decision](audit/v060.md)
-against the [release criteria](design/v0.6.0-plan.md). Freeze the configuration,
+Before opening the release PR, review the [quality decision](audit/v070.md)
+against the [release criteria](design/v0.7.0-plan.md). Freeze the configuration,
 model digest and independent test set before running the comparison. Reject
 a candidate that misses a required reading or changes a protected control.
 Use a fresh holdout for further tuning. Keep the tag and PyPI approval pending

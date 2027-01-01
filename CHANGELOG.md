@@ -10,6 +10,8 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+## 0.7.0 - Pending publication
+
 ### Added
 
 - Compare ranked pronunciation paths and inspect disagreement spans with
@@ -23,11 +25,17 @@ pymecari is an **unofficial**, community-maintained Python binding for
   and pass candidate paths to the optional g2pflow adapter.
 - Allow a compatible parent model and explicit path and accent training settings.
   Continuation starts from the parent weights with fresh optimizer state.
+  `train --user-dictionary` now accepts a separate pronunciation lexicon
+  and reports overlap with development and holdout targets.
+- Add an opt-in `kana_numbers` context profile and retain variation
+  selectors when reporting unknown ideographs.
 
 ### Changed
 
 - Pin Google Mecari at `4c44452` and use its sized loading and validation routines.
   Check custom models before deploying this update.
+- Filter candidate pairs before computing near-duplicate similarity in
+  training data. Repetitive inputs may still require all comparisons.
 - Check completed shard digests on resume when the manifest includes them.
   Keep existing 0.6 jobs and their checkpoints on the version that created them.
 

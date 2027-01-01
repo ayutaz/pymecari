@@ -34,6 +34,13 @@ or try the [quickstart notebook](../examples/colab/README.md).
 The notebook and demo were tested locally. Hosted execution remains unverified.
 <!-- TODO(verify): Run the notebook on Colab and test the hosted Space. -->
 
+## Previewing 0.7
+
+See the [migration guide](MIGRATING_0_7.md) for alternative readings, model
+validation, SQLite review and Arrow batches. Finish existing 0.6 jobs with
+the version that wrote their checkpoints. The [measurements](benchmarks/v0.7.0.md)
+and [verification record](audit/v070.md) apply to development builds.
+
 ## Upgrading from 0.5.1
 
 Phoneme mapping and braille output can change. Finish existing jobs with

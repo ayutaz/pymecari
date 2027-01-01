@@ -16,7 +16,7 @@ AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流�
 
 ## 1. 調べる
 
-`docs/audit/monitoring.md` の手順で対象コミットの台帳を作る。0.6 は `docs/audit/model-assets-v0.6.0.json` と比較する。終了コード 1 は上流との差、2 は確認失敗。新しい配布元を採用する場合は版別の台帳にも反映し、過去の測定記録を残す。
+`docs/audit/monitoring.md` の手順で対象コミットの台帳を作る。0.7 は `docs/audit/model-assets-v0.7.0.json`、公開済みの 0.6 は `docs/audit/model-assets-v0.6.0.json` と比較する。終了コード 1 は上流との差、2 は確認失敗。新しい配布元を採用する場合は版別の台帳にも反映し、過去の測定記録を残す。
 
 ```bash
 gh api repos/google/mecari/commits --jq '.[0:10][]|.sha[0:7]+" "+.commit.committer.date+" "+(.commit.message|split("\n")[0])'

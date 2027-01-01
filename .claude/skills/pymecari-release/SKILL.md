@@ -18,7 +18,7 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 
 ## v0.7 候補の基準
 
-v0.7 の候補監査は `docs/audit/v070-upstream.md` を正本とする。候補の上流
+v0.7 の候補監査は `docs/audit/v070.md`、上流の採否は `docs/audit/v070-upstream.md` を正本とする。候補の上流
 Mecari は `4c44452e73ad097f327999efd3e6e4d7a26811dd`、Gloop は
 `22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f`、Subako NLP は
 `44921e5e8d7a62875551f6dbada50edb667d1943` に固定する。最新 upstream の
