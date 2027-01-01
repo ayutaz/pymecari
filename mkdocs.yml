@@ -9,14 +9,24 @@ docs_dir: docs
 site_dir: build/site
 copyright: pymecari is Apache-2.0. Mecari is Copyright Google LLC, Apache-2.0. Not an official Google product.
 
+extra_css:
+  - stylesheets/reading.css
+
 theme:
   name: material
+  language: ja
+  font: false
   features:
+    - navigation.tabs
     - navigation.sections
+    - navigation.top
     - content.code.copy
     - search.highlight
 
 markdown_extensions:
+  - attr_list
+  - md_in_html
+  - pymdownx.details
   - admonition
   - tables
   - toc:
@@ -57,33 +67,33 @@ validation:
   not_found: warn
 
 nav:
-  - Home: index.md
-  - Guide:
+  - はじめに: index.md
+  - 使い方:
       - API overview: API.md
       - Upgrading from 0.5.1: MIGRATING_0_6.md
       - Open JTalk migration: OPENJTALK.md
-      - Pronunciation training (Japanese): TRAINING.md
-      - Dataset preprocessing (Japanese): DATASET_PREPROCESSING.md
+      - 発音の追加学習: TRAINING.md
+      - ファイルの一括処理: DATASET_PREPROCESSING.md
       - Models: MODELS.md
-      - piper-plus (Japanese): PIPER_PLUS.md
+      - piper-plusで読み上げる: PIPER_PLUS.md
       - Platforms: PLATFORMS.md
       - Troubleshooting: TROUBLESHOOTING.md
-  - Reference:
+  - API リファレンス:
       - Package, profiles and training: reference/pymecari.md
       - Analyzer and results: reference/analyzer.md
       - Speech, mapping and phonemes: reference/speech.md
-  - Evaluation:
-      - 0.6 measurements (Japanese): benchmarks/v0.6.0.md
-      - Benchmarks (Japanese): BENCHMARKS.md
-      - Platform and model checks (Japanese): audit/v060.md
-  - Contributing:
+  - 精度と速度:
+      - 精度と速度の見方: BENCHMARKS.md
+      - 0.6開発版の測定結果: benchmarks/v0.6.0.md
+      - 対応環境とモデルの確認: audit/v060.md
+  - 開発者向け:
       - Building: BUILDING.md
       - Architecture: ARCHITECTURE.md
       - Python API contract: design/python_api_contract.md
       - Upstream monitoring: audit/monitoring.md
       - Releasing: RELEASING.md
       - 0.6.0 release notes: release-notes/v0.6.0.md
-  - Archive:
+  - 過去の記録:
       - 0.4 to 0.5 migration: MIGRATING_0_5.md
       - 0.5.1 upstream changes: audit/upstream-0.5.1.md
       - 0.5 audit: audit/remaining-scope.md

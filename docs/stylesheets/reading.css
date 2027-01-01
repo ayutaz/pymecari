@@ -1,0 +1,66 @@
+/* Keep running text readable and wide measurements inside their own scroll area. */
+:root {
+  --md-primary-fg-color: #113446;
+  --md-accent-fg-color: #006f61;
+  --md-typeset-a-color: #006b62;
+  --md-default-fg-color: #203846;
+  --md-default-fg-color--light: #435b68;
+  --md-code-bg-color: #f2f6f6;
+  --md-text-font: system-ui, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+}
+.md-grid { max-width: 70rem }
+.md-header { box-shadow: none }
+.md-tabs { background: #164255 }
+.md-tabs__link { opacity: .9; font-weight: 600 }
+.md-tabs__item--active { box-shadow: inset 0 -3px #69e4c3 }
+.md-typeset { font-size: .83rem; line-height: 1.85; overflow-wrap: anywhere; line-break: strict }
+.md-typeset h1, .md-typeset h2, .md-typeset h3 {
+  color: #103446; line-height: 1.45; font-weight: 700; letter-spacing: normal; text-wrap: pretty;
+}
+.md-typeset h1 { font-size: 1.64rem; margin: .4em 0 .85em }
+.md-typeset h2 { font-size: 1.15rem; margin: 2em 0 .75em; border-top: 1px solid #d6e2e4; padding-top: 1.2em }
+.md-typeset h3 { font-size: .96rem; margin: 1.6em 0 .5em }
+.md-typeset :is(p,ol,ul) { max-width: 46em }
+.md-typeset p { margin: .75em 0 }
+.md-typeset :is(p,li) > a:not(.md-button,.headerlink) {
+  text-decoration: underline; text-decoration-color: #87b6af; text-underline-offset: .22em;
+}
+.md-typeset a.md-button { border-radius: .34rem; font-size: .76rem; padding: .55em 1em; margin: .35em .4em .35em 0 }
+.md-typeset .md-button--primary { background: #006b62; border-color: #006b62 }
+.md-typeset .admonition, .md-typeset details { font-size: .76rem; box-shadow: none }
+.md-typeset details { border: 1px solid #d6e2e4; border-radius: .35rem; margin: .55rem 0 }
+.md-typeset details > summary { background: #f4f8f8; color: #103446; padding-block: .64rem }
+.md-typeset details > summary::before,.md-typeset details > summary::after { background-color: #007367 }
+.md-typeset pre>code { line-height: 1.7; border-radius: .42rem }
+.md-typeset table:not([class]) { font-size: .75rem; border-radius: .4rem; border-color: #d8e3e6; font-variant-numeric: tabular-nums; line-height: 1.6 }
+.md-typeset table:not([class]) th { background: #e9f3f1; color: #123e45; min-width: auto }
+.md-typeset table:not([class]) :is(td,th) { padding: .7em 1em; vertical-align: middle; overflow-wrap: normal }
+.md-typeset table:not([class]) :is(td,th)[align="right"] { white-space: nowrap }
+.md-typeset table:not([class]) tbody tr:nth-child(even) { background-color: #f7fafa }
+.md-typeset table:not([class]) tbody tr:hover { background-color: #edf8f6 }
+.md-typeset .md-typeset__table { min-width: 100% }
+.md-typeset .md-typeset__table table:not([class]) { display: table; width: 100% }
+.md-typeset .md-typeset__table { width: 100% }
+.md-typeset .admonition.note { border-color: #9abbba }
+.md-typeset .note > .admonition-title { background: #eef6f5 }
+.md-typeset .note > .admonition-title::before { background: #006b62 }
+.md-typeset :is(h1,h2,h3) { word-break: auto-phrase; overflow-wrap: anywhere }
+.md-nav { line-height: 1.55 }
+.md-nav__link { padding: .14em 0 }
+.md-nav__link--active { font-weight: 700 }
+@media (min-width: 76.25em) {
+  .md-content { min-width: 0 }
+  .md-content__inner { max-width: 40rem; margin-inline: auto; padding-inline: 1rem }
+  .md-main__inner { margin-top: 1rem }
+  .md-sidebar--secondary .md-nav__list .md-nav__list .md-nav__list { font-size: .64rem }
+}
+@media (max-width: 44em) {
+  .md-typeset { font-size: .8rem; line-height: 1.8 }
+  .md-typeset h1 { font-size: 1.27rem; text-wrap: balance }
+  .md-typeset h2 { font-size: 1.04rem; margin-top: 1.65em }
+  .md-typeset table:not([class]) { font-size: .7rem }
+  .md-typeset table:not([class]) :is(td,th)[style*="right"] { white-space: nowrap }
+  .md-typeset table:not([class]) :is(td,th) { padding: .6em .55em }
+  .md-typeset .md-typeset__scrollwrap { margin-inline: -.45rem }
+  .md-typeset .md-typeset__table { padding-inline: .45rem }
+}

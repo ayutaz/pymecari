@@ -66,7 +66,11 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - 数値（速度・メモリ・サイズ・精度）は実測値だけ。測った環境（OS、CPU、Python、モデルの版）を併記する。
   過去の測定記録（BENCHMARKS.md の表、PIPER_PLUS.md の実測）は、当時の版のまま残す。書き換えるのは測り直したときだけ。
 - 未検証は 🚧 と `<!-- TODO(verify): … -->`。検証してから ✅ にする。
-- README.md と README_ja.md は同じ内容に保つ。両方の冒頭に PyPI、CI、Build wheels のバッジを残し、CI と Build wheels は `main` への push の結果を表示する。docs/ の利用者向けは英語、BENCHMARKS・DATASET_PREPROCESSING・PIPER_PLUS・TRAINING は日本語。
+- README.md と README_ja.md は同じ内容に保つ。両方の冒頭に PyPI、CI、Build wheels のバッジを残し、CI と Build wheels は `main` への push の結果を表示する。Pages の入口は日本語と英語、API リファレンスは英語。ベンチマーク、DATASET_PREPROCESSING、PIPER_PLUS、TRAINING は日本語で要点を説明する。
+- Pages の記事は読み手が知りたいことから書く。最初に具体例と答えを置き、1文で伝えることを1つに絞る。
+  精度は何を何件中何件正しく読めたか、速度は何を出力し、どの時間を含めたかを明記する。
+  公開版と開発版を区別し、測定条件・再現手順・元データへ案内する。Wiki に同じ表を転記しない。
+  古い見出しへのリンクを維持し、狭い画面でも本文と表が読めるか確認する。
 - 公開 API の変更は `docs/design/python_api_contract.md`、`docs/API.md`、`docs/reference/`、`mkdocs.yml`、使用例にも反映する。`python -m mkdocs build --strict` を実行する。手順変更時には `AGENTS.md` と関連する全 skill を照合する。
 - 「非公式」「コミュニティ」を明記し、Google 公式と誤認させる表現を使わない。
 - LICENSE は Apache-2.0 の原文のまま（末尾の `Copyright [yyyy] [name of copyright owner]` は APPENDIX の雛形なので書き換えない）。
