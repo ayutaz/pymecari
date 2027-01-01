@@ -31,7 +31,10 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 | `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main で `PYMECARI_PAGES=true` のときに Pages へ配置 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
 
-`ci.yml` と `build-wheels.yml` は Markdown と `docs/**` のみの変更を除外する。`docs.yml` は `docs/**`・パッケージ・サイト設定等で動き、README や skill 単独では動かない。互換性は `compatibility.yml` のパス条件を確認する。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
+Pages の本文・画像・CSS、`mkdocs.yml`、フック、文書用依存だけの変更は Docs で確認する。README や skill 単独では動かない。
+CI の起動設定を変更したときは `workflow-checks.yml` で構文と起動条件を確認する。`build-native/action.yml` には公式 CLI 比較も走る。
+ビルドや試験の手順を変更すると Workflow checks が該当するワークフローを呼び出す。タグや手動入力の動作は対象ブランチで別途確認する。
+実装を含む変更は通常の検証を行う。タグの配布試験は省略しない。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
 各 wheel のビルドが終わると、macOS arm64 はビルド機で 2 組を並行実行し、ほかの OS・CPU は 4 組の導入ジョブを開始する。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。
 
