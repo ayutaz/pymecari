@@ -1,14 +1,12 @@
 name: CI
 
-# develop is checked through its pull requests (no push trigger there: it ran every job a
-# second time). Pushes to main run everything and save the caches that pull requests read
-# (a PR can only restore caches of its own ref, its base branch and the default branch).
+# One plan per change. The release workflow retrieves training artifacts from
+# the successful main push for the exact candidate SHA.
 on:
   push:
     branches: [main]
     # Site-only changes run Docs. Workflow controls run Workflow checks.
-    # The native action also runs the official CLI comparison. Mixed source
-    # changes, wheel-platform changes and explicit dispatches keep full coverage.
+    # The selector below handles mixed PRs and changes to CI itself.
     paths-ignore: &lightweight
       - "**.md"
       - "docs/**"
@@ -16,14 +14,12 @@ on:
       - "scripts/mkdocs_hooks.py"
       - "scripts/ci/requirements-docs.txt"
       - ".github/workflows/docs.yml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/build-wheels.yml"
       - ".github/workflows/benchmark.yml"
       - ".github/workflows/workflow-checks.yml"
-      - ".github/actions/build-native/action.yml"
+      - ".github/ci/**"
+      - ".github/workflows/compatibility.yml"
   pull_request:
     paths-ignore: *lightweight
-  workflow_call:
   workflow_dispatch:
     inputs:
       training-platforms:
@@ -36,7 +32,7 @@ on:
         options: [all, linux-arm, macos, windows, linux-arm-and-windows]
         default: all
       native-review:
-        description: Also run instrumented native regression tests on Linux
+        description: Run only the requested additional Linux sanitizer tests
         type: boolean
         default: false
 
@@ -44,7 +40,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ inputs.training-platforms || false }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}-${{ inputs.training-platforms || false }}-${{ inputs.native-review || false }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -60,9 +56,38 @@ defaults:
     shell: bash
 
 jobs:
+  scope:
+    name: Select checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      unit-targets: ${{ steps.plan.outputs.unit_targets }}
+      families: ${{ steps.plan.outputs.families }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: plan
+        run: python3 .github/ci/scope.py
+      - name: Check example and benchmark syntax
+        if: contains(fromJSON(steps.plan.outputs.jobs), 'unit')
+        run: python3 -m compileall -q benchmarks examples
+
+  wheels:
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.families != ''
+    uses: ./.github/workflows/build-wheels.yml
+    with:
+      caller: ci
+      families: ${{ needs.scope.outputs.families }}
+
   # Lint and the unit tests share one job: each takes well under a minute, while every
   # extra job waited for a runner from the account-wide pool (shared with other repos).
   lint-unit:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'unit')
     name: Lint + unit tests (Python 3.11–3.14)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -110,6 +135,7 @@ jobs:
         env:
           # pyarrow / zstandard come from requirements-unit.txt: their tests must run here.
           PYMECARI_TEST_REQUIRE_ARROW: "1"
+          UNIT_TARGETS: ${{ needs.scope.outputs.unit-targets }}
           PY311: ${{ steps.py311.outputs.python-path }}
           PY312: ${{ steps.py312.outputs.python-path }}
           PY313: ${{ steps.py313.outputs.python-path }}
@@ -117,6 +143,7 @@ jobs:
         run: |
           # The native library is never built in this job; unit tests must not need it.
           test -z "$(find src/pymecari/_lib -name '*mecari_capi*' 2>/dev/null)"
+          read -ra targets <<< "$UNIT_TARGETS"
           failed=()
           for v in 3.11 3.12 3.13 3.14; do
             var="PY${v/./}"
@@ -129,7 +156,7 @@ jobs:
               "$venv/bin/python" -m pip install -q -r scripts/ci/requirements-test.txt \
                 -r scripts/ci/requirements-unit.txt || ok=0
               "$venv/bin/python" -m pip install -q --no-deps -e . || ok=0
-              "$venv/bin/python" -m pytest -p no:cacheprovider tests/unit || ok=0
+              "$venv/bin/python" -m pytest -p no:cacheprovider "${targets[@]}" || ok=0
             fi
             echo "::endgroup::"
             if (( ok )); then echo "Python $v: OK"; else echo "::error title=unit tests (Python $v)::failed"; failed+=("$v"); fi
@@ -140,6 +167,8 @@ jobs:
   # Develop PRs do not build these native wheels, so check paths/signals and columnar
   # multiprocessing here without adding native build jobs.
   unit-platform:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'platform')
     name: Unit tests (${{ matrix.os }}, Python 3.12)
     # Give Apple Silicon a second hosted image on the first non-tag rerun.
     runs-on: >-
@@ -166,7 +195,9 @@ jobs:
           python -m pytest -p no:cacheprovider tests/unit
 
   native-linux:
-    name: Native build + gtest (Linux x86_64)
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'native')
+    name: Native library (Linux x86_64)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     # Same image / toolchain variables as build-wheels.yml (linux-x86_64): the gtest build has
@@ -187,11 +218,13 @@ jobs:
       # The model-dependent gtests (native/tests/capi_test.cc) skip without
       # MECARI_TEST_MODEL_DIR; build_native.py forwards it with --test_env.
       - name: Restore model cache
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'gtest')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .model-cache
           key: mecari-models-20261226-${{ hashFiles('scripts/ci/fetch_models.py') }}
       - name: Fetch and verify models for the native gtests (SHA256)
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'gtest')
         run: |
           py=python
           if [[ -x /opt/python/cp312-cp312/bin/python ]]; then py=/opt/python/cp312-cp312/bin/python; fi
@@ -206,7 +239,7 @@ jobs:
         uses: ./.github/actions/build-native
         with:
           cache-flavor: linux
-          test: "true"
+          test: ${{ contains(fromJSON(needs.scope.outputs.jobs), 'gtest') && 'true' || 'false' }}
           toolchain: ${{ vars.PYMECARI_LINUX_TOOLCHAIN || 'auto' }}
           llvm-version: ${{ vars.PYMECARI_LINUX_LLVM_VERSION }}
           llvm-url: ${{ vars.PYMECARI_LINUX_X86_64_LLVM_URL }}
@@ -242,6 +275,7 @@ jobs:
             exit "$rc"
           fi
       - name: Fail on skipped native gtests
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'gtest')
         run: |
           mapfile -t reports < <(find -L build/ws/bazel-testlogs/pymecari_native -name test.xml)
           if (( ${#reports[@]} == 0 )); then echo "::error::no gtest XML report found"; exit 1; fi
@@ -265,6 +299,7 @@ jobs:
           retention-days: 7
 
       - name: Build the isolated training kit from the same Mecari workspace
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'training')
         env:
           EXTRA_CONFIG: ${{ vars.PYMECARI_LINUX_EXTRA_CONFIG || 'pymecari_static_cxx' }}
         run: |
@@ -275,6 +310,7 @@ jobs:
           python scripts/prepare_training_tools.py --workspace build/ws --output build/kit \
             --archive build/training/pymecari-training-linux-x86_64.tar.gz
       - name: Pass tool archive and digest to the clean installation job
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'training')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: training-kit-linux-x86_64
@@ -283,6 +319,8 @@ jobs:
           retention-days: 7
 
   training-arm:
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'training')
     name: Build Linux ARM64 training tools
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 100
@@ -328,7 +366,8 @@ jobs:
 
   training:
     name: Offline pronunciation training (Linux ${{ matrix.arch }})
-    needs: [native-linux, training-arm]
+    needs: [scope, native-linux, training-arm]
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'training')
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -388,8 +427,9 @@ jobs:
   integration:
     # Also checks offline mode without models (same library, empty cache), which used to be
     # a separate job.
-    name: Integration (with models) + offline without models
-    needs: native-linux
+    name: Integration and example checks
+    needs: [scope, native-linux]
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'integration') || contains(fromJSON(needs.scope.outputs.jobs), 'examples')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -417,14 +457,17 @@ jobs:
           python -m pip install -r scripts/ci/requirements-test.txt
           python -m pip install --no-deps -e .
       - name: Smoke test (source tree + built library)
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'integration')
         run: python scripts/ci/smoke_installed.py --phase online
       - name: pytest tests/integration (skips are failures)
         env:
+          PYTEST_ADDOPTS: ${{ contains(fromJSON(needs.scope.outputs.jobs), 'integration') && '-ra' || '-k adoption_examples' }}
           PYMECARI_TEST_ALLOW_DOWNLOAD: "1"
         run: |
           python -m pytest -p no:cacheprovider --junitxml=pytest-integration.xml tests/integration
           python scripts/ci/assert_no_skips.py pytest-integration.xml
       - name: Exercise optional frontends and notebook without serving or publishing
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'examples')
         env:
           PYMECARI_OFFLINE: "1"
           GRADIO_ANALYTICS_ENABLED: "False"
@@ -435,6 +478,7 @@ jobs:
           python scripts/ci/check_notebook.py
           python examples/g2pflow_readings.py
       - name: PYMECARI_OFFLINE=1 with an empty cache (ModelNotFoundError)
+        if: contains(fromJSON(needs.scope.outputs.jobs), 'integration')
         env:
           PYMECARI_OFFLINE: "1"
         run: |
@@ -521,15 +565,35 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [lint-unit, unit-platform, native-linux, training-arm, training, integration]
+    needs: [scope, lint-unit, unit-platform, native-linux, training-arm, training, integration, wheels, instrumented, training-platforms]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check results
+      - name: Reject unexpected skips, cancellations and failures
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "needs results: $RESULTS"
-          for r in $RESULTS; do
-            if [[ "$r" != "success" ]]; then echo "::error::a required job finished with '$r'"; exit 1; fi
-          done
+          python3 - <<'PY'
+          import json, os
+          results = json.loads(os.environ["RESULTS"])
+          scope = results.pop("scope")
+          if scope["result"] != "success":
+              raise SystemExit("check selection failed")
+          jobs = set(json.loads(scope["outputs"]["jobs"]))
+          required = {
+              "lint-unit": "unit" in jobs,
+              "unit-platform": "platform" in jobs,
+              "native-linux": "native" in jobs,
+              "training-arm": "training" in jobs,
+              "training": "training" in jobs,
+              "integration": bool(jobs & {"integration", "examples"}),
+              "instrumented": "instrumented" in jobs,
+              "training-platforms": "training-platforms" in jobs,
+              "wheels": os.environ["GITHUB_EVENT_NAME"] == "pull_request" and bool(scope["outputs"].get("families")),
+          }
+          for name, selected in required.items():
+              result = results[name]["result"]
+              print(name, result)
+              if result != ("success" if selected else "skipped"):
+                  raise SystemExit(f"unexpected {name} result: {result}")
+          PY
