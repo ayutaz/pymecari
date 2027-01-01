@@ -1,19 +1,70 @@
-# ベンチマークと精度評価
+---
+hide:
+  - toc
+---
 
-[0.6 開発版の実測と再現方法](benchmarks/v0.6.0.md)に、独立データの比較、音素生成のメモリ、100 万行と 1,000 万行の前処理をまとめました。
+# 読みの精度と処理速度
 
-0.5 の[比較と復旧試験](benchmarks/v0.5.0.md)では、同一モデルの速度と、正解データに対する精度を分けて報告しています。
-以下の過去の測定値は、各節に明記したモデル・版・環境に対するものです。
+「人気の映画」なら **にんき**。「夜道に人気がない」なら **ひとけ**。
+同じ漢字でも、文によって読み方は変わります。
 
+こうした言葉をどのくらい正しく読めるのか。大量の原稿を何分で処理できるのか。
+ここでは、**0.6.0の開発中に測った結果**を紹介します。
 
-開発版（v0.4.0 候補）の追加実測は
-[2026-12-22 の列指向処理・メモリ・復旧レポート](benchmarks/2026-12-22/README.md)。
-1/2/4/8/16 ワーカー、100 万件の 0.3.0 比較、1,000 万件、強制終了からの復旧時間、
-RSS/PSS/USS と生の JSON/CSV を分けて記録している。キャッシュなしで一律の高速化は示せていない。
-以下の過去の表は当時の測定条件のまま残す。
+## どのくらい正しく読める？
 
-pymecari（Google Mecari の非公式 Python バインディング）の速度・メモリ・精度の実測値と、その測り方です。
-導入を検討している人は「要約」と「要点」を、計測を再現・更新する人は「測定条件」以降を読んでください。
+読み上げに使うなら、文全体の発音が合っているかが大切です。
+特定の単語にふりがなを付けるなら、その単語を正しく読めたかに注目してください。
+
+| 調べたこと | 正解数 / 全体 | 正解率 |
+|---|---:|---:|
+| 文全体の発音（JVS） | 2,801 / 3,000 | 93.4% |
+| 指定した語の読み（Parakeet） | 13,169 / 13,536 | 97.3% |
+
+たとえば「今日」を調べるとき、「きょうは」と「きょうわ」は「今日」の部分がどちらも「きょう」です。
+文全体を比べると違いがありますが、「今日」だけなら一致します。
+上の2行では使った例文も違うので、割合の差から読みと発音のどちらが得意かは判断できません。
+
+[ほかのライブラリと同じ例文で比べた結果](benchmarks/v0.6.0.md#独立データでの結果)
+
+## 読み間違いは直せる？
+
+「人気」と「目下」を含む8文を使い、読み方を正しく選べた文の数を比べました。
+
+<figure class="score-figure">
+  <figcaption>8文のうち、正しく読めた文の数</figcaption>
+  <div><span>標準モデル</span><i aria-hidden="true" style="--hits:5"></i><strong>5文</strong></div>
+  <div><span>文脈付き辞書</span><i aria-hidden="true" style="--hits:6"></i><strong>6文</strong></div>
+  <div><span>追加学習</span><i aria-hidden="true" style="--hits:8"></i><strong>8文</strong></div>
+</figure>
+
+標準モデルが読み間違えた3文のうち、前後の言葉に合わせて読みを変える辞書で1文、追加学習で3文を直せました。
+
+試したのは2語です。まずは自分の原稿でよく間違う言葉を集めて、辞書で直せるか試してみてください。
+
+[辞書に読みを登録する方法](API.md#forced-readings-and-user-dictionaries) · [辞書と追加学習の比較](benchmarks/v0.6.0.md#発音の追加学習の独立評価)
+
+## 100万行の原稿を処理するには？
+
+日本語のWikipediaから重複を除いた100万文を使い、発音をファイルに書き出しました。
+処理時間は **約4分40秒**。1秒あたりに換算すると **約3,571文** です。
+
+512文ずつまとめて処理した結果です。1文ずつ送ったときの待ち時間や、アクセントも求める場合の速度は変わります。
+
+[文の長さ別の処理時間とメモリ使用量](benchmarks/v0.6.0.md#速度メモリ) · [ファイルをまとめて処理する方法](DATASET_PREPROCESSING.md)
+
+!!! note "測定した環境"
+    Windows 11、Ryzen 9 5900X、Python 3.12.13。発音には `prons`、読みには `readings` を使いました。
+    100万行の試験は2つのプロセスで、それぞれ5スレッドを使用しました。[計測データ](benchmarks/v0.6.0/million.json)
+
+## 過去の結果と測定手順
+
+[0.6 開発版の測定記録](benchmarks/v0.6.0.md) · [0.5の比較と復旧試験](benchmarks/v0.5.0.md) · [0.4の大規模処理](benchmarks/2026-12-22/README.md)
+
+下の記録には初期のバージョンで測った値も含まれます。知りたい項目を開いて、測定日や使用したモデルをご確認ください。
+
+<details markdown="1">
+<summary>0.5 開発版と公開版の比較</summary>
 
 ## 0.5 開発版と公開版の比較
 
@@ -23,6 +74,11 @@ pymecari（Google Mecari の非公式 Python バインディング）の速度�
 実行 ID を指定すると従来どおりそのビルドを使う。開発版と公開版は同じソースでも
 wheel のバージョンが異なることがある。比較前に両ファイルのバージョンとハッシュを確認する。
 共有ランナーの結果は参考値とし、専用機での合否判定は分ける。
+
+</details>
+
+<details markdown="1">
+<summary>初期版の処理速度と精度（2026年12月）</summary>
 
 ## 要約
 
@@ -80,6 +136,11 @@ wheel のバージョンが異なることがある。比較前に両ファイ�
 - CI の値はすべて commit `353bfc5` で測った。Windows でだけ辞書を誤って読む上流の不具合を直す `patches/0005` を含む。
   この run では、3 環境の予測が文ごとにすべて一致した（「精度評価」の注記）。
 
+</details>
+
+<details markdown="1">
+<summary>初期版を使うときの注意点</summary>
+
 ## 要点
 
 ### CI（GitHub Actions の 3 環境）
@@ -107,6 +168,11 @@ wheel のバージョンが異なることがある。比較前に両ファイ�
 - **メモリ**: 初期化後の RSS は `prons` で約 131 MiB、`prons_pitch` で約 177 MiB（Python 本体の約 21 MiB を含む）。pyopenjtalk は 38 MiB（辞書は mmap で、触れたページだけ数える）、pyopenjtalk-plus は 88 MiB（Peak 215 MiB）。
 - **読みの精度**: JSUT basic5000 では pymecari の文完全一致が 91–92 %（strict）で、pyopenjtalk 72 %、pyopenjtalk-plus 76 % を大きく上回る。ただし下の「学習データとの重複」に注意。自作の難読文（165 文）では pymecari 86–87 %、pyopenjtalk 89 %、pyopenjtalk-plus 92 % で、pymecari が最も低い。
 - **アクセント（JSUT、句末核を平板と同一視）**: 句境界 F1 は pymecari 98.7 / pyopenjtalk 86.6 / pyopenjtalk-plus 91.3、核 F1 は 96.6 / 72.4 / 79.6、句単位の一致率は 94.3 / 59.6 / 67.6 %。読みと同じく、学習データとの重複の可能性がある。
+
+</details>
+
+<details markdown="1">
+<summary>性能退行の検知（CI）</summary>
 
 ## 性能退行の検知（CI）
 
@@ -148,6 +214,11 @@ CI での初回の結果（2026-12-17、実行 49949312385、GitHub の ubuntu-2
 ```bash
 python benchmarks/ab_regress.py --baseline old.whl --candidate new.whl --out benchmarks/results/ab.json
 ```
+
+</details>
+
+<details markdown="1">
+<summary>公式CLIやOpenJTalkと同じPCで比べた結果</summary>
 
 ## 同じマシンでの版の比較（0.1.0 / 0.2.0 / develop / 公式 CLI / OpenJTalk）
 
@@ -248,6 +319,11 @@ python benchmarks/compare_versions.py \
   `prons_pitch` 4,941 対 5,074 文/秒）。`analyze_batch` は結果の Python オブジェクトを作る分、2,000〜3,300 文/秒で頭打ちになる。
 - pyopenjtalk は単文で 4〜5 倍速く（`g2p` p50 0.049 ms 対 `reading` p50 0.222 ms）、1 スレッドの一括処理でも
   pymecari の 24 スレッド並み（8,013 文/秒）。ただし読みの精度は違う（「精度評価」）。
+
+</details>
+
+<details markdown="1">
+<summary>大規模処理と 0.2.0 の最適化（実測）</summary>
 
 ## 大規模処理と 0.2.0 の最適化（実測）
 
@@ -553,6 +629,11 @@ workflow は `benchmarks/phase12_load.py` を使って `gen_corpus.py` の固定
 
 <!-- TODO(verify): phase12-load を最終版の main で実行し、結果の commit、runner、入力 SHA-256 とともに記録する。 -->
 
+</details>
+
+<details markdown="1">
+<summary>Free-threaded Python（3.13t/3.14t/3.15t）の性能</summary>
+
 ## Free-threaded Python（3.13t/3.14t/3.15t）の性能
 
 GIL を外した CPython（free-threaded ビルド、3.13t / 3.14t / 3.15t）で pymecari を使ったときの速度とメモリです。
@@ -767,6 +848,11 @@ C ABI を変えて JSON を別の形式にする案は、出力の互換性と�
 - 32 スレッド（論理 CPU 24 を超える）で、24 スレッドよりばらつきを超えて速くなったものはなかった。スレッド数は論理 CPU 数までにする（`num_threads=None` の既定）。
 <!-- TODO(verify): macOS / Windows / arm64 の free-threaded ビルドでの性能、専用マシンでの再計測。 -->
 
+</details>
+
+<details markdown="1">
+<summary>結果を読むときの注意</summary>
+
 ## 結果を読むときの注意
 
 - **学習データとの重複**: 公式 Mecari の学習データは公開されていない。JSUT basic5000 の文は Wikipedia と田中コーパスから取られており、Mecari の学習データと同じ文、または JSUT のラベルそのものを含んでいる可能性を否定できない。JSUT での pymecari の値は、未知の文に対する性能より高く出ている可能性がある。自作の hard_readings で pymecari が OpenJTalk 系を下回っているのは、その裏付けになりうる（ただし文数が少なく、難読語に偏っている）。
@@ -803,6 +889,11 @@ C ABI を変えて JSON を別の形式にする案は、出力の互換性と�
   - A のコードは前回の commit `879bfaf` そのものではない。`879bfaf` から `e0b0e55` までの変更のうち、Windows のライブラリのビルドに効くのは `patches/0005` だけ
     （ほかは Linux のリンカ引数、Android 用の `patches/0004`、`build_native.py` の版番号の決め方）。Python 側の変更はアクセント句の組み立て（`_convert.py`）の条件分岐だけ。
   <!-- TODO(verify): Family 26 Model 2 の VM は割り当てられなかったので、VM の違いのうち CPU が原因か（runner image の版やほかの負荷も違う）は確かめていない。 -->
+
+</details>
+
+<details markdown="1">
+<summary>測定条件</summary>
 
 ## 測定条件
 
@@ -863,6 +954,12 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 1 回の実行の値です。同じマシンで 2 回走らせた比較（計測側 Python 3.14 と 3.12）では、単文の p50 は 10 % 程度、`analyze_batch` の 8 スレッドの値は最大 40 % 近くぶれました。スレッド数の多いバッチの値は特に目安として見てください。
 
 <!-- RESULTS:BEGIN -->
+
+</details>
+
+<details markdown="1">
+<summary>CI での実測値</summary>
+
 ## 詳細: CI での実測値
 
 ### Linux x86_64（`ubuntu-24.04`）
@@ -1000,6 +1097,11 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 | pyopenjtalk | 94 | 0.2 | 0.136 | 0.786 | 1.683 | 3996 | 20.5 → 36.0 | 48.0 |
 | pyopenjtalk-plus | 285 | 0.5 | 0.485 | 2.692 | 5.875 | 1162 | 20.7 → 81.3 | 179.6 |
 
+</details>
+
+<details markdown="1">
+<summary>ローカルでの実測値（Apple M4 Max）</summary>
+
 ## 詳細: ローカルでの実測値（Apple M4 Max）
 
 ### 初期化と単文推論
@@ -1044,6 +1146,11 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 | pymecari | 620 | 1.0 | 0.446 | 2.767 | 5.190 | 1164 | 21.0 → 175.8 | 181.1 |
 | pyopenjtalk | 31 | 0.1 | 0.064 | 0.396 | 0.884 | 8102 | 22.1 → 37.9 | 64.1 |
 | pyopenjtalk-plus | 88 | 0.2 | 0.195 | 1.116 | 2.486 | 2837 | 21.9 → 87.7 | 215.0 |
+
+</details>
+
+<details markdown="1">
+<summary>ユーザー辞書を使うときの速度（--user-dict）</summary>
 
 ## ユーザー辞書を使うときの速度（`--user-dict`）
 
@@ -1090,6 +1197,11 @@ CI とは別に、開発機で `src/` から測った値です（wheel ではな
 
 再現の手順: 上の辞書を作り、`pymecari preprocess in.txt -o out.jsonl --user-dict dict.tsv --fields ... --threads 8` を
 変更前と変更後の作業ツリーで交互に実行して、時間と出力（`cmp`）を比べる。
+
+</details>
+
+<details markdown="1">
+<summary>モデルのリリース間の比較（models-20261212 → models-20261217）</summary>
 
 ## モデルのリリース間の比較（models-20261212 → models-20261217）
 
@@ -1168,6 +1280,11 @@ python benchmarks/compare_models.py \
   --system 021_m1212=/venv021/bin/python,<cache>/models/models-20261212 \
   --pair 020_m1212,021_m1212 --pair 021_m1212,021_m1217 --out benchmarks/results/models
 ```
+
+</details>
+
+<details markdown="1">
+<summary>精度評価（全環境で同じ値）</summary>
 
 ## 精度評価（全環境で同じ値）
 
@@ -1274,6 +1391,11 @@ Mecari の学習データは公開されていないので、「未知のデー�
 - 同じ実行で hard_readings（自作 165 文）は、`prons_pitch` 89.70 %（strict）、pyopenjtalk 89.09 %、pyopenjtalk-plus 92.12 %（上の表と同じ値）。
 - 未知の文での精度は、データによって大きく変わる。自作の難読文（hard_readings）では pyopenjtalk-plus が最も高い。
 
+</details>
+
+<details markdown="1">
+<summary>実行方法</summary>
+
 ## 実行方法
 
 ```bash
@@ -1302,6 +1424,11 @@ PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
 - モデルはキャッシュ済みのものを使う（ベンチマーク中にダウンロードしない。`offline=True` で開く）。
 - pyopenjtalk / pyopenjtalk-plus は uv で `.cache/bench-venvs/<名前>/` に専用の venv を作って入れる（uv が無ければ `python -m venv` + venv 内の pip）。グローバル環境には入れない。`--no-install` で作成を止められる。
 - 任意依存: `benchmarks/requirements.txt`（psutil）。Windows の Peak RSS は psutil があるときだけ出す。無いときは JSON に `unavailable (Windows without psutil)` と書く。
+
+</details>
+
+<details markdown="1">
+<summary>何を測っているか</summary>
 
 ## 何を測っているか
 
@@ -1364,6 +1491,12 @@ PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
 - pymecari は `AnalysisResult.accent_phrases`（`moras`, `accent_type`）をそのまま使う。
 
 <!-- DATASETS:BEGIN -->
+
+</details>
+
+<details markdown="1">
+<summary>データセットと利用条件</summary>
+
 ## データセットと利用条件
 
 ### JSUT basic5000 のラベル（sarulab-speech/jsut-label）
@@ -1407,3 +1540,5 @@ PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
 - アクセントの正解は、辞書的に確かな 9 文（箸/橋/端、雨/飴、柿/牡蠣、紙/神）だけに付けた。形式は「句の発音:核の位置」を `/` で区切る（0 = 平板）。
 - 正解は作成者の判断で、第三者の検証は受けていない。
 <!-- DATASETS:END -->
+
+</details>

@@ -273,6 +273,17 @@ MkDocs configuration/hooks/requirements and the workflow). Matching pushes to `m
 also publish it to GitHub Pages: the
 repository variable `PYMECARI_PAGES` is `true` and Pages uses GitHub Actions as its source. Pull
 requests and `develop` only build the site.
+Changes limited to site content, styles, images, `mkdocs.yml`, the MkDocs
+hook or documentation requirements run the site build without compiling wheels.
+Markdown outside the site does not by itself trigger a site build.
+Changes to the workflow controls run [Workflow checks](../.github/workflows/workflow-checks.yml).
+Editing the native action also triggers the official CLI comparison.
+Workflow checks calls the affected CI or wheel workflow when its job definitions
+change. Native build step changes call both. Trigger filters and cache upload
+conditions alone do not need to rebuild the package.
+Changes to the package, build scripts or platform workflow still trigger the
+normal checks. Tag builds are independent of these path filters.
+
 The published home page returned HTTP 200 with guide navigation on 2026-12-24.
 This checks the deployed main site; candidate documentation is published only after
 its main merge and successful Docs workflow.
