@@ -30,22 +30,22 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 | ワークフロー | 中身 |
 |---|---|
 | `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows/macOS 3.12、Arrow 必須）、ネイティブビルドと結合テスト、Linux x86_64・aarch64 学習キットの生成・監査と別ジョブでのオフライン再現、5モデルの品質比較、公開を伴わないデモ・ノートブック検証 |
-| `build-wheels.yml`、`wheel-platform.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
+| `build-wheels.yml`、`wheel-platform.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。develop 向けの PR は変更に応じて CI が必要な OS のみを呼ぶ。全環境が必要なら `full-ci` を付ける。main のパッケージ更新では全6種を検証し、タグでは Release が一度だけ呼ぶ |
 | `compatibility.yml` | Linux x86_64 / aarch64 で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル＋Tenji。Tenji は pitch/markup を要求せず、完全な点字変換は別の公式参照ベクターで確認） |
 | `benchmark.yml` | main への push 後に計測。A/B 比較（前の main の wheel）。共有 runner の時間は参考値。性能ゲートは専用 runner を設定した場合のみ |
 | `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main で `PYMECARI_PAGES=true` のときに Pages へ配置 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
 
-Pages の本文・画像・CSS、`mkdocs.yml`、フック、文書用依存だけの変更は Docs で確認する。README や skill 単独では動かない。
-CI の起動設定を変更したときは `workflow-checks.yml` で構文と起動条件を確認する。`build-native/action.yml` には公式 CLI 比較も走る。
-ビルドや試験の手順を変更すると Workflow checks が該当するワークフローを呼び出す。タグや手動入力の動作は対象ブランチで別途確認する。
-実装を含む変更は通常の検証を行う。タグの配布試験は省略しない。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref release/vX.Y.Z -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
+`develop` へのマージ後は PR の試験を繰り返さない。文書・画像・MkDocs の変更は Docs、README や skill 単独は対象外。
+`.github/ci/scope.py` が変更ごとの試験を組み合わせる。単体テストだけなら変更したモジュール、ベンチマークは主に単体試験、サンプルは Linux での実行確認を行う。Python 本体は結合試験、ネイティブや配布に関わる変更は wheel も確認する。
+起動条件の変更時は `python -m unittest discover -s .github/ci` と actionlint を実行し、[選択条件](../../../docs/BUILDING.md#which-checks-run)と照合する。
+タグの配布試験は省略しない。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref release/vX.Y.Z -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
-各 wheel のビルドが終わると、macOS arm64 はビルド機で 2 組を並行実行し、ほかの OS・CPU は 4 組の導入ジョブを開始する。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。
+各 wheel のビルドが終わると、macOS arm64 はビルド機で 2 組を並行実行し、ほかの OS・CPU は 4 組の導入ジョブを開始する。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。OS 固有の変更は対象の選択結果を確認し、自動判定で足りない場合に `full-ci` を付ける。ほかのラベルではビルドしない。
 
 遅延の調査ではジョブの作成・開始・終了を見て、キュー待ち、Bazel のキャッシュヒット、ビルド、各組の試験を分けて記録する。同一リポジトリの `release/*` → `main` の PR は、ライブラリ用の Bazel disk cache をその PR 内だけで再利用できる。タグ版の Release はキャッシュの読み取りのみ。待機中は短い間隔でポーリングしない。
 
-`ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。通常の PR 検証と区別する。
+`ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。指定した追加試験だけが動くため、通常の PR 検証も別途確認する。
 `benchmark.yml` の `phase12-only` は長時間の Linux 負荷試験だけを実行する。通常は `phase12-part=all` で並行実行し、再試験は `stream`、`0x24`、`4x6` ごとに選べる。件数、出力一致、メモリと GIL の状態を別々に確認する。
 
 ### 結果の確認

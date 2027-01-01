@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       tenji-reference:
-        description: Also build the independent upstream Tenji reference
+        description: Run only the independent upstream Tenji reference and upstream tests
         required: false
         type: boolean
         default: false
@@ -35,7 +35,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: compatibility-${{ github.event.pull_request.number || github.ref }}
+  group: compatibility-${{ github.event.pull_request.number || github.ref }}-${{ inputs.tenji-reference || false }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -48,6 +48,7 @@ defaults:
 
 jobs:
   compare:
+    if: github.event_name != 'workflow_dispatch' || !inputs.tenji-reference
     name: pymecari vs mecari_analyze_main (5 models, Linux ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
