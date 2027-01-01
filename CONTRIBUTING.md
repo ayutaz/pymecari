@@ -39,7 +39,7 @@ If you only change Python code, you can skip the native build: install with
 
 ## Checks
 
-The same commands as the `lint` and `unit` jobs in `.github/workflows/ci.yml` (CI pins the
+The `lint-unit` job in `.github/workflows/ci.yml` uses these commands (CI pins the
 tool versions in `scripts/ci/requirements-lint.txt` / `requirements-test.txt`):
 
 ```bash
@@ -50,7 +50,11 @@ python -m pytest tests/unit           # CI runs this without a native library
 ```
 
 Ruff, mypy and pytest are configured in `pyproject.toml`.
-The current CI source also runs Arrow-enabled unit tests on Windows/macOS 3.12.
+[Which checks run?](docs/BUILDING.md#which-checks-run) lists the checks for each
+kind of change. A PR that edits only existing unit test modules runs those
+modules on Linux. Runtime changes also run Arrow-enabled tests on Windows and
+macOS with Python 3.12. Ask a maintainer to apply `full-ci` if a develop PR needs
+all six wheels. Merging to `develop` does not start another build.
 Performance timing on shared runners is informational; enforcement is enabled only
 when a controlled dedicated runner is configured (see [benchmarks](docs/BENCHMARKS.md)).
 
@@ -84,6 +88,12 @@ python -m pytest tests/compatibility  # needs MECARI_CLI and MECARI_TEST_MODEL_D
 
 For public API changes update the [contract](docs/design/python_api_contract.md),
 [API guide](docs/API.md), generated reference pages and both READMEs.
+When features or measurements change, update the English guide and its
+`.ja.md` counterpart in the same PR. Keep Japanese examples intact. Link to
+original records when summarizing them. Check both language links, search
+and mobile layouts before publishing. Changes to site files deploy from
+`main` after the strict build succeeds.
+
 Run `python -m mkdocs build --strict` with `scripts/ci/requirements-docs.txt` installed. For changes to
 `train`, check the separate [training kit](docs/TRAINING.md) and
 [offline reproduction procedure](docs/RELEASING.md). Keep evaluation sentences separate
