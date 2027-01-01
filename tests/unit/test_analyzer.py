@@ -122,6 +122,80 @@ def test_diagnostics_is_explicit_and_bounded(make_analyzer: Callable[..., Any]) 
         a.diagnostics("東京", max_output_bytes=-1)
 
 
+def test_nbest_and_ambiguity_are_opt_in(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+
+    def analyze_nbest(text: str, k: int = 5) -> dict[str, Any]:
+        assert text == "東京"
+        assert k == 3
+        return {
+            "normalized_text": text,
+            "candidates": [
+                {
+                    "rank": 1,
+                    "pron": "とうきょう",
+                    "score": -1.0,
+                    "tokens": [{"start": 0, "end": 2, "surface": "東京", "pron": "とうきょう"}],
+                },
+                {
+                    "rank": 2,
+                    "pron": "ひがしきょう",
+                    "score": -2.0,
+                    "tokens": [{"start": 0, "end": 2, "surface": "東京", "pron": "ひがしきょう"}],
+                },
+            ],
+        }
+
+    a.fake_engine.analyze_nbest = analyze_nbest  # type: ignore[attr-defined]
+    candidates = a.analyze_nbest("東京", k=3)
+    assert [candidate.pron for candidate in candidates] == ["とうきょう", "ひがしきょう"]
+    assert candidates[0].score == -1.0
+    report = a.analyze_ambiguity("東京", k=3)
+    assert report.spans[0].to_dict() == {
+        "start": 0,
+        "end": 2,
+        "surface": "東京",
+        "readings": ["とうきょう", "ひがしきょう"],
+        "reason": "candidate_disagreement",
+        "byte_start": 0,
+        "byte_end": 6,
+    }
+
+
+def test_nbest_requires_native_candidate_api(make_analyzer: Callable[..., Any]) -> None:
+    with pytest.raises(PymecariError, match="candidate API"):
+        make_analyzer().analyze_nbest("東京")
+
+
+def test_ambiguity_does_not_report_segmentation_only_difference(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+
+    def analyze_nbest(text: str, k: int = 5) -> dict[str, Any]:
+        return {
+            "normalized_text": text,
+            "candidates": [
+                {
+                    "rank": 1,
+                    "pron": "abc",
+                    "tokens": [{"start": 0, "end": 2, "surface": "東京", "pron": "abc"}],
+                },
+                {
+                    "rank": 2,
+                    "pron": "abc",
+                    "tokens": [
+                        {"start": 0, "end": 1, "surface": "東", "pron": "a"},
+                        {"start": 1, "end": 2, "surface": "京", "pron": "bc"},
+                    ],
+                },
+            ],
+        }
+
+    a.fake_engine.analyze_nbest = analyze_nbest  # type: ignore[attr-defined]
+    assert a.analyze_ambiguity("東京", k=2).spans == ()
+
+
 def test_close_is_idempotent_and_blocks_further_use(make_analyzer: Callable[..., Any]) -> None:
     a = make_analyzer()
     engine = a.fake_engine

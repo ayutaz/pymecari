@@ -393,6 +393,56 @@ python examples/review_readings.py input.jsonl before.context.json reviewed.cont
 
 未承認の訂正、本文の変更、該当 ID の欠落、競合などで訂正が適用できない場合は、新しい辞書を作らずに終了します。元の辞書と履歴は残ります。新しい辞書に保存するのは規則だけです。訂正した行以外にも同じ文脈の規則が適用されるため、`decisions.jsonl` で影響範囲を確認してください。この例では `selected.jsonl` に行 `a` だけが入ります。
 
+### 3.5 大規模な要確認行のSQLiteサイドカー
+
+`pymecari review-dataset` は、JSONLまたはParquetを全件メモリへ読み込まず、
+SQLiteへ逐次登録します。入力の `id` は空でない一意な文字列である必要があります。
+既定では各行を `Analyzer.analyze_nbest` と `Analyzer.analyze_ambiguity` で評価し、
+候補、候補の生スコア、曖昧な範囲（元の Python 文字オフセットを含む）を sidecar に
+保存します。生スコアは確率や校正済み信頼度ではないため、信頼度の閾値による自動選択は
+行いません。候補の読みが一致しない範囲、エラー行を `pending` として記録します。
+これは要確認の抽出であり、モデルの候補を正解と判定する機能ではありません。
+
+```bash
+pymecari review-dataset out.jsonl --database review.sqlite \
+  --model prons_pitch --candidates 5
+pymecari review-dataset --database review.sqlite --status pending --limit 100
+pymecari review-dataset --database review.sqlite --set-status row-42=approved
+pymecari review-dataset --database review.sqlite --status pending --export pending.jsonl
+```
+
+既に候補を含む推論結果を再評価せず登録する場合は `--no-analyze` を指定します。
+`--offline` はモデルの新規ダウンロードを禁止し、`--model-path` はローカルモデルを
+使用します。再開時には入力SHA-256だけでなく、モデル情報と候補数を含む設定 fingerprint
+も照合します。変更する場合は `--replace` を明示してください。sidecar の更新は1行ずつ
+行い、途中で停止しても既に保存した人手判断を保持します。
+
+同じ入力を再度指定すると、入力SHA-256とモデル・設定 fingerprint が一致する場合だけ更新されます。既存の
+`approved`、`rejected`、`deferred` の判断は維持されます。別の入力に切り替える
+場合だけ `--replace` を指定してください。エクスポートは新しいファイルへ原子的
+に書き込み、既存ファイルを上書きしません。SQLiteのインデックスは `status` と
+入力順でページングできるため、レビュー画面やバッチ処理は必要な範囲だけ取得
+できます。
+
+#### 候補から訂正を確定して辞書へ取り込む
+
+sidecar の候補はそのまま訂正として取り込まず、人が `start`、`end`、`surface`、
+`pron` を選び、`approved: true` を付けた訂正 JSONL を作ります。`start`/`end` は
+sidecar の曖昧範囲にある元文の Python 文字オフセットをそのまま使います。
+
+```json
+{"id":"row-42","text":"生物を読む","start":0,"end":2,"surface":"生物","pron":"せいぶつ","reason":"human-reviewed","approved":true}
+```
+
+このファイルは通常の訂正取り込みで検証されます。
+
+```bash
+python examples/apply_corrections.py input.jsonl approved.jsonl before.context.json reviewed.context.json
+```
+
+`pron` を選ばずに `approved` にするだけでは訂正になりません。`apply_corrections.py`
+は本文、範囲、表記、読み、承認状態を検証し、無効な選択では辞書を書き換えません。
+
 ## 4. 複数プロセス
 
 **まず 1 プロセスで `analyze_iter`（または `pymecari preprocess`）を試す。** この節の計測では、1 プロセス × 24 スレッドでも、
@@ -620,11 +670,13 @@ python examples/hf_datasets.py corpus.txt --num-proc 4 --pron-only   # 読みだ
 
 ```python
 import os
-import pymecari
+from typing import Any
 
-_analyzers: dict[int, pymecari.Analyzer] = {}
+_analyzers: dict[int, Any] = {}
 
-def analyzer() -> pymecari.Analyzer:          # プロセスごとに、最初のバッチで作る
+def analyzer() -> Any:                        # プロセスごとに、最初のバッチで作る
+    import pymecari
+
     pid = os.getpid()
     if pid not in _analyzers:
         _analyzers[pid] = pymecari.Analyzer("prons_pitch")
@@ -633,12 +685,17 @@ def analyzer() -> pymecari.Analyzer:          # プロセスごとに、最初�
 def add_pron(batch, num_threads=None, tag=""):
     return {"pron": analyzer().reading_batch(batch["text"], num_threads=num_threads)}
 
-pymecari.download_model("prons_pitch")        # 親ではファイルの準備だけ（Analyzer は作らない）
-pymecari.models.ensure_model_bin("prons_pitch")
-ds = ds.map(add_pron, batched=True, batch_size=1000, num_proc=4,
-            fn_kwargs={"num_threads": max(1, (os.cpu_count() or 1) // 4),
-                       "tag": (f"pymecari {pymecari.__version__} prons_pitch "
-                               f"{pymecari.models.resolve_model('prons_pitch').sha256}")})
+def prepare_and_map(ds):
+    # ここも map の関数のトップレベルには置かず、親でだけ実行する。
+    import pymecari
+    from pymecari.models import ensure_model_bin, resolve_model
+
+    pymecari.download_model("prons_pitch")
+    ensure_model_bin("prons_pitch")
+    return ds.map(add_pron, batched=True, batch_size=1000, num_proc=4,
+                  fn_kwargs={"num_threads": max(1, (os.cpu_count() or 1) // 4),
+                             "tag": (f"pymecari {pymecari.__version__} prons_pitch "
+                                     f"{resolve_model('prons_pitch').sha256}")})
 ```
 
 - 1 つのバッチは、1 回の `analyze_batch` か `reading_batch`（ネイティブのスレッドで並列）で処理します。
@@ -653,8 +710,8 @@ ds = ds.map(add_pron, batched=True, batch_size=1000, num_proc=4,
 - `datasets` は `map` の結果をキャッシュし、関数と引数（`fn_kwargs` を含む）から鍵を作ります。関数のコードが同じだと、
   pymecari やモデルを更新しても古い結果が使われうるので、例では pymecari の版とモデルの SHA-256 を `fn_kwargs` の `tag` に入れています
   （関数の中では使わない）。キャッシュを使わないなら `load_from_cache_file=False`。
-  <!-- TODO(verify): 書き換えた例（fn_kwargs・プロセスごとの Analyzer・--pron-only）は、datasets を入れた環境で num_proc（fork / spawn）とキャッシュの鍵をまだ確かめていない。ユニットテストは偽のエンジンで map 関数だけを確かめた。 -->
-- 確認した環境（書き換える前の例）: Ubuntu 24.04（WSL2）、AMD Ryzen 9 5900X、Python 3.12.3、datasets 5.2.0。
+  `examples/hf_datasets.py` は変換関数のトップレベルにネイティブ Analyzer や pymecari モジュールを保持しません。`datasets` の fingerprint 生成で ctypes の状態を pickle しないよう、pymecari の import と Analyzer の生成をワーカー内に限定しています。`num_proc=2` の実行ではランダム fingerprint の警告は出ませんでした。
+- 確認した環境（v0.7 の例）: Windows 11 x64、CPython 3.12.13、datasets 5.2.0、PyArrow 27.0.0。`num_proc=2`、4 行の小規模入力で `--pron-only` を実行し、4 行の `pron` 列を Parquet に書き出しました。pymecari 0.6.0 の公式 DLL とオフラインの検証済みモデルを使ったスモークで、プロセスごとの Analyzer 作成が完了しました。
   合成コーパスの 9,974 行を `--num-proc 4` で処理し、`pron` が `reading_batch` と全件一致しました。
   アクセント型も、先頭の 500 行で `analyze_batch` と一致しました。
 
@@ -694,3 +751,24 @@ docker run --rm --network none -v "$CACHE:/cache" -v "$DATA:/work" -v "$KIT:/kit
 ### データフレームの相互変換
 
 Windows 11 x64、AMD Family 25 Model 33、CPython 3.12.13、pandas 3.1.2、Polars 1.35.2、PyArrow 27.0.0 で `examples/arrow_frames.py` の `add_pronunciation` を使い、1,000 行ずつ 100 回、計 10 万行の全列を Arrow、pandas、Polars、Datasets で照合しました。ID、同じ文、空文字、欠損を含む合成データです。各バッチを比較する試験で、全行を一括で載せる場合のピークメモリは未計測です。
+
+### Arrow RecordBatch の直接変換（v0.7）
+
+大きな表を Python のリストへ変換せず、1つの RecordBatch の境界で解析列を追加できます。`pyarrow` はこの関数を呼ぶときだけ必要です。`None` の入力は推論せず `None` のまま残り、入力順序と他の列は保持されます。
+
+```python
+import pyarrow as pa
+from pymecari import Analyzer
+from pymecari.arrow import add_analysis_columns
+
+batch = pa.record_batch({"id": [1, 2], "text": ["東京", None]})
+with Analyzer("prons_pitch") as analyzer:
+    output = add_analysis_columns(
+        batch,
+        analyzer,
+        fields=("pron", "accent_phrases", "phonemes"),
+        num_threads=2,
+    )
+```
+
+対応する列は `pron`、`normalized_text`、`accent_phrases`、`phonemes`、`prosody`、`tokens` です。既存の同名列は上書きせずエラーにします。これは Arrow C Data Interface のゼロコピーを保証するAPIではなく、選択した解析列だけをArrow配列として構築する境界です。入力全体を `to_pylist()` で保持する必要がないため、RecordBatchを読み出すストリームや `Dataset.map(batched=True)` と組み合わせて使えます。

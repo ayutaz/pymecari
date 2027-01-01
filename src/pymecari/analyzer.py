@@ -5,13 +5,14 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import hashlib
+import itertools
 import json
 import mmap
 import os
 import re
 import sys
 import threading
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as _FutureTimeout
 from functools import lru_cache
@@ -21,12 +22,62 @@ from typing import Any, Literal, Protocol, cast
 from . import _cpu, _markup, _native, models
 from ._context import ContextDictionary
 from ._convert import build_result, build_result_compact, select_parts, select_tokens
+from .candidates import (
+    AmbiguityReport,
+    AmbiguitySpan,
+    AnalysisCandidate,
+    normalize_candidates,
+)
 from .errors import AnalysisError, ModelNotFoundError, PymecariError
 from .types import AccentPhrase, AnalysisResult, ModelInfo, ReadingOverride
 
 __all__ = ["Analyzer"]
 
 _SURROGATE = re.compile(r"[\ud800-\udfff]")
+_MAX_NBEST = 64
+
+
+def _byte_to_codepoint(text: str, offset: Any) -> int | None:
+    """Convert a UTF-8 byte boundary to a Python string offset."""
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        return None
+    raw = text.encode("utf-8")
+    if offset > len(raw):
+        return None
+    try:
+        return len(raw[:offset].decode("utf-8"))
+    except UnicodeDecodeError:
+        return None
+
+
+def _candidate_token_records(
+    text: str, candidate: AnalysisCandidate, candidate_index: int
+) -> tuple[tuple[int, int, str, str, int], ...]:
+    """Read compact or nested token spans without guessing offsets."""
+    values: list[Mapping[str, Any]] = list(candidate.tokens)
+    if not values and isinstance(candidate.analysis, Mapping):
+        nested = candidate.analysis.get("tokens")
+        if isinstance(nested, list) and all(isinstance(item, Mapping) for item in nested):
+            values = list(nested)
+    records: list[tuple[int, int, str, str, int]] = []
+    for token in values:
+        start = token.get("start")
+        end = token.get("end")
+        if not (isinstance(start, int) and isinstance(end, int)):
+            start = _byte_to_codepoint(text, token.get("orig_byte_begin"))
+            end = _byte_to_codepoint(text, token.get("orig_byte_end"))
+        surface = token.get("surface")
+        if not isinstance(surface, str) or not isinstance(start, int) or not isinstance(end, int):
+            continue
+        pron = token.get("pron")
+        if not isinstance(pron, str):
+            parts = token.get("pron_parts")
+            if isinstance(parts, list) and all(isinstance(part, Mapping) for part in parts):
+                pron = "".join(part["pron"] for part in parts if isinstance(part.get("pron"), str))
+        if not isinstance(pron, str) or not 0 <= start < end <= len(text) or not surface:
+            continue
+        records.append((start, end, surface, pron, candidate_index))
+    return tuple(records)
 
 
 def _stream_chunks(
@@ -501,6 +552,227 @@ class Analyzer:
                 "(mecari_engine_analyze_diagnostics)"
             )
         return engine.diagnostics(text, max_output_bytes=max_output_bytes)
+
+    def analyze_nbest(
+        self, text: str, *, k: int = 5, max_output_bytes: int = 0
+    ) -> tuple[AnalysisCandidate, ...]:
+        """Return up to ``k`` native reading candidates for ``text``.
+
+        This is an opt-in path.  It requires a native library that exposes the
+        bounded candidate API.  Candidate scores, when present, are raw path
+        scores and are not calibrated probabilities.  The normal top-1 path is
+        unchanged and does not pay this cost.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be str, not {type(text).__name__}")
+        if isinstance(k, bool) or not isinstance(k, int) or k < 1 or k > _MAX_NBEST:
+            raise ValueError(f"k must be an integer from 1 through {_MAX_NBEST}")
+        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
+            raise TypeError("max_output_bytes must be an integer")
+        if max_output_bytes < 0:
+            raise ValueError("max_output_bytes must be >= 0")
+        engine = self._engine
+        if engine is None:
+            raise PymecariError("the analyzer is closed")
+        method = getattr(engine, "analyze_nbest", None)
+        if not callable(method):
+            raise PymecariError("N-best analysis needs a native library with the candidate API")
+        try:
+            payload = method(text, k, max_output_bytes=max_output_bytes)
+        except TypeError:
+            try:
+                payload = method(text, k)
+            except TypeError:
+                payload = method(text, k=k)
+        if isinstance(payload, (bytes, bytearray, memoryview)):
+            try:
+                payload = json.loads(bytes(payload))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise AnalysisError("native candidate output was not valid JSON") from exc
+        try:
+            candidates = normalize_candidates(payload)
+        except (TypeError, ValueError) as exc:
+            raise AnalysisError(f"invalid native candidate output: {exc}") from exc
+        if len(candidates) > k:
+            candidates = candidates[:k]
+        return candidates
+
+    # The longer name is useful to callers that want to make the candidate
+    # nature explicit, while retaining the concise API requested by the plan.
+    analyze_candidates = analyze_nbest
+
+    def analyze_nbest_batch(
+        self,
+        texts: Iterable[str],
+        *,
+        k: int = 5,
+        num_threads: int | None = None,
+        max_output_bytes: int = 0,
+    ) -> list[tuple[AnalysisCandidate, ...]]:
+        """Return N-best candidates in input order for a bounded batch."""
+        items = list(texts)
+        if not items:
+            return []
+        threads = _default_num_threads(len(items)) if num_threads is None else num_threads
+        if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
+            raise ValueError("num_threads must be a positive integer")
+        if threads == 1 or len(items) == 1:
+            return [
+                self.analyze_nbest(text, k=k, max_output_bytes=max_output_bytes) for text in items
+            ]
+        with ThreadPoolExecutor(max_workers=min(threads, len(items))) as pool:
+            return list(
+                pool.map(
+                    lambda text: self.analyze_nbest(text, k=k, max_output_bytes=max_output_bytes),
+                    items,
+                )
+            )
+
+    def analyze_nbest_iter(
+        self,
+        texts: Iterable[str],
+        *,
+        k: int = 5,
+        num_threads: int | None = None,
+        batch_size: int | None = None,
+        max_output_bytes: int = 0,
+    ) -> Iterator[tuple[AnalysisCandidate, ...]]:
+        """Yield N-best candidates in input order with bounded batches."""
+        size = _pipeline_batch_size(1) if batch_size is None else batch_size
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+            raise ValueError("batch_size must be a positive integer")
+        iterator = iter(texts)
+        while batch := list(itertools.islice(iterator, size)):
+            yield from self.analyze_nbest_batch(
+                batch,
+                k=k,
+                num_threads=num_threads,
+                max_output_bytes=max_output_bytes,
+            )
+
+    def analyze_ambiguity(
+        self, text: str, *, k: int = 5, max_output_bytes: int = 0
+    ) -> AmbiguityReport:
+        """Report disagreements among native N-best candidates.
+
+        The report carries source-text character offsets.  It does not claim a
+        probability or calibrated confidence.  When the native candidates do
+        not include any token spans, a disagreement is reported over the whole
+        input sentence; differing token coverage is never guessed.
+        """
+        candidates = self.analyze_nbest(text, k=k, max_output_bytes=max_output_bytes)
+        normalized = next(
+            (candidate.normalized_text for candidate in candidates if candidate.normalized_text),
+            text,
+        )
+        spans: list[AmbiguitySpan] = []
+        candidate_prons = {candidate.pron for candidate in candidates}
+        # A different segmentation with the same complete pronunciation is
+        # not a pronunciation ambiguity and must not produce a false span.
+        if len(candidate_prons) <= 1:
+            return AmbiguityReport(
+                text=text,
+                normalized_text=normalized,
+                spans=(),
+                candidate_count=len(candidates),
+                truncated=any(candidate.complete is False for candidate in candidates),
+                calibrated=False,
+                reason=None,
+            )
+        records = [
+            record
+            for index, candidate in enumerate(candidates)
+            for record in _candidate_token_records(text, candidate, index)
+        ]
+        conflicts: list[tuple[int, int, set[str]]] = []
+        active: list[tuple[int, int, str, str, int]] = []
+        for current in sorted(records, key=lambda item: (item[0], item[1], item[4])):
+            left_start, left_end, _, left_pron, left_candidate = current
+            active = [record for record in active if record[1] > left_start]
+            for right in active:
+                right_start, right_end, _, right_pron, right_candidate = right
+                if left_candidate == right_candidate or left_pron == right_pron:
+                    continue
+                start, end = max(left_start, right_start), min(left_end, right_end)
+                if start < end:
+                    conflicts.append((start, end, {left_pron, right_pron}))
+            active.append(current)
+        # Merge only genuinely overlapping conflict intervals; do not turn
+        # different token coverage into a fabricated whole-sentence span.
+        conflicts.sort(key=lambda item: (item[0], item[1]))
+        for start, end, readings in conflicts:
+            if spans and start < spans[-1].end:
+                previous = spans[-1]
+                spans[-1] = AmbiguitySpan(
+                    previous.start,
+                    max(previous.end, end),
+                    text[previous.start : max(previous.end, end)],
+                    tuple(sorted(set(previous.readings) | readings)),
+                    previous.reason,
+                    previous.byte_start,
+                    len(text[: max(previous.end, end)].encode("utf-8")),
+                )
+            else:
+                spans.append(
+                    AmbiguitySpan(
+                        start,
+                        end,
+                        text[start:end],
+                        tuple(sorted(readings)),
+                        byte_start=len(text[:start].encode("utf-8")),
+                        byte_end=len(text[:end].encode("utf-8")),
+                    )
+                )
+        if not spans and not records:
+            fallback_readings = tuple(dict.fromkeys(c.pron for c in candidates if c.pron))
+            if len(fallback_readings) > 1 and text:
+                spans.append(
+                    AmbiguitySpan(
+                        0,
+                        len(text),
+                        text,
+                        fallback_readings,
+                        byte_start=0,
+                        byte_end=len(text.encode("utf-8")),
+                    )
+                )
+        return AmbiguityReport(
+            text=text,
+            normalized_text=normalized,
+            spans=tuple(spans),
+            candidate_count=len(candidates),
+            truncated=any(c.complete is False for c in candidates),
+            calibrated=False,
+            reason="raw native candidate disagreement" if spans else None,
+        )
+
+    def analyze_ambiguity_batch(
+        self,
+        texts: Iterable[str],
+        *,
+        k: int = 5,
+        num_threads: int | None = None,
+        max_output_bytes: int = 0,
+    ) -> list[AmbiguityReport]:
+        """Return ambiguity reports in input order."""
+        items = list(texts)
+        if not items:
+            return []
+        threads = _default_num_threads(len(items)) if num_threads is None else num_threads
+        if threads == 1 or len(items) == 1:
+            return [
+                self.analyze_ambiguity(text, k=k, max_output_bytes=max_output_bytes)
+                for text in items
+            ]
+        with ThreadPoolExecutor(max_workers=min(threads, len(items))) as pool:
+            return list(
+                pool.map(
+                    lambda text: self.analyze_ambiguity(
+                        text, k=k, max_output_bytes=max_output_bytes
+                    ),
+                    items,
+                )
+            )
 
     def analyze_options(  # noqa: PLR0912, PLR0913
         self,

@@ -479,6 +479,22 @@ def test_kana_outside_openjtalk_table_in_prosody() -> None:
     assert ph.to_prosody_symbols(r) == sp("^ v a [ v i v e ] v o k a $")
 
 
+def test_ipa_inventory_and_explicit_quality_limits() -> None:
+    """Every emitted default phone has a broad IPA mapping.
+
+    The renderer is deliberately strict so a future phoneme-table addition
+    cannot silently produce a partial transcription.
+    """
+    phones = {phone for values in ph._DEFAULT_TABLE.values() for phone in values}
+    phones.update({"cl", "N", "pau"})
+    for phone in phones:
+        assert ph.to_ipa([phone])
+    assert ph.to_ipa(["t", "o", "o"], long_vowels=True) == ["t", "oː"]
+    assert ph.to_ipa(["N", "p"], assimilate=True) == ["m", "p"]
+    with pytest.raises(ValueError, match="unknown phone"):
+        ph.to_ipa(["not-a-phone"])
+
+
 def test_marks_of_phoneme_less_mora_are_kept() -> None:
     # "ー" at the start of the utterance has no phonemes; its marks (here the
     # nucleus "]" and the rise "[") go right after the previous token.

@@ -27,6 +27,11 @@ on:
         description: Also run instrumented native regression tests on Linux
         type: boolean
         default: false
+      a16-compile-variant:
+        description: Run one isolated A16 native compile comparison (does not alter other jobs)
+        type: choice
+        options: [none, all, o2, o3, thinlto, pgo]
+        default: none
 
 permissions:
   contents: read
@@ -505,6 +510,53 @@ jobs:
           for target in capi_test tenji_test; do
             python ../../scripts/ci/assert_no_skips.py "bazel-testlogs/pymecari_native/tests/$target/test.xml"
           done
+
+  # Manual, independent A16 probe. It is deliberately not a dependency of ci-ok
+  # and does not alter the normal PR/push jobs. Dispatch once per variant:
+  # none (default), o2, o3, thinlto, or pgo.
+  a16-compile:
+    if: github.event_name == 'workflow_dispatch' && inputs.a16-compile-variant != 'none'
+    name: A16 compile comparison (${{ matrix.variant }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: >-
+          ${{ fromJSON(inputs.a16-compile-variant == 'all' && '["o2","o3","thinlto","pgo"]' || format('["{0}"]', inputs.a16-compile-variant)) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Set up the system Clang toolchain
+        env:
+          TOOLCHAIN: system
+        run: bash scripts/ci/setup_toolchain.sh
+      - name: Install Bazelisk
+        run: python scripts/ci/install_bazelisk.py --dest "$RUNNER_TEMP/bazelisk-bin"
+      - name: Run isolated compile and held-out benchmark
+        env:
+          A16_VARIANT: ${{ matrix.variant }}
+        run: bash scripts/ci/a16_compile_compare.sh "$A16_VARIANT"
+      - name: Upload A16 logs and measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: a16-compile-${{ matrix.variant }}
+          path: |
+            build/a16/${{ matrix.variant }}/*.log
+            build/a16/${{ matrix.variant }}/*.jsonl
+            build/a16/${{ matrix.variant }}/*.profraw
+            build/a16/${{ matrix.variant }}/*.profdata
+            build/a16/${{ matrix.variant }}/*-sha256.txt
+            build/a16/${{ matrix.variant }}/binary-size.txt
+            build/a16/${{ matrix.variant }}/metadata.txt
+          if-no-files-found: warn
+          retention-days: 14
 
   ci-ok:
     name: CI OK

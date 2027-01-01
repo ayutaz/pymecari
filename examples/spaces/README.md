@@ -30,6 +30,12 @@ The released demo exposes four stable analyzer models (`readings`,
 `readings_pitch`, `prons`, `prons_pitch`). For Tenji conversion, see
 `examples/tenji.py` or the Colab notebook. This demo focuses on the four
 reading and pronunciation models.
+
+When a future wheel provides the optional `analyze_nbest` API, the JSON result
+also includes up to three raw candidate paths per sentence. Candidate scores
+are diagnostic model scores, not calibrated probabilities. The demo detects
+that API at runtime, so the released 0.6.0 pin remains usable while the 0.7
+candidate path is being prepared.
 Shared analyzers are reused. A request is limited to 1,000 characters total and
 16 non-empty lines; oversized requests are rejected, never silently truncated.
 Both submission events share one concurrency group (one request at a time),

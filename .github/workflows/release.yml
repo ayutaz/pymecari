@@ -290,7 +290,9 @@ jobs:
             gh release upload "$TAG" --clobber "${assets[@]}"
           else
             notes=(--generate-notes)
-            if [[ "$TAG" == v0.6.0 ]]; then
+            if [[ "$TAG" == v0.7.0 ]]; then
+              notes=(--notes-file notes/docs/release-notes/v0.7.0.md)
+            elif [[ "$TAG" == v0.6.0 ]]; then
               notes=(--notes-file notes/docs/release-notes/v0.6.0.md)
             fi
             gh release create "$TAG" --draft --verify-tag \

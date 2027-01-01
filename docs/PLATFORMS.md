@@ -6,6 +6,35 @@ and the CI runs that verified them.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+## v0.7.0 candidate support and distribution audit
+
+The candidate keeps the v0.6.0 inference matrix. The configured wheel targets
+are Linux x86_64 and aarch64, macOS arm64 and x86_64, and Windows x64 and
+arm64. The install matrix covers CPython 3.11--3.15 and free-threaded
+3.13t--3.15t. Python 3.16 and 3.16t are Linux x86_64 informational jobs and
+are not part of the support promise until that Python release is supported by
+the package and its dependencies.
+
+| Capability | Candidate status | Boundary |
+|---|---|---|
+| Inference wheels | 🚧 inherited matrix | A v0.7.0 release run is required before this becomes a verified release claim |
+| Free-threaded Python | 🚧 inherited matrix | The existing GIL-state checks remain required for the new native ABI |
+| Optional Arrow / Parquet | 🚧 platform-dependent | The optional dependency is not required by the base install. Windows ARM64 remains excluded where no compatible Arrow wheel exists |
+| Training kit | 🚧 Linux only | The checked-in kit flow targets Linux x86_64 and aarch64. Windows and macOS training are not supported |
+| musllinux / Alpine | ❌ | No musllinux wheel or validated source build is provided |
+
+The v0.7 candidate pins Mecari `4c44452e`, Gloop
+`22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f`, and Subako NLP
+`44921e5e8d7a62875551f6dbada50edb667d1943`. The native catalog contains 17
+reviewed components, their license identifiers and notice digests. The CI
+release evidence scripts bind the catalog to the Bazel module lock, configured
+link inputs, packaged native library and per-archive SPDX reports. A complete
+release SBOM still requires the six candidate wheels and sdist from the same
+source SHA.
+
+The candidate has not been published. Do not treat the inherited v0.6.0
+release links below as v0.7 evidence.
+
 ## v0.6.0 release evidence
 
 The [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/53086910439)

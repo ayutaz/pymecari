@@ -32,6 +32,16 @@ def rss_kb() -> int:
     return -1
 
 
+def fd_count() -> int:
+    """Return the process' open descriptor count where the OS exposes it."""
+    try:
+        return len(os.listdir("/proc/self/fd"))
+    except OSError:
+        # Windows and restricted containers do not expose /proc.  Keep the
+        # field present so log consumers can distinguish unavailable from 0.
+        return -1
+
+
 def digest(analyzer: pymecari.Analyzer, texts: list[str], threads: int) -> str:
     h = hashlib.sha256()
     for r in analyzer.analyze_iter(texts, num_threads=threads):
@@ -51,7 +61,12 @@ def main() -> int:
     def logger() -> None:
         with open(log, "a", encoding="utf-8") as out:
             while not stop.is_set():
-                row = {"t": round(time.time() - t0), "rss_kb": rss_kb(), **state}
+                row = {
+                    "t": round(time.time() - t0),
+                    "rss_kb": rss_kb(),
+                    "fd_count": fd_count(),
+                    **state,
+                }
                 out.write(json.dumps(row) + "\n")
                 out.flush()
                 stop.wait(60)
@@ -78,6 +93,7 @@ def main() -> int:
         "final": True,
         "t": round(time.time() - t0),
         "rss_kb": rss_kb(),
+        "fd_count": fd_count(),
         "maxrss_kb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         **state,
     }

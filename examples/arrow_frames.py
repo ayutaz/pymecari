@@ -4,23 +4,12 @@ Install only the integrations you use. Run main() with all four to compare.
 """
 
 from pymecari import Analyzer
+from pymecari.arrow import add_pronunciation as _add_pronunciation
 
 
 def add_pronunciation(batch, analyzer):
     """Preserve nulls, empty strings, input order and all other columns."""
-    import pyarrow as pa  # noqa: PLC0415
-
-    if "pron" in batch.schema.names:
-        raise ValueError("pron already exists")
-    if batch.schema.names.count("text") != 1:
-        raise ValueError("expected one text column")
-    values = batch.column("text")
-    if not (pa.types.is_string(values.type) or pa.types.is_large_string(values.type)):
-        raise TypeError("expected a string column")
-    texts = values.to_pylist()
-    pronunciations = iter(analyzer.reading_batch([s for s in texts if s is not None]))
-    result = [next(pronunciations) if s is not None else None for s in texts]
-    return batch.append_column("pron", pa.array(result, type=pa.string()))
+    return _add_pronunciation(batch, analyzer)
 
 
 def main():

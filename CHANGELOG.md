@@ -10,6 +10,28 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+### Added
+
+- Compare ranked pronunciation paths and inspect disagreement spans with
+  `Analyzer.analyze_nbest()`, `Analyzer.analyze_ambiguity()` and their CLI equivalents.
+  Scores are uncalibrated. Alternate paths can have identical pronunciations.
+- Build a resumable SQLite review index from JSONL or Parquet and add selected
+  analysis columns to Arrow record batches. Arrow remains optional.
+- Inspect model provenance and structure with `validate_model()`. Native ABI v1
+  adds validation in minor 11 and bounded N-best output in minor 12.
+- Render escaped HTML ruby, read a restricted set of ruby and SSML annotations,
+  and pass candidate paths to the optional g2pflow adapter.
+- Allow a compatible parent model and explicit path and accent training settings.
+  Continuation starts from the parent weights with fresh optimizer state.
+
+### Changed
+
+- Pin Google Mecari at `4c44452` and use its sized loading and validation routines.
+  Check custom models before deploying this update.
+- Check completed shard digests on resume when the manifest includes them.
+  Keep existing 0.6 jobs and their checkpoints on the version that created them.
+
+
 ## [0.6.0] - 2027-01-01
 
 Pronunciation-to-phone mapping and braille output can change. Pin

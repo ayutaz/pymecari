@@ -636,3 +636,24 @@ family uses no model. Forward cache keys include auxiliary SHA-256 and aligner m
 
 - `Analyzer.analyze_iter_with` processes one bounded batch at a time with the same dictionary precedence as `analyze_batch_with`. Results are ordered. A failing batch does not yield partial output.
 - `ModelRegistry.history` checks file digests before summing candidate metrics. Historical registrations without a report digest stay readable without claiming verified scores.
+
+## Optional N-best and ambiguity contracts in 0.7
+
+- `Analyzer.analyze_nbest(text, k=5, max_output_bytes=0)` is opt-in and
+  bounded (`1 <= k <= 64`). `analyze_nbest_batch` and `analyze_nbest_iter`
+  preserve input order. The regular top-1 API does not call this path.
+- `AnalysisCandidate.score` is the native decoder's raw path score when
+  available; it is not a probability or calibrated confidence. The native
+  response marks candidate-set completeness as `unknown`, represented by
+  `complete is None`. Nested `analysis` is retained without adding inferred
+  fields. Malformed known fields are rejected rather than dropped.
+- Candidate token `start`/`end` are half-open Python code-point offsets into
+  the original input. `AmbiguitySpan` repeats these as `start`/`end` and adds
+  `byte_start`/`byte_end` for UTF-8 offsets. Ambiguity is emitted only for
+  genuinely overlapping token ranges with different candidate pronunciations;
+  segmentation-only differences with the same full pronunciation are not
+  ambiguity. If no usable token ranges exist, whole-input fallback is allowed.
+- No calibrated threshold or automatic acceptance is provided. Unknown words,
+  ignored/semiotic material, and normalization edits are exposed only when
+  native fields carry them; Python does not invent category labels or offset
+  mappings.

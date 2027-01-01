@@ -52,7 +52,7 @@ pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | Non
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 pymecari.ContextDictionary(rules) / ContextDictionary.load(path)
 
-# Auxiliary models and Tenji conversion (C ABI v1 minors 4--10)
+# Auxiliary models and Tenji conversion (C ABI v1 minors 4--12)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
 pymecari.PronAligner(*, model_path=None, offline=None)
 PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
@@ -704,7 +704,7 @@ pymecari preprocess input.txt -o result.jsonl --user-dict words.context.json --w
 ## Auxiliary models
 
 Auxiliary Mecari/Tenji models and the explicit analysis/diagnostics entry points are available
-with C ABI v1 minors 4--10. See the [migration guide](MIGRATING_0_5.md).
+with C ABI v1 minors 4--12. See the [migration guide](MIGRATING_0_5.md).
 
 ```python
 import pymecari
@@ -1278,8 +1278,12 @@ tie, edit the priority or narrow the context before reuse. Select the final
 dictionary with `preprocess --user-dict edited.context.json`.
 
 In Python, `pymecari.profiles.profile(texts, groups=...)` returns an editable
-`ContextDictionary`. Select any of `context`, `numbers`, `it`, `products` and
-`names`. The default selects all five. The numeric group generates rules for
+`ContextDictionary`. Select any of `context`, `numbers`, `kana_numbers`, `it`,
+`products` and `names`. The default selects the standard groups and does not
+enable `kana_numbers`. That opt-in group generates a literal, source-scoped
+correction for the particle `は` before kana-written numbers, which addresses a
+known model-revision regression without changing ordinary inference. The
+numeric group generates rules for
 observed expressions including dates, times, decimal measurements, yen and
 counters. It preserves decimal digits, so 3.5ドル is read さんてんごどる.
 `numeric_reading(surface)` handles one expression and returns `None` outside
@@ -1375,3 +1379,31 @@ counts. These structures do not predict audio durations.
 - `pymecari.compat.mecari_vv.run_pymecari_batch(sentences, token_type)`
   passes LTSV marks to the receiving token constructor. The adapters do
   not synthesize speech.
+
+### Optional N-best candidates and ambiguity review (v0.7)
+
+`Analyzer.analyze_nbest(text, k=5)` requests up to 64 candidates from the
+native Mecari decoder. It returns `AnalysisCandidate` objects with `rank`,
+`pron`, a raw (uncalibrated) decoder `score` when available, compact token
+spans, and nested `analysis` data. The score is not a probability and must not
+be used as calibrated confidence. The native response currently reports
+`candidate_completeness: "unknown"`; Python therefore exposes
+`candidate.complete is None` rather than claiming that the returned set is
+complete. Malformed candidate mappings are rejected rather than silently
+dropped. The regular `analyze()` path does not run this decoder.
+
+`Analyzer.analyze_nbest_batch()` and `analyze_nbest_iter()` preserve input
+order and bound the Python-side batch. `Analyzer.analyze_ambiguity(text)`
+groups differing, genuinely overlapping candidate token readings into
+`AmbiguitySpan` objects using original Python character offsets (`start` and
+`end`) and UTF-8 byte offsets when available. Different token coverage is not
+turned into a fabricated whole-sentence span. If no candidate has usable token
+spans, a whole-input disagreement is returned. Normalization status and the
+original/nested token offsets remain available in each candidate's
+`normalized_text` and `analysis`; unknown or unrepresented conditions are not
+invented. The report's `calibrated` field is always `False` until an
+independent labelled calibration set is available.
+
+The equivalent opt-in CLI commands are `pymecari nbest TEXT -k 5` and
+`pymecari ambiguity TEXT -k 5`. Both emit one JSON object per input line and
+return an error when the loaded native library predates C ABI minor 12.

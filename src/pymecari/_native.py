@@ -50,6 +50,8 @@ __all__ = [
     "has_analyze_ex_api",
     "has_cancel_flag_api",
     "has_diagnostics_api",
+    "has_model_validation_api",
+    "has_nbest_api",
     "has_standalone_foreign_api",
     "has_tenji_api",
     "is_special_pron",
@@ -59,6 +61,7 @@ __all__ = [
     "normalize",
     "split_moras",
     "tenji_to_hiragana",
+    "validate_model",
 ]
 
 #: ABI version this module was written against (``MECARI_CAPI_ABI_VERSION``).
@@ -87,6 +90,11 @@ _MINOR_DIAGNOSTICS: Final = 7
 _MINOR_CANCEL_FLAG: Final = 8
 _MINOR_LTSV: Final = 9
 _MINOR_PARTS: Final = 10
+# Minor ABI version that added explicit model validation.
+_MINOR_MODEL_VALIDATION: Final = 11
+# Minor ABI version that added bounded N-best candidate JSON.
+_MINOR_NBEST: Final = 12
+_MAX_NBEST: Final = 64
 
 # Output formats (MECARI_OUTPUT_* in mecari_capi.h).
 OUTPUT_JSON: Final = 0
@@ -325,6 +333,29 @@ def _configure(lib: ctypes.CDLL) -> None:  # noqa: PLR0915
             ctypes.c_int32,
         ]
         lib.mecari_cancel_flag_store.restype = None
+    if int(minor_fn()) >= _MINOR_MODEL_VALIDATION:
+        lib.mecari_engine_validate_model.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_uint64,
+            ctypes.c_uint32,
+            _c_char_pp,
+            _c_size_p,
+            _c_char_pp,
+        ]
+        lib.mecari_engine_validate_model.restype = ctypes.c_int
+    if int(minor_fn()) >= _MINOR_NBEST:
+        lib.mecari_engine_analyze_nbest_json.argtypes = [
+            vp,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.c_uint64,
+            _c_char_pp,
+            _c_size_p,
+            _c_char_pp,
+        ]
+        lib.mecari_engine_analyze_nbest_json.restype = ctypes.c_int
 
 
 def _configure_aux(lib: ctypes.CDLL) -> None:
@@ -606,11 +637,65 @@ def has_cancel_flag_api() -> bool:
     return abi_minor_version() >= _MINOR_CANCEL_FLAG
 
 
+def has_model_validation_api() -> bool:
+    """Whether the native library exposes explicit model validation."""
+    return abi_minor_version() >= _MINOR_MODEL_VALIDATION
+
+
+def has_nbest_api() -> bool:
+    """Whether the native library exposes bounded N-best candidate JSON."""
+    return abi_minor_version() >= _MINOR_NBEST
+
+
 def build_info() -> dict[str, Any]:
     """Build information of the native library (compiler, upstream commit, ...)."""
     raw = load_library().mecari_build_info()
     info: dict[str, Any] = json.loads(raw.decode("utf-8")) if raw else {}
     return info
+
+
+def validate_model(
+    data: bytes | bytearray | memoryview,
+    *,
+    max_decompressed_bytes: int = 0,
+) -> dict[str, Any]:
+    """Validate model bytes and return native model metadata.
+
+    The bytes are copied by the native function and are never retained. This
+    performs the same bounded validation used by engine construction.
+    """
+    if not has_model_validation_api():
+        raise NativeLibraryError(
+            "the native library is too old for model validation (needs C ABI v1 minor >= 11)"
+        )
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise TypeError(f"data must be bytes, not {type(data).__name__}")
+    if max_decompressed_bytes < 0:
+        raise ValueError("max_decompressed_bytes must be >= 0")
+    payload = bytes(data)
+    lib = load_library()
+    out = ctypes.c_void_p()
+    out_len = ctypes.c_size_t()
+    err = ctypes.c_void_p()
+    status = int(
+        lib.mecari_engine_validate_model(
+            payload,
+            len(payload),
+            max_decompressed_bytes,
+            0,
+            ctypes.byref(out),
+            ctypes.byref(out_len),
+            ctypes.byref(err),
+        )
+    )
+    message = _take_string(lib, err)
+    if status != MECARI_OK:
+        _raise_status(status or 2, message, ModelLoadError, "validating the model")
+    raw = _take_buffer(lib, out, out_len.value)
+    result = json.loads(raw.decode("utf-8"))
+    if not isinstance(result, dict):
+        raise NativeLibraryError("native model validation output was not an object")
+    return result
 
 
 def normalize(text: str, *, for_braille: bool = False) -> str:
@@ -999,6 +1084,39 @@ class NativeEngine:
         result = json.loads(out.decode("utf-8"))
         if not isinstance(result, dict):
             raise AnalysisError("native diagnostics output was not an object")
+        return result
+
+    def analyze_nbest(
+        self, text: str, nbest_size: int, *, max_output_bytes: int = 0
+    ) -> dict[str, Any]:
+        """Run the bounded native N-best candidate API."""
+        if not has_nbest_api():
+            raise NativeLibraryError(
+                "the native library is too old for N-best analysis (needs C ABI v1 minor >= 12)"
+            )
+        if isinstance(nbest_size, bool) or not isinstance(nbest_size, int):
+            raise TypeError("nbest_size must be an integer")
+        if isinstance(max_output_bytes, bool) or not isinstance(max_output_bytes, int):
+            raise TypeError("max_output_bytes must be an integer")
+        if nbest_size < 1 or nbest_size > _MAX_NBEST:
+            raise ValueError(f"nbest_size must be an integer from 1 through {_MAX_NBEST}")
+        if max_output_bytes < 0:
+            raise ValueError("max_output_bytes must be >= 0")
+        data = _encode(text)
+        handle = self._enter()
+        try:
+            out = _call_out(
+                self._lib,
+                self._lib.mecari_engine_analyze_nbest_json,
+                (handle, data, len(data), nbest_size, max_output_bytes),
+                AnalysisError,
+                "N-best analysis",
+            )
+        finally:
+            self._exit()
+        result = json.loads(out.decode("utf-8"))
+        if not isinstance(result, dict):
+            raise AnalysisError("native N-best output was not an object")
         return result
 
     def analyze_many(

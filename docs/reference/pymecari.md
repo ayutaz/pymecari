@@ -43,3 +43,11 @@
 ::: pymecari.registry.ModelRegistry
     options:
       members: [list, register, history, activate, remove, analyzer]
+
+## Dataset review
+
+::: pymecari.review_index.ReviewIndex
+
+## Arrow output
+
+::: pymecari.arrow

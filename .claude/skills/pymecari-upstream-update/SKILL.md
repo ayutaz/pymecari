@@ -8,8 +8,11 @@ description: 上流 google/mecari の新しいコミットやモデルのリリ�
 AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流の更新は専用の変更で、互換テストの結果と一緒に行う」に従い、
 **この作業だけの作業ブランチ**（例: `chore/upstream-models-YYYYMMDD`）で行う。進め方の基本は `pymecari-dev-workflow` skill。
 調査だけのときは固定値を変更しない。上流への書き込みは行わない。
-0.6 の基準は `native/UPSTREAM_COMMIT` の Mecari `651b2de`、Mecari `models-20261226`、
-Google Tenji の空白モデル `models-20261227`。作業開始時に実ファイルから再確認する。
+0.6 の比較基準は Mecari `651b2de`、Mecari `models-20261226`、Google Tenji の空白モデル
+`models-20261227`。v0.7候補の現在の固定値は `native/UPSTREAM_COMMIT` の Mecari
+`4c44452e`、Gloop `22bea88f`、Subako NLP `44921e5e` である。作業開始時に実ファイルと
+各リポジトリの最新HEADを再確認する。最新Subako `546599a4` とGloop `697cb9aa` は候補固定値に
+まだ取り込まず、依存差分と学習・推論への影響を個別に記録する。
 
 ## 1. 調べる
 

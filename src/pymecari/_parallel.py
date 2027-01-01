@@ -865,6 +865,31 @@ class _Run:
     def _part(self, shard: Shard) -> Path:
         return _part_path(self.parts, shard.index, self.out_fmt)
 
+    def _part_sha256(self, shard: Shard) -> str:
+        """Hash a completed part so equal-size corruption is caught on resume."""
+        path = self._part(shard)
+        digest = hashlib.sha256()
+        if self.out_fmt in _arrow_io.ARROW_FORMATS:
+            directory = _arrow_io.parts_dir(path)
+            # An empty input has a valid Arrow schema in the merged output but
+            # no worker stream part, so its staging directory is intentionally
+            # absent. Hash that empty part deterministically instead of
+            # turning a successful run into WinError 3 on Windows.
+            if not directory.exists():
+                return digest.hexdigest()
+            for child in sorted(directory.iterdir(), key=lambda p: p.name):
+                if not child.is_file():
+                    continue
+                digest.update(child.name.encode("utf-8"))
+                with child.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1 << 20), b""):
+                        digest.update(chunk)
+        else:
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1 << 20), b""):
+                    digest.update(chunk)
+        return digest.hexdigest()
+
     def _part_settings(self, shard: Shard) -> dict[str, Any]:
         settings = copy.deepcopy(self.settings)
         settings["input"]["shard"] = _shard_identity(shard, self.header_end)
@@ -918,6 +943,12 @@ class _Run:
             raise _PartsError(
                 f"{part} has {size:,} bytes, its checkpoint {ckpt['output_bytes']:,}; "
                 f"delete {self.parts} (or use --overwrite) to start over"
+            )
+        expected_digest = self.manifest.get("shards", [])[shard.index].get("output_sha256")
+        if isinstance(expected_digest, str) and self._part_sha256(shard) != expected_digest:
+            raise _PartsError(
+                f"{part} has a different SHA-256 from its manifest; "
+                "delete the damaged part or rerun with --overwrite"
             )
         return int(ckpt["records"]), int(ckpt["errors"]), int(ckpt["input_errors"])
 
@@ -1053,6 +1084,8 @@ class _Run:
                 errors=int(ckpt["errors"]),
                 input_errors=int(ckpt["input_errors"]),
             )
+        if counts is not None:
+            entry["output_sha256"] = self._part_sha256(state.shard)
         # A cooperative stop may race with the last record. A crash after the
         # final checkpoint still fails this run; an explicit resume can reuse it.
         stopped = rc in (_STOPPED_BY_SIGINT, _STOPPED_BY_SIGTERM)

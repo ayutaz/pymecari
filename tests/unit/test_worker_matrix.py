@@ -44,6 +44,8 @@ def test_missing_comparisons_are_not_successful(
         "recovery": "skipped",
         "ipc_arrow_arrow": "skipped",
     }
+    assert set(result["phase_durations_seconds"]) == {"matrix", "recovery", "ipc"}
+    assert all(value >= 0 for value in result["phase_durations_seconds"].values())
 
 
 def test_existing_output_is_preserved(tmp_path: Path) -> None:

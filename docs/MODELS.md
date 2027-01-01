@@ -303,6 +303,30 @@ Load time and memory per model: [BENCHMARKS.md](BENCHMARKS.md#モデルの読み
   (documented upstream as not recommended for production) is not used. See
   [ARCHITECTURE.md](ARCHITECTURE.md).
 
+### Explicit validation before inference
+
+For an explicit preflight check, use the same bounded native validation as the
+engine loader:
+
+```python
+from pymecari import validate_model
+
+info = validate_model("prons_pitch", offline=True)
+print(info["sha256"], info["native"]["pron_type"])
+```
+
+`validate_model` first checks the pinned size and SHA-256 for a registered
+model, then validates XZ/FlatBuffer framing and the embedded feature indexes,
+weights and lookup cache before releasing the native handle. A custom path is
+accepted, but it has no expected digest unless its filename matches a registered
+model. The returned `source`, `expected_sha256` and `trusted` fields make the
+registry decision explicit. A successful validation is an integrity and
+structural check, not an authenticity guarantee for attacker-controlled bytes.
+Verify a trusted digest and use a separate process when the model source is
+untrusted. `max_model_bytes` (512 MiB by default) bounds the Python-side read;
+lower it for untrusted paths. A `Path` object is always treated as a path,
+while a plain string such as `"prons_pitch"` is resolved as a model name.
+
 ## See also
 
 - [README](../README.md)

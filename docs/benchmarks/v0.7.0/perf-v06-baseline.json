@@ -1,0 +1,38 @@
+{
+  "schema": "pymecari-v070-perf-v1",
+  "reference_version": "0.6.0",
+  "reference_source": "PyPI win_amd64 wheel",
+  "os": "Windows 11 x64",
+  "cpu": "AMD Ryzen 9 5900X",
+  "logical_cpus": 24,
+  "python": "3.12.13",
+  "model": "prons_pitch",
+  "model_release": "models-20261226",
+  "input": "benchmarks/data/hard_readings.tsv",
+  "rows": 165,
+  "characters": 1566,
+  "repeat": 3,
+  "offline": true,
+  "cold_median_seconds": 1.017749,
+  "warm_reading_batch_rows_per_second": {
+    "1": 1410.586,
+    "2": 3509.824,
+    "4": 6886.046,
+    "8": 5084.840
+  },
+  "profile_analyze_microseconds_per_row": {
+    "encode": 1.959,
+    "native": 4145.509,
+    "decode": 90.580,
+    "build": 258.152,
+    "phonemes": 176.014,
+    "wall": 4662.783
+  },
+  "profile_share_percent": {
+    "encode": 0.042,
+    "native": 88.727,
+    "decode": 1.939,
+    "build": 5.525,
+    "phonemes": 3.767
+  }
+}

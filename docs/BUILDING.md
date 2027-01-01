@@ -47,7 +47,7 @@ python -c "import pymecari; print(pymecari.__version__)"
 - The first call that needs a model downloads it (about 15–26 MB per model) to
   the cache directory. To stay offline, see [MODELS.md](MODELS.md).
 - `third_party/mecari` is pinned to upstream commit
-  `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1`. Do not move it as part of an
+  `4c44452e73ad097f327999efd3e6e4d7a26811dd` for the v0.7 candidate. Do not move it as part of an
   unrelated change.
 
 ## What `build_native.py` does
@@ -64,8 +64,9 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 ### Patch audit
 
-For 0.6, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
-`651b2de`. The additional patch covers XZ and marisa-trie.
+For the v0.7 candidate, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
+`4c44452e`. The 0013 hunk is aligned with the updated subako-nlp include block,
+and 0016 covers XZ and marisa-trie. Keep the v0.6 record in the release audit.
 The [training kit](TRAINING.md) is built separately on Linux x86_64 and aarch64.
 See the [release checks](RELEASING.md) for validation with an installed wheel.
 
@@ -99,7 +100,7 @@ with `scripts/prepare_training_tools.py` and the archive checks before any
 claim of support is made.
 
 For 0.5.1, patches 0001, 0002, 0004, 0007 and 0009 through 0015 apply to
-`651b2de`. See the [overlay list](../patches/README.md).
+`4c44452e`. See the [overlay list](../patches/README.md).
 
 #### Historical check (2026-12-25)
 
@@ -110,7 +111,7 @@ is `gloop_emscripten.patch`, `gloop_sysinfo_wasm.patch`,
 `gloop_portable.patch`, `gloop_windows.patch`,
 `gloop_linux_old_headers.patch`, `gloop_windows_extra.patch`, then
 `gloop_android.patch`; all seven apply to clean Gloop
-`ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b`. The TCMalloc nested order
+`22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f`. The TCMalloc nested order
 (`tcmalloc_emscripten.patch`, `tcmalloc_portable.patch`,
 `tcmalloc_windows.patch`) also applies at its pinned commit. The earlier
 standalone Gloop failure was a test-order error: it omitted the two upstream
@@ -180,7 +181,13 @@ another Mac. Both groups must pass. Other platforms use four fresh hosts
 for 3.12 alone, 3.11/3.13/3.14, 3.15/3.15t and 3.13t/3.14t.
 Each interpreter gets a clean environment. Python 3.12 also handles optional
 Arrow and worker checks where available. Two input formats can be checked
-concurrently. Recovery and IPC repetitions still run separately.
+concurrently. Recovery and IPC repetitions still run separately. The Windows
+worker-matrix report records `duration_seconds` for the complete run and
+`phase_durations_seconds` for `matrix`, `recovery`, and `ipc`; use these fields
+to distinguish matrix work from the stability probes when investigating a slow
+wheel job. The core matrix is intentionally run before installing pandas and
+the pandas matrix afterwards, so those independent-dependency checks are not
+merged or run concurrently in the same virtual environment.
 Inspect **Build wheels OK** and all groups for each selected platform.
 The Benchmark workflow can request builds without installation tests.
 

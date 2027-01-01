@@ -22,19 +22,19 @@ from urllib.parse import urlparse
 
 from .models import cache_dir
 
-TRAINING_KIT_RELEASE = "v0.6.0"
+TRAINING_KIT_RELEASE = "v0.7.0"
 _ARM = platform.system() == "Linux" and platform.machine().lower() in {"aarch64", "arm64"}
 _ARCH = "aarch64" if _ARM else "x86_64"
 TRAINING_KIT_ARCHIVE = f"pymecari-training-linux-{_ARCH}.tar.gz"
 TRAINING_KIT_CHECKSUM = TRAINING_KIT_ARCHIVE + ".sha256"
 TRAINING_KIT_FORMAT = "pymecari-training-kit-v1"
-TRAINING_KIT_UPSTREAM = "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1"
+TRAINING_KIT_UPSTREAM = "4c44452e73ad097f327999efd3e6e4d7a26811dd"
 TRAINING_KIT_ICU_SHA256 = "2800bb8bade5c348481133a99b1b23dde77835d91f769a9e0b584b3c3a0dc259"
-TRAINING_KIT_SIZE = 3_829_148 if _ARM else 3_800_361
+TRAINING_KIT_SIZE = 3_864_743 if _ARM else 3_829_706
 TRAINING_KIT_SHA256 = (
-    "6937ebb4f7228def34e9feda73f79a23523f4cc41f93f7fa2af0db9fa991811d"
+    "6bcbd78d06d498d64035283673699c287fa2877b3be25e6b341858997ada2eec"
     if _ARM
-    else "eed3c55b3e94d577fd193c84682b7460f4e23358712e6460af9281f16bcacb0f"
+    else "620774b2ba9c9947aae51eaacd3ea7a9e35800410d36f038e9dbb9aa050012bb"
 )
 TRAINING_KIT_URL = (
     "https://github.com/ayutaz/pymecari/releases/download/"
@@ -199,7 +199,9 @@ def _verify_archive(archive: Path, expected_sha256: str | None = None) -> str:
     if sidecar_digest is None:
         raise TrainingKitIntegrityError("training kit checksum sidecar is missing")
     if sidecar_digest != TRAINING_KIT_SHA256 and expected_sha256 is None:
-        raise TrainingKitIntegrityError("training kit checksum sidecar is not pinned for v0.6.0")
+        raise TrainingKitIntegrityError(
+            f"training kit checksum sidecar is not pinned for {TRAINING_KIT_RELEASE}"
+        )
     if sidecar_digest is not None and sidecar_digest != expected.lower():
         raise TrainingKitIntegrityError(
             "training kit checksum sidecar disagrees with the expected digest"

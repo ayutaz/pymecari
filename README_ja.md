@@ -54,6 +54,18 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent
 `out.jsonl` の各行には、原文（`text`）、発音（`pron`）、アクセント句（`accent_phrases`）が入ります。
 中断したら、同じコマンドの末尾に `--resume` を付けて再開できます。 [一括処理と Parquet の使い方](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md)
 
+## 読みの候補を比べる（0.7 開発版）
+
+0.7 開発版では、辞書を修正する前に別の読みを確認できます。スコアは正解確率を示すものではありません。通常の解析には引き続き `Analyzer.analyze()` を使えます。
+
+```python
+from pymecari import Analyzer
+
+with Analyzer("prons_pitch") as analyzer:
+    for candidate in analyzer.analyze_nbest("目下の課題です。", k=3):
+        print(candidate.rank, candidate.pron)
+```
+
 ## 目的別ガイド
 
 | やりたいこと | 使う機能 |

@@ -16,9 +16,19 @@ description: pymecari のリリース可否の判定、公開前検証、develop
 - **minor（0.Y.0）**: Python の API や C ABI の関数を足す・変える変更、新機能。
 - 版は git タグから setuptools-scm が決める。手で書き換えるファイルはない。
 
+## v0.7 候補の基準
+
+v0.7 の候補監査は `docs/audit/v070-upstream.md` を正本とする。候補の上流
+Mecari は `4c44452e73ad097f327999efd3e6e4d7a26811dd`、Gloop は
+`22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f`、Subako NLP は
+`44921e5e8d7a62875551f6dbada50edb667d1943` に固定する。最新 upstream の
+Subako `546599a4` と Gloop `697cb9aa` は影響評価が終わるまで候補へ取り込まない。
+以下に残る v0.6 のパスと評価値は比較用の履歴であり、v0.7 の検証済み実績とは
+みなさない。候補の CI は同じ候補 SHA の完了成功 run のみを根拠にする。
+
 ## 公開前の確認
 
-1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、`docs/release-notes/v0.6.0.md`、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。学習の採否は `docs/audit/v060.md` の固定条件と対照文で判断する。
+1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、対象版の release note、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。v0.7 は `docs/audit/v070-upstream.md` と v0.7 の固定評価・検証記録を正本にし、v0.6 の固定条件は比較用として扱う。
 2. 作業 PR → develop → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
 3. リリース PR で CI、Docs、6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。SHA が変われば判定を更新する。
 4. CI の x86_64・aarch64 の学習キットを `training-audit`・`training-audit-aarch64` と各々照合し、x86_64 は同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。`training_kit.py` の固定サイズと SHA-256、オフラインでの展開と再利用、5モデルの学習ジョブを照合する。手動の追加 OS 試験は配布範囲に含めない。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。

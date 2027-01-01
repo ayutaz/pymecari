@@ -73,6 +73,19 @@ gloop と subako-nlp はそれぞれ Apache-2.0 としてGitHub APIで確認し�
 | 学習 | x86_64/aarch64のキットで入力検証、学習、量子化、再読込、固定評価を実行する |
 | 配布 | wheel/sdistのモデル取得、オフライン再利用、ファイル権限、依存ライセンス、SBOMを確認する |
 
+## 最終候補の再確認
+
+2027-01-01 の再取得では、Mecari `main` は `4c44452e73ad097f327999efd3e6e4d7a26811dd` のままで、v0.7候補との差分はゼロだった。Tenji `main` も `0c520aff1f204b4269c8ab4ac0360f7e3a1be3b2` のままである。一次ソースの `git ls-remote` では、Mecari の `models-20261226` tag object は `f4c48173fb74ce88c367d1ecaa640b2e8b1fa65e`、Tenji の `models-20261227` tag object は `18dbfae69ce89557cf8c4c9a14490e8ce2849590` だった。モデルの最新公開タグは Mecari `models-20261226` と Tenji `models-20261227` で、候補の8ファイルのpinを変更する理由はない。
+
+依存の最新HEADは候補より進んでいる。Subako NLP は `546599a48ff0dd9e43ff469b10dc6209c5e7b4ac` の1コミット先で、binary MaxEntのclass 1のcross-entropy loss floorを修正している。Gloopは `697cb9aa37ed295c2f080124eec7cbab5315b14f` の3コミット先で、rollback、SWIG整理、内部変更を含む。どちらもMecari `4c44452e` が指定する依存ではない。学習結果、ABI、パッチ適用、全プラットフォームの回帰を別途確認するまで候補へ取り込まない。
+
+候補コミット [`be76abe`](https://github.com/ayutaz/pymecari/commit/be76abea14bf68581f58a81c07d59e6d365d5697) のActionsでは、Linux x86_64 とaarch64の5モデル公式CLI比較が成功し、同じrunの統合テストとオフライン・モデルなし試験も成功した。
+
+- [Linux x86_64 CLI比較](https://github.com/ayutaz/pymecari/actions/runs/53110453213/job/164462984584) 成功
+- [Linux aarch64 CLI比較](https://github.com/ayutaz/pymecari/actions/runs/53110453213/job/164462984588) 成功
+- [統合・オフライン試験](https://github.com/ayutaz/pymecari/actions/runs/53110447503/job/164465850381) 成功
+- 同じ候補SHAのWindows、macOS、Python lint、Linux ARM64学習ツール、Tenji参照は、この取得時点で失敗、実行中、または未完了のジョブが残っている。互換比較の成功だけで候補全体をDONEにはしない。
+
 ## 現時点の結論
 
 上流4コミットと依存更新は、A01/A02の取り込み候補として価値がある。特にサイズ付きモデル読み込みと `Validate()` はA03/A04の基礎になる。ただし、この文書の作成だけではDONEにしない。Bazelビルド、C ABIへの公開、Python例外変換、破損モデル試験、全wheel回帰が完了するまで状態は `INCOMPLETE` とする。

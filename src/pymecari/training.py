@@ -132,7 +132,16 @@ def find_near_duplicates(
         for j in range(i + 1, len(rows)):
             if rows[i].text == rows[j].text:
                 continue
-            ratio = difflib.SequenceMatcher(None, left, normalized[j], autojunk=False).ratio()
+            right = normalized[j]
+            # SequenceMatcher exposes two admissible upper bounds.  Applying them
+            # before the full dynamic-programming ratio keeps large review files
+            # exact while avoiding most expensive comparisons between very
+            # different strings.  The result set is unchanged because an upper
+            # bound below the threshold cannot later pass it.
+            matcher = difflib.SequenceMatcher(None, left, right, autojunk=False)
+            if matcher.real_quick_ratio() < threshold or matcher.quick_ratio() < threshold:
+                continue
+            ratio = matcher.ratio()
             if ratio >= threshold:
                 found.append(NearDuplicate(rows[i].id, rows[j].id, round(ratio, 6)))
     return tuple(found)
@@ -284,6 +293,13 @@ def train(  # noqa: PLR0913
     margin_bonus: float = 0.25,
     model: str = "prons_pitch",
     train_accent: bool = False,
+    train_best_path: bool = True,
+    accent_only_train: str | Path | None = None,
+    accent_only_dev: str | Path | None = None,
+    initial_model: str | Path | None = None,
+    allow_uptraining_alignment_failures: bool = False,
+    best_tolerant_epochs: int = 5,
+    lattice_builder_threads: int = 2,
 ) -> dict[str, Any]:
     """Run the optional trainer and return its JSON report.
 
@@ -309,6 +325,13 @@ def train(  # noqa: PLR0913
         margin_bonus=margin_bonus,
         model=model,
         train_accent=train_accent,
+        train_best_path=train_best_path,
+        accent_only_train=(Path(accent_only_train) if accent_only_train is not None else None),
+        accent_only_dev=(Path(accent_only_dev) if accent_only_dev is not None else None),
+        initial_model=(Path(initial_model) if initial_model is not None else None),
+        allow_uptraining_alignment_failures=allow_uptraining_alignment_failures,
+        best_tolerant_epochs=best_tolerant_epochs,
+        lattice_builder_threads=lattice_builder_threads,
     )
     return _training._train(args, emit=False)
 

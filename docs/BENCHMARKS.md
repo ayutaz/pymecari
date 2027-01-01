@@ -1406,4 +1406,43 @@ PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
 - 読みが揺れるもの（例: 日本 ニホン/ニッポン、10本 ジュッポン/ジッポン、3階 サンカイ/サンガイ、明日 アシタ/アス、市場 イチバ/シジョー で文脈が弱いもの）は入れていない。文脈で一意に決まる文だけにした。
 - アクセントの正解は、辞書的に確かな 9 文（箸/橋/端、雨/飴、柿/牡蠣、紙/神）だけに付けた。形式は「句の発音:核の位置」を `/` で区切る（0 = 平板）。
 - 正解は作成者の判断で、第三者の検証は受けていない。
+
+## v0.7.0 大規模分割・復旧・連続稼働
+
+`pymecari preprocess --workers N --shards N` は、入力をレコード境界の
+連続範囲に分割し、`<output>.parts/manifest.json` とシャードごとの
+チェックポイントを保存する。既存の中断・ワーカー終了・ディスク不足からの
+`--resume` は `tests/unit/test_fault_recovery.py` で確認済みである。
+
+クラスタで処理した後は、入力を再取得できる計算ノードから次を実行して、
+マニフェストの範囲、完了パート、入力サイズ、必要ならSHA-256を確認する。
+
+```bash
+python scripts/verify_shard_manifest.py \
+  result.jsonl.parts/manifest.json --input corpus.jsonl --hash --json
+```
+
+この検査は100M行を既定で実行しない。100M行ではシャードを耐久ストレージへ
+保存し、最終出力の件数、順序、重複ID、SHA-256を別途照合する。Slurm配列の
+最小例は `examples/slurm.sh` である。再現可能な軽量プローブは
+`benchmarks/sharded_probe.py` で、入力を一意なID付きで生成し、マニフェストを
+検査したうえで出力の件数・ID順・SHA-256を検証する。10M/100M行も同じコマンドで
+実行できるが、計算資源を確保した環境で明示的に `--rows` を指定する。
+
+`benchmarks/soak.py` はRSS、オープンFD数（Linuxの `/proc` で取得可能な場合）、
+処理件数、ラウンド、固定サンプルの出力ハッシュを1分間隔で記録する。24時間試験は
+`SOAK_THREADS=8 python benchmarks/soak.py 86400 soak-input.txt soak.jsonl` のように
+明示的に実行し、実際の実行時間と外部終了を結果へ残す。v0.6.0の約2時間の結果は
+この新しい24時間測定とは区別する。
+
+### 軽量な実経路プローブ（2027-01-01、Windows、CPython 3.12、wheel 0.6.0）
+
+クラウドや大規模入力を使わず、同じ一意ID生成・検査経路を実行した。`32` 行を
+`--workers 2 --shards 4` で処理し、マニフェストは `merged`、4/4 shard 完了、
+入力サイズ 3,872 bytes、入力 SHA-256 は
+`c4d4e6bb2b9d985ee1e3da939d856e91b7b6b7db7e38c272eda7ed940dcf7c4e` だった。
+`20,000` 行ではマニフェスト作成後に停止し、停止直後は `state=running, done=0`
+となった後、`--resume` で4/4完了・ID順・件数・SHA-256を検証できた。これは性能値
+ではなく、停止・再開の機械的な再現結果である。同じサイズの part を1 byteだけ
+変更する検査も、v0.7.0 の `output_sha256` により拒否された。
 <!-- DATASETS:END -->

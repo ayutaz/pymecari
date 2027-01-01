@@ -54,6 +54,18 @@ pymecari preprocess corpus.txt -o out.jsonl --fields pron,accent
 Each line in `out.jsonl` contains `text`, `pron` and `accent_phrases`.
 To resume after an interruption, repeat the command with `--resume`. [Batch processing and Parquet](https://github.com/ayutaz/pymecari/blob/main/docs/DATASET_PREPROCESSING.md)
 
+## Compare readings (0.7 preview)
+
+With the 0.7 development build, inspect other possible readings before editing a dictionary. The path score is uncalibrated. Keep using `Analyzer.analyze()` for the usual single result.
+
+```python
+from pymecari import Analyzer
+
+with Analyzer("prons_pitch") as analyzer:
+    for candidate in analyzer.analyze_nbest("目下の課題です。", k=3):
+        print(candidate.rank, candidate.pron)
+```
+
 ## What else can I do?
 
 | Task | Start here |

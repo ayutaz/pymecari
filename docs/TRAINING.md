@@ -65,6 +65,59 @@ pymecari train --train train.jsonl --dev dev.jsonl --check
 `--check` はデータの形式と重複だけを検査します。任意の `--holdout held.jsonl` は同じ形式で、重複検査だけに使います。
 モデルのダウンロードや学習は起きません。上の短い例は入力確認用です。
 
+### 合成データによる再現可能な演習
+
+学習キットの動作確認だけを行う場合は、評価文を流用せずに合成した入力を
+`benchmarks/bench_training_exercise.py` で作れます。`--size` は全件数で、対応する
+値は 100、1,000、10,000 です。学習・開発・holdout は異なる生成番号から作られるため、
+holdout は学習に渡されません。入力と生成条件の SHA-256 は
+`exercise_inputs.json` に保存されます。
+
+```sh
+python benchmarks/bench_training_exercise.py --size 100 \
+  --output .cache/training-exercise
+python benchmarks/bench_training_exercise.py --size 100 --run \
+  --kit "$KIT" --probe-continuation --probe-pitch-only \
+  --output .cache/training-exercise
+```
+
+`--run` は Linux/WSL の学習キットを呼び出し、候補の再読込、非量子化/8ビット版の
+SHA-256、各段階の経過時間・子プロセスのピーク RSS、holdout 件数を
+`exercise_report.json` に記録します。継続学習は base の非量子化モデルを親にし、pitch-only は
+独立したアクセント付き `.mcorpus` を使います。これは再現性と資源見積りの演習であり、
+精度の採用判定や固定評価の代わりにはなりません。
+
+現行の上流学習器は一つの `.mcorpus` を完全に作ってから実行するため、10,000 件でも
+入力をストリーミングするとは主張しません。大規模実行ではレポートのピーク RSS と
+ディスク使用量を確認し、必要ならクラウド/WSL の容量を先に確保してください。
+
+### 継続学習と学習対象の選択
+
+`--initial-model PATH` を指定すると、公式モデルの代わりに互換性のある
+手元の Mecari `.bin` を親モデルとして使います。親ファイルは読み取り専用で、
+出力の `candidate.bin` に上書きされません。レポートには親モデルの SHA-256、
+入力データ、学習キットの上流版、実行環境が `lineage` として保存されます。
+モデルの種類は `--model` で明示してください。異なる種類のモデルを渡した場合は
+読み込み時に拒否されます。
+
+既定では読み・発音の経路を学習します。`--train-accent` を付けるとピッチ付き
+モデルのアクセントも同時に学習します。アクセントだけを継続する場合は、上流が
+生成した `.mcorpus` を用意して次のように指定します。
+
+```sh
+pymecari train --model prons_pitch --initial-model parent.bin \
+  --no-train-best-path --train-accent \
+  --accent-only-train accent-train.mcorpus \
+  --accent-only-dev accent-dev.mcorpus \
+  --train train.jsonl --dev dev.jsonl --tools "$KIT" --output accent-run
+```
+
+`--allow-uptraining-alignment-failures` は、継続学習時に整列できない注釈を
+警告として残す明示的な救済策です。既定では整列失敗で停止します。`--best-tolerant-epochs`
+と `--lattice-builder-threads` で早期停止とラティス構築の並列数を指定できます。
+`holdout` を渡した実行では、holdout は学習器へ渡さず、学習前・非量子化後・量子化後の
+スコアを `report.json` の `holdout_scores` に保存します。
+
 ## アーカイブからの導入と再現
 
 推論パッケージは `pymecari==0.6.0` を使います。[GitHub Release v0.6.0](https://github.com/ayutaz/pymecari/releases/tag/v0.6.0)
@@ -134,6 +187,8 @@ PYMECARI_OFFLINE=1 pymecari train --train train.jsonl --dev dev.jsonl \
 `tools`、`base_sha256`、`unquantized_sha256`、`sha256` は順にツール、標準モデル、
 量子化前、量子化後を識別します。`optimizer` に設定、`changed_ids` と `phrase_changed_ids` に
 標準モデルから変わった検証文の ID を保存します。`quantization_` 付きの同名キーは量子化だけの差です。
+`lineage` には親モデルと学習キットの上流版、`environment` には pymecari・Python・OS・CPU、
+`seed` には固定版学習器の既定 seed（`std::mt19937_64::default_seed`）を保存します。
 ID に個人情報を含めないでください。
 処理中は一時ファイルに本文を含みます。異常終了後は出力先を確認し、新しい名前でやり直してください。
 終了コードは成功 0、入力や実行の失敗 1、引数エラー 2、割り込み 130、SIGTERM 143 です。

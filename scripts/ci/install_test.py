@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import time
 import venv
 from pathlib import Path
 
@@ -78,6 +79,7 @@ def worker_matrix(py: Path, work: Path, env: dict[str, str], *, pandas: bool = F
     """Run the installed wheel in isolated subprocesses, using only cached models."""
     windows = sys.platform == "win32"
     mode = "pandas" if pandas else "core"
+    started = time.monotonic()
     sh(
         [
             py,
@@ -93,6 +95,10 @@ def worker_matrix(py: Path, work: Path, env: dict[str, str], *, pandas: bool = F
         ],
         env=dict(env, PYTHONFAULTHANDLER="1", **({"PYTHONMALLOC": "debug"} if windows else {})),
         cwd=work,
+    )
+    print(
+        f"worker-matrix mode={mode} duration_seconds={time.monotonic() - started:.3f}",
+        flush=True,
     )
 
 

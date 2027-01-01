@@ -483,13 +483,31 @@ def main(argv: list[str] | None = None) -> int:
     if args.cache_dir:
         env["PYMECARI_CACHE_DIR"] = str(args.cache_dir.resolve())
     started = time.monotonic()
+    phase_durations: dict[str, float] = {}
+
+    def run_phase(name: str, callback: Any) -> Any:
+        phase_started = time.monotonic()
+        try:
+            return callback()
+        finally:
+            elapsed = round(time.monotonic() - phase_started, 3)
+            phase_durations[name] = elapsed
+            # Keep the timing visible in the CI log as well as in the JSON
+            # report.  This makes a slow worker matrix diagnosable without
+            # rerunning the full wheel job under a profiler.
+            print(f"worker-matrix phase={name} duration_seconds={elapsed:.3f}", flush=True)
+
     try:
-        cases = _matrix(args, root, env, failures)
+        cases = run_phase("matrix", lambda: _matrix(args, root, env, failures))
         if cases != len(formats) * len(outputs) * (1 + len(workers)):
             failures.append({"case": "matrix", "error": "incomplete comparison set"})
         matrix_ok = not failures
-        recovery_status = _recovery(args, root, env, failures)
-        ipc_repetitions, ipc_status = _ipc_repetitions(args, root, env, failures)
+        recovery_status = run_phase(
+            "recovery", lambda: _recovery(args, root, env, failures)
+        )
+        ipc_repetitions, ipc_status = run_phase(
+            "ipc", lambda: _ipc_repetitions(args, root, env, failures)
+        )
         report = {
             "platform": platform.platform(),
             "python": platform.python_version(),
@@ -511,6 +529,7 @@ def main(argv: list[str] | None = None) -> int:
                 "ipc_arrow_arrow": ipc_status,
             },
             "duration_seconds": round(time.monotonic() - started, 3),
+            "phase_durations_seconds": phase_durations,
             "failures": failures,
         }
         destination = args.report or (root / "worker-matrix.json")

@@ -7,7 +7,7 @@ support, then covers reading/pronunciation/accent, batches/streaming, CPU thread
 HF Dataset/IterableDataset, TXT/JSONL/Parquet CLI processing a small benchmark and a preview of reading rules.
 Temporary files and analyzers are cleaned up at the end. No private dataset is needed.
 
-On 2027-01-01 all **17 code cells** passed locally with the released
+On 2027-01-01 all **18 code cells** passed locally with the released
 0.6.0 wheel, including the install cell and kana to braille and reverse
 conversions. The check used Windows 11 x64 (Ryzen 9 5900X), CPython
 3.12.13, nbclient and a prepared offline model cache.
@@ -40,5 +40,6 @@ The benchmark cell uses repeated texts and excludes initialization/downloads; it
 numbers are observations of that runtime, not promised library performance.
 
 日本語: 上から順に実行して、読み・発音・アクセント、一括・ストリーミング処理、スレッド、
+候補APIの有無の確認、
 点字変換、JSONL / Parquet 前処理、HF Datasets と小さな計測を試せます。ローカルでは全コードセルを実行済みですが、
 Colab 上の実行は未確認です。開発環境を置き換えないよう、検証には専用の仮想環境を使ってください。
