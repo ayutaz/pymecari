@@ -7,7 +7,7 @@
 
 ## 動作確認した環境と必要なライブラリ
 
-[PR #117 の検証記録](audit/v060.md#pr-117)では Ubuntu 24.04 x86_64・aarch64 と
+[正式版の検証記録](audit/v060.md#pr-117)では Ubuntu 24.04 x86_64・aarch64 と
 WSL2 上の Ubuntu 24.04 x86_64 で確認しました。キットは glibc 環境用です。
 x86_64 では推論用 wheel とは別に、動的ローダー `/lib64/ld-linux-x86-64.so.2`、
 libc、libm、libpthread、libgcc_s、libstdc++ が必要です。学習ツールは libdl も使います。
@@ -18,14 +18,13 @@ Alpine などの musl 環境は対象外です。
 | mecari_train_main | 2.27 | 3.4.21 | 1.3.11 |
 | quantize_model_main | 2.17 | 3.4.21 | 1.3.9 |
 
-[Linux ARM64 用のキット](https://github.com/ayutaz/pymecari/actions/runs/52926607210)は Ubuntu 24.04 ARM64、CPython 3.12.16 でオフライン学習を確認しました。
+[Linux ARM64 用のキット](https://github.com/ayutaz/pymecari/actions/runs/53086910439/job/164405532327)は Ubuntu 24.04 ARM64、CPython 3.12.16 でオフライン学習を確認しました。
 ローダーは `/lib/ld-linux-aarch64.so.1` です。学習と量子化の両方に GLIBC 2.38 と GLIBCXX 3.4.31 が必要です。
 CXXABI は学習が 1.3.11、量子化が 1.3.9 です。以下の手順ではアーカイブ、チェックサム、wheel の `x86_64` を `aarch64` に読み替えます。
 
-表は PR 版の x86_64 ELF を GNU readelf で確認した各シンボルの最大要求版です。
+表は 0.6.0 で配布した x86_64 版の実行ファイルが要求するシンボルの最大バージョンです。
 古いディストリビューションの動作下限は未確認です。ライブラリが見つからない場合は
 確認済みの Ubuntu 環境で、同じ版のキットと wheel を使用してください。
-<!-- TODO(verify): タグ対象と同じキットで各シンボル要件と導入を再確認する。 -->
 
 ## 入力
 
@@ -68,17 +67,14 @@ pymecari train --train train.jsonl --dev dev.jsonl --check
 
 ## アーカイブからの導入と再現
 
-0.6 の推論パッケージ、サンプル、学習キットの版をそろえます。0.5.1 では実行できません。
-公開版では [GitHub Releases](https://github.com/ayutaz/pymecari/releases) の同じ版から
-ソース、下記のアーカイブと `.sha256` を取得します。公開前の検証では同一コミットの
-CI 成果物 `training-kit-linux-x86_64` と `wheel-linux-x86_64` を使います。
-アーカイブと照合値を空のディレクトリに置きます。
-利用者側での学習には Bazel は不要です。モデルは含まれません。
+推論パッケージは `pymecari==0.6.0` を使います。[GitHub Release v0.6.0](https://github.com/ayutaz/pymecari/releases/tag/v0.6.0)
+から同じ版のサンプルを含むソースを取得します。学習に Bazel は不要です。モデルは別途取得してください。
 
-正式公開後は `--tools "$KIT"` の代わりに `--auto-tools` を指定すると、初回にキットを取得します。
+初回にキットを自動で取得するには `--tools "$KIT"` の代わりに `--auto-tools` を指定します。
 アーカイブのサイズと SHA-256 をパッケージ内の固定値および同梱の照合値と比較し、キャッシュ再利用時も展開済みファイルを照合します。
 `PYMECARI_OFFLINE=1` ではモデルとキットをあらかじめ取得してください。
-公開前は CI 成果物を手動で展開し、`--tools` に指定します。
+
+手動で導入する場合は、上記のリリースから使用する CPU のアーカイブと `.sha256` を空のディレクトリに保存します。以下は x86_64 の例です。
 
 ```sh
 sha256sum -c pymecari-training-linux-x86_64.tar.gz.sha256

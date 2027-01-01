@@ -10,7 +10,7 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
-## [0.6.0] - Pending publication
+## [0.6.0] - 2027-01-01
 
 Pronunciation-to-phone mapping and braille output can change. Pin
 `pymecari==0.5.1` to reproduce earlier results or finish existing jobs.

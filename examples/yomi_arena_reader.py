@@ -7,7 +7,7 @@ to an external service. Use only data permitted by the benchmark.
 from pathlib import Path
 
 PACKAGES = ("pymecari",)
-PIP_INSTALLS = (("pymecari==0.5.1",),)
+PIP_INSTALLS = (("pymecari==0.6.0",),)
 LABEL = "pymecari (readings)"
 
 

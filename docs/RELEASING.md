@@ -67,7 +67,6 @@ the [0.6.0 notes](release-notes/v0.6.0.md) before approval. Re-running
 the upload preserves any manual edits to the draft text. Keep the release
 date pending until the publication date is known and record the actual date
 in the changelog and publication record. Never use the candidate build date.
-<!-- TODO(verify): Check the tag-only upload and draft download on the release run. -->
 
 Before opening the release PR, review the [quality decision](audit/v060.md)
 against the [release criteria](design/v0.6.0-plan.md). Freeze the configuration,
@@ -75,7 +74,31 @@ model digest and independent test set before running the comparison. Reject
 a candidate that misses a required reading or changes a protected control.
 Use a fresh holdout for further tuning. Keep the tag and PyPI approval pending
 until the quality, installation and final main checks all pass.
-<!-- TODO(verify): Record final SHA, Linux and WSL2 kit evidence and release assets. -->
+
+## 0.6.0 publication record
+
+[PyPI 0.6.0](https://pypi.org/project/pymecari/0.6.0/) and the
+[GitHub Release](https://github.com/ayutaz/pymecari/releases/tag/v0.6.0)
+were published on 2027-01-01. The annotated tag points to the merge of
+[PR #117](https://github.com/ayutaz/pymecari/pull/117) at
+`9151e785835917625d07e78793386ed6cff4a664`.
+See the [changes since 0.5.1](https://github.com/ayutaz/pymecari/compare/v0.5.1...v0.6.0),
+[platform results](PLATFORMS.md#v060-release-evidence) and [audit](audit/v060.md).
+
+The [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/53086910439)
+verified the two kits from [main CI](https://github.com/ayutaz/pymecari/actions/runs/53081711086)
+with the tagged wheels. Offline training on Linux x86_64, Linux aarch64 and
+WSL2 x86_64 reproduced the fixed candidate and evaluation.
+We downloaded the seven PyPI files and all twelve public GitHub assets.
+The six wheels and sdist matched PyPI, the workflow files and
+[SHA256SUMS.txt](https://github.com/ayutaz/pymecari/releases/download/v0.6.0/SHA256SUMS.txt).
+The two kits matched their separate checksums.
+
+A fresh Windows 11 x64 environment (Ryzen 9 5900X, CPython 3.12.13)
+installed `pymecari==0.6.0` from PyPI and passed online, offline and empty-cache checks.
+In a separate environment, all 17 notebook code cells ran locally with the PyPI pin.
+Gradio 6.34.0 passed the local queue and input checks for all four demo models.
+<!-- TODO(verify): Run the 0.6.0 examples on hosted Colab and Spaces. -->
 
 ## 0.5.1 publication record
 
