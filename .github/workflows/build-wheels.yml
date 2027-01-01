@@ -7,14 +7,25 @@ on:
   push:
     branches: [main, develop]
     tags: ["v*"]
-    # Markdown and docs/ only: nothing to build or test (no required checks depend on this).
+    # Site-only changes run Docs. Workflow controls run Workflow checks.
+    # The native action also runs the official CLI comparison. Mixed source
+    # changes, wheel-platform changes and explicit dispatches keep full coverage.
     # Path filters are not evaluated for tag pushes, so release tags always build.
-    paths-ignore: &docs-only
+    paths-ignore: &lightweight
       - "**.md"
       - "docs/**"
+      - "mkdocs.yml"
+      - "scripts/mkdocs_hooks.py"
+      - "scripts/ci/requirements-docs.txt"
+      - ".github/workflows/docs.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/build-wheels.yml"
+      - ".github/workflows/benchmark.yml"
+      - ".github/workflows/workflow-checks.yml"
+      - ".github/actions/build-native/action.yml"
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths-ignore: *docs-only
+    paths-ignore: *lightweight
   workflow_dispatch:
   workflow_call:
     inputs:
