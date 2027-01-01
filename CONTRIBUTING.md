@@ -92,6 +92,13 @@ from tuning examples. Review `quality.json` for both Linux architectures and
 [AGENTS.md](AGENTS.md) and the development, upstream and release guides under
 `.claude/skills/`. README-only and skill-only edits do not trigger the Docs workflow.
 
+## Pull requests
+
+Open work PRs against `develop`. Use a merge commit to preserve the reviewed commits.
+Only maintainers promoting a verified snapshot open a short-lived `release/*` PR
+against `main`. It is squash-merged and then synced back into `develop` by a
+merge commit. See [Release branches](docs/RELEASING.md#release-branches).
+
 ## Code style
 
 - Python: `ruff` (lint and format, line length 100) and `mypy --strict`, as above.

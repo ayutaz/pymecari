@@ -113,8 +113,8 @@ jobs:
           fetch-depth: 2
           sparse-checkout: .github
 
-      # The paths filter of the former push trigger. Main moves by merge commits, so the
-      # first-parent diff covers the whole merged pull request.
+      # The paths filter of the former push trigger. The first-parent diff
+      # covers one squash on main and also works for historical merge commits.
       - name: Check changed paths (workflow_run)
         id: paths
         if: github.event_name == 'workflow_run'
