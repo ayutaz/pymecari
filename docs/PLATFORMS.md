@@ -2,25 +2,29 @@
 
 pymecari is an **unofficial, community-maintained** Python binding for
 [Google Mecari](https://github.com/google/mecari). This page lists the platforms pymecari builds wheels for
-and the CI runs behind each mark in the README.
+and the CI runs that verified them.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
-## 0.6 development wheels
+## v0.6.0 release evidence
 
-The [PR #117 matrix at `03eb2b1`](https://github.com/ayutaz/pymecari/actions/runs/52926607240)
-passed all 48 install combinations across the six wheel platforms.
-The 18 free-threaded combinations also checked GIL state. Optional Arrow
-on Windows ARM64 was excluded. See the [audit](audit/v060.md#pr-117)
-for the separate CLI, Tenji and training runs. Tagged wheels require a
-fresh verification.
-<!-- TODO(verify): Record the 0.6.0 release matrix after the tag build. -->
+The [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/53086910439)
+for `9151e785835917625d07e78793386ed6cff4a664` tested six wheels on
+Linux x86_64 and aarch64, macOS arm64 and x86_64, and Windows x64 and arm64.
+Each passed installation on CPython 3.11–3.15 and 3.13t–3.15t.
+All 48 combinations passed online retrieval, offline reuse and missing-model checks.
+The 18 free-threaded combinations kept the GIL disabled. Optional Arrow on
+Windows ARM64 was excluded. The macOS Intel job for 3.13t and 3.14t passed
+on retry after interpreter setup failed on the first attempt.
+
+See the [publication record](RELEASING.md#060-publication-record) and
+[compatibility checks](audit/v060.md#pr-117).
 
 ## 0.6 training kit
 
 The optional x86_64 kit was tested on Ubuntu 24.04 x86_64 and Ubuntu 24.04
 under WSL2. It requires the glibc loader, glibc, libgcc_s and libstdc++.
-The PR kit references symbols up to GLIBC_2.27, GLIBCXX_3.4.21 and
+The released x86_64 kit references symbols up to GLIBC_2.27, GLIBCXX_3.4.21 and
 CXXABI_1.3.11. These are ELF requirements. Older distributions have
 not been qualified. The manylinux tags apply only to inference wheels.
 See the

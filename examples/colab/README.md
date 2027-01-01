@@ -2,13 +2,13 @@
 
 pymecari is an unofficial, community-maintained binding for Google Mecari.
 Open [pymecari_quickstart.ipynb](pymecari_quickstart.ipynb) in Colab or Jupyter.
-The notebook installs the released PyPI 0.5.1 package with optional Parquet
+The notebook installs the released PyPI 0.6.0 package with optional Parquet
 support, then covers reading/pronunciation/accent, batches/streaming, CPU threads,
-HF Dataset/IterableDataset, TXT/JSONL/Parquet CLI processing and a small benchmark.
+HF Dataset/IterableDataset, TXT/JSONL/Parquet CLI processing a small benchmark and a preview of reading rules.
 Temporary files and analyzers are cleaned up at the end. No private dataset is needed.
 
-On 2026-12-29 all **16 code cells** passed locally with the released
-0.5.1 wheel, including the install cell and kana to braille and reverse
+On 2027-01-01 all **17 code cells** passed locally with the released
+0.6.0 wheel, including the install cell and kana to braille and reverse
 conversions. The check used Windows 11 x64 (Ryzen 9 5900X), CPython
 3.12.13, nbclient and a prepared offline model cache.
 <!-- TODO(verify): Run all cells on Google's hosted Colab with the pinned PyPI package. -->
@@ -20,7 +20,7 @@ whose installed pymecari you want to retain.
 ```bash
 uv venv .cache/notebook-env --python 3.12
 uv pip install --python .cache/notebook-env/bin/python \
-  'pymecari[parquet]==0.5.1' datasets nbclient nbformat ipykernel pip
+  'pymecari[parquet]==0.6.0' datasets nbclient nbformat ipykernel pip
 .cache/notebook-env/bin/python scripts/verify_examples.py --notebook --out .cache/notebook-check
 ```
 
