@@ -65,6 +65,7 @@ def plan(paths, *, main=False, full_ci=False, manual=False, extras=()):
             or path.startswith(("docs/", ".github/ci/"))
             or path
             in {
+                ".gitignore",
                 "mkdocs.yml",
                 "scripts/mkdocs_hooks.py",
                 "scripts/ci/requirements-docs.txt",
