@@ -86,8 +86,9 @@ def test_missing_labels_or_unaligned_spans_are_not_improvements(field):
 
 @pytest.fixture
 def bench(monkeypatch):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
-    import eval_accent_changes
+    # Package imports keep benchmarks.datasets separate from Hugging Face datasets.
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    from benchmarks import eval_accent_changes
 
     return eval_accent_changes
 
