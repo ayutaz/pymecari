@@ -30,4 +30,40 @@ Compare the original, trained and quantized models on held-out text. Include sen
 
 ## Evaluate changes in the 0.7 preview
 
-Keep a copy of the original model and compare unchanged sentences as well as corrected words. Use separate sentences for tuning and final evaluation. Compare quantized and unquantized output on both pronunciation and accent phrases. Install the training tools separately on Linux x86-64 or arm64. On Windows, use WSL2. The inference package requires no training tools. See the [migration guide](MIGRATING_0_7.md).
+Use `pymecari readings report my-run/report.json` to review a completed run.
+For each development or holdout split the report compares the original model
+with the floating-point model, the original with fixed8, and the float model
+with fixed8. This separates the effect of quantization.
+
+- **Boundary** counts sentences where the character spans of accent phrases changed.
+- **Nucleus** counts a different known accent type on a phrase with the same span
+  and pronunciation. **Nucleus only** requires every span and pronunciation
+  in the sentence to stay the same. The counts can overlap.
+- **Availability** records a switch between a known and missing accent.
+  A flat accent (`0`) is known.
+- **Outside** excludes sentences containing any literal training surface.
+  This is a check for side effects, not a test of unseen vocabulary.
+
+Each sentence counts once for changes. Every labelled correction counts once
+for accuracy. For nucleus gains and losses both models must match the
+annotated pronunciation and phrase boundaries. Check the unscored count too.
+A change without a reference label says nothing about correctness.
+
+### Compare the same sentences against reference labels
+
+From a repository checkout, point `JSUT` at the local
+[jsut-label](https://github.com/sarulab-speech/jsut-label/tree/1978271ca6212e1ea742da8f149160f5679e8971)
+checkout. The script checks both input hashes and runs offline.
+
+```bash
+python benchmarks/eval_accent_changes.py --train train.jsonl \
+  --candidate my-run/candidate.bin --jsut-dir "$JSUT" > accent.json
+```
+
+The default baseline is the cached standard `prons_pitch`. To isolate accent
+training, pass `--base pronunciation-only/candidate.bin` from a matching run
+without accent labels. For a change count without accuracy, replace
+`--jsut-dir "$JSUT"` with `--regression rows.jsonl`. Each line needs a unique
+string `id` and a `text`. Use opaque IDs since the output includes changed IDs.
+[See the paired comparison](benchmarks/v0.7.0.md#accent-training-comparison)
+and the [migration guide](MIGRATING_0_7.md).

@@ -23,6 +23,11 @@ pymecari is an **unofficial**, community-maintained Python binding for
   adds validation in minor 11 and bounded N-best output in minor 12.
 - Render escaped HTML ruby, read a restricted set of ruby and SSML annotations,
   and pass candidate paths to the optional g2pflow adapter.
+- Separate sentence-level boundary and nucleus changes in training reports.
+  Compare labelled gains and losses on development and holdout spans, including
+  sentences without training terms. An offline JSUT evaluator checks both models
+  against the same references.
+
 - Allow a compatible parent model and explicit path and accent training settings.
   Continuation starts from the parent weights with fresh optimizer state.
   `train --user-dictionary` now accepts a separate pronunciation lexicon

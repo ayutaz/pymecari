@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from . import _quality, models
+from . import _accent_eval, _quality, models
 from ._context import _unique_object
 from ._diagnostics import error
 from ._markup import UserDictionary
@@ -329,9 +329,7 @@ def _fit(folder: Path, tools: Path, base: Path, args: argparse.Namespace) -> Pat
     return folder / "candidate.bin"
 
 
-def _snapshot(
-    analyzer: Analyzer, samples: list[Sample]
-) -> list[tuple[str, tuple[Any, ...], dict[str, bool | None]]]:
+def _snapshot(analyzer: Analyzer, samples: list[Sample]) -> list[_accent_eval.Snapshot]:
     results = []
     for sample in samples:
         analysis = analyzer.analyze(sample.text)
@@ -540,9 +538,17 @@ def _produce(  # noqa: PLR0913, PLR0915, PLR0917
             with Analyzer(model_name, model_path=result, offline=True) as candidate:
                 after = _snapshot(candidate, dev)
                 holdout_after = _snapshot(candidate, held) if held else []
+            targets = {row.surface for row in train}
+            comparisons = {"dev": _accent_eval.summarize(dev, before, intermediate, after, targets)}
+            summary["accent_changes"] = comparisons
+
             if held:
                 with Analyzer(model_name, model_path=raw, offline=True) as unquantized:
                     holdout_intermediate = _snapshot(unquantized, held)
+                comparisons["holdout"] = _accent_eval.summarize(
+                    held, holdout_before, holdout_intermediate, holdout_after, targets
+                )
+
                 summary["holdout_scores"] = {
                     row.key: dict(base=b[2], unquantized=u[2], candidate=c[2])
                     for row, b, u, c in zip(

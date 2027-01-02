@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import _quality, _training
+from . import _accent_eval, _quality, _training
 
 __all__ = [
     "AdoptionDecision",
@@ -382,11 +382,16 @@ def render_report(report: Mapping[str, Any]) -> str:
             if name in row["base"]
         ]
         if rows:
+            changes = Counter(
+                _accent_eval.labelled_transition(name, row["base"], row["candidate"])
+                for row in scores.values()
+                if name in row["base"]
+            )
             counts = [
                 len(rows),
                 *(sum(r[i] is True for r in rows) for i in range(3)),
-                sum(b is not True and c is True for b, _, c in rows),
-                sum(b is True and c is not True for b, _, c in rows),
+                changes["improved"],
+                changes["regressed"],
                 sum(c is None for _, _, c in rows),
             ]
             lines.append("| " + name + " | " + " | ".join(map(str, counts)) + " |")
@@ -395,6 +400,8 @@ def render_report(report: Mapping[str, Any]) -> str:
             f"\n{label} changes (pronunciation / phrases) "
             f"{len(report[prefix + 'changed_ids'])} / {len(report[prefix + 'phrase_changed_ids'])}"
         )
+    if "accent_changes" in report:
+        lines.extend(_accent_eval.render(report["accent_changes"]))
     return "\n".join(lines)
 
 
