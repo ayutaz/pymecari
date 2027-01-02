@@ -8,6 +8,8 @@ k=sys.argv[1]
 t=time.perf_counter()
 if k in ('pymecari','previous'):
     from pymecari import Analyzer
+    import pymecari
+    assert (k=="previous")==Path(pymecari.__file__).resolve().is_relative_to(Path("previous").resolve())
     engine=Analyzer("prons",offline=True)
     read=engine.pronunciation
     batch=lambda ts:engine.pronunciation_batch(ts,num_threads=1)

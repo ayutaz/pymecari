@@ -56,6 +56,10 @@ def score_jsut(rows, outputs):
     return {
         "rows": len(gold),
         "correct": {k: len(v) for k, v in right.items()},
+        "strict": {
+            k: sum(x is not None and x.moras == g.moras for x, g in zip(v, gold, strict=True))
+            for k, v in scored.items()
+        },
         "common_sentences": len(common),
         "common_phrases": len(spans),
         "correct_phrases": {

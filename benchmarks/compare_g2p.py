@@ -55,6 +55,10 @@ def run(name, js, jk):
                 scorer.same_reading(x, scorer.jsut_analysis(r["symbols"]))
                 for x, r in zip(values, js, strict=True)
             ),
+            "strict": sum(
+                x is not None and x.moras == scorer.jsut_analysis(r["symbols"]).moras
+                for x, r in zip(values, js, strict=True)
+            ),
             "unreadable": values.count(None),
         }
     out["jkyb"] = score_jkyb(jk, {name: [plain(read(r["text"])) for r in jk]})
