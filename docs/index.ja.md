@@ -103,3 +103,5 @@ with pymecari.Analyzer("prons_pitch") as analyzer:
 [対応環境](PLATFORMS.md)と[0.6.0の変更点](release-notes/v0.6.0.md)を確認できます。
 0.5.1で始めた処理は、同じ版で最後まで実行してください。
 バージョンを変えると音素や点字の出力が変わる場合があります。[0.5.1からの移行手順](MIGRATING_0_6.md)
+
+[0.7の変更点](release-notes/v0.7.0.md)と[移行方法](MIGRATING_0_7.md)を確認できます。0.7の例を試すには開発版が必要です。

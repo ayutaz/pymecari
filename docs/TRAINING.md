@@ -27,3 +27,7 @@ pymecari train --tools "$KIT" --train train.jsonl --dev dev.jsonl --output my-ru
 Compare the original, trained and quantized models on held-out text. Include sentences without the target words and check for unexpected changes in both pronunciation and accent phrases.
 
 [Measured effects](benchmarks/v0.6.0.md) · [Detailed training instructions in Japanese](https://ayutaz.github.io/pymecari/ja/TRAINING/)
+
+## Evaluate changes in the 0.7 preview
+
+Keep a copy of the original model and compare unchanged sentences as well as corrected words. Use separate sentences for tuning and final evaluation. Compare quantized and unquantized output on both pronunciation and accent phrases. Install the training tools separately on Linux x86-64 or arm64. On Windows, use WSL2. The inference package requires no training tools. See the [migration guide](MIGRATING_0_7.md).

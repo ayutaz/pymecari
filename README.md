@@ -68,6 +68,8 @@ with Analyzer("prons_pitch") as analyzer:
 
 The 0.7 preview also reuses calculations within a sentence. You can use this CPU optimization with your existing code and models.
 
+For a manual check, run [the review example](https://github.com/ayutaz/pymecari/blob/main/examples/review_nbest.py) from a 0.7 checkout with the `prons` model cached. It shows an alternative only when surrounding tokens match. It never edits your text.
+
 ## What else can I do?
 
 | Task | Start here |

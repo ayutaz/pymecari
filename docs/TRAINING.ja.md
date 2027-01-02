@@ -1,8 +1,10 @@
-# 発音の追加学習（0.6）
+# 発音の追加学習（0.7）
 
 `pymecari train` は手元の訂正を使い、指定したモデル（既定は `prons_pitch`）の派生モデルを新しいディレクトリに作ります。
 推論の標準モデルは変更しません。学習用ツールを実行できるのは Linux x86_64（WSL2 を含む）と Linux aarch64 です。
-[Linux CI と WSL2 での検証記録](audit/v060.md)と[公開条件](design/v0.6.0-plan.md)を参照してください。
+[0.7 開発版の試験記録](audit/v070.md)と[公開条件](design/v0.7.0-plan.md)を参照してください。
+以下の正式版の動作環境は0.6.0で確認したものです。パッチ0018と0019を含む学習キットの確認は残っています。
+<!-- TODO(verify): Linux x86_64・aarch64 の両方で学習から再読み込みまでを再確認する。 -->
 既定は読み・発音の追加学習です。アクセントも学習する場合は、後述のピッチ付きモデルと注釈を使います。
 
 ## 動作確認した環境と必要なライブラリ
@@ -62,8 +64,82 @@ CXXABI は学習が 1.3.11、量子化が 1.3.9 です。以下の手順では�
 pymecari train --train train.jsonl --dev dev.jsonl --check
 ```
 
-`--check` はデータの形式と重複だけを検査します。任意の `--holdout held.jsonl` は同じ形式で、重複検査だけに使います。
+`--check` はデータの形式と重複だけを検査します。`--holdout held.jsonl` は同じ形式で指定します。`--check` では重複検査、実際の学習時には学習後の独立評価に使います。
 モデルのダウンロードや学習は起きません。上の短い例は入力確認用です。
+
+### 独立したユーザー辞書
+
+学習データに含まれない読みを学習器の辞書へ追加する場合は、`--user-dictionary`
+で UTF-8 の TSV または CSV を指定します。各行は表記と発音の2列で、発音は
+ひらがなです。学習用辞書は上流の `dictionary.ltsv` 形式に合わせるため、
+`accent_type` 付きの行は受け付けません。重複した表記や、承認済み学習データと
+異なる発音の衝突は、学習前と `--check` の両方でエラーになります。同じ表記と
+発音が学習データと追加辞書の両方にある場合は1件に統合します。
+
+```sh
+pymecari train --check --train train.jsonl --dev dev.jsonl \
+  --user-dictionary user-dictionary.tsv
+pymecari train --train train.jsonl --dev dev.jsonl \
+  --user-dictionary user-dictionary.tsv --tools "$KIT" --output user-run
+```
+
+レポートには辞書ファイルの SHA-256、エントリ数、dev と holdout で表記が一致した件数を記録します。評価時は重なりを確認してください。辞書の内容は
+入力データとは別に管理し、学習結果の `report.json` に文や表記そのものは保存しません。
+学習用辞書は学習器の補助入力で、推論時に自動適用される `UserDictionary` ではありません。
+
+### 合成データによる再現可能な演習
+
+学習キットの動作確認だけを行う場合は、評価文を流用せずに合成した入力を
+`benchmarks/bench_training_exercise.py` で作れます。`--size` は全件数で、対応する
+値は 100、1,000、10,000 です。学習・開発・holdout は異なる生成番号から作られるため、
+holdout は学習に渡されません。入力と生成条件の SHA-256 は
+`exercise_inputs.json` に保存されます。
+
+```sh
+python benchmarks/bench_training_exercise.py --size 100 \
+  --output .cache/training-exercise
+python benchmarks/bench_training_exercise.py --size 100 --run \
+  --kit "$KIT" --probe-continuation --probe-pitch-only \
+  --output .cache/training-exercise
+```
+
+`--run` は Linux/WSL の学習キットを呼び出し、候補の再読込、非量子化/8ビット版の
+SHA-256、各段階の経過時間・子プロセスのピーク RSS（Linux では `/usr/bin/time -v`）、holdout 件数を
+`exercise_report.json` に記録します。継続学習は base の非量子化モデルを親にし、pitch-only は
+独立したアクセント付き `.mcorpus` を使います。これは再現性と資源見積りの演習であり、
+精度の採用判定や固定評価の代わりにはなりません。継続学習と pitch-only の親には、
+量子化前の `unquantized.bin` を使います（fixed8 の `candidate.bin` は推論用です）。
+
+現行の上流学習器は一つの `.mcorpus` を完全に作ってから実行するため、10,000 件でも
+入力をストリーミングするとは主張しません。大規模実行ではレポートのピーク RSS と
+ディスク使用量を確認し、必要ならクラウド/WSL の容量を先に確保してください。
+
+### 継続学習と学習対象の選択
+
+`--initial-model PATH` を指定すると、公式モデルの代わりに互換性のある
+手元の Mecari `.bin` を親モデルとして使います。親ファイルは読み取り専用で、
+出力の `candidate.bin` に上書きされません。レポートには親モデルの SHA-256、
+入力データ、学習キットの上流版、実行環境が `lineage` として保存されます。
+モデルの種類は `--model` で明示してください。異なる種類のモデルを渡した場合は
+読み込み時に拒否されます。
+
+既定では読み・発音の経路を学習します。`--train-accent` を付けるとピッチ付き
+モデルのアクセントも同時に学習します。アクセントだけを継続する場合は、上流が
+生成した `.mcorpus` を用意して次のように指定します。
+
+```sh
+pymecari train --model prons_pitch --initial-model parent.bin \
+  --no-train-best-path --train-accent \
+  --accent-only-train accent-train.mcorpus \
+  --accent-only-dev accent-dev.mcorpus \
+  --train train.jsonl --dev dev.jsonl --tools "$KIT" --output accent-run
+```
+
+`--allow-uptraining-alignment-failures` は、継続学習時に整列できない注釈を
+警告として残す明示的な救済策です。既定では整列失敗で停止します。`--best-tolerant-epochs`
+と `--lattice-builder-threads` で早期停止とラティス構築の並列数を指定できます。
+`holdout` を渡した実行では、holdout は学習器へ渡さず、学習前・非量子化後・量子化後の
+スコアを `report.json` の `holdout_scores` に保存します。
 
 ## アーカイブからの導入と再現
 
@@ -134,6 +210,8 @@ PYMECARI_OFFLINE=1 pymecari train --train train.jsonl --dev dev.jsonl \
 `tools`、`base_sha256`、`unquantized_sha256`、`sha256` は順にツール、標準モデル、
 量子化前、量子化後を識別します。`optimizer` に設定、`changed_ids` と `phrase_changed_ids` に
 標準モデルから変わった検証文の ID を保存します。`quantization_` 付きの同名キーは量子化だけの差です。
+`lineage` には親モデルと学習キットの上流版、`environment` には pymecari・Python・OS・CPU、
+`seed` には固定版学習器の既定 seed（`std::mt19937_64::default_seed`）を保存します。
 ID に個人情報を含めないでください。
 処理中は一時ファイルに本文を含みます。異常終了後は出力先を確認し、新しい名前でやり直してください。
 終了コードは成功 0、入力や実行の失敗 1、引数エラー 2、割り込み 130、SIGTERM 143 です。
@@ -258,3 +336,15 @@ history = compare_settings(
 `control-1` を開発データ中の対照例の ID に置き換えてください。各試行で発音、注釈のある境界と核、量子化、対照例の変化を確認します。各ディレクトリの `report.json` とモデルのハッシュ、使用条件を一緒に保管してください。自動採用はしません。
 
 `pymecari readings register DIR NAME FOLDER --description "試行条件"` で説明とレポートのハッシュを保存します。`pymecari readings history DIR` はモデルとレポートを照合し、正解数と採点対象数を表示します。同じ開発データで比較してください。旧形式の登録はレポート未追跡として表示します。
+
+### 0.7 開発版の再現確認
+
+[合成データの演習](audit/v070-training-exercise.md)では独立評価を含む基本学習、
+継続、アクセントのみの経路を分けて記録しました。
+`--release-check --second-holdout` は 0.6 の入力・設定・候補ハッシュを維持し、
+学習ツールの上流版を現在の `native/UPSTREAM_COMMIT` と照合します。
+対象語以外の変化を含め、[公開判定](audit/v070.md)も確認してください。
+
+類似文の検索では、文字の索引と類似度の上限を使い比較対象を絞ります。
+すべての文が似る場合には総当たりと同じ比較回数になり得ます。
+[実測と比較条件](benchmarks/v0.7.0-perf.md) を参照してください。

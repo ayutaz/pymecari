@@ -68,6 +68,8 @@ with Analyzer("prons_pitch") as analyzer:
 
 0.7 開発版では、同じ文の中で計算結果を再利用して解析を速くしました。コードやモデルの変更は不要です。
 
+手元の0.7のソースと保存済みの `prons` モデルで[候補を確認する例](https://github.com/ayutaz/pymecari/blob/main/examples/review_nbest.py)を試せます。前後の語が一致する場合だけ別の読みを示し、原稿は変更しません。
+
 ## 目的別ガイド
 
 | やりたいこと | 使う機能 |
