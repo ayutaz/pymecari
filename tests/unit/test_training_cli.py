@@ -185,6 +185,10 @@ def test_report_separates_quantization_and_does_not_include_sentences(tmp_path, 
     assert report["changed_ids"] == ["two"]
     assert report["quantization_changed_ids"] == []
     assert report["quantization_phrase_changed_ids"] == ["two"]
+
+    changes = report["accent_changes"]["dev"]["quantization"]["all"]
+    assert changes["changed_ids"]["availability"] == ["two"]
+    assert changes["changed"]["nucleus_only"] == 0
     assert "目下" not in json.dumps(report, ensure_ascii=False)
     assert sorted(p.name for p in dest.iterdir()) == ["candidate.bin", "report.json"]
 

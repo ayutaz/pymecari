@@ -1,0 +1,419 @@
+{
+  "jsut": {
+    "all": {
+      "sentences": 5000,
+      "changed": {
+        "pronunciation": 0,
+        "phrases": 109,
+        "boundary": 57,
+        "nucleus": 53,
+        "nucleus_only": 51,
+        "availability": 0
+      },
+      "common_mora_sentences": 4573,
+      "boundary_sentences": {
+        "improved": 22,
+        "regressed": 19,
+        "both_correct": 4178,
+        "both_wrong": 354,
+        "unscored": 427
+      },
+      "nucleus_phrases": {
+        "improved": 11,
+        "regressed": 27,
+        "both_correct": 21616,
+        "both_wrong": 8710,
+        "unscored": 4610
+      },
+      "events": {
+        "boundary": {
+          "base": {
+            "precision": 0.9924316960569136,
+            "recall": 0.9919062027231468,
+            "f1": 0.9921688798093292,
+            "tp": 26226,
+            "n_hyp": 26426,
+            "n_ref": 26440
+          },
+          "candidate": {
+            "precision": 0.9922087745839637,
+            "recall": 0.9922087745839637,
+            "f1": 0.9922087745839637,
+            "tp": 26234,
+            "n_hyp": 26440,
+            "n_ref": 26440
+          }
+        },
+        "nucleus_distinguish": {
+          "base": {
+            "precision": 0.7010619588744589,
+            "recall": 0.9845635033722808,
+            "f1": 0.8189719884635139,
+            "tp": 20729,
+            "n_hyp": 29568,
+            "n_ref": 21054
+          },
+          "candidate": {
+            "precision": 0.7002533355852052,
+            "recall": 0.9846584971976822,
+            "f1": 0.8184527921988196,
+            "tp": 20731,
+            "n_hyp": 29605,
+            "n_ref": 21054
+          }
+        },
+        "nucleus_odaka_as_heiban": {
+          "base": {
+            "precision": 0.9610106629578118,
+            "recall": 0.9845635033722808,
+            "f1": 0.9726445195195196,
+            "tp": 20729,
+            "n_hyp": 21570,
+            "n_ref": 21054
+          },
+          "candidate": {
+            "precision": 0.9607470571878766,
+            "recall": 0.9846584971976822,
+            "f1": 0.9725558266091199,
+            "tp": 20731,
+            "n_hyp": 21578,
+            "n_ref": 21054
+          }
+        }
+      }
+    },
+    "outside": {
+      "sentences": 4812,
+      "changed": {
+        "pronunciation": 0,
+        "phrases": 103,
+        "boundary": 55,
+        "nucleus": 49,
+        "nucleus_only": 47,
+        "availability": 0
+      },
+      "common_mora_sentences": 4411,
+      "boundary_sentences": {
+        "improved": 22,
+        "regressed": 18,
+        "both_correct": 4031,
+        "both_wrong": 340,
+        "unscored": 401
+      },
+      "nucleus_phrases": {
+        "improved": 11,
+        "regressed": 25,
+        "both_correct": 20755,
+        "both_wrong": 8320,
+        "unscored": 4328
+      },
+      "events": {
+        "boundary": {
+          "base": {
+            "precision": 0.9924924924924925,
+            "recall": 0.9917870962647082,
+            "f1": 0.9921396689971165,
+            "tp": 25118,
+            "n_hyp": 25308,
+            "n_ref": 25326
+          },
+          "candidate": {
+            "precision": 0.992298882350618,
+            "recall": 0.9921029771776041,
+            "f1": 0.992200920093984,
+            "tp": 25126,
+            "n_hyp": 25321,
+            "n_ref": 25326
+          }
+        },
+        "nucleus_distinguish": {
+          "base": {
+            "precision": 0.7020390884075355,
+            "recall": 0.9847097827700529,
+            "f1": 0.8196890124600967,
+            "tp": 19900,
+            "n_hyp": 28346,
+            "n_ref": 20209
+          },
+          "candidate": {
+            "precision": 0.701279024699623,
+            "recall": 0.9848582314810234,
+            "f1": 0.8192220621527063,
+            "tp": 19903,
+            "n_hyp": 28381,
+            "n_ref": 20209
+          }
+        },
+        "nucleus_odaka_as_heiban": {
+          "base": {
+            "precision": 0.9611669242658424,
+            "recall": 0.9847097827700529,
+            "f1": 0.9727959328330849,
+            "tp": 19900,
+            "n_hyp": 20704,
+            "n_ref": 20209
+          },
+          "candidate": {
+            "precision": 0.9609869151658539,
+            "recall": 0.9848582314810234,
+            "f1": 0.9727761485826002,
+            "tp": 19903,
+            "n_hyp": 20711,
+            "n_ref": 20209
+          }
+        }
+      }
+    },
+    "corpus": {
+      "title": "JSUT basic5000（sarulab-speech/jsut-label）",
+      "source": "https://github.com/sarulab-speech/jsut-label/tree/1978271ca6212e1ea742da8f149160f5679e8971（text_kana/basic5000.yaml の text_level2 / kana_level2、e2e_symbol/katakana.yaml の句境界・核）。実行時にダウンロード、リポジトリには含めない",
+      "license": "CC-BY-SA 4.0 ほか（Wikipedia 由来 CC-BY-SA 3.0、田中コーパス由来 CC-BY 2.0）: https://github.com/sarulab-speech/jsut-label/blob/1978271ca6212e1ea742da8f149160f5679e8971/LICENCE.txt",
+      "commit": "1978271ca6212e1ea742da8f149160f5679e8971",
+      "sha256": {
+        "basic5000.yaml": "9879f4157f057630e095d6397a10ecbd7b459231b5eb009b7f64a4e7c8caef70",
+        "katakana.yaml": "04736f800638821484b87e032024071ad2079d95a555be3dba41eb8bf6325b89"
+      },
+      "n": 5000,
+      "n_accent": 5000,
+      "quick_subset": false
+    },
+    "model": "prons_pitch",
+    "python": "3.12.16",
+    "sha256": {
+      "base": "d9211d04aaa241f2c000e48a8ddf507b2e0a6bed25c1537392c51769a140b911",
+      "candidate": "e1f7dc09d30be42faab9dea3a0ef3a772072def5cd7e7e2ef38411f6d5778755",
+      "train": "5ce6f029916d56d3b604c21085c3b4f4dc4ae9cb0e79a63266f1c9c0364d9e7e"
+    }
+  },
+  "standard": {
+    "all": {
+      "sentences": 5000,
+      "changed": {
+        "pronunciation": 12,
+        "phrases": 120,
+        "boundary": 58,
+        "nucleus": 53,
+        "nucleus_only": 50,
+        "availability": 0
+      },
+      "common_mora_sentences": 4571,
+      "boundary_sentences": {
+        "improved": 22,
+        "regressed": 19,
+        "both_correct": 4176,
+        "both_wrong": 354,
+        "unscored": 429
+      },
+      "nucleus_phrases": {
+        "improved": 11,
+        "regressed": 27,
+        "both_correct": 21603,
+        "both_wrong": 8709,
+        "unscored": 4624
+      },
+      "events": {
+        "boundary": {
+          "base": {
+            "precision": 0.9924282577421064,
+            "recall": 0.9919025276222189,
+            "f1": 0.9921653230384921,
+            "tp": 26214,
+            "n_hyp": 26414,
+            "n_ref": 26428
+          },
+          "candidate": {
+            "precision": 0.9922052368699864,
+            "recall": 0.9922052368699864,
+            "f1": 0.9922052368699864,
+            "tp": 26222,
+            "n_hyp": 26428,
+            "n_ref": 26428
+          }
+        },
+        "nucleus_distinguish": {
+          "base": {
+            "precision": 0.7009744214372716,
+            "recall": 0.9845554341111058,
+            "f1": 0.8189094646139252,
+            "tp": 20718,
+            "n_hyp": 29556,
+            "n_ref": 21043
+          },
+          "candidate": {
+            "precision": 0.7001655796979015,
+            "recall": 0.984650477593499,
+            "f1": 0.8183900782052294,
+            "tp": 20720,
+            "n_hyp": 29593,
+            "n_ref": 21043
+          }
+        },
+        "nucleus_odaka_as_heiban": {
+          "base": {
+            "precision": 0.9610353465070971,
+            "recall": 0.9845554341111058,
+            "f1": 0.9726532241027206,
+            "tp": 20718,
+            "n_hyp": 21558,
+            "n_ref": 21043
+          },
+          "candidate": {
+            "precision": 0.9607715849021609,
+            "recall": 0.984650477593499,
+            "f1": 0.9725644816822737,
+            "tp": 20720,
+            "n_hyp": 21566,
+            "n_ref": 21043
+          }
+        }
+      }
+    },
+    "outside": {
+      "sentences": 4812,
+      "changed": {
+        "pronunciation": 6,
+        "phrases": 109,
+        "boundary": 55,
+        "nucleus": 49,
+        "nucleus_only": 47,
+        "availability": 0
+      },
+      "common_mora_sentences": 4409,
+      "boundary_sentences": {
+        "improved": 22,
+        "regressed": 18,
+        "both_correct": 4029,
+        "both_wrong": 340,
+        "unscored": 403
+      },
+      "nucleus_phrases": {
+        "improved": 11,
+        "regressed": 25,
+        "both_correct": 20742,
+        "both_wrong": 8319,
+        "unscored": 4342
+      },
+      "events": {
+        "boundary": {
+          "base": {
+            "precision": 0.9924889310562934,
+            "recall": 0.9917832029706881,
+            "f1": 0.9921359415135348,
+            "tp": 25106,
+            "n_hyp": 25296,
+            "n_ref": 25314
+          },
+          "candidate": {
+            "precision": 0.9922952309455134,
+            "recall": 0.9920992336256617,
+            "f1": 0.9921972226063251,
+            "tp": 25114,
+            "n_hyp": 25309,
+            "n_ref": 25314
+          }
+        },
+        "nucleus_distinguish": {
+          "base": {
+            "precision": 0.7019481894543658,
+            "recall": 0.9847014555896624,
+            "f1": 0.8196241654990521,
+            "tp": 19889,
+            "n_hyp": 28334,
+            "n_ref": 20198
+          },
+          "candidate": {
+            "precision": 0.7011879163876061,
+            "recall": 0.9848499851470442,
+            "f1": 0.8191570407890131,
+            "tp": 19892,
+            "n_hyp": 28369,
+            "n_ref": 20198
+          }
+        },
+        "nucleus_odaka_as_heiban": {
+          "base": {
+            "precision": 0.961192731490431,
+            "recall": 0.9847014555896624,
+            "f1": 0.972805086818293,
+            "tp": 19889,
+            "n_hyp": 20692,
+            "n_ref": 20198
+          },
+          "candidate": {
+            "precision": 0.9610126093047974,
+            "recall": 0.9848499851470442,
+            "f1": 0.972785289874563,
+            "tp": 19892,
+            "n_hyp": 20699,
+            "n_ref": 20198
+          }
+        }
+      }
+    },
+    "corpus": {
+      "title": "JSUT basic5000（sarulab-speech/jsut-label）",
+      "source": "https://github.com/sarulab-speech/jsut-label/tree/1978271ca6212e1ea742da8f149160f5679e8971（text_kana/basic5000.yaml の text_level2 / kana_level2、e2e_symbol/katakana.yaml の句境界・核）。実行時にダウンロード、リポジトリには含めない",
+      "license": "CC-BY-SA 4.0 ほか（Wikipedia 由来 CC-BY-SA 3.0、田中コーパス由来 CC-BY 2.0）: https://github.com/sarulab-speech/jsut-label/blob/1978271ca6212e1ea742da8f149160f5679e8971/LICENCE.txt",
+      "commit": "1978271ca6212e1ea742da8f149160f5679e8971",
+      "sha256": {
+        "basic5000.yaml": "9879f4157f057630e095d6397a10ecbd7b459231b5eb009b7f64a4e7c8caef70",
+        "katakana.yaml": "04736f800638821484b87e032024071ad2079d95a555be3dba41eb8bf6325b89"
+      },
+      "n": 5000,
+      "n_accent": 5000,
+      "quick_subset": false
+    },
+    "model": "prons_pitch",
+    "python": "3.12.16",
+    "sha256": {
+      "base": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+      "candidate": "e1f7dc09d30be42faab9dea3a0ef3a772072def5cd7e7e2ef38411f6d5778755",
+      "train": "5ce6f029916d56d3b604c21085c3b4f4dc4ae9cb0e79a63266f1c9c0364d9e7e"
+    }
+  },
+  "391": {
+    "all": {
+      "sentences": 391,
+      "changed": {
+        "pronunciation": 0,
+        "phrases": 25,
+        "boundary": 16,
+        "nucleus": 10,
+        "nucleus_only": 9,
+        "availability": 0
+      }
+    },
+    "outside": {
+      "sentences": 374,
+      "changed": {
+        "pronunciation": 0,
+        "phrases": 22,
+        "boundary": 15,
+        "nucleus": 7,
+        "nucleus_only": 7,
+        "availability": 0
+      }
+    },
+    "corpus": {
+      "sha256": "201a73db745fee60d4d194ee17def0550cb69d8717a0e75b7922275435f7edba"
+    },
+    "model": "prons_pitch",
+    "python": "3.12.16",
+    "sha256": {
+      "base": "d9211d04aaa241f2c000e48a8ddf507b2e0a6bed25c1537392c51769a140b911",
+      "candidate": "e1f7dc09d30be42faab9dea3a0ef3a772072def5cd7e7e2ef38411f6d5778755",
+      "train": "5ce6f029916d56d3b604c21085c3b4f4dc4ae9cb0e79a63266f1c9c0364d9e7e"
+    }
+  },
+  "environment": {
+    "arch": "x86_64",
+    "cpu": "AMD Ryzen 9 5900X",
+    "system": "Ubuntu 24.04.3 WSL2",
+    "python": "3.12.16",
+    "epochs": 2,
+    "model": "prons_pitch",
+    "models": "models-20261226",
+    "native": "4c44452e",
+    "kit": "87162563b33fbf225d628869aa2af3e90877d319e24131cc9a7d43c799d3b820"
+  }
+}
