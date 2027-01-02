@@ -53,6 +53,7 @@ def main():
             lib=Path(name)
             if lib.is_dir():lib=next(f for f in lib.iterdir() if f.suffix in {".so",".dll",".dylib"})
             env=dict(os.environ,PYMECARI_NATIVE_LIB=str(lib.resolve()),PYMECARI_OFFLINE="1")
+            if name.startswith("prev/"):env["PYTHONPATH"]="prev"
             processes[name]=subprocess.Popen([sys.executable,__file__,"--worker"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         for mode in ["repeat","varied"]:
             data={k:[] for k in processes}
