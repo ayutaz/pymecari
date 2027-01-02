@@ -118,3 +118,14 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
 - **過去の測定記録は書き換えない**（BENCHMARKS.md の表、PIPER_PLUS.md の実測、README のベンチマーク。測った版が書いてある）。
 - CHANGELOG の `[Unreleased]` に、上流コミット、モデルの版、出力の変化（golden の差分の要約）、パッチの変更を書く。
 - 版の付け方は `pymecari-release` skill（API と C ABI が変わらなければ patch）。
+
+## Mecari と Tenji の互換性を再確認する
+
+Mecari の `b8abaefd` で旧ファイルAPIが削除された。これ以降を試すときは
+Tenji の `514f4f39` 以降と合わせ、0015の重複を確認する。
+[空白の境界例](../../../docs/audit/v070-upstream.md)は通常のJSUTと分け、
+5モデルで文字位置・トークン・発音・アクセント句を比較する。
+0013は0018・0019が使う一括検索も提供する。キャッシュだけを測るときは
+インターフェースと候補順を維持し、モデル内蔵キャッシュ、否定判定用のフィルター、
+追加の検索結果キャッシュを区別する。パッチ変更後は実体から
+`scripts/ci/native_catalog.json` の `sdist.patches` を再計算して照合する。

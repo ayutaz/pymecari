@@ -115,3 +115,12 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - ABI minor 11 の検証と 12 の複数候補は `tests/integration/test_candidate_workflow.py` で 5 モデルを実行する。校正と評価の入力は分離し、パススコアを確率として出さない。
 - 学習ツール、ライセンス、THIRD_PARTY_NOTICES.md の変更後は両 Linux キットを再生成し、公開前にサイズ・SHA-256 を検証する。
 - 手動 CI の `native-review`、`training-platforms`、`a16-compile-variant` は別々に結果を確認する。実験ビルドを配布物に流用しない。
+
+## 0.7の確認を繰り返すとき
+
+- 新しいガイドをナビゲーションに追加したら、同じ位置に `.ja.md` を用意し、見出しとアンカーも両言語で照合する。
+  READMEのPagesリンクは日本語だけ `/ja/` を使う。両言語で実際の遷移先を確認する。
+- `mkdocs build --strict` の後に、日英の検索、言語切り替え、スマホ幅、移行ガイドと新APIの例を確認する。
+  開発版の数値や使用例は公開版と分けて記載する。developのプレビューとPagesへのデプロイは別に確認する。
+- [読みの検証記録](../../../docs/benchmarks/v0.7.0.md#quality-trials)で確認した例文を、新規の評価として再利用しない。
+  既存の正解が崩れる件数、対象外の変化、候補に正解が含まれる割合を別々に記録する。

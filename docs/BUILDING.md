@@ -376,3 +376,12 @@ On 2027-01-01, the [Pages deployment](https://github.com/ayutaz/pymecari/actions
 published the illustrated guide and benchmark charts. The live site was checked
 at desktop and mobile widths, including the illustration, benchmark details
 and search index.
+
+### Isolate the lookup memo on 0.7
+
+Keep the model cache and grouped resolver in every build. In a separate worktree for the control,
+disable memo allocation in the constructor, allow the membership filter to be built without a memo,
+and fall through to the decoder after the filter when the memo is absent. Retain the validated-key
+and fingerprint-zero guards. Disabling both allocations is a second control, with a different
+memory footprint. Verify all full results and kana digests before comparing throughput. See
+[the cache measurements](benchmarks/v0.7.0-perf.md#lookup-controls).

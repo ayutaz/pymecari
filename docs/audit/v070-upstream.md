@@ -136,3 +136,35 @@ python3 scripts/build_native.py --test --bazel-arg=--jobs=2 \
 今回の配布物への反映は不要と判定し、6 wheel と公式参照試験で検証した
 `0c520aff` を維持した。`514f4f39` での確認範囲は上記 Linux ビルドに限る。
 Mecari の一時互換層が削除される場合には両方の更新が必要となる。
+
+## 2027-01-02の再確認
+
+[上流2コミットの変更](https://github.com/google/mecari/compare/4c44452e73ad097f327999efd3e6e4d7a26811dd...b8abaefd8b6715b97df17ca70ef56a87219d4def)を、候補の固定を動かさずに別の作業ディレクトリで確認した。
+Mecari の `b3c1e73` は空白とラティスの接続を修正し、`b8abaef` は古いファイル操作APIを削除した。
+前者はパッチ0015と目的が重なるが、同じ結果にはならない。
+`check_upstream_updates.py` はソースの更新を検出した。Mecari 7ファイルとTenji 1ファイルの最新タグ、配布サイズ、SHA-256は台帳と一致した。
+
+| Mecari | Tenji | 空白処理 | Linuxでの結果 |
+|---|---|---|---|
+| 4c44452e | 0c520aff | 0015を適用 | 基準。ライブラリとCLIをビルド、4ターゲット合格 |
+| b8abaefd | 0c520aff | 0015を外す | Tenjiが旧ファイルAPIを呼び出すためコンパイル失敗 |
+| b8abaefd | 514f4f39 | 0015を外す | ライブラリとCLIをビルド、4ターゲット合格。境界例の出力が変化 |
+
+環境は WSL2 Ubuntu 24.04.3 x86_64、Ryzen 9 5900X、CPython 3.12.16、clang 18.1.3、Bazel opt。
+テストは `//pymecari_native/tests:all` の2件、`//mecari:japanese_lattice_populator_test`、`//mecari:filesystem_test`。
+両方を更新した版と基準版で、公式5モデルそれぞれの `analyze(text).to_dict()` を項目別に比較した。
+JSUT BASIC5000の5,000文では全項目が一致した。追加の8文では各モデルとも5文でトークンが変わった。
+`prons`、`prons_pitch`、`tenji` では2文、`readings`、`readings_pitch` では1文で発音も変わった。
+再現用の文字列をPythonのエスケープ表記で示す。
+
+```python
+probes = ["a\u200d  は", "あ\u200d か", "a \u200d bb", "天 \u200d気",
+          "\t\n", "は\u200d  ば", "a\u200d \u0301a", "は  "]
+```
+
+0.7の候補では既存の固定と0015を維持する。次の更新ではMecariとTenjiを組にして評価し、
+上記の境界例で期待する出力を確認してから0015を外す。新しいペアの配布検証は未実施。
+[Subakoの変更](https://github.com/google/subako-nlp/compare/44921e5e8d7a62875551f6dbada50edb667d1943...546599a48ff0dd9e43ff469b10dc6209c5e7b4ac)
+は学習コードとテストの2ファイル、
+[Gloopの差分](https://github.com/abseil/gloop/compare/22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f...697cb9aa)
+はLinuxのシステムコール周辺など3コミット22ファイル。Mecari本体の依存指定は今回の2コミットで変わらず、両依存の独自更新は見送った。
