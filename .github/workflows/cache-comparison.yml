@@ -25,16 +25,11 @@ jobs:
         with:
           out-dir: build/memo
           bazelrc: ${{ runner.os == 'Windows' && 'startup --output_user_root=C:/_bzl' || '' }}
-          cache: restore
-      - name: Disable only the Subako override and rebuild
+          cache: read-only
+      - name: Disable the extra memo and filter, retain grouped lookup and rebuild
         shell: bash
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=Path('patches/0013-subako-lookup-memo.patch')
-          text=p.read_text()
-          p.write_bytes(text[text.index('--- a/ci/BUILD'):].encode())
-          PY
+          python benchmarks/disable_cache.py
           python scripts/build_native.py --out-dir build/stock
       - name: Validate outputs and compare two workloads
         shell: bash
