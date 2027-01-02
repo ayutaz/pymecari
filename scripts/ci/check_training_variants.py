@@ -79,6 +79,7 @@ def main() -> None:
                 if accent and (
                     set(report["scores"]) != {"accent-dev-0@0-2", "accent-dev-0@3-6"}
                     or report["sentences"]["dev"] != 1
+                    or report["accent_changes"]["dev"]["overall"]["all"]["sentences"] != 1
                 ):
                     raise ValueError("missing multi-span dev score")
                 with Analyzer(model, model_path=target / "candidate.bin", offline=True) as analyzer:

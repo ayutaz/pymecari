@@ -10,6 +10,18 @@ The optional pre-quantization file is for diagnostics. The holdout is checked
 for overlap and excluded from optimizer input and model selection.
 Loading a candidate requires an explicit `Analyzer(model_path=...)`.
 
+### Paired accent comparisons (0.7)
+
+New v1 training reports include `accent_changes[dev|holdout][training|overall|quantization][all|outside]`.
+Holdout is optional. Steps compare base to float, base to fixed8 and float to fixed8 respectively.
+Each group has `sentences`, `changed` counts, `changed_ids` (first annotation key per text)
+and `annotated_spans` for pron, boundary and accent outcomes. Counts can overlap.
+Outside uses literal absence of all training surfaces from the input sentence.
+An unknown accent never becomes a flat label. Nucleus gains/losses require the
+reference pronunciation and exact span on both sides. Missing evidence is unscored.
+Existing per-annotation IDs and score fields stay available. `training.render_report`
+also accepts earlier reports with scores and without `accent_changes`.
+
 ### Speech feature alignment (0.6)
 
 `pymecari.tts.speech_features` requires a `prons_pitch` analysis. It returns
