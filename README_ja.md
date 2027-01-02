@@ -66,6 +66,17 @@ with Analyzer("prons_pitch") as analyzer:
         print(candidate.rank, candidate.pron)
 ```
 
+公式モデル `models-20261226` で実行すると、次の3件が返ります。
+
+```text
+1 もくかのかだいです
+2 もっかのかだいです
+3 めかのかだいです
+```
+
+この文の「目下」は「今の」という意味なので、2番目の **もっか** が適切です。
+候補を表示しても、通常の解析結果は変わりません。
+
 0.7 開発版では、同じ文の中で計算結果を再利用して解析を速くしました。コードやモデルの変更は不要です。
 
 手元の0.7のソースと保存済みの `prons` モデルで[候補を確認する例](https://github.com/ayutaz/pymecari/blob/main/examples/review_nbest.py)を試せます。前後の語が一致する場合だけ別の読みを示し、原稿は変更しません。

@@ -66,6 +66,17 @@ with Analyzer("prons_pitch") as analyzer:
         print(candidate.rank, candidate.pron)
 ```
 
+With the `models-20261226` model, this prints:
+
+```text
+1 もくかのかだいです
+2 もっかのかだいです
+3 めかのかだいです
+```
+
+Here 目下 means “at present”, so **もっか** (the second reading) fits.
+Listing candidates leaves the default result unchanged.
+
 The 0.7 preview also reuses calculations within a sentence. You can use this CPU optimization with your existing code and models.
 
 For a manual check, run [the review example](https://github.com/ayutaz/pymecari/blob/main/examples/review_nbest.py) from a 0.7 checkout with the `prons` model cached. It shows an alternative only when surrounding tokens match. It never edits your text.

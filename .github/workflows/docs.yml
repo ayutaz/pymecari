@@ -2,11 +2,13 @@ name: Docs site
 
 # Builds the API reference site (mkdocs.yml) with --strict on every change to the docs or
 # docstrings. Publishing to GitHub Pages runs on main only when the repository variable
-# PYMECARI_PAGES is 'true' (Settings > Pages > Source: GitHub Actions must be set first).
+# PYMECARI_PAGES is 'true' and the dated changelog entry matches a PyPI release.
 on:
   pull_request:
     paths:
       - "docs/**"
+      - "CHANGELOG.md"
+      - ".github/ci/pages.py"
       - "src/pymecari/**"
       - "mkdocs.yml"
       - "scripts/mkdocs_hooks.py"
@@ -16,6 +18,8 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "CHANGELOG.md"
+      - ".github/ci/pages.py"
       - "src/pymecari/**"
       - "mkdocs.yml"
       - "scripts/mkdocs_hooks.py"
@@ -35,6 +39,8 @@ jobs:
     name: Build docs site (strict)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.publication.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,8 +54,12 @@ jobs:
         env:
           NO_MKDOCS_2_WARNING: "1"
         run: python -m mkdocs build --strict
-      - name: Upload Pages artifact
+      - name: Check the recorded PyPI release
+        id: publication
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PYMECARI_PAGES == 'true'
+        run: python .github/ci/pages.py
+      - name: Upload Pages artifact
+        if: steps.publication.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: build/site
@@ -57,7 +67,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PYMECARI_PAGES == 'true'
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
