@@ -144,6 +144,10 @@ def test_second_holdout_binds_all_inputs(bench, tmp_path, monkeypatch, machine):
     import json
 
     selected = json.loads((bench.FROZEN / "adapt-selection-v2.json").read_bytes())["candidate"]
+    historical_upstream = selected["upstream"]
+    selected["upstream"] = (
+        (bench.CASES.parents[2] / "native/UPSTREAM_COMMIT").read_text(encoding="ascii").strip()
+    )
     x86 = selected["unquantized_sha256"]
     arm = json.loads(bench.CASES.with_name("adaptation_linux_aarch64.json").read_bytes())[
         "unquantized_sha256"
@@ -182,6 +186,9 @@ def test_second_holdout_binds_all_inputs(bench, tmp_path, monkeypatch, machine):
             patch.setitem(models, path, "wrong")
             with pytest.raises(ValueError, match="requires the frozen"):
                 bench.validate_frozen_candidate(args)
+    report.write_text(json.dumps({**selected, "upstream": historical_upstream}), encoding="utf-8")
+    with pytest.raises(ValueError, match="upstream"):
+        bench.validate_frozen_candidate(args)
     report.write_text(json.dumps({**selected, "optimizer": {}}), encoding="utf-8")
     with pytest.raises(ValueError, match="optimizer"):
         bench.validate_frozen_candidate(args)

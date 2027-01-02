@@ -38,8 +38,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-import pymecari
-from pymecari.models import ensure_model_bin, resolve_model
 from pymecari.phonemes import to_phonemes
 
 MODEL = "prons_pitch"
@@ -53,11 +51,13 @@ SAMPLES = [
 ]
 
 #: One analyzer per process id (a forked child does not use its parent's).
-_analyzers: dict[int, pymecari.Analyzer] = {}
+_analyzers: dict[int, Any] = {}
 
 
-def analyzer() -> pymecari.Analyzer:
+def analyzer() -> Any:
     """This process's analyzer, created on first use (in each ``map`` worker too)."""
+    import pymecari  # noqa: PLC0415 - keep the transform pickleable
+
     pid = os.getpid()
     found = _analyzers.get(pid)
     if found is None:
@@ -67,6 +67,9 @@ def analyzer() -> pymecari.Analyzer:
 
 def cache_tag() -> str:
     """What the results depend on besides the texts (for the ``datasets`` cache)."""
+    import pymecari  # noqa: PLC0415
+    from pymecari.models import resolve_model  # noqa: PLC0415
+
     return f"pymecari {pymecari.__version__} {MODEL} {resolve_model(MODEL).sha256}"
 
 
@@ -120,6 +123,9 @@ def main() -> None:
     ds = Dataset.from_dict({"text": texts})
 
     # Download / decompress once in the parent, without creating an engine.
+    import pymecari  # noqa: PLC0415 - keep imports out of the transform's globals
+    from pymecari.models import ensure_model_bin  # noqa: PLC0415
+
     pymecari.download_model(MODEL)
     ensure_model_bin(MODEL)
 

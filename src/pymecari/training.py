@@ -113,6 +113,37 @@ def _normal_form(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip().casefold()
 
 
+def _possible_pairs(texts: list[str], threshold: float) -> Iterable[tuple[int, int]]:
+    """Filter by shared characters without changing pair order or similarity."""
+    positions: dict[str, set[int]] = defaultdict(set)
+    for i, text in enumerate(texts):
+        for char in set(text):
+            positions[char].add(i)
+    for i, text in enumerate(texts):
+        counts = Counter(text)
+        for char in counts:
+            positions[char].remove(i)
+        if not threshold or not text:
+            for j in range(i + 1, len(texts)):
+                if not threshold or not texts[j]:
+                    yield i, j
+            continue
+        candidates: set[int] = set()
+        remaining = len(text)
+        for char in sorted(counts, key=lambda c: len(positions[c])):
+            candidates.update(positions[char])
+            remaining -= counts[char]
+            # A string missing all characters chosen so far can match at
+            # most "remaining" positions. Its best possible ratio occurs
+            # when it consists of precisely those remaining characters.
+            if 2 * remaining / (len(text) + remaining) < threshold:
+                break
+        for j in sorted(candidates):
+            n, m = len(text), len(texts[j])
+            if 2 * min(n, m) / (n + m) >= threshold:
+                yield i, j
+
+
 def find_near_duplicates(
     examples: Iterable[TrainingExample], *, threshold: float = 0.9
 ) -> tuple[NearDuplicate, ...]:
@@ -128,13 +159,15 @@ def find_near_duplicates(
     rows = list(examples)
     normalized = [_normal_form(row.text) for row in rows]
     found: list[NearDuplicate] = []
-    for i, left in enumerate(normalized):
-        for j in range(i + 1, len(rows)):
-            if rows[i].text == rows[j].text:
-                continue
-            ratio = difflib.SequenceMatcher(None, left, normalized[j], autojunk=False).ratio()
-            if ratio >= threshold:
-                found.append(NearDuplicate(rows[i].id, rows[j].id, round(ratio, 6)))
+    for i, j in _possible_pairs(normalized, threshold):
+        if rows[i].text == rows[j].text:
+            continue
+        matcher = difflib.SequenceMatcher(None, normalized[i], normalized[j], autojunk=False)
+        if matcher.quick_ratio() < threshold:
+            continue
+        ratio = matcher.ratio()
+        if ratio >= threshold:
+            found.append(NearDuplicate(rows[i].id, rows[j].id, round(ratio, 6)))
     return tuple(found)
 
 
@@ -284,6 +317,14 @@ def train(  # noqa: PLR0913
     margin_bonus: float = 0.25,
     model: str = "prons_pitch",
     train_accent: bool = False,
+    train_best_path: bool = True,
+    accent_only_train: str | Path | None = None,
+    accent_only_dev: str | Path | None = None,
+    initial_model: str | Path | None = None,
+    user_dictionary: str | Path | None = None,
+    allow_uptraining_alignment_failures: bool = False,
+    best_tolerant_epochs: int = 5,
+    lattice_builder_threads: int = 2,
 ) -> dict[str, Any]:
     """Run the optional trainer and return its JSON report.
 
@@ -309,6 +350,14 @@ def train(  # noqa: PLR0913
         margin_bonus=margin_bonus,
         model=model,
         train_accent=train_accent,
+        train_best_path=train_best_path,
+        accent_only_train=(Path(accent_only_train) if accent_only_train is not None else None),
+        accent_only_dev=(Path(accent_only_dev) if accent_only_dev is not None else None),
+        initial_model=(Path(initial_model) if initial_model is not None else None),
+        user_dictionary=(Path(user_dictionary) if user_dictionary is not None else None),
+        allow_uptraining_alignment_failures=allow_uptraining_alignment_failures,
+        best_tolerant_epochs=best_tolerant_epochs,
+        lattice_builder_threads=lattice_builder_threads,
     )
     return _training._train(args, emit=False)
 

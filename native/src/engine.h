@@ -164,6 +164,12 @@ class Engine {
   absl::StatusOr<std::string> AnalyzeDiagnostics(
       absl::string_view text, uint64_t max_output_bytes = 0) const;
 
+  // Opt-in bounded N-best analysis. Candidate scores are finite raw Viterbi
+  // path scores, never calibrated probabilities.
+  absl::StatusOr<std::string> AnalyzeNBestJson(
+      absl::string_view text, size_t nbest_size,
+      uint64_t max_output_bytes = 0) const;
+
   // Same analysis as AnalyzeJson(), serialized as `kind` (see
   // mecari_engine_analyze() in mecari_capi.h). Thread-safe (const).
   absl::StatusOr<std::string> Analyze(absl::string_view text, OutputKind kind,

@@ -1,0 +1,80 @@
+{
+  "schema": "pymecari-nbest-benchmark-summary-v1",
+  "date": "2027-01-01",
+  "candidate_commit": "a9041bd",
+  "candidate_version": "0.5.1.dev103",
+  "environment": {
+    "os": "Ubuntu WSL",
+    "python": "3.12",
+    "architecture": "x86_64",
+    "model": "prons",
+    "offline": true,
+    "threads": 1
+  },
+  "inputs": {
+    "calibration_rows": 165,
+    "holdout_rows": 2999,
+    "calibration_source_sha256": "80fce7ec7f6641a23adb2d600742720e7ac8273afe38e7c557b6677551a07b59",
+    "holdout_source_sha256": "b637aa3cebf702f221321dd4b1c2b3a259e7f02fc42d1a7c3ce0a3228236d399",
+    "normalized_overlap": 0
+  },
+  "results": {
+    "k1": {
+      "top1_accuracy": 0.9336445481827276,
+      "topk_accuracy": 0.9336445481827276,
+      "mrr": 0.9336445481827276,
+      "score_rows": 0,
+      "latency_s": {"p50": 0.0013277289999678032, "p95": 0.006657822399961332, "p99": 0.011777380359890226, "mean": 0.0022870158249428587}
+    },
+    "k2": {
+      "top1_accuracy": 0.9336445481827276,
+      "topk_accuracy": 0.9469823274424808,
+      "mrr": 0.9403134378126042,
+      "score_rows": 2999,
+      "raw_margin_median": 0.4550000000000054,
+      "raw_margin_p95": 0.5987600000000007,
+      "latency_s": {"p50": 0.0015883399998983805, "p95": 0.006578206200060775, "p99": 0.013103157359955729, "mean": 0.0024422606698892204}
+    },
+    "k5": {
+      "top1_accuracy": 0.9336445481827276,
+      "topk_accuracy": 0.952650883627876,
+      "mrr": 0.9418695120595754,
+      "score_rows": 2999,
+      "raw_margin_median": 0.4550000000000054,
+      "raw_margin_p95": 0.5987600000000007,
+      "latency_s": {"p50": 0.0010612290002427471, "p95": 0.002260039199927632, "p99": 0.0032655235599304425, "mean": 0.0012425035028322529}
+    },
+    "k10": {
+      "top1_accuracy": 0.9336445481827276,
+      "topk_accuracy": 0.9593197732577526,
+      "mrr": 0.9427707383942796,
+      "score_rows": 2999,
+      "raw_margin_median": 0.4550000000000054,
+      "raw_margin_p95": 0.5987600000000007,
+      "latency_s": {"p50": 0.0060240020000037475, "p95": 0.01792744719982692, "p99": 0.03104869960017821, "mean": 0.007692458265424426}
+    }
+  },
+  "calibration": {
+    "fit_rows": 165,
+    "intercept": -0.5810618513605923,
+    "slope": 6.127612974580192,
+    "brier": 0.06361450562646248,
+    "ece10": 0.05101480734686517,
+    "average_precision": 0.9560132848055769,
+    "error_average_precision": 0.16702734102079647,
+    "top_10_percent_review": {
+      "included_rows": 300,
+      "effective_coverage": 0.10003334444814939,
+      "error_precision": 0.2,
+      "error_recall": 0.3015075376884422,
+      "tie_policy": "include the complete score-tie group crossing 10%"
+    },
+    "risk_coverage": {
+      "0.10": 0.0401,
+      "0.50": 0.0467,
+      "0.90": 0.0515,
+      "1.00": 0.0664
+    }
+  },
+  "caveat": "Candidate-wheel evidence only; not a v0.7 release or general quality guarantee. k=1 has no score margin and no calibration metrics."
+}

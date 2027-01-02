@@ -28,6 +28,20 @@ def test_context_offsets_and_precedence() -> None:
         assert d.find("目 下") == []
 
 
+def test_nfkc_keeps_ideographic_variation_selector_in_the_matched_span() -> None:
+    # U+E0100 is a variation selector supplementary character. It must stay
+    # with its base character when normalized rule offsets are reported.
+    text = "葛\U000e0100飾"
+    dictionary = ContextDictionary([ContextRule("葛", "かつ")], normalize=True)
+
+    matches = dictionary.explain(text)
+
+    assert len(matches) == 1
+    assert matches[0].start == 0
+    assert matches[0].end == 2
+    assert text[matches[0].start : matches[0].end] == "葛\U000e0100"
+
+
 def test_left_and_right_context_must_both_match() -> None:
     d = ContextDictionary([ContextRule("人気", "ひとけ", left="夜道に", right="がない")])
     assert d.find("夜道に人気がない。") == [ReadingOverride(3, 5, "ひとけ")]

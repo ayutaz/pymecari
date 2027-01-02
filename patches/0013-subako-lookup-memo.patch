@@ -3,7 +3,7 @@
 @@ -121,6 +121,8 @@
  git_override(
      module_name = "subako_nlp",
-     commit = "56c1f956ba336cbff24255c93a65836b8e9fe93d",
+     commit = "44921e5e8d7a62875551f6dbada50edb667d1943",
 +    patch_strip = 1,
 +    patches = ["//ci:subako_lookup_memo.patch"],
      remote = "https://github.com/google/subako-nlp.git",
@@ -22,18 +22,21 @@ diff --git a/ci/subako_lookup_memo.patch b/ci/subako_lookup_memo.patch
 new file mode 100644
 --- /dev/null
 +++ b/ci/subako_lookup_memo.patch
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,200 @@
 +--- a/subako_nlp/structured_perceptron/feature_indexer.cc
 ++++ b/subako_nlp/structured_perceptron/feature_indexer.cc
-+@@ -17,6 +17,7 @@
++@@ -15,8 +15,10 @@
++ #include "subako_nlp/structured_perceptron/feature_indexer.h"
++ 
 + #include <algorithm>
+++#include <atomic>
 + #include <cstddef>
 + #include <cstdint>
 ++#include <cstdlib>
++ #include <cstring>
 + #include <iterator>
 + #include <memory>
-+ #include <new>
-+@@ -42,17 +43,46 @@
++@@ -47,17 +49,82 @@
 + 
 + namespace {
 + 
@@ -51,12 +54,41 @@ new file mode 100644
 ++                  ? static_cast<std::uint64_t*>(
 ++                        std::calloc(1u << kBits, sizeof(std::uint64_t)))
 ++                  : nullptr) {}
-++  ~MemoizedIndexer() override { std::free(memo_); }
+++  ~MemoizedIndexer() override {
+++    std::free(memo_);
+++    std::free(filter_.load(std::memory_order_relaxed));
+++  }
+++
+++  // Only walk keys after validation. Concurrent validators may race to
+++  // publish the immutable filter, but a reader never sees a partial one.
+++  void OnKeysValidated() const override {
+++    if (!memo_ || size() < (1u << 18) || size() > (1u << 22) ||
+++        filter_.load(std::memory_order_acquire)) return;
+++    auto* words = static_cast<std::uint64_t*>(
+++        std::calloc(block_mask_ + 1, sizeof(std::uint64_t)));
+++    if (!words) return;
+++    for (const auto key : *decoder_) {
+++      words[key & block_mask_] |= Bits(key);
+++    }
+++    std::uint64_t* empty = nullptr;
+++    if (!filter_.compare_exchange_strong(empty, words)) std::free(words);
+++  }
+++
+++  // Two bits in the same word. A positive result is never conclusive.
+++  static std::uint64_t Bits(std::uint32_t fp) {
+++    return (std::uint64_t{1} << (fp >> 26)) |
+++           (std::uint64_t{1} << ((fp >> 20) & 63));
+++  }
 ++  MemoizedIndexer(const MemoizedIndexer&) = delete;
 ++  MemoizedIndexer& operator=(const MemoizedIndexer&) = delete;
 ++
 ++  std::uint32_t LookupMemo(std::uint32_t fp) const {
 ++    if (!memo_ || fp == 0) return LookupDecoder(fp);
+++    if (const auto* words = filter_.load(std::memory_order_acquire)) {
+++      const auto bits = Bits(fp);
+++      if ((words[fp & block_mask_] & bits) != bits)
+++        return IndexedFloatFeature::kInvalidIndex;
+++    }
 ++    auto* slot = &memo_[(fp * 0x9e3779b1u) >> (32 - kBits)];
 ++    const auto entry = __atomic_load_n(slot, __ATOMIC_RELAXED);
 ++    if ((entry >> 32) == fp) return static_cast<std::uint32_t>(entry);
@@ -68,6 +100,13 @@ new file mode 100644
 ++ private:
 ++  static constexpr int kBits = 16;
 ++  std::uint64_t* const memo_;
+++
+++ protected:
+++  // 512 KiB or 2 MiB per eligible index. Smaller and oversized indexes
+++  // use the original lookup path.
+++  const std::uint32_t block_mask_ =
+++      size() > (1u << 20) ? (1u << 18) - 1 : (1u << 16) - 1;
+++  mutable std::atomic<std::uint64_t*> filter_{nullptr};
 ++};
 ++
 ++// Indexer without an embedded lookup table.
@@ -85,7 +124,7 @@ new file mode 100644
 +   }
 + };
 + 
-+@@ -61,11 +91,11 @@
++@@ -66,11 +133,11 @@
 + // selected by Fibonacci hashing (`(fp * hash_multiplier) >> shift`). Empty
 + // slots use `fp == 0` as a sentinel, so `fp == 0` always bypasses the cache
 + // and falls through to Elias-Fano.
@@ -99,12 +138,88 @@ new file mode 100644
 +     if (status().ok()) {
 +       const FeatureLookupCache* lookup_cache =
 +           this->feature_indexer_data()->lookup_cache();
-+@@ -91,7 +121,7 @@
++@@ -87,19 +154,38 @@
++   IndexedFloatFeature::IndexType idFromFingerprint(
++       IndexedFloatFeature::IndexType fp) const override {
++     if (fp != 0) {
++-      const std::uint32_t hashed = fp * cache_hash_multiplier_;
++-      // Widen to uint64_t so shifting by 32 when num_buckets == 1 avoids UB.
++-      const FeatureLookupCacheEntry* bucket =
++-          cache_entries_ + (static_cast<std::size_t>(std::uint64_t{hashed} >>
++-                                                     cache_hash_shift_) *
++-                            2);
+++      const auto* bucket = Bucket(fp);
 +       if (bucket[0].fingerprint() == fp) return bucket[0].id();
 +       if (bucket[1].fingerprint() == fp) return bucket[1].id();
 +     }
 +-    return LookupDecoder(fp);
 ++    return LookupMemo(fp);
+++  }
+++
+++  std::size_t ResolveFingerprints(
+++      absl::Span<IndexedFloatFeature> features) const override {
+++    // Prefetch independent probes together. Preserve the embedded cache's
+++    // precedence and the original accumulation order, including duplicates.
+++    const auto* words = filter_.load(std::memory_order_acquire);
+++    for (const auto& f : features) {
+++      __builtin_prefetch(Bucket(f.index));
+++      if (words) __builtin_prefetch(words + (f.index & block_mask_));
+++    }
+++    std::size_t count = 0;
+++    for (const auto f : features) {
+++      const auto id = idFromFingerprint(f.index);
+++      features[count] = {id, f.value};
+++      count += id != IndexedFloatFeature::kInvalidIndex;
+++    }
+++    return count;
 +   }
 + 
 +  private:
+++  const FeatureLookupCacheEntry* Bucket(std::uint32_t fp) const {
+++    const std::uint32_t hash = fp * cache_hash_multiplier_;
+++    // A single bucket requires shifting by 32.
+++    return cache_entries_ + 2 * (std::uint64_t{hash} >> cache_hash_shift_);
+++  }
+++
++   const FeatureLookupCacheEntry* cache_entries_ = nullptr;
++   std::uint32_t cache_hash_multiplier_ = 0;
++   std::uint8_t cache_hash_shift_ = 0;
++@@ -412,6 +498,7 @@
++   const auto* keys_data = feature_indexer_data_->keys();
++   ABSL_RETURN_IF_ERROR(elias_fano::Validate(absl::MakeSpan(
++       reinterpret_cast<const char*>(keys_data->data()), keys_data->size())));
+++  OnKeysValidated();
++   switch (feature_indexer_data_->weights_type()) {
++     case FeatureWeightsData::FeatureWeightsFloats:
++       return ValidateFiniteFloats(
++--- a/subako_nlp/structured_perceptron/feature_indexer.h
+++++ b/subako_nlp/structured_perceptron/feature_indexer.h
++@@ -121,6 +121,19 @@
++   // Feature index from feature key.
++   IndexedFloatFeature::IndexType id(absl::string_view key) const {
++     return idFromFingerprint(Fingerprint(hash_fn_, key));
+++  }
+++
+++  // Compact a list of (fingerprint, value) pairs to valid (id, value)
+++  // pairs in place. The returned size identifies the valid prefix.
+++  virtual std::size_t ResolveFingerprints(
+++      absl::Span<IndexedFloatFeature> features) const {
+++    std::size_t count = 0;
+++    for (const auto f : features) {
+++      const auto id = idFromFingerprint(f.index);
+++      if (id != IndexedFloatFeature::kInvalidIndex)
+++        features[count++] = {id, f.value};
+++    }
+++    return count;
++   }
++ 
++   // Feature index from fingerprint.
++@@ -212,6 +225,8 @@
++   std::size_t lookup_cache_size() const;
++ 
++  protected:
+++  virtual void OnKeysValidated() const {}
+++
++   explicit FeatureIndexer(const FeatureIndexerData* feature_indexer_data)
++       : BaseFeatureIndexer(feature_indexer_data != nullptr
++                                ? feature_indexer_data->hash_fn()

@@ -1,0 +1,57 @@
+{
+  "checked_at": "2027-01-01T00:00:00+09:00",
+  "host": {
+    "os": "Windows-11-10.0.22631-SP0",
+    "python": "3.12.13",
+    "cpu": "AMD Ryzen 9 5900X",
+    "hard": {
+      "path": "benchmarks/data/hard_readings.tsv",
+      "sha256": "80fce7ec7f6641a23adb2d600742720e7ac8273afe38e7c557b6677551a07b59",
+      "rows": 165
+    },
+    "parakeet": {
+      "source": "Parakeet-Inc/Joyo-Kanji-Yomi-Benchmark-Parakeet-Edition",
+      "revision": "7d2d6a1c6df53d109bfe7386e7ecfa4d2b406e75",
+      "sha256": "95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863",
+      "rows": 13536
+    },
+    "metric": "strict/loose whole-string reading comparison, not SpeechFreq audio-to-ASR"
+  },
+  "provenance": [
+    {"name":"google/mecari","url":"https://github.com/google/mecari/commit/4c44452e73ad097f327999efd3e6e4d7a26811dd","role":"upstream reference"},
+    {"name":"pyopenjtalk","url":"https://github.com/r9y9/pyopenjtalk/commit/0f0fc44e782a8134cd9a51d80b57b48a7c95bb80","pypi":"https://pypi.org/project/pyopenjtalk/0.4.1/","role":"direct G2P comparator"},
+    {"name":"pyopenjtalk-plus","url":"https://github.com/tsukumijima/pyopenjtalk-plus/commit/a55a62281b9e091cc3f7754747c5be36ef882040","pypi":"https://pypi.org/project/pyopenjtalk-plus/0.4.1.post11/","role":"direct G2P comparator"},
+    {"name":"haqumei","url":"https://github.com/o24s/haqumei/commit/8ace4614dbe0a4497f23456029d80fabad6f9eaa","pypi":"https://pypi.org/project/haqumei/0.12.5/","role":"direct G2P comparator"},
+    {"name":"yomogi","url":"https://github.com/prj-beatrice/yomogi/commit/fe1ee0d19512eafbbf95c119f158446e209b5bab","pypi":"https://pypi.org/project/yomogi/2.0.0/","role":"reading comparator"},
+    {"name":"Mecari-rs","url":"https://github.com/willailora/mecari-rs/commit/10c351345744da09f5a06872dd74b191b436cce5","role":"Rust implementation"},
+    {"name":"LexiBit-Yomi","url":"https://huggingface.co/sizumita/lexibit-yomi","role":"quantized/WASM reference"},
+    {"name":"kashi-g2p","url":"https://github.com/Xiantaidu/kashi-g2p/releases/tag/v1.1.0","role":"lyric-domain reference"},
+    {"name":"libkuraji","url":"https://github.com/nishimotz/libkuraji","role":"Tenji comparison reference"},
+    {"name":"Parakeet Edition","url":"https://github.com/Parakeet-Inc/Joyo-Kanji-Yomi-Benchmark-Parakeet-Edition/tree/7d2d6a1c6df53d109bfe7386e7ecfa4d2b406e75","role":"external reading dataset"}
+  ],
+  "installed_distribution_footprint_bytes": {
+    "environment": "temporary CPython 3.12.13 Windows x64 comparator environment; package files only, not download or model-cache size",
+    "pyopenjtalk-plus==0.4.1.post11": 113784950,
+    "haqumei==0.12.5": 55947847,
+    "yomogi==2.0.0": 1483899,
+    "g2pflow==0.5.1": 817675,
+    "rapidfuzz==4.0.1": 7815577,
+    "numpy==2.6.0": 47399259,
+    "pydantic==2.14.4": 1991078,
+    "fugashi==1.5.2": 2170565,
+    "filelock==4.7.0": 1153879
+  },
+  "results": [
+    {"engine":"pymecari","version":"0.6.0","model":"prons","dataset":"hard","strict_hits":148,"loose_hits":150,"cer":0.015267175572519083,"mer":0.015781167806417674},
+    {"engine":"pyopenjtalk-plus","version":"0.4.1.post11","model":"prons","dataset":"hard","strict_hits":83,"loose_hits":152,"cer":0.05343511450381679,"mer":0.05470804839558127},
+    {"engine":"haqumei","version":"0.12.5","model":"prons","dataset":"hard","strict_hits":84,"loose_hits":153,"cer":0.052417302798982185,"mer":0.05365597054157443},
+    {"engine":"pymecari","version":"0.6.0","model":"readings","dataset":"parakeet","strict_hits":4299,"loose_hits":4392,"target_hits":13169,"rows":13536,"cer":0.03375022202078727,"mer":0.034744210887727466},
+    {"engine":"yomogi","version":"2.0.0","model":"readings","dataset":"parakeet","strict_hits":4404,"loose_hits":4497,"target_hits":13372,"rows":13536,"cer":0.03292951069680841,"mer":0.034038454202113454}
+  ],
+  "limitations": [
+    "The hard set is a small hand-authored pronunciation set.",
+    "The Parakeet set is tagged reading data, not an audio benchmark.",
+    "Optional Marine, tsqyomi, candidate and IPA modes were not silently enabled.",
+    "mecari-rs README performance claims were not remeasured."
+  ]
+}

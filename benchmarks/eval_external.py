@@ -79,6 +79,34 @@ def target_match(tagged, hypothesis):
     return True
 
 
+def mismatch_reasons(data, predictions):
+    """Count edit patterns without changing the original scoring or labels."""
+    counts = dict(
+        strict_miss=0,
+        target_ok_strict_miss=0,
+        target_miss=0,
+        only_particle_like_substitutions=0,
+        only_long_vowel_substitutions=0,
+    )
+    particle_pairs = {"ワハ", "ハワ", "エヘ", "ヘエ", "ヲオ", "オヲ"}
+    vowel_pairs = {s for c in "ウオイエ" for s in ("ー" + c, c + "ー")}
+    for (_, tagged), raw in zip(data, predictions, strict=True):
+        ref, hyp = C.kana_only(tagged), C.kana_only(raw)
+        if ref == hyp:
+            continue
+        counts["strict_miss"] += 1
+        matched = target_match(tagged, hyp)
+        if matched is not None:
+            counts["target_ok_strict_miss" if matched else "target_miss"] += 1
+        ops = Levenshtein.editops(ref, hyp)
+        if not all(tag == "replace" for tag, _, _ in ops):
+            continue
+        pairs = {ref[i] + hyp[j] for _, i, j in ops}
+        counts["only_particle_like_substitutions"] += int(pairs <= particle_pairs)
+        counts["only_long_vowel_substitutions"] += int(pairs <= vowel_pairs)
+    return counts
+
+
 def score(data, predictions):
     hits = loose = chars = errors = moras = mora_errors = empty = 0
     marked = correct = 0
@@ -113,8 +141,9 @@ def score(data, predictions):
     )
 
 
-def main():
+def main():  # noqa: PLR0912, PLR0915 - isolate optional benchmark engines
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--explain-edits", action="store_true")
     parser.add_argument("dataset", choices=SOURCES)
     parser.add_argument("file", type=Path)
     parser.add_argument("out", type=Path)
@@ -152,8 +181,8 @@ def main():
         h = Haqumei()
         predictions = [h.g2k(t) for t in texts]
     elif args.engine == "unidic-lite":
-        import fugashi
-        import unidic_lite
+        import fugashi  # noqa: PLC0415 - optional engine
+        import unidic_lite  # noqa: PLC0415 - optional engine
 
         version = importlib.metadata.version("unidic-lite")
         tagger = fugashi.Tagger(f'-d "{unidic_lite.DICDIR}"')
@@ -171,7 +200,7 @@ def main():
     elif args.engine == "sudachi":
         if model != "readings":
             parser.error("Sudachi supplies dictionary readings")
-        from sudachipy import dictionary, tokenizer
+        from sudachipy import dictionary, tokenizer  # noqa: PLC0415 - optional engine
 
         version = importlib.metadata.version("sudachipy")
         reader = dictionary.Dictionary(dict="core").tokenizer()
@@ -205,6 +234,8 @@ def main():
         **({"settings": settings} if settings else {}),
         **score(data, predictions),
     )
+    if args.explain_edits:
+        result["edit_patterns"] = mismatch_reasons(data, predictions)
     if categories:
         groups = {}
         for category in sorted(set(categories)):

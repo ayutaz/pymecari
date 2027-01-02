@@ -1,6 +1,8 @@
 """Lightweight tests for the public training review helpers."""
 
+import difflib
 import json
+import unicodedata
 
 import pytest
 
@@ -79,3 +81,36 @@ def test_accent_annotation_is_opt_in():
 def test_validate_accent_before_running_tools():
     with pytest.raises(ValueError, match="larger"):
         TrainingExample.from_mapping(row("a", pron="きょう", accent_type=3), allow_accent=True)
+
+
+@pytest.mark.parametrize("threshold", [0.0, 0.25, 2 / 3, 0.9, 1.0])
+def test_near_duplicate_index_matches_exhaustive_search(threshold):
+    texts = [
+        "A",
+        "Ａ",
+        "a",
+        "A",
+        "ab",
+        "ba",
+        "ハ",
+        "ﾊ",
+        " ",
+        "　",
+        "橋",
+        "橋橋",
+        "橋橋橋",
+        "橋端箸",
+    ]
+    texts += ["a" * 210 + "b", "b" + "a" * 210, "あ い", "あ　い", "い あ", "😀", "😀😀"]
+    rows = [TrainingExample(str(i), t, 0, len(t), t, "あ", "test") for i, t in enumerate(texts)]
+    normalized = [unicodedata.normalize("NFKC", t).strip().casefold() for t in texts]
+    expected = []
+    for i, left in enumerate(normalized):
+        for j in range(i + 1, len(rows)):
+            if rows[i].text == rows[j].text:
+                continue
+            ratio = difflib.SequenceMatcher(None, left, normalized[j], autojunk=False).ratio()
+            if ratio >= threshold:
+                expected.append((str(i), str(j), round(ratio, 6)))
+    matches = find_near_duplicates(iter(rows), threshold=threshold)
+    assert [(m.left_id, m.right_id, m.ratio) for m in matches] == expected

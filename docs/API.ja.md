@@ -77,3 +77,23 @@ with TenjiConverter() as converter:
     result = converter.japanese_to_tenji("東京の23区")
     print(result.output)
 ```
+
+## 読みの候補を確かめる（0.7開発版） { #optional-n-best-candidates-and-ambiguity-review-v07 }
+
+「目下」が思ったとおりに読まれないときは、上位の候補を表示できます。
+
+```python
+from pymecari import Analyzer
+
+with Analyzer("prons") as analyzer:
+    text = "目下の人にも礼を尽くそう。"
+    for candidate in analyzer.analyze_nbest(text, k=5):
+        print(candidate.rank, candidate.pron)
+    report = analyzer.analyze_ambiguity(text, k=5)
+```
+
+`k` の上限は64です。指定数に満たないこともあります。長い文で出力上限に達したときは、候補数を減らしてください。
+スコアは同じ入力とモデルの中で使う順位付けの値です。1位でも誤読があり、同じ読みが複数の順位に出ることもあります。
+読みが分かれた範囲はPythonの文字位置で確認できます。
+通常の `analyze()` は複数の候補を計算しません。
+[候補を確認する例](../examples/review_nbest.py)は、前後の語が保たれた場合に限って別の読みを提示します。

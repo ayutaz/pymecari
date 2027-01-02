@@ -19,7 +19,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-import _common as C
+if __package__:
+    from . import _common as C
+else:
+    import _common as C
 
 REPO = "sarulab-speech/jsut-label"
 COMMIT = "1978271ca6212e1ea742da8f149160f5679e8971"  # master as of 2026-12-15 (last push 2021-09-02)

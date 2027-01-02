@@ -18,7 +18,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-import _common as C
+if __package__:
+    from . import _common as C
+else:
+    import _common as C
 
 REPO = "mmorise/ita-corpus"
 COMMIT = "994844bcac6925c900fd4ab45beab11b0b9ea7bd"  # main as of 2026-12-19

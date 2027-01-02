@@ -1,0 +1,281 @@
+--- a/mecari/feature_adder.h
++++ b/mecari/feature_adder.h
+@@ -44,12 +44,16 @@
+         dfvec_(dfvec),
+         buf_(key_buf) {}
+ 
++  // Only enable for inference when the caller resolves all pending
++  // fingerprints before exposing the feature vector.
++  void DeferLookup() { defer_lookup_ = true; }
++
+   // Adds a feature with a key that is built from name and args like this:
+   // "${name}:${args joined with /}"
+   template <typename... Args>
+   void Add(float w, absl::string_view name, Args&&... args) {
+     buf_->clear();
+-    absl::StrAppend(buf_, name);
++    buf_->append(name);
+     *buf_ += kNameDelimiter;
+     AppendJoined(std::forward<Args>(args)...);
+     Add(w, std::move(*buf_));
+@@ -57,6 +61,11 @@
+ 
+   // Adds a feature with the given key.
+   void Add(float w, std::string&& key) {
++    if (defer_lookup_) {
++      const auto fp = feature_indexer_->Fingerprint(feature_indexer_->hash_fn(), key);
++      fvec_->emplace_back(subako_nlp::IndexedFloatFeature{fp, w});
++      return;
++    }
+     const auto id = feature_indexer_->id(key);
+     if (id != subako_nlp::IndexedFloatFeature::kInvalidIndex) {
+       if (fvec_ != nullptr) {
+@@ -71,6 +80,11 @@
+ 
+   // Adds a feature with the given key.
+   void Add(float w, absl::string_view key) {
++    if (defer_lookup_) {
++      const auto fp = feature_indexer_->Fingerprint(feature_indexer_->hash_fn(), key);
++      fvec_->emplace_back(subako_nlp::IndexedFloatFeature{fp, w});
++      return;
++    }
+     const auto id = feature_indexer_->id(key);
+     if (id != subako_nlp::IndexedFloatFeature::kInvalidIndex) {
+       if (fvec_ != nullptr) {
+@@ -96,9 +110,9 @@
+  private:
+   template <typename Arg, typename... Args>
+   void AppendJoined(Arg&& arg, Args&&... args) {
+-    absl::StrAppend(buf_, std::forward<Arg>(arg));
++    buf_->append(absl::AlphaNum(std::forward<Arg>(arg)).Piece());
+     (..., (*buf_ += kValuePartDelimiter,
+-           absl::StrAppend(buf_, std::forward<Args>(args))));
++           buf_->append(absl::AlphaNum(std::forward<Args>(args)).Piece())));
+   }
+ 
+   const subako_nlp::BaseFeatureIndexer* feature_indexer_;
+@@ -106,6 +120,7 @@
+       fvec_;
+   subako_nlp::DebugFeatureVector* dfvec_;
+   std::string* buf_;
++  bool defer_lookup_ = false;
+ };
+ 
+ // Template deduction guide.
+--- a/mecari/japanese_analyzer_with_linear_node_scorer.h
++++ b/mecari/japanese_analyzer_with_linear_node_scorer.h
+@@ -18,6 +18,7 @@
+ #include <cstddef>
+ #include <cstdint>
+ #include <optional>
++#include <type_traits>
+ #include <utility>
+ #include <vector>
+ 
+@@ -149,11 +150,18 @@
+     if (ambiguous_spans.empty()) return absl::OkStatus();
+     auto feature_analysis =
+         japanese_feature_extractor_->AnalyzeLattice(lattice, diagnostics);
++    [[maybe_unused]] JapaneseFeatureExtractor::Scratch scratch;
+     for (const auto& [begin, end] : ambiguous_spans) {
+       for (auto& node : lattice->each_begin_node_in(begin, end)) {
+         if (!lattice->IsNodeAllowed(&node)) continue;
+-        ABSL_RETURN_IF_ERROR(japanese_feature_extractor_->PopulateFeatureVector(
+-            feature_analysis, lattice, &node));
++        if constexpr (std::is_same_v<FeatureExtractor,
++                                     JapaneseFeatureExtractor>) {
++          ABSL_RETURN_IF_ERROR(japanese_feature_extractor_->PopulateFeatureVector(
++              feature_analysis, lattice, &node, &scratch));
++        } else {
++          ABSL_RETURN_IF_ERROR(japanese_feature_extractor_->PopulateFeatureVector(
++              feature_analysis, lattice, &node));
++        }
+       }
+     }
+ 
+--- a/mecari/japanese_feature_extractor.h
++++ b/mecari/japanese_feature_extractor.h
+@@ -67,6 +67,19 @@
+ class JapaneseFeatureExtractor {
+  public:
+   struct TransientBuffer;
++
++  // Nodes competing at the same boundary share the same character grams.
++  // Keep only the last position on each side. Never reuse across sentences.
++  struct BoundaryFeatures {
++    int position = -1;
++    absl::InlinedVector<subako_nlp::IndexedFloatFeature, 18> values;
++  };
++  // A single caller owns the scratch buffer, even for a shared analyzer.
++  struct Scratch {
++    BoundaryFeatures left;
++    BoundaryFeatures right;
++    std::string key;
++  };
+   static constexpr std::size_t kNumInlineFeatures = 150;
+ 
+   JapaneseFeatureExtractor() = default;
+@@ -141,7 +154,8 @@
+   template <typename LatticeT>
+   absl::Status PopulateFeatureVector(
+       const JapaneseFeatureExtractorGlobalAnalysis& analysis, LatticeT* lattice,
+-      typename LatticeT::value_type* node) const;
++      typename LatticeT::value_type* node,
++      Scratch* scratch = nullptr) const;
+ 
+   const subako_nlp::BaseFeatureIndexer* indexer() const {
+     return feature_indexer_;
+@@ -316,14 +330,17 @@
+   std::string key;
+   subako_nlp::DebugFeatureVector* dfvec = nullptr;
+   bool collect_only = false;
++  bool defer_lookup = false;
+ };
+ 
+ inline FeatureAdder<JapaneseFeatureExtractor::kNumInlineFeatures>
+ JapaneseFeatureExtractor::CreateFeatureAdder(
+     TransientBuffer* buf, subako_nlp::DebugFeatureVector* dfvec) const {
+-  return FeatureAdder(feature_indexer_,
++  auto adder = FeatureAdder(feature_indexer_,
+                       buf->collect_only ? nullptr : &buf->fvec,
+                       dfvec != nullptr ? dfvec : buf->dfvec, &buf->key);
++  if (buf->defer_lookup) adder.DeferLookup();
++  return adder;
+ }
+ 
+ template <typename LatticeT>
+@@ -802,14 +819,19 @@
+ template <typename LatticeT>
+ absl::Status JapaneseFeatureExtractor::PopulateFeatureVector(
+     const JapaneseFeatureExtractorGlobalAnalysis& analysis, LatticeT* lattice,
+-    typename LatticeT::value_type* node) const {
++    typename LatticeT::value_type* node, Scratch* scratch) const {
+   using NodeT = typename LatticeT::value_type;
+ 
+   auto* allocator = lattice->mutable_allocator();
+ 
+   TransientBuffer buf;
++  if (collect_only_ || lattice->is_debug()) scratch = nullptr;
++  if (scratch != nullptr) buf.key.swap(scratch->key);
+   buf.key.reserve(128);
+   buf.collect_only = collect_only_;
++  // Scratch belongs to the inference traversal. Boundary entries hold
++  // fingerprints too, so each node can resolve its own copy in place.
++  buf.defer_lookup = scratch != nullptr;
+   if (!collect_only_ && lattice->is_debug()) {
+     buf.dfvec = lattice->mutable_debug_feature_vector(node);
+     buf.dfvec->clear();
+@@ -866,31 +888,41 @@
+       }
+     }
+ 
+-    // Character N-gram
+-    for (int begin = node->begin() - config_->left_context_width();
+-         begin <= node->begin(); ++begin) {
+-      for (int end = begin + 1; end <= begin + 3; ++end) {
+-        if (begin < 0 || end >= lattice->size()) continue;
+-        const auto s_slice = lattice->slice(begin, end);
+-        const auto c_slice = char_categories.slice(begin, end);
+-        fa.AddRaw(0.1, "BSS", begin - static_cast<int>(node->begin()), "_",
+-                  end - begin, ":", s_slice);
+-        fa.AddRaw(0.1, "BCS", begin - static_cast<int>(node->begin()), "_",
+-                  end - begin, ":", c_slice);
+-      }
+-    }
+-
+-    for (int begin = node->end() - 2; begin <= node->end(); ++begin) {
+-      for (int end = begin + 1; end <= begin + 3; ++end) {
+-        if (begin < 0 || end >= lattice->size()) continue;
+-        const auto s_slice = lattice->slice(begin, end);
+-        const auto c_slice = char_categories.slice(begin, end);
+-        fa.AddRaw(0.1, "ESS", begin - static_cast<int>(node->end()), "_",
+-                  end - begin, ":", s_slice);
+-        fa.AddRaw(0.1, "ECS", begin - static_cast<int>(node->end()), "_",
+-                  end - begin, ":", c_slice);
+-      }
+-    }
++    // Character N-grams. Both keys share the offset and length. Build the
++    // prefix once per offset. Gram lengths are always a single digit (1-3).
++    const auto add_ngrams = [&](char side, int boundary, int width,
++                                BoundaryFeatures* cache) {
++      // Preserve the upstream unsigned loop bound: if the full window
++      // would start before the sentence, no grams are emitted on this side.
++      if (boundary < width) return;
++      if (cache != nullptr && cache->position == boundary) {
++        buf.fvec.insert(buf.fvec.end(), cache->values.begin(),
++                        cache->values.end());
++        return;
++      }
++      const auto first = buf.fvec.size();
++      for (int begin = boundary - width; begin <= boundary; ++begin) {
++        std::string prefix = absl::StrCat("BSS", begin - boundary, "_1:");
++        prefix[0] = side;
++        for (int end = begin + 1; end <= begin + 3; ++end) {
++          if (end >= lattice->size()) break;
++          prefix[prefix.size() - 2] = static_cast<char>('0' + (end - begin));
++          prefix[1] = 'S';
++          buf.key.assign(prefix).append(lattice->slice(begin, end));
++          fa.Add(0.1, std::move(buf.key));
++          prefix[1] = 'C';
++          buf.key.assign(prefix).append(char_categories.slice(begin, end));
++          fa.Add(0.1, std::move(buf.key));
++        }
++      }
++      if (cache != nullptr) {
++        cache->position = boundary;
++        cache->values.assign(buf.fvec.begin() + first, buf.fvec.end());
++      }
++    };
++    add_ngrams('B', node->begin(), config_->left_context_width(),
++               scratch ? &scratch->left : nullptr);
++    add_ngrams('E', node->end(), 2, scratch ? &scratch->right : nullptr);
+ 
+     const auto get_node_identity =
+         [this, lattice](const NodeT& node) -> absl::string_view {
+@@ -1022,7 +1054,8 @@
+       }
+     }
+ 
+-    if (!pron_concat.empty()) {
++    if (!pron_concat.empty() &&
++        !lattice->text_analysis().codepoint_url_type.empty()) {
+       PopulateElectronicFeatures(
+           absl::StrCat(node->surface(), "/", pron_concat), lattice, node, &buf);
+     }
+@@ -1045,8 +1078,11 @@
+                                   &buf);
+     PopulateDashFeatures(analysis, lattice, node, &buf);
+   }
++  if (scratch != nullptr) buf.key.swap(scratch->key);
+   if (buf.collect_only) return absl::OkStatus();
+-  const std::size_t n = buf.fvec.size();
++  const std::size_t n = buf.defer_lookup
++      ? feature_indexer_->ResolveFingerprints(absl::MakeSpan(buf.fvec))
++      : buf.fvec.size();
+   if (n == 0) {
+     node->feature_vector = {};
+     return absl::OkStatus();
+--- a/mecari/pitch_accent/japanese_accent_feature_extractor.cc
++++ b/mecari/pitch_accent/japanese_accent_feature_extractor.cc
+@@ -1063,12 +1063,16 @@
+ 
+       const bool accent_phrase_begin = DecodeAccentPhraseStart(i);
+       const int down_pitch_pos = DecodeAccentDownPitch(i);
++      // The label prefix is identical for every feature of this candidate.
++      key.clear();
++      absl::StrAppend(&key, "AL:", accent_phrase_begin ? "^" : "",
++                      down_pitch_pos == 0 ? down_pitch_pos
++                                          : down_pitch_pos - num_moras - 1,
++                      ":");
++      const auto prefix_size = key.size();
+       for (const std::string& feature : features) {
+-        key.clear();
+-        absl::StrAppend(&key, "AL:", accent_phrase_begin ? "^" : "",
+-                        down_pitch_pos == 0 ? down_pitch_pos
+-                                            : down_pitch_pos - num_moras - 1,
+-                        ":", feature);
++        key.resize(prefix_size);
++        key.append(feature);
+         const auto id = feature_indexer_->id(key);
+         if (id != subako_nlp::IndexedFloatFeature::kInvalidIndex) {
+           const float w = 1.0;

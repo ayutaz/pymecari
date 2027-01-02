@@ -65,3 +65,16 @@ def test_hard_cases_partition(external):
     examples = external.load("hard", source, categories=categories)
     assert len(examples) == len(categories) == external.SOURCES["hard"][1]
     assert {"numeral", "homograph", "kanji_rare"} <= set(categories)
+
+
+def test_edit_patterns_keep_target_and_spelling_separate(external):
+    refs = [("", "ワ<ア>"), ("", "<キ>ョー"), ("", "ア<カ>"), ("", "キョー"), ("", "ネコ")]
+    hyps = ["はあ", "きょう", "あが", "きょ", "ねこ"]
+    assert external.mismatch_reasons(refs, hyps) == {
+        "strict_miss": 4,
+        "target_ok_strict_miss": 2,
+        "target_miss": 1,
+        "only_particle_like_substitutions": 1,
+        "only_long_vowel_substitutions": 1,
+    }
+    assert external.score(refs, hyps)["strict_hits"] == 1

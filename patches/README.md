@@ -33,21 +33,24 @@ already exists) instead of patching gloop twice.
 | `0010-windows-dependency-portability.patch` | Apply follow-up Gloop and TCMalloc patches after their existing portability patches. | Give macOS `init_google` its required `process_state` dependency; keep Linux CPU-set headers and the cpu_utils dependency out of macOS and Windows sysinfo. macOS and Windows use `std::thread::hardware_concurrency` with a minimum of one. Use Windows synchronization, allocation and CRT APIs for the dependency subset built by the binding. The Gloop callback worker uses a process-lifetime Win32 semaphore and closes its thread handle after startup. |
 | `0011-ltsv-reader.patch` | Build the in-memory upstream LTSV reader as a separate target. | A target-local define excludes file, corpus writer and parallel loader code from this translation unit. The upstream CLI still builds the full reader. |
 | `0012-xz-decoder-callback.patch` | Adapt XZ's decoder lookup to the exact common callback signature. | Avoid calling through an incompatible function pointer during XZ decoding. |
-| `0013-subako-lookup-memo.patch` | Memoize decoder lookups on large, immutable feature indexers after embedded-cache misses. | Each slot publishes a complete fingerprint and ID with one relaxed atomic operation. A zero fingerprint or failed allocation uses the original decoder. |
+| `0013-subako-lookup-memo.patch` | Resolve groups of fingerprints, filter definite misses on eligible validated indexes, and memoize decoder lookups after embedded-cache misses. | Each slot publishes a complete fingerprint and ID with one relaxed atomic operation. A zero fingerprint or failed allocation uses the original decoder. |
 | `0014-zlib-version.patch` | Require zlib 1.4 in the Bazel graph. | Supersedes the transitive 1.3.2 pin affected by [CVE-2026-85091](https://osv.dev/vulnerability/CVE-2026-85091). |
 | `0015-connected-whitespace.patch` | Keep valid, reachable starts and valid ends when extending a fallback span across whitespace. | Moving the start back over the space after a zero-width joiner can disconnect a valid input. |
 | `0016-dependency-safety.patch` | Adapt the XZ encoder lookup to the shared callback type and skip zero-length copies in marisa-trie. | Full instrumentation detected an indirect call through a different function type and null sources passed to memcpy. |
+| `0017-windows-stat.patch` | Map missing POSIX file predicates to the Windows CRT mode bits. | The upstream filesystem reader uses `S_ISDIR` and `S_ISREG` when built with clang-cl. |
+| `0018-reuse-feature-keys.patch` | Reuse the accent key prefix, the node key buffer and the most recent left and right character features within a sentence. | Competing nodes often share a boundary. Keep the original feature order and the full-window check at sentence start. Use the grouped resolver from 0013. Skip deferred lookup and boundary reuse during collection and debugging. |
+| `0019-reuse-resolved-features.patch` | Reuse resolved boundary IDs and short context-independent features. Check dictionary boundaries once per spelling. | Requires 0013 and 0018. Preserve score order. A bounded table belongs to one extractor. Concurrent callers bypass it when busy. Compare all five models, including rankings and diagnostics, with an independent build. |
 
-The 0.6 overlay consists of 12 patches (0001, 0002, 0004, 0007 and 0009–0016) for Mecari
-(`651b2de4fb15f51c9ceccc2aceebbc10442ab7a1`).  The tracked files are generated
+The v0.7 candidate overlay consists of 15 patches (0001, 0002, 0004, 0007 and 0009–0019) for Mecari
+(`4c44452e73ad097f327999efd3e6e4d7a26811dd`). The tracked files are generated
 from the clean upstream tree and are applied in lexical order.  Patches 0003,
 0005, and 0006 were removed because their fixes are already present in the
 selected upstream/Subako/Gloop revisions; carrying them would duplicate or
 conflict with upstream changes. 0008 was also retired in 0.5.1.
 
-## 0.5.1 overlay (2026-12-29)
+## Historical 0.6.0 overlay (2026-12-29)
 
-The eleven files 0001, 0002, 0004, 0007 and 0009 through 0015 applied in order
+The v0.6.0 files 0001, 0002, 0004, 0007 and 0009 through 0015 applied in order
 to Mecari `651b2de` on Linux x86_64. The Tenji pin includes the portable
 iterator declaration, so 0008 is retired. Mecari now provides the filesystem
 status checks previously carried in 0009.

@@ -25,17 +25,75 @@ from .analyzer import Analyzer
 from .phonemes import split_moras
 from .training_kit import ensure_training_kit
 
-_UPSTREAM = "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1"
+_UPSTREAM = "4c44452e73ad097f327999efd3e6e4d7a26811dd"
 _TOOLS = ("mecari_train_main", "quantize_model_main")
 _MODEL = "prons_pitch"
 _MAX_EPOCHS = 100
 _MIN_PARAMETER = 1e-8
 _MAX_PARAMETER = 1e4
+_MAX_LATTICE_THREADS = 256
+_ASCII_CONTROL_MIN = 0x20
+_ASCII_DELETE = 0x7F
+# Mecari's pinned trainer constructs ``std::mt19937_64`` with its standard
+# default seed.  The trainer does not expose a seed flag, so record the pinned
+# default rather than pretending that callers can choose one.
+_UPSTREAM_DEFAULT_SEED = 5489
 
 
 def _hash(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _load_user_training_dictionary(path: Path | None) -> dict[str, str]:
+    """Load an independent pronunciation dictionary for the upstream trainer."""
+    if path is None:
+        return {}
+    source = path.expanduser().resolve(strict=True)
+    if not source.is_file():
+        raise ValueError("--user-dictionary must refer to a regular file")
+    try:
+        dictionary = UserDictionary.load(source, duplicate="error")
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"invalid user training dictionary {source}: {exc}") from exc
+    entries: dict[str, str] = {}
+    for surface, pron, accent in dictionary:
+        if any(
+            ord(char) < _ASCII_CONTROL_MIN or ord(char) == _ASCII_DELETE for char in surface + pron
+        ):
+            raise ValueError(
+                f"user training dictionary {source} contains a control character for {surface!r}"
+            )
+        if accent is not None:
+            raise ValueError(
+                f"user training dictionary {source} contains accent_type for {surface!r}; "
+                "the upstream training dictionary accepts pronunciations only"
+            )
+        entries[surface] = pron
+    if not entries:
+        raise ValueError(f"user training dictionary {source} is empty")
+    return entries
+
+
+def _write_training_dictionary(folder: Path, train: list[Sample], extra: dict[str, str]) -> None:
+    _validate_training_dictionary(train, extra)
+    entries = {(sample.surface, sample.pron) for sample in train}
+    entries.update(extra.items())
+    (folder / "dictionary.ltsv").write_bytes(
+        "".join(f"surface:{surface}\tpron:{pron}\n" for surface, pron in sorted(entries)).encode()
+    )
+
+
+def _validate_training_dictionary(train: list[Sample], extra: dict[str, str]) -> None:
+    approved: dict[str, set[str]] = defaultdict(set)
+    for sample in train:
+        approved[sample.surface].add(sample.pron)
+    for surface, pron in extra.items():
+        previous = approved.get(surface)
+        if previous and pron not in previous:
+            raise ValueError(
+                f"user training dictionary conflicts with approved training data for {surface!r}"
+            )
 
 
 @dataclass(frozen=True)
@@ -205,7 +263,7 @@ def _check_candidates(folder: Path, args: argparse.Namespace) -> None:
     """Reject unmatched labels before quantization. Avoid echoing private sentences."""
     for split, source in (("train", args.train), ("test", args.dev)):
         unknown = folder / f"user_{split}.unknown_tokens"
-        if not unknown.stat().st_size:
+        if not unknown.exists() or not unknown.stat().st_size:
             continue
         samples = _load(source, set(), set(), allow_accent=getattr(args, "_allow_accent", False))
         for entry in unknown.read_text(encoding="utf-8").splitlines():
@@ -223,25 +281,37 @@ def _fit(folder: Path, tools: Path, base: Path, args: argparse.Namespace) -> Pat
     env = {**os.environ, "RUNFILES_DIR": str(tools / "runfiles")}
     spec = models.resolve_model(args.model)
     pron_type = getattr(spec, "pron_type", "prons")
+    train_cmd = [
+        str(tools / "bin" / _TOOLS[0]),
+        "--logtostderr",
+        f"--initial_model={base}",
+        "--dictionary=dictionary.ltsv",
+        "--model_prefix=user",
+        f"--pron_type={pron_type}",
+        f"--ja_train_accent={str(bool(args.train_accent)).lower()}",
+        f"--train_best_path={str(bool(args.train_best_path)).lower()}",
+        f"--optimizer_arow_fobos_r={args.arow_r}",
+        f"--optimizer_arow_fobos_c={args.arow_c}",
+        f"--margin_bonus={args.margin_bonus}",
+        f"--max_epochs={args.epochs}",
+        *([f"--ja_accent_max_epochs={args.epochs}"] if args.train_accent else []),
+        f"--best_tolerant_epochs={args.best_tolerant_epochs}",
+        f"--lattice_builder_threads={args.lattice_builder_threads}",
+        f"--allow_uptraining_alignment_failures={str(bool(args.allow_uptraining_alignment_failures)).lower()}",
+    ]
+    if args.train_best_path:
+        train_cmd.extend(("--training_data=train.mcorpus", "--test_data=dev.mcorpus"))
+    elif args.accent_only_train or args.accent_only_dev:
+        if not (args.accent_only_train and args.accent_only_dev):
+            raise ValueError("--accent-only-train and --accent-only-dev must be supplied together")
+        train_cmd.extend(
+            (
+                f"--accent_only_training_data={Path(args.accent_only_train).resolve()}",
+                f"--accent_only_test_data={Path(args.accent_only_dev).resolve()}",
+            )
+        )
     commands = [
-        [
-            str(tools / "bin" / _TOOLS[0]),
-            "--logtostderr",
-            f"--initial_model={base}",
-            "--dictionary=dictionary.ltsv",
-            "--training_data=train.mcorpus",
-            "--test_data=dev.mcorpus",
-            "--model_prefix=user",
-            f"--pron_type={pron_type}",
-            f"--ja_train_accent={str(bool(args.train_accent)).lower()}",
-            f"--optimizer_arow_fobos_r={args.arow_r}",
-            f"--optimizer_arow_fobos_c={args.arow_c}",
-            f"--margin_bonus={args.margin_bonus}",
-            f"--max_epochs={args.epochs}",
-            *([f"--ja_accent_max_epochs={args.epochs}"] if args.train_accent else []),
-            "--best_tolerant_epochs=5",
-            "--lattice_builder_threads=2",
-        ],
+        train_cmd,
         [
             str(tools / "bin" / _TOOLS[1]),
             "--model=user.model",
@@ -301,7 +371,9 @@ def _settings(args: argparse.Namespace) -> dict[str, float]:
     return settings
 
 
-def _train(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
+def _train(  # noqa: PLR0912, PLR0915
+    args: argparse.Namespace, *, emit: bool = True
+) -> dict[str, Any]:
     if args.tools is not None and getattr(args, "auto_tools", False):
         raise ValueError("choose either --tools or --auto-tools")
     spec = models.resolve_model(args.model)
@@ -310,6 +382,15 @@ def _train(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
         raise ValueError("training requires an analysis model")
     if args.train_accent is None:
         args.train_accent = False
+    if args.accent_only_train or args.accent_only_dev:
+        if not args.train_accent:
+            raise ValueError("--accent-only-train/--accent-only-dev require --train-accent")
+        if not (args.accent_only_train and args.accent_only_dev):
+            raise ValueError("--accent-only-train and --accent-only-dev must be supplied together")
+        if args.train_best_path:
+            raise ValueError("--accent-only-train/--accent-only-dev require --no-train-best-path")
+    elif not args.train_best_path:
+        raise ValueError("--no-train-best-path requires --accent-only-train and --accent-only-dev")
     if args.train_accent and not getattr(spec, "has_pitch_accent", False):
         raise ValueError(f"model {model_name} has no pitch-accent output")
     args._allow_accent = bool(args.train_accent)
@@ -318,12 +399,28 @@ def _train(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
     train = _load(args.train, keys, texts, allow_accent=args._allow_accent)
     dev = _load(args.dev, keys, texts, allow_accent=args._allow_accent)
     held = _load(args.holdout, keys, texts, allow_accent=args._allow_accent) if args.holdout else []
+    user_dictionary = _load_user_training_dictionary(getattr(args, "user_dictionary", None))
+    _validate_training_dictionary(train, user_dictionary)
     if args._allow_accent:
         for label, rows in (("train", train), ("dev", dev)):
             if not any(row.accent_type is not None for row in rows):
                 raise ValueError(f"--train-accent requires accent_type annotations in {label}")
     if not 1 <= args.epochs <= _MAX_EPOCHS:
         raise ValueError("epochs must be in 1..100")
+    if not 1 <= args.best_tolerant_epochs <= _MAX_EPOCHS:
+        raise ValueError("--best-tolerant-epochs must be in 1..100")
+    if not 1 <= args.lattice_builder_threads <= _MAX_LATTICE_THREADS:
+        raise ValueError("--lattice-builder-threads must be in 1..256")
+    initial_model = (
+        Path(args.initial_model).expanduser().resolve(strict=True) if args.initial_model else None
+    )
+    if initial_model is not None and not initial_model.is_file():
+        raise ValueError("--initial-model must refer to a regular model file")
+    if args.allow_uptraining_alignment_failures and initial_model is None:
+        raise ValueError("--allow-uptraining-alignment-failures requires --initial-model")
+    parent_sha256 = (
+        _hash(initial_model) if initial_model is not None else getattr(spec, "bin_sha256", None)
+    )
     summary: dict[str, Any] = {
         "format": "pymecari-training-v1",
         "sentences": {
@@ -334,10 +431,17 @@ def _train(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
         "dev": len(dev),
         "holdout": len(held),
         "upstream": _UPSTREAM,
+        "seed": _UPSTREAM_DEFAULT_SEED,
+        "seed_source": "upstream std::mt19937_64::default_seed",
         "model": model_name,
         "pron_type": getattr(spec, "pron_type", "prons"),
         "accent_training": args._allow_accent,
+        "path_training": bool(args.train_best_path),
+        "accent_only": bool(args.accent_only_train),
         "epochs": args.epochs,
+        "best_tolerant_epochs": args.best_tolerant_epochs,
+        "lattice_builder_threads": args.lattice_builder_threads,
+        "allow_uptraining_alignment_failures": bool(args.allow_uptraining_alignment_failures),
         "optimizer": _settings(args),
         "keep_unquantized": args.keep_unquantized,
         "inputs": {
@@ -345,22 +449,52 @@ def _train(args: argparse.Namespace, *, emit: bool = True) -> dict[str, Any]:
             for key, source in (("train", args.train), ("dev", args.dev), ("holdout", args.holdout))
             if source is not None
         },
+        "lineage": {
+            "parent_model_sha256": parent_sha256,
+            "parent_model_source": "custom" if initial_model is not None else "pinned-release",
+            "training_kit_upstream": _UPSTREAM,
+        },
+        "environment": {
+            "pymecari": getattr(__import__("pymecari"), "__version__", "unknown"),
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "machine": platform.machine(),
+        },
     }
+    if getattr(args, "user_dictionary", None) is not None:
+        summary["inputs"]["user_dictionary"] = _hash(
+            Path(args.user_dictionary).expanduser().resolve(strict=True)
+        )
+        summary["user_dictionary_entries"] = len(user_dictionary)
+        summary["user_dictionary_dev_matches"] = sum(
+            sample.surface in user_dictionary for sample in dev
+        )
+        summary["user_dictionary_holdout_matches"] = sum(
+            sample.surface in user_dictionary for sample in held
+        )
+    if args.accent_only_train:
+        summary["inputs"]["accent_only_train"] = _hash(Path(args.accent_only_train))
+        summary["inputs"]["accent_only_dev"] = _hash(Path(args.accent_only_dev))
     if not args.check:
-        _produce(args, train, dev, spec, summary)
+        _produce(args, train, dev, held, spec, summary, user_dictionary)
     if emit:
         print(json.dumps(summary))
     return summary
 
 
-def _produce(
+def _produce(  # noqa: PLR0913, PLR0915, PLR0917
     args: argparse.Namespace,
     train: list[Sample],
     dev: list[Sample],
+    held: list[Sample],
     spec: models.ModelSpec,
     summary: dict[str, Any],
+    user_dictionary: dict[str, str],
 ) -> None:
     model_name = summary["model"]
+    initial_model = (
+        Path(args.initial_model).expanduser().resolve(strict=True) if args.initial_model else None
+    )
     if args.output is None:
         raise ValueError("provide a new --output directory")
     if args.tools is None:
@@ -379,22 +513,25 @@ def _produce(
                 file = folder / f"{name}.mcorpus"
                 file.write_bytes(_corpus(rows))
                 summary[name + "_sha256"] = _hash(file)
-            dictionary = sorted({(s.surface, s.pron) for s in train})
-            (folder / "dictionary.ltsv").write_bytes(
-                "".join(f"surface:{s}\tpron:{p}\n" for s, p in dictionary).encode()
-            )
-            standard_analyzer = (
-                Analyzer(model_name, offline=True) if args.offline else Analyzer(model_name)
-            )
+            _write_training_dictionary(folder, train, user_dictionary)
+            if initial_model is not None:
+                standard_analyzer = Analyzer(model_name, model_path=initial_model, offline=True)
+            else:
+                standard_analyzer = (
+                    Analyzer(model_name, offline=True) if args.offline else Analyzer(model_name)
+                )
             with standard_analyzer as standard:
                 path = standard.model_info.path
                 if path is None:
                     raise ValueError("training requires a local expanded model")
                 base = Path(path).resolve()
                 summary["base_sha256"] = _hash(base)
-                if summary["base_sha256"] != getattr(spec, "bin_sha256", None):
+                if initial_model is None and summary["base_sha256"] != getattr(
+                    spec, "bin_sha256", None
+                ):
                     raise ValueError(f"expected pinned, expanded {model_name} model")
                 before = _snapshot(standard, dev)
+                holdout_before = _snapshot(standard, held) if held else []
             result = _fit(folder, tools, base, args)
             raw = folder / "user.model"
             summary["unquantized_sha256"] = _hash(raw)
@@ -402,6 +539,17 @@ def _produce(
                 intermediate = _snapshot(unquantized, dev)
             with Analyzer(model_name, model_path=result, offline=True) as candidate:
                 after = _snapshot(candidate, dev)
+                holdout_after = _snapshot(candidate, held) if held else []
+            if held:
+                with Analyzer(model_name, model_path=raw, offline=True) as unquantized:
+                    holdout_intermediate = _snapshot(unquantized, held)
+                summary["holdout_scores"] = {
+                    row.key: dict(base=b[2], unquantized=u[2], candidate=c[2])
+                    for row, b, u, c in zip(
+                        held, holdout_before, holdout_intermediate, holdout_after, strict=True
+                    )
+                }
+                summary["holdout_validation_ids"] = [row.key for row in held]
             for label, baseline in [("", before), ("quantization_", intermediate)]:
                 summary[label + "changed_ids"] = [
                     x.key for x, b, a in zip(dev, baseline, after, strict=True) if a[0] != b[0]
@@ -445,7 +593,7 @@ def register(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--dev", required=True, type=Path, help="disjoint validation corrections")
     parser.add_argument(
-        "--holdout", type=Path, help="check overlap only, never passed to the trainer"
+        "--holdout", type=Path, help="check overlap and evaluate separately after training"
     )
     parser.add_argument(
         "--model",
@@ -458,6 +606,38 @@ def register(parser: argparse.ArgumentParser) -> None:
         action=argparse.BooleanOptionalAction,
         default=False,
         help="also train pitch accents for a pitch-capable model",
+    )
+    parser.add_argument(
+        "--train-best-path",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="train the pronunciation/path model (disable for accent-only uptraining)",
+    )
+    parser.add_argument(
+        "--accent-only-train",
+        type=Path,
+        help="existing .mcorpus file used only for pitch-accent training",
+    )
+    parser.add_argument(
+        "--accent-only-dev",
+        type=Path,
+        help="existing .mcorpus file used only for pitch-accent validation",
+    )
+    parser.add_argument(
+        "--initial-model",
+        type=Path,
+        help="custom compatible model to continue training from; never modified",
+    )
+    parser.add_argument(
+        "--user-dictionary",
+        type=Path,
+        help="independent UTF-8 TSV or CSV surface/pron dictionary to add to training",
+    )
+    parser.add_argument(
+        "--allow-uptraining-alignment-failures",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="keep aligned fragments when custom-model alignment fails (opt-in)",
     )
     parser.add_argument("--check", action="store_true", help="validate input only")
     parser.add_argument(
@@ -476,6 +656,8 @@ def register(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--output", type=Path, help="new private directory for the candidate")
     parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--best-tolerant-epochs", type=int, default=5)
+    parser.add_argument("--lattice-builder-threads", type=int, default=2)
     parser.add_argument("--arow-r", type=float, default=5.0, help="AROW regularization parameter")
     parser.add_argument(
         "--arow-c", type=float, default=0.0001, help="FOBOS regularization parameter"

@@ -1,0 +1,42 @@
+{
+  "source_sha": "6b0a334f2b6d176258f268ab9b74edbd930deb13",
+  "actions_run": 53117232695,
+  "version": "0.5.1.dev106",
+  "files": {
+    "pymecari-0.5.1.dev106-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": {
+      "size": 3118311,
+      "sha256": "79bade6583d675dbf732a4dc15fc0962bf08d89cd093fc8c7f387699f5fb4a0a",
+      "published_0_6_0_size": 3054201
+    },
+    "pymecari-0.5.1.dev106-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl": {
+      "size": 3094234,
+      "sha256": "58a5fed153f29848c690cf3dd84914bfa6e63d4f74e0cab49085490326212b8e",
+      "published_0_6_0_size": 3028879
+    },
+    "pymecari-0.5.1.dev106-py3-none-macosx_11_0_arm64.whl": {
+      "size": 2554318,
+      "sha256": "af9de77e09a56425d60c9d6f28e21bf5868906944bb457d31bc5b90163e8a435",
+      "published_0_6_0_size": 2496010
+    },
+    "pymecari-0.5.1.dev106-py3-none-macosx_11_0_x86_64.whl": {
+      "size": 2701901,
+      "sha256": "c6e633820194f02c57e14c395edf823b508167ac6b37d47af8998c41abe181a7",
+      "published_0_6_0_size": 2642189
+    },
+    "pymecari-0.5.1.dev106-py3-none-win_amd64.whl": {
+      "size": 2804053,
+      "sha256": "56dad69804f0cc2720a293689e26d1cd5a3efb6a65b07d4e7e1f5ec6202f625d",
+      "published_0_6_0_size": 2748832
+    },
+    "pymecari-0.5.1.dev106-py3-none-win_arm64.whl": {
+      "size": 2640513,
+      "sha256": "8c012f24ee9d59d5ff5c8783dfaf9199aa0555d053cddab6d65bf8d8374c58cc",
+      "published_0_6_0_size": 2584492
+    },
+    "pymecari-0.5.1.dev106.tar.gz": {
+      "size": 2926041,
+      "sha256": "057e6a1ba6f25635f972fe04b84d8f522453ae7ec9de82526e07bc5789f97e5f",
+      "published_0_6_0_size": 2765929
+    }
+  }
+}

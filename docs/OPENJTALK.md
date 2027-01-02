@@ -74,3 +74,35 @@ CPython 3.12.16, Mecari `651b2de` and `models-20261226`, both packages
 passed the shape checks on three Japanese sentences. Joined phones matched
 on two sentences and joined kana on one. These examples test migration
 behavior and cannot establish accuracy.
+
+## g2pflow and ordered reading candidates
+
+The optional `g2pflow` bridge can consume Mecari pronunciation spans without
+running a second Japanese reading engine. `convert_readings()` remains the
+top-1 compatibility path. When a caller has ordered candidates from an
+opt-in N-best analysis, pass one candidate list per spoken Mecari token to
+`convert_readings_nbest(result, converter, candidate_readings=..., max_readings=5)`.
+Candidates may be kana strings or objects exposing `pronunciation`, `pron`, or
+`kana`. The bridge preserves the order supplied by the caller and lets
+g2pflow bound the number of complete paths. It does not assign scores or turn
+path order into confidence.
+
+Use `convert_spans_nbest()` or `iter_spans_nbest()` when punctuation, spaces,
+or silent tokens must remain in the original text. Candidate lists are indexed
+by the original Mecari token order, while `ReadingSpan.start` and `.end` are
+Python string offsets. A candidate that crosses a token boundary must be
+split by the caller. Missing candidates, empty lists, and incomplete spans
+raise an error instead of silently falling back to the top-1 result.
+
+The adapter only guarantees conversion through the configured g2pflow kana
+dictionary. It does not claim that Mecari's pronunciation is a correct human
+reading, and it does not provide a calibrated confidence value.
+
+### Alignment hand-off
+
+`convert_spans_nbest()` preserves source-text character offsets and leaves
+punctuation or silent ranges as spans with no g2pflow words. This is a text
+and pronunciation alignment hand-off. It does not align audio, estimate phone
+durations, or create forced-alignment timestamps. Use the returned offsets as
+the input to an external CTC or forced-aligner when audio timing is required;
+keep that result separate from Mecari's pronunciation and accent predictions.

@@ -58,6 +58,20 @@ def test_groups_and_boundaries():
     assert profile().find("公園には人気がない")[0].pron == "ひとけ"
 
 
+def test_kana_number_particle_profile_is_opt_in_and_source_scoped() -> None:
+    source = "電話番号はさん、きゅう、よんです。"
+    dictionary = profile([source], groups=["kana_numbers"])
+
+    matches = dictionary.find(source)
+    assert len(matches) == 1
+    # The span is the original particle only. The following kana is context
+    # for matching and is not consumed by the override.
+    match = dictionary.explain(source)[0]
+    assert match.override is not None
+    assert (match.start, match.end, match.override.pron) == (4, 5, "わ")
+    assert not profile(groups=["kana_numbers"]).find("学校はさんです")
+
+
 def test_inspect():
     a = ContextRule("市場", "いちば")
     b = ContextRule("市場", "しじょう", right="価格", priority=-1)

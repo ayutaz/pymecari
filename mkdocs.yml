@@ -59,6 +59,9 @@ plugins:
           build: true
           nav_translations:
             API overview: APIの使い方
+            Moving to 0.7 (preview): 0.7への移行（開発版）
+            0.7 release notes (preview): 0.7の変更点（開発版）
+            Ruby and SSML: ルビとSSML
             Upgrading from 0.5.1: 0.5.1からの移行
             Open JTalk migration: Open JTalkからの移行
             Models: モデルの選び方
@@ -121,6 +124,8 @@ nav:
   - Get started: index.md
   - Guides:
       - API overview: API.md
+      - Moving to 0.7 (preview): MIGRATING_0_7.md
+      - 0.7 release notes (preview): release-notes/v0.7.0.md
       - Upgrading from 0.5.1: MIGRATING_0_6.md
       - Open JTalk migration: OPENJTALK.md
       - Adapt pronunciation: TRAINING.md
@@ -132,6 +137,7 @@ nav:
   - API reference:
       - Package, profiles and training: reference/pymecari.md
       - Analyzer and results: reference/analyzer.md
+      - Ruby and SSML: reference/ruby.md
       - Speech, mapping and phonemes: reference/speech.md
   - Benchmarks:
       - Accuracy and speed: BENCHMARKS.md
@@ -157,3 +163,6 @@ not_in_nav: |
   /audit/*.md
   /benchmarks/v0.5.0/*.md
   /design/v0.6.0-*.md
+
+  /benchmarks/v0.7.0*.md
+  /design/v0.7.0-plan.md

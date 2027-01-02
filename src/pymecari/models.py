@@ -57,6 +57,7 @@ __all__ = [
     "AUX_MODELS",
     "MODELS",
     "MODEL_RELEASE",
+    "MODEL_VALIDATION_MAX_BYTES",
     "ModelSpec",
     "PronType",
     "bin_path",
@@ -67,10 +68,14 @@ __all__ = [
     "is_cached",
     "model_path",
     "resolve_model",
+    "validate_model",
     "verify_model",
 ]
 
 MODEL_RELEASE: Final = "models-20261226"
+# Read-at-most bound for the explicit structural validation API.  This bounds
+# the Python-side copy before the bytes are handed to ctypes/native code.
+MODEL_VALIDATION_MAX_BYTES: Final = 512 * 1024 * 1024
 _DEFAULT_PROJECT: Final = "google/mecari"
 _DEFAULT_BASE_URL: Final = (
     f"https://github.com/{_DEFAULT_PROJECT}/releases/download/{MODEL_RELEASE}"
@@ -385,6 +390,126 @@ def verify_model(path: str | os.PathLike[str], sha256: str, *, size: int | None 
         raise ModelIntegrityError(
             f"SHA-256 mismatch for {p}: expected {sha256.lower()}, got {actual}"
         )
+
+
+def _read_model_for_validation(path: Path, max_bytes: int) -> tuple[bytes, int, str]:
+    """Read, size-check and hash one model through one open file handle."""
+    try:
+        with path.open("rb") as stream:
+            before = os.fstat(stream.fileno())
+            if before.st_size <= 0:
+                raise ModelIntegrityError(f"model file is empty: {path}")
+            if before.st_size > max_bytes:
+                raise ModelIntegrityError(
+                    f"model file exceeds validation limit ({max_bytes} bytes): {path}"
+                )
+            digest = hashlib.sha256()
+            chunks: list[bytes] = []
+            total = 0
+            while chunk := stream.read(_CHUNK_SIZE):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ModelIntegrityError(
+                        f"model file exceeds validation limit ({max_bytes} bytes): {path}"
+                    )
+                digest.update(chunk)
+                chunks.append(chunk)
+            after = os.fstat(stream.fileno())
+    except FileNotFoundError:
+        raise ModelNotFoundError(f"model file not found: {path}") from None
+    except OSError as exc:
+        raise ModelIntegrityError(f"could not read model file {path}: {exc}") from exc
+    if before.st_size != after.st_size or before.st_ino != after.st_ino:
+        raise ModelIntegrityError(f"model file changed while reading: {path}")
+    if total != after.st_size:
+        raise ModelIntegrityError(f"model file changed while reading: {path}")
+    return b"".join(chunks), total, digest.hexdigest()
+
+
+def _validation_target(
+    name_or_path: str | os.PathLike[str] | ModelSpec, offline: bool | None
+) -> tuple[Path, ModelSpec | None]:
+    spec: ModelSpec | None = None
+    candidate: Path | None = None
+    if isinstance(name_or_path, ModelSpec):
+        spec = name_or_path
+    elif isinstance(name_or_path, (str, os.PathLike)):
+        raw = Path(name_or_path)
+        # Path objects are always literal. A bare registry key cannot be
+        # shadowed by a file in the caller's current working directory.
+        if isinstance(name_or_path, str) and name_or_path in (*MODELS, *AUX_MODELS):
+            spec = resolve_model(name_or_path)
+        elif isinstance(name_or_path, os.PathLike) or (
+            raw.exists() or raw.parent != Path(".") or raw.suffix in {".bin", ".xz"}
+        ):
+            candidate = raw
+            with contextlib.suppress(ValueError):
+                spec = resolve_model(raw.name)
+        else:
+            spec = resolve_model(str(name_or_path))
+    else:
+        raise TypeError("name_or_path must be a model name, path or ModelSpec")
+    if spec is not None and spec.kind != "analyzer":
+        raise ValueError("validate_model requires an analyzer model")
+    if candidate is None:
+        assert spec is not None
+        candidate = ensure_model(spec, offline=offline)
+    return candidate, spec
+
+
+def validate_model(
+    name_or_path: str | os.PathLike[str] | ModelSpec = "prons_pitch",
+    *,
+    offline: bool | None = None,
+    max_decompressed_bytes: int = 0,
+    max_model_bytes: int = MODEL_VALIDATION_MAX_BYTES,
+) -> dict[str, object]:
+    """Validate a cached model with the native structural checks.
+
+    A model name or :class:`ModelSpec` is resolved through the normal verified
+    cache path. An explicit path is checked against a known spec when its
+    filename matches one, then passed to the native verifier. No network access
+    occurs unless a model name needs to be downloaded by :func:`ensure_model`.
+    ``max_model_bytes`` bounds the Python-side read (default 512 MiB). The
+    returned mapping includes native metadata and the checked file's SHA-256
+    and byte size.
+    """
+    from . import _native  # noqa: PLC0415 - avoid importing ctypes at module import
+
+    if isinstance(max_model_bytes, bool) or not isinstance(max_model_bytes, int):
+        raise TypeError("max_model_bytes must be an integer")
+    if max_model_bytes <= 0:
+        raise ValueError("max_model_bytes must be > 0")
+    _native.check_decompression_limit(max_decompressed_bytes)
+    candidate, spec = _validation_target(name_or_path, offline)
+    registered_spec = any(spec is known for known in (*MODELS.values(), *AUX_MODELS.values()))
+    # The single read below performs existence, size and digest checks.
+    payload, size, digest = _read_model_for_validation(candidate, max_model_bytes)
+    expected = None
+    if spec is not None:
+        expected_size, expected = spec.size, spec.sha256
+        if spec.is_compressed and candidate.name == spec.filename.removesuffix(".xz"):
+            expected_size = spec.bin_size if spec.bin_size is not None else spec.size
+            expected = spec.bin_sha256 or spec.sha256
+        if size != expected_size:
+            raise ModelIntegrityError(
+                f"size mismatch for {candidate}: expected {expected_size} bytes, got {size}"
+            )
+        if digest.lower() != expected.lower():
+            raise ModelIntegrityError(
+                f"SHA-256 mismatch for {candidate}: expected {expected}, got {digest}"
+            )
+    native = _native.validate_model(payload, max_decompressed_bytes=max_decompressed_bytes)
+    return {
+        "path": str(candidate),
+        "size": size,
+        "sha256": digest,
+        "expected_sha256": expected if registered_spec else None,
+        # Only a verified digest from the built-in registry establishes origin.
+        "source": spec.url if registered_spec and spec is not None else None,
+        "trusted": registered_spec,
+        "native": native,
+    }
 
 
 def _marker_path(path: Path) -> Path:

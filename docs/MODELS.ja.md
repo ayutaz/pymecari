@@ -41,3 +41,16 @@ with pymecari.Analyzer("prons_pitch", offline=True) as analyzer:
 ## 0.5.1で変わった読み { #051-output-changes }
 
 モデル更新により「目下」などの読みが変わりました。0.5.0の結果を再現する場合はパッケージの版を固定してください。
+
+## 0.7開発版でモデルを検証する
+
+```python
+import pymecari
+
+report = pymecari.validate_model("prons_pitch", offline=True)
+print(report["sha256"])
+```
+
+保存済みのモデルのハッシュと内部構造を確認できます。ファイルのパスも指定できます。
+自作モデルは元のファイルを残し、想定したハッシュおよび評価文の出力と照合してください。
+構造の検証だけでは、読みが正しいかどうかは分かりません。

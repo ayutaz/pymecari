@@ -9,15 +9,18 @@ AGENTS.md のルール「submodule の SHA を勝手に動かさない。上流�
 **この作業だけの作業ブランチ**（例: `chore/upstream-models-YYYYMMDD`）で行う。進め方の基本は `pymecari-dev-workflow` skill。
 上流追従の PR も `develop` に通常マージする。`main` への反映は `pymecari-release` の `release/*` 経由で行う。
 調査だけのときは固定値を変更しない。上流への書き込みは行わない。
-0.6 の基準は `native/UPSTREAM_COMMIT` の Mecari `651b2de`、Mecari `models-20261226`、
-Google Tenji の空白モデル `models-20261227`。作業開始時に実ファイルから再確認する。
+0.6 の比較基準は Mecari `651b2de`、Mecari `models-20261226`、Google Tenji の空白モデル
+`models-20261227`。v0.7候補の現在の固定値は `native/UPSTREAM_COMMIT` の Mecari
+`4c44452e`、Gloop `22bea88f`、Subako NLP `44921e5e` である。作業開始時に実ファイルと
+各リポジトリの最新HEADを再確認する。最新Subako `546599a4` とGloop `697cb9aa` は候補固定値に
+まだ取り込まず、依存差分と学習・推論への影響を個別に記録する。
 
 上流の変更を採用したら `pymecari-dev-workflow` の「開発と同時に Pages を更新する」に従う。モデル一覧、読みの例、
 差分がある測定値と移行時の注意を日英で更新する。同じ条件で再計測していない数値に新しいモデル名を付けない。公開済みの事実と候補版を区別する。
 
 ## 1. 調べる
 
-`docs/audit/monitoring.md` の手順で対象コミットの台帳を作る。0.6 は `docs/audit/model-assets-v0.6.0.json` と比較する。終了コード 1 は上流との差、2 は確認失敗。新しい配布元を採用する場合は版別の台帳にも反映し、過去の測定記録を残す。
+`docs/audit/monitoring.md` の手順で対象コミットの台帳を作る。0.7 は `docs/audit/model-assets-v0.7.0.json`、公開済みの 0.6 は `docs/audit/model-assets-v0.6.0.json` と比較する。終了コード 1 は上流との差、2 は確認失敗。新しい配布元を採用する場合は版別の台帳にも反映し、過去の測定記録を残す。
 
 ```bash
 gh api repos/google/mecari/commits --jq '.[0:10][]|.sha[0:7]+" "+.commit.committer.date+" "+(.commit.message|split("\n")[0])'
@@ -57,6 +60,12 @@ done
 
 差分と適用順を確認し、上流で修正済みの変更は重ねない。`patches/README.md` に目的と根拠を残す。
 依存側のパッチも Bzlmod の順に確認する。特に 0007 の Tenji と 0016 の XZ・marisa-trie を確認する。
+
+0013の検索キャッシュ、0018の文内の特徴量再利用、0019の解決済みIDと辞書境界の再利用は個別に確認する。
+0019は0013と0018に依存する。基本特徴量に文脈やアクセントに依存する項目が増えた場合は、再利用の条件を見直す。上流で同等の処理が変わったときは、
+`docs/BUILDING.md` の Independent CLI comparison に沿ってパッチの有無だけが異なるビルドを作る。
+文頭の参照範囲、候補順、読みとアクセントの一致、重複の多い入力と異なる文での速度を調べる。
+共有ヘッダーが変わった場合は学習キットの再検証も記録する。
 
 ## 4. 固定値と CI
 
@@ -109,3 +118,14 @@ WSL の作業コピーに同期して、上流を同じコミットにし、`bui
 - **過去の測定記録は書き換えない**（BENCHMARKS.md の表、PIPER_PLUS.md の実測、README のベンチマーク。測った版が書いてある）。
 - CHANGELOG の `[Unreleased]` に、上流コミット、モデルの版、出力の変化（golden の差分の要約）、パッチの変更を書く。
 - 版の付け方は `pymecari-release` skill（API と C ABI が変わらなければ patch）。
+
+## Mecari と Tenji の互換性を再確認する
+
+Mecari の `b8abaefd` で旧ファイルAPIが削除された。これ以降を試すときは
+Tenji の `514f4f39` 以降と合わせ、0015の重複を確認する。
+[空白の境界例](../../../docs/audit/v070-upstream.md)は通常のJSUTと分け、
+5モデルで文字位置・トークン・発音・アクセント句を比較する。
+0013は0018・0019が使う一括検索も提供する。キャッシュだけを測るときは
+インターフェースと候補順を維持し、モデル内蔵キャッシュ、否定判定用のフィルター、
+追加の検索結果キャッシュを区別する。パッチ変更後は実体から
+`scripts/ci/native_catalog.json` の `sdist.patches` を再計算して照合する。

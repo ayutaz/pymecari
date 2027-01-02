@@ -62,3 +62,7 @@ Model loading is a one-time cost if you reuse the analyzer. See the [startup and
 ### Earlier model releases { #モデルのリリース間の比較models-20261212--models-20261217 }
 
 [Compare the December 12 and December 17 models](https://ayutaz.github.io/pymecari/ja/BENCHMARKS/#モデルのリリース間の比較models-20261212--models-20261217) in Japanese.
+
+## What the development measurements cover
+
+[CPU throughput](benchmarks/v0.7.0-perf.md#native-feature-reuse) and [reading quality](benchmarks/v0.7.0.md#quality-trials) were measured separately. The 0.7 figures describe development builds.

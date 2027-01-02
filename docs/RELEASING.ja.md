@@ -16,3 +16,16 @@
 ## 0.6.0の公開記録 { #060-publication-record }
 
 [配布ファイル](https://github.com/ayutaz/pymecari/releases/tag/v0.6.0)と[インストール試験の結果](PLATFORMS.md#v060-release-evidence)を確認できます。
+
+## 0.7の公開候補を確認する { #07-candidate-checks }
+
+[公開前の検証記録](audit/v070.md)を見て、確認したコミットと実行結果を照合します。
+開発用のPRは通常のマージで develop へ統合します。公開候補は main から作った
+release/v0.7.0 にまとめ、検証した develop とファイルが一致することを確認します。
+公開承認後に main へスカッシュで取り込み、タグを付ける前にもう一度検証します。
+
+### 比較結果を掲載する時期 { #publishing-the-benchmark-comparison }
+
+開発版の比較は参考値です。公開用の同じ環境で配布物を測り直し、各ライブラリの版、
+入力、採点方法、CPU、スレッド数を明記します。日英の表と元データを照合し、
+正式な比較は0.7.0の公開に合わせて掲載します。

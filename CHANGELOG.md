@@ -10,6 +10,44 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 ## [Unreleased]
 
+## 0.7.0 - Pending publication
+
+### Added
+
+- Compare ranked pronunciation paths and inspect disagreement spans with
+  `Analyzer.analyze_nbest()`, `Analyzer.analyze_ambiguity()` and their CLI equivalents.
+  Scores are uncalibrated. Alternate paths can have identical pronunciations.
+- Build a resumable SQLite review index from JSONL or Parquet and add selected
+  analysis columns to Arrow record batches. Arrow remains optional.
+- Inspect model provenance and structure with `validate_model()`. Native ABI v1
+  adds validation in minor 11 and bounded N-best output in minor 12.
+- Render escaped HTML ruby, read a restricted set of ruby and SSML annotations,
+  and pass candidate paths to the optional g2pflow adapter.
+- Allow a compatible parent model and explicit path and accent training settings.
+  Continuation starts from the parent weights with fresh optimizer state.
+  `train --user-dictionary` now accepts a separate pronunciation lexicon
+  and reports overlap with development and holdout targets.
+- Add an opt-in `kana_numbers` context profile and retain variation
+  selectors when reporting unknown ideographs.
+
+### Changed
+
+- Pin Google Mecari at `4c44452` and use its sized loading and validation routines.
+  Check custom models before deploying this update.
+- Reuse character features across competing candidates in each sentence and
+  build shared accent key prefixes once per label.
+- Reuse resolved features and dictionary boundary checks. Short word keys can
+  remain in memory for the lifetime of the analyzer. Plain pronunciation output
+  skips token construction on pronunciation-only models.
+- Group node feature lookups and skip absent keys using a filter built during
+  model validation. This trades extra model loading time and memory for higher
+  throughput on the [tested Linux workloads](docs/benchmarks/v0.7.0-perf.md#single-call-throughput).
+- Filter candidate pairs before computing near-duplicate similarity in
+  training data. Repetitive inputs may still require all comparisons.
+- Check completed shard digests on resume when the manifest includes them.
+  Keep existing 0.6 jobs and their checkpoints on the version that created them.
+
+
 ## [0.6.0] - 2027-01-01
 
 Pronunciation-to-phone mapping and braille output can change. Pin

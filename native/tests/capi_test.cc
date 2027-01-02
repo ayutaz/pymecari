@@ -31,6 +31,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/types/span.h"
 #include "gtest/gtest.h"
 #include "lzma.h"
 #include "mecari/japanese_model_linear.lite.fbs.h"
@@ -38,6 +39,7 @@
 #include "pymecari/mecari_capi.h"
 #include "pymecari_native/src/batch.h"
 #include "pymecari_native/src/engine.h"
+#include "subako_nlp/structured_perceptron/feature_indexer.h"
 
 #if defined(__APPLE__)
 #include <mach/mach.h>
@@ -153,6 +155,16 @@ CallResult Create(const std::string& data, MecariEngine** engine,
   return Take(rc, nullptr, 0, err);
 }
 
+CallResult ValidateModel(const std::string& data, uint64_t max_bytes = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_validate_model(
+      reinterpret_cast<const uint8_t*>(data.data()), data.size(), max_bytes, 0,
+      &out, &len, &err);
+  return Take(rc, out, len, err);
+}
+
 CallResult Analyze(const MecariEngine* engine, const std::string& text) {
   char* out = nullptr;
   char* err = nullptr;
@@ -160,6 +172,17 @@ CallResult Analyze(const MecariEngine* engine, const std::string& text) {
   const int rc = mecari_engine_analyze_json(engine, text.data(), text.size(),
                                             &out, &len, &err);
   if (rc == MECARI_OK) EXPECT_EQ(err, nullptr);
+  return Take(rc, out, len, err);
+}
+
+CallResult AnalyzeNBest(const MecariEngine* engine, const std::string& text,
+                        size_t nbest_size, uint64_t max_output_bytes = 0) {
+  char* out = nullptr;
+  char* err = nullptr;
+  size_t len = 0;
+  const int rc = mecari_engine_analyze_nbest_json(
+      engine, text.data(), text.size(), nbest_size, max_output_bytes, &out,
+      &len, &err);
   return Take(rc, out, len, err);
 }
 
@@ -303,6 +326,11 @@ TEST(CapiTest, NullArguments) {
             MECARI_INVALID_ARGUMENT);
   mecari_free(err);
   err = nullptr;
+  EXPECT_EQ(mecari_engine_analyze_nbest_json(nullptr, "a", 1, 1, 0, &out,
+                                             &len, &err),
+            MECARI_INVALID_ARGUMENT);
+  mecari_free(err);
+  err = nullptr;
   EXPECT_EQ(mecari_normalize(nullptr, 5, 0, &out, &len, &err),
             MECARI_INVALID_ARGUMENT);
   mecari_free(err);
@@ -380,6 +408,35 @@ TEST(CapiModelTest, CorruptRealModels) {
   ASSERT_EQ(ok.rc, MECARI_OK) << ok.err;
   EXPECT_EQ(Analyze(engine, "今日").rc, MECARI_OK);
   mecari_engine_destroy(engine);
+}
+
+TEST(CapiModelTest, ValidateModelRejectsCorruptionAndReportsMetadata) {
+  REQUIRE_MODEL(xz, "readings");
+  const std::string raw = XzDecompressForTest(*xz);
+  ASSERT_FALSE(raw.empty());
+
+  const CallResult valid = ValidateModel(raw);
+  ASSERT_EQ(valid.rc, MECARI_OK) << valid.err;
+  EXPECT_FALSE(valid.out.empty());
+  EXPECT_NE(valid.out.find("model_kind"), std::string::npos);
+
+  const std::string truncated = raw.substr(0, raw.size() / 2);
+  const CallResult bad_truncated = ValidateModel(truncated);
+  EXPECT_EQ(bad_truncated.rc, MECARI_INVALID_ARGUMENT) << bad_truncated.err;
+  EXPECT_TRUE(bad_truncated.out.empty());
+  EXPECT_FALSE(bad_truncated.err.empty());
+
+  std::string wrong_id = raw;
+  ASSERT_GE(wrong_id.size(), 8u);
+  std::memcpy(wrong_id.data() + 4, "ZZZZ", 4);
+  const CallResult bad_header = ValidateModel(wrong_id);
+  EXPECT_EQ(bad_header.rc, MECARI_INVALID_ARGUMENT) << bad_header.err;
+  EXPECT_TRUE(bad_header.out.empty());
+  EXPECT_FALSE(bad_header.err.empty());
+
+  const CallResult over_limit = ValidateModel(raw, raw.size() - 1);
+  EXPECT_EQ(over_limit.rc, MECARI_RESOURCE_EXHAUSTED) << over_limit.err;
+  EXPECT_TRUE(over_limit.out.empty());
 }
 
 class PerModelTest : public ::testing::TestWithParam<const char*> {};
@@ -542,6 +599,26 @@ TEST_P(PerModelTest, InfoReportsExactPronTypeAndPitchCapability) {
                       (has_pitch ? "true" : "false")),
             std::string::npos)
       << info;
+  mecari_engine_destroy(engine);
+}
+
+TEST_P(PerModelTest, NBestIsBoundedAndCarriesCandidateMetadata) {
+  REQUIRE_MODEL(xz, GetParam());
+  MecariEngine* engine = nullptr;
+  ASSERT_EQ(Create(*xz, &engine).rc, MECARI_OK);
+  const CallResult result = AnalyzeNBest(engine, "今日はいい天気です。", 2);
+  ASSERT_EQ(result.rc, MECARI_OK) << result.err;
+  EXPECT_NE(result.out.find("\"requested\":2"), std::string::npos);
+  EXPECT_NE(result.out.find("\"returned\":"), std::string::npos);
+  EXPECT_NE(result.out.find("\"candidate_completeness\":\"unknown\""),
+            std::string::npos);
+  EXPECT_NE(result.out.find("\"rank\":1"), std::string::npos);
+  EXPECT_NE(result.out.find("\"pron\":"), std::string::npos);
+  EXPECT_NE(result.out.find("\"score\":"), std::string::npos);
+  EXPECT_NE(result.out.find("\"tokens\":["), std::string::npos);
+  EXPECT_NE(result.out.find("\"normalized_text\":"), std::string::npos);
+  EXPECT_EQ(AnalyzeNBest(engine, "a", 0).rc, MECARI_INVALID_ARGUMENT);
+  EXPECT_EQ(AnalyzeNBest(engine, "a", 65).rc, MECARI_INVALID_ARGUMENT);
   mecari_engine_destroy(engine);
 }
 
@@ -752,6 +829,45 @@ const subako_nlp::FeatureLookupCache* NodeLookupCache(
       root->node_scorer_nested_root()->indexer());
   if (indexer_out != nullptr) *indexer_out = indexer;
   return indexer->lookup_cache();
+}
+
+TEST(CapiModelTest, GroupedLookupPreservesFeatureOrderAndDuplicates) {
+  if (ModelDir().empty()) GTEST_SKIP() << "MECARI_TEST_MODEL_DIR not set";
+  auto bytes = ReadModel("prons");
+  if (!bytes) GTEST_SKIP() << "prons not available";
+  std::string raw = XzDecompressForTest(*bytes);
+  subako_nlp::FeatureIndexerData* data = nullptr;
+  NodeLookupCache(&raw, &data);
+  ASSERT_NE(data, nullptr);
+  auto grouped = subako_nlp::FeatureIndexer::New(data);
+  ASSERT_TRUE(grouped->Validate().ok());
+  // Same validated bytes, independent scalar decoder without the filter.
+  auto scalar = subako_nlp::FeatureIndexer::New(data);
+  ASSERT_TRUE(scalar->status().ok());
+  using Feature = subako_nlp::IndexedFloatFeature;
+  std::vector<Feature> entries;
+  EXPECT_EQ(grouped->ResolveFingerprints(absl::MakeSpan(entries)), 0u);
+  entries.push_back({0, 1.0f});
+  entries.push_back({UINT32_MAX, -1.0f});
+  std::mt19937 random(43);
+  for (int i = 0; i < 65536; ++i) {
+    const auto fp = static_cast<uint32_t>(random());
+    entries.push_back({fp, 0.5f});
+    entries.push_back({fp, 1.0f});
+  }
+  std::vector<Feature> expected;
+  for (const auto& entry : entries) {
+    const auto id = scalar->idFromFingerprint(entry.index);
+    if (id != Feature::kInvalidIndex) expected.push_back({id, entry.value});
+  }
+  ASSERT_FALSE(expected.empty());
+  ASSERT_LT(expected.size(), entries.size());
+  ASSERT_EQ(grouped->ResolveFingerprints(absl::MakeSpan(entries)),
+            expected.size());
+  for (size_t i = 0; i < expected.size(); ++i) {
+    EXPECT_EQ(entries[i].index, expected[i].index);
+    EXPECT_EQ(entries[i].value, expected[i].value);
+  }
 }
 
 TEST(CapiModelTest, RejectsMalformedStaticLookupCache) {

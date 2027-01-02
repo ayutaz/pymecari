@@ -105,6 +105,18 @@ _SPANS = re.compile(
     + "|".join(p.pattern for p in (_ERA, _DURATION, _SIGNED, _RANGE, _DATE, _TIME, _AMOUNT))
     + r")(?![a-zA-Z0-9.:])"
 )
+# Mecari models can occasionally read the particle ``は`` as ``ハ`` when a
+# following number is spelled out in kana.  This is intentionally an opt-in,
+# source-derived rule.  The whole following kana span is retained as literal
+# context, so it cannot rewrite unrelated occurrences of ``は`` in another
+# sentence.
+_KANA_NUMBER_HEAD = (
+    "ぜろ|れい|いち|さん|よん|ご|ろく|なな|しち|はち|きゅう|じゅう|ひゃく|せん|まん|おく|"
+    "ちょう|ろっぴゃく"
+)
+_KANA_NUMBER_AFTER_PARTICLE = re.compile(
+    r"は(?P<separator>[、,、\u3000 ]*)(?P<right>(?:" + _KANA_NUMBER_HEAD + r")[ぁ-んー]*)"
+)
 
 
 def _integer(value: int) -> str:
@@ -339,7 +351,7 @@ _TERMS.update(
         },
     }
 )
-AVAILABLE_GROUPS = (*GROUPS, *(k for k in _TERMS if k not in GROUPS))
+AVAILABLE_GROUPS = (*GROUPS, "kana_numbers", *(k for k in _TERMS if k not in GROUPS))
 _CONTEXT = [
     ("人気", "ひとけ", ["を感じ", "が消", "の途絶"]),
     (
@@ -436,6 +448,19 @@ def _version_rules(text: str) -> Iterator[ContextRule]:
         )
 
 
+def _kana_number_rules(text: str) -> Iterator[ContextRule]:
+    """Create literal fixes for ``は`` before kana-written numbers.
+
+    The source text is part of the rule context.  This keeps the correction
+    opt-in and avoids turning a general ``は -> わ`` rewrite into a new source
+    of lexical errors.
+    """
+    folded = _fold(text)
+    for match in _KANA_NUMBER_AFTER_PARTICLE.finditer(folded):
+        right = match.group("separator") + match.group("right")
+        yield ContextRule("は", "わ", right=right)
+
+
 def _rules(group: str, texts: Iterable[str]) -> Iterator[ContextRule]:
     if group == "numbers":
         for text in texts:
@@ -444,6 +469,9 @@ def _rules(group: str, texts: Iterable[str]) -> Iterator[ContextRule]:
                     yield ContextRule(m[0], pron)
     elif group == "context":
         yield from _context_rules()
+    elif group == "kana_numbers":
+        for text in texts:
+            yield from _kana_number_rules(text)
     elif group in _TERMS:
         for word, pron in _TERMS[group].items():
             yield ContextRule(word, pron)
@@ -455,12 +483,14 @@ def profile(texts: Iterable[str] = (), *, groups: Iterable[str] = GROUPS) -> Con
     """Compile a finite NFKC profile. Numeric rules cover only observed expressions."""
     selected = dict.fromkeys(groups)
     compiled = dict.fromkeys(rule for group in selected for rule in _rules(group, ()))
-    dynamic = [g for g in selected if g in ("numbers", "versions")]
+    dynamic = [g for g in selected if g in ("numbers", "versions", "kana_numbers")]
     if dynamic:
         for text in texts:
             for group in dynamic:
                 if group == "versions":
                     compiled.update(dict.fromkeys(_version_rules(text)))
+                elif group == "kana_numbers":
+                    compiled.update(dict.fromkeys(_kana_number_rules(text)))
                 else:
                     compiled.update(dict.fromkeys(_rules(group, (text,))))
     return ContextDictionary(

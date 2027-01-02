@@ -1,18 +1,18 @@
 {
-  "lock": "38c3ec985ba2dd109bf4c2b975172a6b91b7ba6f3d25cc971a6f746e6b146b20",
+  "lock": "428487a08ca160b8838ed76fe154459142619b9339d6c7c25169033e6782abb3",
   "sdist": {
-    "upstream": "48571aee13a9f8b89421070c567b996b89566b90455953c1667c75af962245a3",
-    "patches": "cc1e23549ce0956c1b817b2d06e4bf52865146beb528f13fd5d51e8219f08aab"
+    "upstream": "775e57ba7aa8d4dd4187ac4a0293ba92ffd97a5bb59d32257ef8a73c60da91b9",
+    "patches": "725aac93253f3900dfb6c1523cd2d30a400529696c717f7c5fd7472e897001f0"
   },
   "modules": [
-    "10840792f1b27f90f92de11fdd3189331956bda91ce3abe36db452ba34d6a703",
-    "0afe937e3deabeba556c2e091b887fd6705eccd57ed113265be3cc1de68a1a05"
+    "d6e3ca9907fbfb1c348b85d6d406e09ef717e786846f283c1b19858d46fd89eb",
+    "77d43e3b069c80885241a2d77ad4600360e4e0c6b827c8d30adc2c765fb2dd0e"
   ],
   "repositories": {
     "workspace": {
       "component": {
         "name": "Google Mecari",
-        "version": "651b2de4fb15f51c9ceccc2aceebbc10442ab7a1",
+        "version": "4c44452e73ad097f327999efd3e6e4d7a26811dd",
         "license": "Apache-2.0",
         "source": "https://github.com/google/mecari"
       },
@@ -39,7 +39,7 @@
     "gloop+": {
       "component": {
         "name": "Gloop",
-        "version": "ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b",
+        "version": "22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f",
         "license": "Apache-2.0",
         "source": "https://github.com/abseil/gloop"
       },
@@ -48,7 +48,7 @@
     "subako_nlp+": {
       "component": {
         "name": "Subako NLP",
-        "version": "56c1f956ba336cbff24255c93a65836b8e9fe93d",
+        "version": "44921e5e8d7a62875551f6dbada50edb667d1943",
         "license": "Apache-2.0",
         "source": "https://github.com/google/subako-nlp"
       },

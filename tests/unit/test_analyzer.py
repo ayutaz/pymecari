@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 import pymecari
-from pymecari import AnalysisResult, PymecariError
+from pymecari import AnalysisCandidate, AnalysisResult, PymecariError
 from pymecari import analyzer as analyzer_mod
 
 
@@ -120,6 +120,135 @@ def test_diagnostics_is_explicit_and_bounded(make_analyzer: Callable[..., Any]) 
     assert calls == [("東京", 4096)]
     with pytest.raises(ValueError, match="max_output_bytes"):
         a.diagnostics("東京", max_output_bytes=-1)
+
+
+@pytest.mark.parametrize("limit", [-1, (16 << 20) + 1, 2**64, 2**64 + 1])
+def test_bounded_json_rejects_invalid_limits_before_dispatch(
+    make_analyzer: Callable[..., Any], limit: int
+) -> None:
+    with make_analyzer() as a:
+        for method in (a.diagnostics, a.analyze_nbest):
+            with pytest.raises(ValueError, match="max_output_bytes"):
+                method("東京", max_output_bytes=limit)
+
+
+def test_candidate_byte_spans_share_utf8_cursor() -> None:
+    tokens = (
+        {"surface": "𠮷", "pron": "よし", "orig_byte_begin": 0, "orig_byte_end": 4},
+        {"surface": "野", "pron": "の", "orig_byte_begin": 4, "orig_byte_end": 7},
+        {"surface": "野", "pron": "の", "orig_byte_begin": 5, "orig_byte_end": 7},
+    )
+    candidate = AnalysisCandidate(rank=1, pron="よしの", tokens=tokens)
+    assert analyzer_mod._candidate_token_records("𠮷野", candidate, 0) == (
+        (0, 1, "𠮷", "よし", 0),
+        (1, 2, "野", "の", 0),
+    )
+
+
+def test_nbest_and_ambiguity_are_opt_in(make_analyzer: Callable[..., Any]) -> None:
+    a = make_analyzer()
+
+    def analyze_nbest(text: str, k: int = 5) -> dict[str, Any]:
+        assert text == "東京"
+        assert k == 3
+        return {
+            "normalized_text": text,
+            "candidates": [
+                {
+                    "rank": 1,
+                    "pron": "とうきょう",
+                    "score": -1.0,
+                    "tokens": [{"start": 0, "end": 2, "surface": "東京", "pron": "とうきょう"}],
+                },
+                {
+                    "rank": 2,
+                    "pron": "ひがしきょう",
+                    "score": -2.0,
+                    "tokens": [{"start": 0, "end": 2, "surface": "東京", "pron": "ひがしきょう"}],
+                },
+            ],
+        }
+
+    a.fake_engine.analyze_nbest = analyze_nbest  # type: ignore[attr-defined]
+    candidates = a.analyze_nbest("東京", k=3)
+    assert [candidate.pron for candidate in candidates] == ["とうきょう", "ひがしきょう"]
+    assert candidates[0].score == -1.0
+    report = a.analyze_ambiguity("東京", k=3)
+    assert report.spans[0].to_dict() == {
+        "start": 0,
+        "end": 2,
+        "surface": "東京",
+        "readings": ["とうきょう", "ひがしきょう"],
+        "reason": "candidate_disagreement",
+        "byte_start": 0,
+        "byte_end": 6,
+    }
+
+
+def test_nbest_requires_native_candidate_api(make_analyzer: Callable[..., Any]) -> None:
+    with pytest.raises(PymecariError, match="candidate API"):
+        make_analyzer().analyze_nbest("東京")
+
+
+def test_ambiguity_does_not_report_segmentation_only_difference(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+
+    def analyze_nbest(text: str, k: int = 5) -> dict[str, Any]:
+        return {
+            "normalized_text": text,
+            "candidates": [
+                {
+                    "rank": 1,
+                    "pron": "abc",
+                    "tokens": [{"start": 0, "end": 2, "surface": "東京", "pron": "abc"}],
+                },
+                {
+                    "rank": 2,
+                    "pron": "abc",
+                    "tokens": [
+                        {"start": 0, "end": 1, "surface": "東", "pron": "a"},
+                        {"start": 1, "end": 2, "surface": "京", "pron": "bc"},
+                    ],
+                },
+            ],
+        }
+
+    a.fake_engine.analyze_nbest = analyze_nbest  # type: ignore[attr-defined]
+    assert a.analyze_ambiguity("東京", k=2).spans == ()
+
+
+def test_ambiguity_joins_common_boundary_candidates(
+    make_analyzer: Callable[..., Any],
+) -> None:
+    a = make_analyzer()
+
+    def analyze_nbest(text: str, k: int = 5) -> dict[str, Any]:
+        return {
+            "normalized_text": text,
+            "candidates": [
+                {
+                    "rank": 1,
+                    "pron": "もくか",
+                    "tokens": [
+                        {"start": 0, "end": 1, "surface": "目", "pron": "もく"},
+                        {"start": 1, "end": 2, "surface": "下", "pron": "か"},
+                    ],
+                },
+                {
+                    "rank": 2,
+                    "pron": "もっか",
+                    "tokens": [{"start": 0, "end": 2, "surface": "目下", "pron": "もっか"}],
+                },
+            ],
+        }
+
+    a.fake_engine.analyze_nbest = analyze_nbest  # type: ignore[attr-defined]
+    report = a.analyze_ambiguity("目下", k=2)
+    assert [(span.start, span.end, span.readings) for span in report.spans] == [
+        (0, 2, ("もくか", "もっか"))
+    ]
 
 
 def test_close_is_idempotent_and_blocks_further_use(make_analyzer: Callable[..., Any]) -> None:
@@ -409,3 +538,23 @@ def test_g2p_close_propagates_with_retained_inner_stream(make_analyzer, monkeypa
     assert next(stream) == a.g2p("東京")
     stream.close()
     assert closed == [True]
+
+
+def test_ambiguity_uses_whole_token_groups_and_separate_adjacent_spans(make_analyzer):
+    def candidate(rank, segments):
+        tokens = tuple(
+            {"start": lo, "end": hi, "surface": text[lo:hi], "pron": pron}
+            for lo, hi, pron in segments
+        )
+        return AnalysisCandidate(rank, "".join(t["pron"] for t in tokens), tokens=tokens)
+
+    text = "🌸東京橋下"
+    candidates = (
+        candidate(1, [(1, 3, "とーきょー"), (3, 4, "はし"), (4, 5, "した")]),
+        candidate(2, [(1, 2, "とー"), (2, 3, "きょー"), (3, 4, "ばし"), (4, 5, "か")]),
+    )
+    report = make_analyzer()._ambiguity_from_candidates(text, candidates)
+    assert [(s.surface, s.byte_start, s.byte_end) for s in report.spans] == [
+        ("橋", 10, 13),
+        ("下", 13, 16),
+    ]

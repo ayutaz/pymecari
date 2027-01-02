@@ -111,7 +111,14 @@ def test_readme_links_match_in_both_languages() -> None:
         errors: list[str] = []
         check_dist.description("\n" + readme, filename, errors)
         assert not errors
-        links.append(sorted(re.findall(r"\]\(([^)]+)\)", readme)))
+        pages = "https://ayutaz.github.io/pymecari/"
+        targets = re.findall(r"\]\(([^)]+)\)", readme)
+        local = [target for target in targets if target.startswith(pages)]
+        assert local
+        for target in local:
+            assert target.startswith(pages + "ja/") == (filename == "README_ja.md")
+        # Compare the complete path, anchor and multiplicity after checking the locale.
+        links.append(sorted(target.replace(pages + "ja/", pages, 1) for target in targets))
     assert links[0] == links[1]
 
 

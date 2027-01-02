@@ -2203,6 +2203,49 @@ def _cmd_diagnostics(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_nbest(args: argparse.Namespace) -> int:
+    """Print opt-in native N-best candidates as JSON lines."""
+    texts: Sequence[str] | Iterator[str] = args.text or (line.rstrip("\r\n") for line in sys.stdin)
+    try:
+        with Analyzer(args.model, model_path=args.model_path, offline=args.offline) as analyzer:
+            for text in texts:
+                kwargs = {"k": args.k}
+                if args.max_output_bytes:
+                    kwargs["max_output_bytes"] = args.max_output_bytes
+                candidates = analyzer.analyze_nbest(text, **kwargs)
+                sys.stdout.write(
+                    json.dumps(
+                        {
+                            "text": text,
+                            "candidates": [candidate.to_dict() for candidate in candidates],
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+    except (PymecariError, ValueError, TypeError) as exc:
+        _err(str(exc))
+        return 2
+    return 0
+
+
+def _cmd_ambiguity(args: argparse.Namespace) -> int:
+    """Print raw N-best disagreement spans as JSON lines."""
+    texts: Sequence[str] | Iterator[str] = args.text or (line.rstrip("\r\n") for line in sys.stdin)
+    try:
+        with Analyzer(args.model, model_path=args.model_path, offline=args.offline) as analyzer:
+            for text in texts:
+                kwargs = {"k": args.k}
+                if args.max_output_bytes:
+                    kwargs["max_output_bytes"] = args.max_output_bytes
+                report = analyzer.analyze_ambiguity(text, **kwargs)
+                sys.stdout.write(json.dumps(report.to_dict(), ensure_ascii=False) + "\n")
+    except (PymecariError, ValueError, TypeError) as exc:
+        _err(str(exc))
+        return 2
+    return 0
+
+
 def _tenji_result_dict(result: TenjiResult) -> dict[str, Any]:
     """Serialize a Tenji result while keeping byte and code-point offsets explicit."""
 
@@ -2623,6 +2666,43 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
     p.set_defaults(func=_cmd_diagnostics)
 
     p = sub.add_parser(
+        "nbest",
+        help="print opt-in native N-best reading candidates as JSON lines",
+    )
+    p.add_argument("text", nargs="*", help="text arguments; read UTF-8 lines from stdin if omitted")
+    p.add_argument("-k", type=_positive_int, default=5, help="maximum candidate count (1-64)")
+    p.add_argument(
+        "--max-output-bytes",
+        type=_memory_arg,
+        default=0,
+        metavar="BYTES|MiB|GiB",
+        help="candidate JSON limit (default: native limit)",
+    )
+    _add_model_args(p)
+    p.set_defaults(func=_cmd_nbest)
+
+    p = sub.add_parser(
+        "ambiguity",
+        help="print raw N-best disagreement spans as JSON lines",
+    )
+    p.add_argument("text", nargs="*", help="text arguments; read UTF-8 lines from stdin if omitted")
+    p.add_argument(
+        "-k",
+        type=_positive_int,
+        default=5,
+        help="candidate count used for disagreement detection (1-64)",
+    )
+    p.add_argument(
+        "--max-output-bytes",
+        type=_memory_arg,
+        default=0,
+        metavar="BYTES|MiB|GiB",
+        help="candidate JSON limit (default: native limit)",
+    )
+    _add_model_args(p)
+    p.set_defaults(func=_cmd_ambiguity)
+
+    p = sub.add_parser(
         "tenji",
         help="convert Japanese text, kana, or Unicode braille using Google Tenji",
     )
@@ -2697,6 +2777,15 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915
 
     _review_cli.register(
         sub.add_parser("readings", help="manage profiles, corrections and trained models")
+    )
+
+    from . import _review_index_cli  # noqa: PLC0415 - CLI only
+
+    _review_index_cli.register(
+        sub.add_parser(
+            "review-dataset",
+            help="build and page a SQLite sidecar for opt-in dataset review",
+        )
     )
 
     _training.register(

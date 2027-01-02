@@ -8,7 +8,29 @@ loads that library with `ctypes`. Structured analysis results use compact JSON
 (or the verbose compatibility path)
 and become frozen dataclasses on the Python side; pronunciation-only batches use
 UTF-8 string views without JSON. The native library
-is built *inside* the pinned upstream source tree with Bazel, with the portability and lookup-cache patches listed in `patches/README.md`.
+is built *inside* the pinned upstream source tree with Bazel. See
+`patches/README.md` for portability fixes and inference optimizations.
+Patches 0018 and 0019 share resolved character features at word boundaries
+within one sentence. Patch 0013 resolves each new group in order. Every
+candidate still receives its original features in the original order.
+Debugging and training collection continue to use immediate lookup.
+
+For feature versions 3 and later, an extractor that owns its index can
+retain up to 1,024 short basic feature groups across calls. Each key contains
+up to 48 bytes of surface text, character categories and pronunciation.
+Entries stay in memory until replacement or extractor destruction, even
+when the Python result cache is off. Hashes select slots. Exact byte
+comparisons decide whether to reuse them. Concurrent calls skip the table
+if another caller holds it. A failed allocation also skips this optimization.
+
+For a pronunciation-only analyzer, plain kana output concatenates the
+selected readings directly. Structured results still track normalization
+edits and construct tokens.
+
+The embedded cache has priority. A bounded filter built from validated keys
+can rule out a decoder lookup after a cache miss. A possible match still
+requires the exact memo or decoder result. Concurrent readers can safely
+fall back to the original path until the immutable filter is published.
 
 ```
  Python API          pymecari: reading() / pronunciation() / accent() / g2p() / analyze()
@@ -27,7 +49,7 @@ is built *inside* the pinned upstream source tree with Bazel, with the portabili
         |
         |  C++20, no exceptions
         v
- Mecari C++ core     third_party/mecari (git submodule, pinned 651b2de4fb15f51c9ceccc2aceebbc10442ab7a1)
+ Mecari C++ core     third_party/mecari (git submodule, pinned 4c44452e73ad097f327999efd3e6e4d7a26811dd for the v0.7 candidate)
                      + statically linked deps: abseil, gloop, subako_nlp, flatbuffers,
                        ICU (+ embedded data slice), xz/liblzma, re2, xxhash, marisa-trie,
                        libunibreak, libstdc++/libgcc (Linux), ...
@@ -120,8 +142,10 @@ committed worker streams through the single-process writer. The parent bounds
 active jobs; row buffers stay bounded, but footer/checkpoint metadata still grows
 with group/part count. Memory limits are advisory startup estimates, not OS caps.
 The existing Analyzer signatures remain backward compatible; new C ABI entry points
-are minor-versioned. Current verification and remaining release gates are recorded in
-the [0.6 audit](audit/v060.md). The [training kit](TRAINING.md) is separate from inference wheels.
+are minor-versioned. The v0.7 candidate's upstream pins and remaining release gates
+are recorded in the [v0.7 upstream audit](audit/v070-upstream.md); the [0.6 audit](audit/v060.md)
+is retained as a historical comparison. The [training kit](TRAINING.md) is separate
+from inference wheels.
 
 The internal interfaces between these modules are fixed in
 [design/python_api_contract.md](design/python_api_contract.md).
@@ -221,7 +245,8 @@ Functions of ABI v1. This is the complete list (the same names as
 `native/mecari_capi.def`). Minor versions only add functions; a binding checks
 `mecari_capi_abi_minor_version()` before it uses them. A library older than
 minor 1 does not have that symbol (minor 0). pymecari 0.1.0 shipped minor 0;
-pymecari 0.2.0 ships minor 4; 0.6 retains ABI 1.10 from 0.5.1.
+pymecari 0.2.0 ships minor 4; 0.6 retains ABI 1.10 from 0.5.1; 0.7 adds
+minor 11 model validation and minor 12 bounded N-best analysis.
 
 | Minor | Function | Purpose |
 |---|---|---|
@@ -251,6 +276,8 @@ pymecari 0.2.0 ships minor 4; 0.6 retains ABI 1.10 from 0.5.1.
 | 8 | `mecari_cancel_flag_store()` | Atomic update of a caller-owned batch cancellation flag. |
 | 9 | `MECARI_INPUT_LTSV` for `mecari_engine_analyze_ex()` | One LTSV sentence with mcorpus or LTSV output. Check minor 9 before sending this format. |
 | 10 | `MECARI_OUTPUT_PARTS_JSON` | Normalized text, flags and ordered pronunciation parts without token surfaces or offsets. |
+| 11 | `mecari_engine_validate_model()` | Validate a supplied model with bounded decompression and sized parsing. |
+| 12 | `mecari_engine_analyze_nbest_json()` | Opt-in bounded N-best candidates with rank, raw finite Viterbi path score, pronunciation, code-point token spans and the established per-candidate analysis JSON. Scores are model path scores, never calibrated probabilities; `candidate_completeness` is `unknown`. `nbest_size` is 1–64 and output is capped. |
 
 The header is the specification (argument order, formats, error cases). A
 `MecariPronAligner*` follows the same rules as a `MecariEngine*`: immutable
@@ -278,7 +305,7 @@ The per-model tables retain their measured version, OS and loading mode.
 incompatible change of the header **or** of the JSON schema, and the Python
 side's `EXPECTED_ABI_VERSION` is bumped in the same change. Compatible additions
 (a new optional JSON field, a new function) do not bump the ABI version; new
-functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `10`). Bindings must
+functions bump `MECARI_CAPI_ABI_MINOR_VERSION` (currently `12`). Bindings must
 ignore unknown JSON fields.
 The same compatibility rule is recorded in [CONTRIBUTING.md](../CONTRIBUTING.md#changing-the-contracts).
 
@@ -446,7 +473,9 @@ run before anything else touches the data.
 
 The `tenji` model and Google Tenji converter are community binding features. The Python and C ABI
 paths have separate [reference comparisons](audit/v060.md) and
-[versioned wheel checks](PLATFORMS.md). Kana/Unicode-braille conversion requires no model.
+[versioned wheel checks](PLATFORMS.md). The v0.7 candidate's upstream and dependency
+comparison is in [the upstream audit](audit/v070-upstream.md). Kana/Unicode-braille
+conversion requires no model.
 
 ### Memory-mapped model cache
 

@@ -43,6 +43,49 @@ def test_validate_no_tools_or_models(tmp_path, capsys):
     assert _training._sample(sample()).markup() == "[目下]{もっか}の課題"
 
 
+def test_user_training_dictionary_is_validated_and_recorded(tmp_path, capsys):
+    args = inputs(tmp_path)
+    dictionary = tmp_path / "dictionary.tsv"
+    dictionary.write_text("固有語\tこゆうご\n", encoding="utf8")
+    assert cli.main([*args, "--check", "--user-dictionary", str(dictionary)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["user_dictionary_entries"] == 1
+    assert report["user_dictionary_dev_matches"] == 0
+    assert report["user_dictionary_holdout_matches"] == 0
+    assert report["inputs"]["user_dictionary"] == _training._hash(dictionary)
+
+
+@pytest.mark.parametrize(
+    ("contents", "message"),
+    [
+        ("固有語\tこゆうご\n固有語\tこゆうご\n", "duplicate surface"),
+        ("固有語\tこゆうご\t1\n", "accent_type"),
+        ("目下\tめした\n", "conflicts with approved"),
+    ],
+)
+def test_user_training_dictionary_rejects_duplicates_accent_and_conflicts(
+    tmp_path, contents, message, capsys
+):
+    args = inputs(tmp_path)
+    dictionary = tmp_path / "dictionary.tsv"
+    dictionary.write_text(contents, encoding="utf8")
+    assert cli.main([*args, "--check", "--user-dictionary", str(dictionary)]) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_user_training_dictionary_is_merged_deterministically(tmp_path):
+    dictionary = tmp_path / "dictionary.tsv"
+    dictionary.write_text("固有語\tこゆうご\n目下\tもっか\n", encoding="utf8")
+    folder = tmp_path / "run"
+    folder.mkdir()
+    train = [_training._sample(sample())]
+    extra = _training._load_user_training_dictionary(dictionary)
+    _training._write_training_dictionary(folder, train, extra)
+    assert (folder / "dictionary.ltsv").read_text(encoding="utf8") == (
+        "surface:固有語\tpron:こゆうご\nsurface:目下\tpron:もっか\n"
+    )
+
+
 @pytest.mark.parametrize(
     "changes",
     [
@@ -194,3 +237,123 @@ def test_optimizer_report(tmp_path, capsys):
     assert cli.main([*inputs(tmp_path), "--check", "--arow-r", "50"]) == 0
     options = json.loads(capsys.readouterr().out)["optimizer"]
     assert options == {"arow_r": 50, "arow_c": 0.0001, "margin_bonus": 0.25}
+
+
+def test_training_lineage_and_uptraining_options_are_recorded(tmp_path, capsys):
+    args = inputs(tmp_path)
+    for index in (2, 4):
+        path = Path(args[index])
+        value = json.loads(path.read_text(encoding="utf8"))
+        value["accent_type"] = 0
+        path.write_text(json.dumps(value), encoding="utf8")
+    accent_train = tmp_path / "accent-train.mcorpus"
+    accent_dev = tmp_path / "accent-dev.mcorpus"
+    accent_train.write_text("accent\n", encoding="utf8")
+    accent_dev.write_text("accent\n", encoding="utf8")
+    base = tmp_path / "parent.bin"
+    base.write_bytes(b"custom parent")
+    assert (
+        cli.main(
+            [
+                *args,
+                "--check",
+                "--initial-model",
+                str(base),
+                "--no-train-best-path",
+                "--train-accent",
+                "--accent-only-train",
+                str(accent_train),
+                "--accent-only-dev",
+                str(accent_dev),
+                "--allow-uptraining-alignment-failures",
+                "--best-tolerant-epochs",
+                "7",
+                "--lattice-builder-threads",
+                "4",
+            ]
+        )
+        == 0
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert report["lineage"] == {
+        "parent_model_sha256": _training._hash(base),
+        "parent_model_source": "custom",
+        "training_kit_upstream": _training._UPSTREAM,
+    }
+    assert report["path_training"] is False
+    assert report["best_tolerant_epochs"] == 7
+    assert report["lattice_builder_threads"] == 4
+    assert report["allow_uptraining_alignment_failures"] is True
+
+
+def test_accent_only_requires_explicit_path_mode(tmp_path, capsys):
+    args = inputs(tmp_path)
+    assert cli.main([*args, "--check", "--no-train-best-path"]) == 1
+    assert "requires --accent-only-train" in capsys.readouterr().err
+
+    train_corpus = tmp_path / "accent-train.mcorpus"
+    dev_corpus = tmp_path / "accent-dev.mcorpus"
+    train_corpus.write_text("accent\n", encoding="utf8")
+    dev_corpus.write_text("accent\n", encoding="utf8")
+    assert (
+        cli.main(
+            [
+                *args,
+                "--check",
+                "--train-accent",
+                "--accent-only-train",
+                str(train_corpus),
+                "--accent-only-dev",
+                str(dev_corpus),
+            ]
+        )
+        == 1
+    )
+    assert "require --no-train-best-path" in capsys.readouterr().err
+
+
+def test_fit_exposes_upstream_training_modes(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    tools = tmp_path / "kit"
+    (tools / "bin").mkdir(parents=True)
+    (tools / "runfiles").mkdir()
+    captured = []
+
+    def run(command, **kwargs):
+        captured.append(command)
+        if len(captured) == 1:
+            (tmp_path / "user.model").write_bytes(b"model")
+        else:
+            (tmp_path / "candidate.bin").write_bytes(b"fixed8")
+
+    monkeypatch.setattr(_training.subprocess, "run", run)
+    monkeypatch.setattr(_training, "_check_candidates", lambda *_: None)
+    args = SimpleNamespace(
+        model="prons_pitch",
+        train_accent=True,
+        train_best_path=False,
+        accent_only_train=tmp_path / "accent-train.mcorpus",
+        accent_only_dev=tmp_path / "accent-dev.mcorpus",
+        arow_r=5.0,
+        arow_c=0.0001,
+        margin_bonus=0.25,
+        epochs=3,
+        best_tolerant_epochs=4,
+        lattice_builder_threads=6,
+        allow_uptraining_alignment_failures=True,
+        train=tmp_path / "train.jsonl",
+        dev=tmp_path / "dev.jsonl",
+        _allow_accent=True,
+    )
+    args.accent_only_train.write_text("accent\n", encoding="utf8")
+    args.accent_only_dev.write_text("accent\n", encoding="utf8")
+    result = _training._fit(tmp_path, tools, tmp_path / "parent.bin", args)
+    assert result == tmp_path / "candidate.bin"
+    flags = set(captured[0])
+    assert "--train_best_path=false" in flags
+    assert "--ja_train_accent=true" in flags
+    assert "--lattice_builder_threads=6" in flags
+    assert "--best_tolerant_epochs=4" in flags
+    assert "--allow_uptraining_alignment_failures=true" in flags
+    assert any(flag.startswith("--accent_only_training_data=") for flag in flags)

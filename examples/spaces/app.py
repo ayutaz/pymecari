@@ -40,6 +40,30 @@ def _accent_mark(moras: tuple[str, ...], accent_type: int | None) -> str:
     return "".join(moras[:accent_type]) + "＼" + "".join(moras[accent_type:])
 
 
+def _candidate_preview(analyzer: Any, text: str) -> list[dict[str, Any]] | None:
+    """Expose the optional 0.7 candidate path without breaking the 0.6 demo.
+
+    The Space remains installable with the released 0.6.0 pin.  A newer wheel
+    may provide ``analyze_nbest``.  Candidate scores are raw model scores and
+    are deliberately shown as candidate data, never as probabilities.
+    """
+    method = getattr(analyzer, "analyze_nbest", None)
+    if not callable(method):
+        return None
+    try:
+        candidates = method(text, k=3)
+    except Exception:
+        # The stable four-model demo must continue to work when its native
+        # library predates the optional candidate API.
+        return None
+    result = []
+    for candidate in candidates:
+        value = candidate.to_dict() if hasattr(candidate, "to_dict") else candidate
+        if isinstance(value, dict):
+            result.append(value)
+    return result or None
+
+
 def analyze(text: str, model: str) -> tuple[str, str, str, list[list[Any]], dict[str, Any], str]:
     if model not in MODELS:
         raise gr.Error("Unknown model / モデルを選んでください")
@@ -73,7 +97,14 @@ def analyze(text: str, model: str) -> tuple[str, str, str, list[list[Any]], dict
         # A hosted result must not expose its server's cache path. Gradio clients
         # also interpret a nested `path` key as a downloadable file descriptor.
         row["model"].pop("path", None)
+    candidate_preview = []
+    for sentence, _result in zip(sentences, selected, strict=True):
+        candidates = _candidate_preview(pymecari.get_shared_analyzer(model), sentence)
+        if candidates is not None:
+            candidate_preview.append({"text": sentence, "candidates": candidates})
     payload = {"model": model, "results": rows}
+    if candidate_preview:
+        payload["candidate_preview"] = candidate_preview
     elapsed = f"{time.perf_counter() - started:.3f} s (model loading included / モデル読込を含む)"
     return "\n".join(readings), "\n".join(prons), "\n".join(accented), tokens, payload, elapsed
 

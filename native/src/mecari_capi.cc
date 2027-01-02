@@ -234,6 +234,54 @@ int mecari_engine_create_ex(const uint8_t* data, size_t len,
   return MECARI_OK;
 }
 
+int mecari_engine_validate_model(const uint8_t* data, size_t len,
+                                 uint64_t max_decompressed_bytes,
+                                 uint32_t flags, char** out_json,
+                                 size_t* out_len, char** err_msg) {
+  ClearErr(err_msg);
+  if (out_json == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "out_json must not be NULL.",
+                err_msg);
+  }
+  *out_json = nullptr;
+  if (data == nullptr || len == 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Model buffer is empty.", err_msg);
+  }
+  if (flags != 0) {
+    return Fail(MECARI_INVALID_ARGUMENT, "Unknown validation flags.", err_msg);
+  }
+  // Engine::Create owns the complete validation path.  Do not use the
+  // no-copy option here: validation must finish before the caller can release
+  // or mutate its input buffer.
+  absl::StatusOr<std::unique_ptr<pymecari::Engine>> engine =
+      pymecari::Engine::Create(
+          absl::string_view(reinterpret_cast<const char*>(data), len),
+          max_decompressed_bytes, /*profile=*/nullptr, /*borrow=*/false);
+  if (!engine.ok()) return Fail(engine.status(), err_msg);
+  return Emit((*engine)->InfoJson(), out_json, out_len, err_msg);
+}
+
+int mecari_engine_analyze_nbest_json(const MecariEngine* engine,
+                                     const char* text, size_t text_len,
+                                     size_t nbest_size,
+                                     uint64_t max_output_bytes,
+                                     char** out_json, size_t* out_len,
+                                     char** err_msg) {
+  ClearErr(err_msg);
+  if (engine == nullptr || engine->engine == nullptr || out_json == nullptr) {
+    return Fail(MECARI_INVALID_ARGUMENT, "engine/out_json must not be NULL.",
+                err_msg);
+  }
+  *out_json = nullptr;
+  if (BadText(text, text_len)) {
+    return Fail(MECARI_INVALID_ARGUMENT, "text is NULL.", err_msg);
+  }
+  absl::StatusOr<std::string> result = engine->engine->AnalyzeNBestJson(
+      View(text, text_len), nbest_size, max_output_bytes);
+  if (!result.ok()) return Fail(result.status(), err_msg);
+  return Emit(*result, out_json, out_len, err_msg);
+}
+
 void mecari_engine_destroy(MecariEngine* engine) { delete engine; }
 
 int mecari_engine_info_json(const MecariEngine* engine, char** out_json,

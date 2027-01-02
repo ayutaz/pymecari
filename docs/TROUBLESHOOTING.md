@@ -284,6 +284,37 @@ the Bazel version used by upstream CI (9.x).
 git submodule update --init third_party/mecari
 ```
 
+### A kana-written number is preceded by the wrong reading of `は`
+
+Some Mecari model revisions can return `ハ` for the particle in text such as
+`電話番号はさん、きゅう、よんです。`. The normal analyzer preserves the
+official model output. To make a reviewed, source-scoped correction, build an
+explicit profile with `groups=["kana_numbers"]` and pass it to
+`Analyzer.analyze_with()` or the equivalent CLI `--profile` workflow.
+
+```python
+from pymecari import Analyzer
+from pymecari.profiles import profile
+
+text = "電話番号はさん、きゅう、よんです。"
+rules = profile([text], groups=["kana_numbers"])
+with Analyzer("prons") as analyzer:
+    corrected = analyzer.analyze_with(text, dictionary=rules)
+```
+
+The rule is generated from the supplied source text and only matches the
+following kana context. It is not a general replacement of every `は`.
+The option does not infer a telephone number or claim that a kana sequence is
+correct. Review generated rules before applying them to a dataset.
+
+### An IVS or unknown kanji has no reliable reading
+
+Mecari can mark an uncovered or unknown part with `*`. Do not replace that
+marker with a guessed reading. Keep the original span for review and use a
+`ReadingOverride` or `UserDictionary` only when a source-backed reading is
+available. Normalized context profiles keep an ideographic variation selector
+with its base character, so a correction cannot silently split an IVS span.
+
 ## Reporting a problem
 
 Open an issue at <https://github.com/ayutaz/pymecari/issues> with the output of:

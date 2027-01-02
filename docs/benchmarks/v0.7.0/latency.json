@@ -1,0 +1,66 @@
+{
+  "cpu": "Ryzen 9 5900X",
+  "platform": "Ubuntu 24.04 WSL2 x86_64",
+  "affinity": [
+    8
+  ],
+  "model": "prons_pitch",
+  "corpus": "hard165.txt",
+  "candidate": "6b0a334",
+  "trials": [
+    {
+      "wheel": "0.6.0",
+      "python": "3.12.16",
+      "sha256": "e2be7ee5deac36aa55e6c7884df0b962919dcc69ed65ebaeb48234ae753f47c6",
+      "n": 825,
+      "p50_ms": 0.337462,
+      "p95_ms": 0.568623,
+      "p99_ms": 0.719187
+    },
+    {
+      "wheel": "0.5.1.dev106",
+      "python": "3.12.16",
+      "sha256": "e2be7ee5deac36aa55e6c7884df0b962919dcc69ed65ebaeb48234ae753f47c6",
+      "n": 825,
+      "p50_ms": 0.343677,
+      "p95_ms": 0.560869,
+      "p99_ms": 0.719564
+    },
+    {
+      "wheel": "0.5.1.dev106",
+      "python": "3.12.16",
+      "sha256": "e2be7ee5deac36aa55e6c7884df0b962919dcc69ed65ebaeb48234ae753f47c6",
+      "n": 825,
+      "p50_ms": 0.334586,
+      "p95_ms": 0.548342,
+      "p99_ms": 0.655087
+    },
+    {
+      "wheel": "0.6.0",
+      "python": "3.12.16",
+      "sha256": "e2be7ee5deac36aa55e6c7884df0b962919dcc69ed65ebaeb48234ae753f47c6",
+      "n": 825,
+      "p50_ms": 0.350747,
+      "p95_ms": 0.593875,
+      "p99_ms": 0.749335
+    },
+    {
+      "wheel": "0.6.0",
+      "python": "3.12.16",
+      "sha256": "e2be7ee5deac36aa55e6c7884df0b962919dcc69ed65ebaeb48234ae753f47c6",
+      "n": 825,
+      "p50_ms": 0.340223,
+      "p95_ms": 0.641052,
+      "p99_ms": 0.895797
+    },
+    {
+      "wheel": "0.5.1.dev106",
+      "python": "3.12.16",
+      "sha256": "e2be7ee5deac36aa55e6c7884df0b962919dcc69ed65ebaeb48234ae753f47c6",
+      "n": 825,
+      "p50_ms": 0.358823,
+      "p95_ms": 0.600509,
+      "p99_ms": 0.748803
+    }
+  ]
+}

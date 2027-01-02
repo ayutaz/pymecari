@@ -6,6 +6,39 @@ and the CI runs that verified them.
 
 Legend: ✅ Verified / 🚧 Being verified / ❌ Not supported
 
+## v0.7.0 candidate support and distribution audit
+
+The candidate keeps the v0.6.0 inference matrix. The configured wheel targets
+are Linux x86_64 and aarch64, macOS arm64 and x86_64, and Windows x64 and
+arm64. The install matrix covers CPython 3.11--3.15 and free-threaded
+3.13t--3.15t. Python 3.16 and 3.16t are Linux x86_64 informational jobs and
+are not part of the support promise until that Python release is supported by
+the package and its dependencies.
+
+The table records the [`6b0a334` distribution tests](audit/v070.md).
+Patch 0018 came later. Its [local tests](benchmarks/v0.7.0-perf.md#native-feature-reuse)
+cover Linux x86_64 under WSL2. On Windows only patch application was checked.
+<!-- TODO(verify): Repeat the distribution matrix and training checks with 0018. -->
+
+| Capability | Candidate status | Boundary |
+|---|---|---|
+| Inference wheels | [Candidate verified](audit/v070.md) | Six development wheels passed 48 install tests. Tag builds still require separate verification |
+| Free-threaded Python | [Candidate verified](audit/v070.md) | All 18 free-threaded interpreters retained the disabled GIL |
+| Optional Arrow / Parquet | 🚧 platform-dependent | The optional dependency is not required by the base install. Windows ARM64 remains excluded where no compatible Arrow wheel exists |
+| Training kit | [Linux candidate verified](audit/v070.md) | Training and reload passed on x86_64 and aarch64. Windows and macOS training are unsupported |
+| musllinux / Alpine | ❌ | No musllinux wheel or validated source build is provided |
+
+The v0.7 candidate pins Mecari `4c44452e`, Gloop
+`22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f`, and Subako NLP
+`44921e5e8d7a62875551f6dbada50edb667d1943`. The native catalog contains 17
+reviewed components, their license identifiers and notice digests. The CI
+release evidence scripts bind the catalog to the Bazel module lock, configured
+link inputs, packaged native library and per-archive SPDX reports. The [candidate audit](audit/v070-platform-audit.md) covers six wheels and a
+matching sdist. Static-link attribution remains partial.
+
+The candidate has not been published. Do not treat the inherited v0.6.0
+release links below as v0.7 evidence.
+
 ## v0.6.0 release evidence
 
 The [Release workflow](https://github.com/ayutaz/pymecari/actions/runs/53086910439)

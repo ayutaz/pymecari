@@ -25,13 +25,23 @@ description: pymecari のリリース可否の判定、公開前検証、release
 - **minor（0.Y.0）**: Python の API や C ABI の関数を足す・変える変更、新機能。
 - 版は git タグから setuptools-scm が決める。手で書き換えるファイルはない。
 
+## v0.7 候補の基準
+
+v0.7 の候補監査は `docs/audit/v070.md`、上流の採否は `docs/audit/v070-upstream.md` を正本とする。候補の上流
+Mecari は `4c44452e73ad097f327999efd3e6e4d7a26811dd`、Gloop は
+`22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f`、Subako NLP は
+`44921e5e8d7a62875551f6dbada50edb667d1943` に固定する。最新 upstream の
+Subako `546599a4` と Gloop `697cb9aa` は影響評価が終わるまで候補へ取り込まない。
+以下に残る v0.6 のパスと評価値は比較用の履歴であり、v0.7 の検証済み実績とは
+みなさない。候補の CI は同じ候補 SHA の完了成功 run のみを根拠にする。
+
 ## 公開前の確認
 
 `pymecari-dev-workflow` の「開発と同時に Pages を更新する」に従い、候補版の機能、移行手順、配布環境、測定値を英語と日本語で照合する。
 main の対象変更は自動公開される。公開予定日や未配布の版を公開済みと書かない。公開後の記録を反映するときに、PyPI の版、日英のトップ、検索、ポスト用の画像と説明を再確認する。
 
-1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、`docs/release-notes/v0.6.0.md`、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。学習の採否は `docs/audit/v060.md` の固定条件と対照文で判断する。
-2. 作業 PR → develop → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
+1. `CHANGELOG.md` の対象版は公開日が決まるまで `Pending publication` にする。日英 README、移行ガイド、対象版の release note、`src/pymecari/models.py` と `docs/audit/monitoring.md` の版別台帳、上流の固定、ABI、パッチ、通知を照合する。v0.7 は `docs/audit/v070-upstream.md` と v0.7 の固定評価・検証記録を正本にし、v0.6 の固定条件は比較用として扱う。
+2. 作業 PR → develop → main から切った release/* の検証済みスナップショット → main 向けリリース PR の順に確認する。`gh pr view <番号> --json headRefOid,baseRefOid,mergeStateStatus,autoMergeRequest` と `gh run list --commit <SHA>` で対象を特定し、各 run の ID、イベント、SHA、完了結果を記録する。PR の一時マージと統合後のコミットも区別する。
 3. リリース PR では CI 内の wheel ジョブと Docs を確認する。main のパッケージ更新では独立した Build wheels、タグでは Release 配下の一組だけを確認する。6 wheel × 8 Python（各オンライン・オフライン・空キャッシュ、free-threaded の GIL）、Linux 2系統の5モデル公式比較を確認する。別途リリースブランチの同じ先端で `compatibility.yml` の `tenji-reference=true` を手動実行し、参照結果と上流テストを確認する。Tenji の手動実行は通常の公式 CLI 比較を含まない。SHA が変われば判定を更新する。
 4. CI の x86_64・aarch64 の学習キットを `training-audit`・`training-audit-aarch64` と各々照合し、x86_64 は同じキットと該当 wheel で WSL2 でも `scripts/ci/check_training.py` をオフライン実行する。両方の SHA256 を記録する。`training_kit.py` の固定サイズと SHA-256、オフラインでの展開と再利用、5モデルの学習ジョブを照合する。手動の追加 OS 試験は配布範囲に含めない。配布物、ネイティブ入力、ライセンス、SPDX と依存調査の未確認範囲は手順書末尾に従う。
 5. `workflow_dispatch` で `publish-testpypi=false` の場合は配布せず Python パッケージを検証する。タグ専用のキット連携・下書き・再取得は対象外。TestPyPI への送信には明示的な依頼が必要。
@@ -44,6 +54,12 @@ main の対象変更は自動公開される。公開予定日や未配布の版
 - WSL2 では x86_64 版を使い、`PYTHONPATH` と `PYMECARI_NATIVE_LIB` の上書きを外す。`train(check=True)` は入力検査のみ。オフライン導入・再利用、`check_training.py` での実学習、タグ版での再現を別々に記録する。
 - Windows から Linux 用の監査コピーを作るときは、本体と submodule の両方で `git -c core.autocrlf=false archive` を使い、固定コミットの改行とハッシュを保つ。差異があれば入力を調べ、照合値を手動で合わせない。
 - タグ前に main の同じ SHA の CI で 2 キットと両監査記録を取得可能か確かめる。期限切れなら対象 run を再実行して再確認する。静的リンクの未確認部分は監査記録に残す。
+
+### 比較記事と公開のタイミング
+
+- `6b0a334` の配布試験は0018の追加前。新しいSHAでwheel、互換性、安全性、学習キットを確認する。
+- `docs/RELEASING.md` の Publishing the benchmark comparison に従い、配布対象のwheelで比較をやり直す。日英の表と元データを照合する。
+- 正式な比較は0.7.0の公開に合わせる。公開前にPagesへ反映される変更は分離し、承認された範囲でのみ公開する。
 
 ## 公開を許可された後
 
@@ -71,3 +87,12 @@ main の対象変更は自動公開される。公開予定日や未配布の版
 - 文字数は X の重み付きで 280 以内にする。Unicode の範囲 0–4351、8192–8205、8208–8223、8242–8247 は 1、
   それ以外（全角・絵文字）は 2、URL は 23 として数える。scratchpad に小さな Python で数えて確かめる。
 - 案は 2 つ（箇条書き型と文章型）出し、コードブロックに入れてコピーしやすくする。
+
+## 0.7の比較表と公開時の確認
+
+開発中のCPU比較は測定手順の確認に使う。配布用wheelのSHA-256、全エンジンの版、辞書、入力、採点器、
+スレッド数とバッチ幅をそろえて再測定し、日英の比較表を同じ集計から更新する。
+かなだけを返す処理とアクセントを含む解析、1件の応答時間と1秒間の処理件数を分ける。
+実装が提供しない値や取得に失敗した項目を0と記載しない。
+Issue #132への返信は公開時に最新の反応を再確認し、追加キャッシュの範囲、反復文と異なる文の結果、
+出力一致、起動時間とメモリを説明する。公開と外部への返信はそれぞれ依頼範囲を確認して行う。

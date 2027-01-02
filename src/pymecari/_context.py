@@ -23,23 +23,51 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFKC", text)
 
 
+def _is_variation_selector(char: str) -> bool:
+    # Unicode variation selectors: BMP and supplementary-plane ranges.
+    # These are deliberately kept local to offset normalization rather than
+    # treated as general combining marks.
+    _BMP_START, _BMP_END = 0xFE00, 0xFE0F
+    _SUPPLEMENTARY_START, _SUPPLEMENTARY_END = 0xE0100, 0xE01EF
+    codepoint = ord(char)
+    return (
+        _BMP_START <= codepoint <= _BMP_END
+        or _SUPPLEMENTARY_START <= codepoint <= _SUPPLEMENTARY_END
+    )
+
+
 def _fold_offsets(text: str) -> tuple[str, dict[int, int]]:
     # Only allow complete original units. A ligature cannot be partially replaced.
     pieces = []
     offsets = {0: 0}
     start = size = 0
     for i in range(1, len(text) + 1):
-        if i < len(text) and (unicodedata.combining(text[i]) or text[i] in "ﾞﾟ"):
+        # Variation selectors are category Mn but have combining() == 0 on
+        # CPython. Keep them with their base character so a normalized rule
+        # cannot override only the base of an IVS sequence and leave the
+        # selector uncovered.
+        variation_selector = i < len(text) and _is_variation_selector(text[i])
+        if i < len(text) and (
+            unicodedata.combining(text[i]) or text[i] in "ﾞﾟ" or variation_selector
+        ):
             continue
         part = _fold(text[start:i])
+        # IVS is metadata on the preceding ideograph, not a separate
+        # character that a reading rule can cover. Keep it in the original
+        # offset span while omitting it from the normalized matching text.
+        part = "".join(char for char in part if not _is_variation_selector(char))
         pieces.append(part)
         size += len(part)
         offsets[size] = i
         start = i
     normalized = "".join(pieces)
-    if normalized != _fold(text):
+    folded = _fold(text)
+    folded_without_variation_selectors = "".join(
+        char for char in folded if not _is_variation_selector(char)
+    )
+    if normalized != folded_without_variation_selectors:
         # Cross-unit composition (e.g. Hangul Jamo). Never guess an internal offset.
-        return _fold(text), {0: 0, len(_fold(text)): len(text)}
+        return folded, {0: 0, len(folded): len(text)}
     return normalized, offsets
 
 
@@ -217,7 +245,10 @@ class ContextDictionary:
         if not isinstance(text, str):
             raise TypeError("text must be str")
         offsets = None
-        if self._normalize and not unicodedata.is_normalized("NFKC", text):
+        has_variation_selector = any(_is_variation_selector(char) for char in text)
+        if self._normalize and (
+            has_variation_selector or not unicodedata.is_normalized("NFKC", text)
+        ):
             text, offsets = _fold_offsets(text)
         decisions = []
         until = 0

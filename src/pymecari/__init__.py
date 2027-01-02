@@ -14,12 +14,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TypeVar
 
-from . import errors, models, review, types
+from . import errors, models, review, review_index, types
 from ._context import ContextDictionary, ContextMatch, ContextRule
 from ._markup import UserDictionary
 from ._native import count_moras, normalize, split_moras
 from .aligner import PronAligner
 from .analyzer import Analyzer, close_shared_analyzers, get_shared_analyzer
+from .candidates import AmbiguityReport, AmbiguitySpan, AnalysisCandidate
 from .errors import (
     AnalysisError,
     ModelDownloadError,
@@ -33,7 +34,16 @@ from .errors import (
 from .foreign import ForeignToKanaConverter
 from .ipa import to_ipa
 from .mapping import AnalysisMapping, map_analysis
-from .models import MODEL_RELEASE, MODELS, cache_dir, download_model, model_path
+from .models import MODEL_RELEASE, MODELS, cache_dir, download_model, model_path, validate_model
+from .ruby import (
+    MarkupOverrides,
+    analyze_ruby,
+    analyze_ssml,
+    parse_ruby,
+    parse_ssml,
+    to_reading_text,
+    to_ruby,
+)
 from .tenji import EditSpan, TenjiConverter, TenjiResult, kana_to_tenji, tenji_to_hiragana
 from .training_kit import (
     TrainingKitError,
@@ -69,6 +79,9 @@ __all__ = [
     "MODELS",
     "MODEL_RELEASE",
     "AccentPhrase",
+    "AmbiguityReport",
+    "AmbiguitySpan",
+    "AnalysisCandidate",
     "AnalysisError",
     "AnalysisMapping",
     "AnalysisResult",
@@ -78,6 +91,7 @@ __all__ = [
     "ContextRule",
     "EditSpan",
     "ForeignToKanaConverter",
+    "MarkupOverrides",
     "ModelDownloadError",
     "ModelError",
     "ModelInfo",
@@ -101,6 +115,8 @@ __all__ = [
     "__version__",
     "accent",
     "analyze",
+    "analyze_ruby",
+    "analyze_ssml",
     "cache_dir",
     "close_shared_analyzers",
     "count_moras",
@@ -116,14 +132,20 @@ __all__ = [
     "model_path",
     "models",
     "normalize",
+    "parse_ruby",
+    "parse_ssml",
     "pronunciation",
     "reading",
     "review",
+    "review_index",
     "split_moras",
     "tenji_to_hiragana",
     "to_ipa",
+    "to_reading_text",
+    "to_ruby",
     "training_kit_supported",
     "types",
+    "validate_model",
 ]
 
 

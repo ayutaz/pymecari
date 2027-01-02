@@ -47,7 +47,7 @@ python -c "import pymecari; print(pymecari.__version__)"
 - The first call that needs a model downloads it (about 15–26 MB per model) to
   the cache directory. To stay offline, see [MODELS.md](MODELS.md).
 - `third_party/mecari` is pinned to upstream commit
-  `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1`. Do not move it as part of an
+  `4c44452e73ad097f327999efd3e6e4d7a26811dd` for the v0.7 candidate. Do not move it as part of an
   unrelated change.
 
 ## What `build_native.py` does
@@ -64,8 +64,18 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 ### Patch audit
 
-For 0.6, apply 0001, 0002, 0004, 0007 and 0009 through 0016 to
-`651b2de`. The additional patch covers XZ and marisa-trie.
+For the v0.7 candidate, apply 0001, 0002, 0004, 0007 and 0009 through 0019 to
+`4c44452e`. The 0013 hunk is aligned with the updated subako-nlp include block,
+0016 covers XZ and marisa-trie, and 0017 supplies the Windows CRT file predicates.
+Patch 0018 reuses boundary features and accent keys within one sentence.
+At `277d9a3`, patch 0018 also calls the grouped lookup interface in 0013.
+Patch 0019 builds on both patches. It resolves shared boundary features
+once and avoids repeating dictionary span checks for the same spelling.
+For a comparison without 0018, also omit 0019. To isolate the original memo table, bypass
+only its slot reads and writes after the filter check in `LookupMemo`.
+Removing the entire patch would also remove the grouped resolver and
+filter. The [earlier cache experiment](benchmarks/v0.7.0-perf.md#independent-cache-check)
+used `b547bac`, before this dependency was introduced.
 The [training kit](TRAINING.md) is built separately on Linux x86_64 and aarch64.
 See the [release checks](RELEASING.md) for validation with an installed wheel.
 
@@ -89,7 +99,7 @@ failed at the same include. The [Windows x64](https://github.com/ayutaz/pymecari
 and [Windows ARM64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071241)
 trials stopped at Gloop's `poll.h` and `timeval` dependencies, respectively.
 Changing headers alone cannot provide these platforms with Linux process and
-synchronization semantics. The pinned [Gloop futex implementation](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/futex.h)
+synchronization semantics. The [Gloop futex implementation used in those trials](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/futex.h)
 has fatal non-Linux wait paths, and [process state](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/process_state.cc)
 uses POSIX signals and resource limits. A port needs a working backend or a
 trainer without these dependencies, followed by end-to-end output comparison.
@@ -99,7 +109,7 @@ with `scripts/prepare_training_tools.py` and the archive checks before any
 claim of support is made.
 
 For 0.5.1, patches 0001, 0002, 0004, 0007 and 0009 through 0015 apply to
-`651b2de`. See the [overlay list](../patches/README.md).
+`651b2de4`. Version 0.6.0 uses the same pin and adds 0016. See the [overlay list](../patches/README.md).
 
 #### Historical check (2026-12-25)
 
@@ -110,7 +120,7 @@ is `gloop_emscripten.patch`, `gloop_sysinfo_wasm.patch`,
 `gloop_portable.patch`, `gloop_windows.patch`,
 `gloop_linux_old_headers.patch`, `gloop_windows_extra.patch`, then
 `gloop_android.patch`; all seven apply to clean Gloop
-`ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b`. The TCMalloc nested order
+`22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f`. The TCMalloc nested order
 (`tcmalloc_emscripten.patch`, `tcmalloc_portable.patch`,
 `tcmalloc_windows.patch`) also applies at its pinned commit. The earlier
 standalone Gloop failure was a test-order error: it omitted the two upstream
@@ -180,7 +190,13 @@ another Mac. Both groups must pass. Other platforms use four fresh hosts
 for 3.12 alone, 3.11/3.13/3.14, 3.15/3.15t and 3.13t/3.14t.
 Each interpreter gets a clean environment. Python 3.12 also handles optional
 Arrow and worker checks where available. Two input formats can be checked
-concurrently. Recovery and IPC repetitions still run separately.
+concurrently. Recovery and IPC repetitions still run separately. The Windows
+worker-matrix report records `duration_seconds` for the complete run and
+`phase_durations_seconds` for `matrix`, `recovery`, and `ipc`; use these fields
+to distinguish matrix work from the stability probes when investigating a slow
+wheel job. The core matrix is intentionally run before installing pandas and
+the pandas matrix afterwards, so those independent-dependency checks are not
+merged or run concurrently in the same virtual environment.
 Inspect **Build wheels OK** and all groups for each selected platform.
 The Benchmark workflow can request builds without installation tests.
 
@@ -255,6 +271,52 @@ python -m pytest tests/compatibility                        # skipped unless bot
 test commands are in [CONTRIBUTING.md](../CONTRIBUTING.md#tests). If something
 fails, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
+### Independent CLI comparison
+
+`--with-cli` builds the CLI and library from the same patched source. A change
+in shared code can affect both. To check patch 0018 on Linux, use two clean
+pymecari checkouts with initialized submodules. Build the reference CLI at
+`8e94802` and the candidate library at `b547bac`. Both pin Mecari `4c44452e`
+and include patch 0013. Keep the reference build directory intact.
+For the [grouped lookup comparison](benchmarks/v0.7.0-perf.md#single-call-throughput)
+use `b547bac` as the reference and `277d9a3` as the candidate.
+For [resolved features](benchmarks/v0.7.0-perf.md#serial-kana-with-resolved-features)
+compare `24db6a7` and `6d1c757`. Keep the CLI beside its runfiles directory
+and manifest so ICU can find the transliteration data.
+
+To repeat the [serial wheel comparison](benchmarks/v0.7.0-perf.md#quality-preserving-serial-trials)
+on Linux, install each wheel into a separate target directory, cache the
+same prons model and choose one available logical CPU. Supply 128 warm-up
+sentences and 1,000 different JSUT sentences as UTF-8 files, one per line.
+Run the same command with 512 Wikipedia sentences and a new output path
+for the second corpus.
+
+```bash
+python benchmarks/bench_serial_kana.py --cpu 6 --reference old --candidate new \
+  --warmup warm.txt --input jsut.txt --out serial.json
+```
+
+The runner starts a fresh process for each measurement. It rejects
+overlapping inputs, mismatched output digests, changes to the model or
+binaries during measurement and unexpected library paths. Check both
+sets and the independent CLI results before accepting a change.
+
+From the candidate checkout, using a Python environment with the test dependencies, run the following commands.
+
+```bash
+export REFERENCE=/absolute/path/to/reference
+export MECARI_TEST_MODEL_DIR=/absolute/path/to/models-20261226
+(cd "$REFERENCE" && python scripts/build_native.py --with-cli)
+python scripts/build_native.py --test
+export MECARI_CLI="$REFERENCE/build/bin/mecari_analyze_main"
+export PYMECARI_NATIVE_LIB="$PWD/src/pymecari/_lib/libmecari_capi.so"
+PYMECARI_OFFLINE=1 PYTHONPATH=src python -m pytest -rs tests/compatibility/test_cli_compat.py
+```
+
+Check that all five model comparisons ran. A skipped test leaves that model
+unverified. Check compact JSON, candidate order and diagnostics separately
+as described in the [comparison record](benchmarks/v0.7.0-perf.md#correctness-and-remaining-costs).
+
 ## API reference site
 
 The site (`mkdocs.yml`; guides from `docs/`, the reference generated from the docstrings with
@@ -314,3 +376,12 @@ On 2027-01-01, the [Pages deployment](https://github.com/ayutaz/pymecari/actions
 published the illustrated guide and benchmark charts. The live site was checked
 at desktop and mobile widths, including the illustration, benchmark details
 and search index.
+
+### Isolate the lookup memo on 0.7
+
+Keep the model cache and grouped resolver in every build. In a separate worktree for the control,
+disable memo allocation in the constructor, allow the membership filter to be built without a memo,
+and fall through to the decoder after the filter when the memo is absent. Retain the validated-key
+and fingerprint-zero guards. Disabling both allocations is a second control, with a different
+memory footprint. Verify all full results and kana digests before comparing throughput. See
+[the cache measurements](benchmarks/v0.7.0-perf.md#lookup-controls).

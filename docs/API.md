@@ -52,7 +52,7 @@ pymecari.ReadingOverride(start: int, end: int, pron: str, accent_type: int | Non
 pymecari.UserDictionary(entries=()) / UserDictionary.load(path)
 pymecari.ContextDictionary(rules) / ContextDictionary.load(path)
 
-# Auxiliary models and Tenji conversion (C ABI v1 minors 4--10)
+# Auxiliary models and Tenji conversion (C ABI v1 minors 4--12)
 Analyzer.foreign_to_kana(text) -> list[tuple[str, str | None]]
 pymecari.PronAligner(*, model_path=None, offline=None)
 PronAligner.align(surface, pron, *, robust=False) -> PronAlignment
@@ -704,7 +704,7 @@ pymecari preprocess input.txt -o result.jsonl --user-dict words.context.json --w
 ## Auxiliary models
 
 Auxiliary Mecari/Tenji models and the explicit analysis/diagnostics entry points are available
-with C ABI v1 minors 4--10. See the [migration guide](MIGRATING_0_5.md).
+with C ABI v1 minors 4--12. See the [migration guide](MIGRATING_0_5.md).
 
 ```python
 import pymecari
@@ -786,7 +786,7 @@ Use `pymecari COMMAND --help` for the flags accepted by each command.
 | `pymecari download [MODEL ...]` | Download models into the cache (default: every model in `pymecari.MODELS`, `tenji` included; `pron_aligner`, `foreign_to_kana`, and `tenji_whitespace` when named). `-q/--quiet` hides the progress output. |
 | `pymecari readings ACTION ...` | Generate, inspect and merge dictionaries, [review proposed corrections](#review-pronunciations-before-applying-changes) or manage local candidates. Use `pymecari readings --help` to list actions. |
 | `pymecari cache ACTION [MODEL ...]` | [Inspect or transfer verified model files](#model-cache-management). `remove` previews changes unless you pass `--apply`. |
-| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.6. Use `--check` to validate approved JSONL, CSV, TSV or Parquet corrections without a model, or choose `--tools KIT` or `--auto-tools` with `--output NEW_DIRECTORY` to adapt a model (default `prons_pitch`) on Linux x86_64 (including WSL2) or aarch64. See [training options, outputs and exit codes](TRAINING.md). |
+| `pymecari train --train TRAIN --dev DEV [--holdout FILE]` | 0.7. Use `--check` to validate approved JSONL, CSV, TSV or Parquet corrections without a model, or choose `--tools KIT` or `--auto-tools` with `--output NEW_DIRECTORY` to adapt a model (default `prons_pitch`) on Linux x86_64 (including WSL2) or aarch64. `--user-dictionary FILE` adds an independent UTF-8 TSV/CSV pronunciation dictionary. Duplicate or conflicting entries and accent-bearing training dictionary rows are rejected. See [training options, outputs and exit codes](TRAINING.md). |
 | `pymecari doctor [-m MODEL ...]` | Check the native ABI and model files offline. [Read the result](#model-cache-management). |
 | `pymecari info` | Print JSON with the package, Python and native library versions, the ABI minor version, usable CPUs (and, under `cpu`, what they are made of: see [CPU budget](#cpu-budget)), the cache location and which models (auxiliary ones included) are cached. |
 
@@ -1139,6 +1139,11 @@ pymecari analyze '今日の天気' --model prons_pitch --fields pron --offline
 The model cache, the `preprocess --cache` SQLite results and the
 [training kit](TRAINING.md) are separate. Export each model you need.
 
+The native analyzer can keep short word keys in memory across calls, even
+with the result cache off. These contain surface text, character categories
+and readings. The table belongs to the analyzer and is released when the
+engine is destroyed. See [Architecture](ARCHITECTURE.md) for the limits.
+
 ## Environment variables
 
 | Variable | Effect |
@@ -1278,8 +1283,12 @@ tie, edit the priority or narrow the context before reuse. Select the final
 dictionary with `preprocess --user-dict edited.context.json`.
 
 In Python, `pymecari.profiles.profile(texts, groups=...)` returns an editable
-`ContextDictionary`. Select any of `context`, `numbers`, `it`, `products` and
-`names`. The default selects all five. The numeric group generates rules for
+`ContextDictionary`. Select any of `context`, `numbers`, `kana_numbers`, `it`,
+`products` and `names`. The default selects the standard groups and does not
+enable `kana_numbers`. That opt-in group generates a literal, source-scoped
+correction for the particle `は` before kana-written numbers, which addresses a
+known model-revision regression without changing ordinary inference. The
+numeric group generates rules for
 observed expressions including dates, times, decimal measurements, yen and
 counters. It preserves decimal digits, so 3.5ドル is read さんてんごどる.
 `numeric_reading(surface)` handles one expression and returns `None` outside
@@ -1375,3 +1384,38 @@ counts. These structures do not predict audio durations.
 - `pymecari.compat.mecari_vv.run_pymecari_batch(sentences, token_type)`
   passes LTSV marks to the receiving token constructor. The adapters do
   not synthesize speech.
+
+### Optional N-best candidates and ambiguity review (v0.7)
+
+`Analyzer.analyze_nbest(text, k=5)` requests up to 64 candidates from the
+native Mecari decoder. It returns `AnalysisCandidate` objects with `rank`,
+`pron`, a raw (uncalibrated) decoder `score` when available, compact token
+spans, and nested `analysis` data. The score is not a probability and must not
+be used as calibrated confidence. The native response currently reports
+`candidate_completeness: "unknown"`; Python therefore exposes
+`candidate.complete is None` rather than claiming that the returned set is
+complete. Malformed candidate mappings are rejected rather than silently
+dropped. The regular `analyze()` path does not run this decoder.
+
+With the `prons` model cached, run
+`python examples/review_nbest.py "目下の人にも礼を尽くそう。"` from a source checkout.
+The [manual review example](../examples/review_nbest.py) prints the original
+pronunciation and, when available, one alternative from the first five paths.
+It requires a single unambiguous context match and identical surrounding tokens.
+Check the meaning before accepting a reading. No suggestion is applied or saved.
+
+`Analyzer.analyze_nbest_batch()` and `analyze_nbest_iter()` preserve input
+order and bound the Python-side batch. `Analyzer.analyze_ambiguity(text)`
+groups differing, genuinely overlapping candidate token readings into
+`AmbiguitySpan` objects using original Python character offsets (`start` and
+`end`) and UTF-8 byte offsets when available. Different token coverage is not
+turned into a fabricated whole-sentence span. If no candidate has usable token
+spans, a whole-input disagreement is returned. Normalization status and the
+original/nested token offsets remain available in each candidate's
+`normalized_text` and `analysis`; unknown or unrepresented conditions are not
+invented. The report's `calibrated` field is always `False` until an
+independent labelled calibration set is available.
+
+The equivalent opt-in CLI commands are `pymecari nbest TEXT -k 5` and
+`pymecari ambiguity TEXT -k 5`. Both emit one JSON object per input line and
+return an error when the loaded native library predates C ABI minor 12.

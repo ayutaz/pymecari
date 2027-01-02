@@ -32,3 +32,11 @@ Keep the same input, model, package version and options. If you started a job on
 ## Import approved corrections { #34-確認済みの訂正を辞書に追加する06 }
 
 Check the original text and span of each reviewed correction before importing it. Test sentences where the same word should keep its original reading. See the [worked example in Japanese](https://ayutaz.github.io/pymecari/ja/DATASET_PREPROCESSING/#34-確認済みの訂正を辞書に追加する06).
+
+## Review candidates in the 0.7 preview
+
+Use one unique string ID per input row. For example, run
+`pymecari review-dataset rows.jsonl --database review.sqlite --candidates 5`.
+The SQLite file keeps review decisions between sessions. Reuse it with the same input, model, package and settings. When upgrading, keep a copy and use a new database. Review a candidate before adding it to a dictionary.
+
+For an in-memory PyArrow RecordBatch, use `pymecari.arrow.add_analysis_columns`. See the [migration guide](MIGRATING_0_7.md) for the output and model checks.

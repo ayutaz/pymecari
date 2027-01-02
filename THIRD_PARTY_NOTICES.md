@@ -9,12 +9,14 @@ The native library shipped in pymecari wheels (`libmecari_capi.so`, `libmecari_c
 The tables below cover configured native components, build inputs and license
 texts. Which objects are retained depends on the platform and toolchain.
 
-For 0.6 the [component catalog](scripts/ci/native_catalog.json) records the
-pinned versions. Compare each wheel with its own build record as described
-in the [release checks](docs/RELEASING.md). The [candidate audit](docs/audit/v060.md)
-covers six wheel builds. Configured headers and link inputs alone cannot
-establish every contribution to the binary. The [0.5 audit](docs/audit/dependency-audit.md)
-and its [inventory](docs/audit/sbom-components-v0.5.0.json) describe earlier builds.
+For the v0.7 candidate, the [component catalog](scripts/ci/native_catalog.json)
+records the configured pinned versions. Compare each wheel with its own build
+record as described in the [release checks](docs/RELEASING.md). The
+[v0.7 upstream audit](docs/audit/v070-upstream.md) records the candidate pins
+and remaining verification boundary. The [v0.6 candidate audit](docs/audit/v060.md)
+and [0.5 audit](docs/audit/dependency-audit.md) remain historical records;
+configured headers and link inputs alone cannot establish every contribution to
+the binary.
 
 The separate Linux x86_64 [training kit](docs/TRAINING.md) includes two tools,
 ICU data, this notice and license files. Check its own archive and runtime
@@ -28,7 +30,7 @@ Every wheel ships the full license texts: see section 4.
 | | |
 |---|---|
 | Component | Mecari C++ core |
-| Version | git commit `651b2de4fb15f51c9ceccc2aceebbc10442ab7a1` |
+| Version | git commit `4c44452e73ad097f327999efd3e6e4d7a26811dd` for the v0.7 candidate |
 | Copyright | Copyright Google LLC |
 | License | Apache-2.0 |
 | Source | <https://github.com/google/mecari> |
@@ -37,8 +39,10 @@ Every wheel ships the full license texts: see section 4.
 Mecari is "not an official Google Product" (upstream README). pymecari applies the retained
 portability and Tenji/Windows patches from `patches/` to an extracted copy of the upstream tree at
 build time; fixes already present in the selected upstream/Subako/Gloop revisions are not duplicated.
-The patched files are those of the components named here; the upstream source in
-`third_party/mecari` is unchanged in the repository.
+The patched files are those of the components named here. For the v0.7
+candidate, `third_party/mecari` is checked out at the commit shown above and is
+overlaid only in the build workspace; the v0.6 release record is retained in its
+audit document.
 
 ### Mecari models (not redistributed)
 
@@ -64,8 +68,8 @@ the root module so these overrides apply; see [docs/ARCHITECTURE.md](docs/ARCHIT
 | Component | Version built | License (SPDX) | Upstream | License file checked |
 |---|---|---|---|---|
 | Abseil C++ | `20260817.0`, overridden to commit `c74b5eef58a62c50fff819c69773e93ef9afd356` | Apache-2.0 | <https://github.com/abseil/abseil-cpp> | [LICENSE](https://github.com/abseil/abseil-cpp/blob/20260817.0/LICENSE) |
-| Gloop | commit `ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/abseil/gloop> | [LICENSE](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/LICENSE) |
-| Subako NLP | commit `56c1f956ba336cbff24255c93a65836b8e9fe93d` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/56c1f956ba336cbff24255c93a65836b8e9fe93d/LICENSE) |
+| Gloop | commit `22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/abseil/gloop> | [LICENSE](https://github.com/abseil/gloop/blob/22bea88fbe1a557c0da05cbd032b3e9c1cec2d5f/LICENSE) |
+| Subako NLP | commit `44921e5e8d7a62875551f6dbada50edb667d1943` (+ upstream/pymecari patches) | Apache-2.0 | <https://github.com/google/subako-nlp> | [LICENSE](https://github.com/google/subako-nlp/blob/44921e5e8d7a62875551f6dbada50edb667d1943/LICENSE) |
 | Protocol Buffers | `37.1` | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf> | [LICENSE](https://github.com/protocolbuffers/protobuf/blob/v37.1/LICENSE) |
 | FlatBuffers | `25.12.19` (BCR `25.12.19.bcr.1`) | Apache-2.0 | <https://github.com/google/flatbuffers> | [LICENSE](https://github.com/google/flatbuffers/blob/v25.12.19/LICENSE) |
 | ICU (ICU4C) | `78.2` (BCR `78.2.bcr.3`, with upstream `ci/icu_asan_odr.patch`) | Unicode-3.0, plus the third-party terms in ICU's LICENSE (see below) | <https://github.com/unicode-org/icu> | [LICENSE](https://github.com/unicode-org/icu/blob/release-78.2/LICENSE) |

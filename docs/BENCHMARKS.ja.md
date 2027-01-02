@@ -1544,3 +1544,80 @@ PYTHONPATH=src python3.14t benchmarks/bench_freethreaded.py micro \
 <!-- DATASETS:END -->
 
 </details>
+
+## v0.7.0 大規模分割・復旧・連続稼働
+
+`pymecari preprocess --workers N --shards N` は、入力をレコード境界の
+連続範囲に分割し、`<output>.parts/manifest.json` とシャードごとの
+チェックポイントを保存する。既存の中断・ワーカー終了・ディスク不足からの
+`--resume` は `tests/unit/test_fault_recovery.py` で確認済みである。
+
+クラスタで処理した後は、入力を再取得できる計算ノードから次を実行して、
+マニフェストの範囲、完了パート、入力サイズ、必要ならSHA-256を確認する。
+
+```bash
+python scripts/verify_shard_manifest.py \
+  result.jsonl.parts/manifest.json --input corpus.jsonl --hash --json
+```
+
+この検査は100M行を既定で実行しない。100M行ではシャードを耐久ストレージへ
+保存し、最終出力の件数、順序、重複ID、SHA-256を別途照合する。Slurm配列の
+最小例は `examples/slurm.sh` である。再現可能な軽量プローブは
+`benchmarks/sharded_probe.py` で、入力を一意なID付きで生成し、マニフェストを
+検査したうえで出力の件数・ID順・SHA-256を検証する。10M/100M行も同じコマンドで
+実行できるが、計算資源を確保した環境で明示的に `--rows` を指定する。
+
+`benchmarks/soak.py` はRSS、オープンFD数（Linuxの `/proc` で取得可能な場合）、
+処理件数、ラウンド、固定サンプルの出力ハッシュを1分間隔で記録する。24時間試験は
+`SOAK_THREADS=8 python benchmarks/soak.py 86400 soak-input.txt soak.jsonl` のように
+明示的に実行し、実際の実行時間と外部終了を結果へ残す。v0.6.0の約2時間の結果は
+この新しい24時間測定とは区別する。
+
+### 1億行で推論・中断・復旧まで試す場合
+
+候補の wheel を導入し、モデルのキャッシュがある Linux 計算ノードで実行する。
+`WORK_ROOT` は永続ディスク上の書き込み可能なディレクトリに設定する。
+`--dry-run` は前処理コマンドの表示だけを行う。実行ごとに新しい作業先を使う。
+
+```bash
+work=$(mktemp -d "${WORK_ROOT:?}/probe.XXXXXXXX")
+PYMECARI_OFFLINE=1 PYMECARI_NUM_THREADS=1 python benchmarks/sharded_probe.py \
+  --rows 100000000 --workers 2 --shards 32 --interrupt-seconds 60 --workdir "$work"
+cat "$work/probe-report.json"
+```
+
+入力、全パート、結合後の出力を同時に保持できる容量が必要。
+まず `--rows 10000 --interrupt-seconds 0.75` で別ディレクトリを使い、
+`du -sb "$work"/*` で入出力を実測して行数に合わせた余裕を確保する。
+固定幅入力は1行121バイト。出力は発音によって変わる。1億行の分割だけを
+[検証した結果](audit/v070-columnar.md)と全件推論は別の試験である。
+
+`6b0a334` の Linux x86_64 wheel（Ubuntu 24.04 WSL2、Ryzen 9 5900X、
+CPU 2、3、CPython 3.12.16）で上記の1万行版を実行した。
+停止時の完了数は1/32、再開後は32/32で、件数、ID順とマニフェストが一致した。
+入力1,210,000バイト、パートディレクトリ3,056,460バイト、結合後3,002,045バイト、
+出力 SHA-256 は `56b842f85ca42b6c3aa52d07f745d555587900021c620b7060b594667535e3ac`。
+[1,000万行の独立した確認](benchmarks/v0.7.0-perf.md)も参照。
+
+### 軽量な実経路プローブ（2027-01-01、Windows、CPython 3.12、wheel 0.6.0）
+
+クラウドや大規模入力を使わず、同じ一意ID生成・検査経路を実行した。`32` 行を
+`--workers 2 --shards 4` で処理し、マニフェストは `merged`、4/4 shard 完了、
+入力サイズ 3,872 bytes、入力 SHA-256 は
+`c4d4e6bb2b9d985ee1e3da939d856e91b7b6b7db7e38c272eda7ed940dcf7c4e` だった。
+`20,000` 行ではマニフェスト作成後に停止し、停止直後は `state=running, done=0`
+となった後、`--resume` で4/4完了・ID順・件数・SHA-256を検証できた。これは性能値
+ではなく、停止・再開の機械的な再現結果である。
+
+同じ Windows 11 Education x64、Ryzen 9 5900X、CPython 3.12.13 で、開発版
+`a6e6bd1` の Windows x64 wheel でも 20,000 行を再試験した。
+`--workers 2 --shards 4 --interrupt-seconds 1.8 --exercise-corruption` を指定。
+中断時は `running` で 0/4、再開後は `merged` で 4/4、エラー 0 件。
+全行の ID 順と件数を検査し、出力 SHA-256 は
+`721fd4aa1908212a6af3c872c3b0c50e4e040a752af2f0ed6fd60ae620086f3c`。
+同じサイズの part を 1 byte だけ変更した場合に検査が失敗することも確認した。
+この規模では完了済みシャードがある場合の再開や 1 億行での挙動は評価できない。
+
+## 0.7開発版の測定範囲
+
+[CPUでの処理速度](benchmarks/v0.7.0-perf.md#native-feature-reuse)と[読みとアクセントの検証結果](benchmarks/v0.7.0.md#quality-trials)を別々に記録しました。いずれも公開前の測定です。

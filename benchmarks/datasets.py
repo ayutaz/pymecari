@@ -8,7 +8,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import _common as C
+if __package__:
+    from . import _common as C
+else:
+    import _common as C
 
 
 def _parse_accent_column(acc: str) -> list[dict[str, Any]] | None:
@@ -47,11 +50,17 @@ def load(name: str, *, quick: bool = False, jsut_dir: Path | None = None) -> tup
     if name == "hard":
         return load_hard(quick)
     if name == "jsut":
-        import jsut_label
+        if __package__:
+            from . import jsut_label
+        else:
+            import jsut_label
 
         return jsut_label.load(quick=quick, local_dir=jsut_dir)
     if name == "ita":
-        import ita_corpus
+        if __package__:
+            from . import ita_corpus
+        else:
+            import ita_corpus
 
         return ita_corpus.load(quick=quick)
     raise ValueError(f"unknown dataset {name!r}")

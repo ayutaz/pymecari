@@ -75,3 +75,5 @@ Both functions return text. To hear it, pass the pronunciation to a speech synth
 - **Version 0.6.0** — [Platforms](PLATFORMS.md) · [Release notes](release-notes/v0.6.0.md) · [Upgrade from 0.5.1](MIGRATING_0_6.md)
 
 [GitHub](https://github.com/ayutaz/pymecari) · [PyPI](https://pypi.org/project/pymecari/) · [Troubleshooting](TROUBLESHOOTING.md)
+
+[Preview the 0.7 changes](release-notes/v0.7.0.md) and [plan an upgrade](MIGRATING_0_7.md). The examples for 0.7 require a development build.
