@@ -69,6 +69,14 @@ class Routing(unittest.TestCase):
             scope.plan(["docs/photo.webp", "native/core.cc"]), (scope.FULL, scope.LINUX)
         )
 
+    def test_ignore_rules_do_not_expand_build_scope(self):
+        for main in (False, True):
+            self.assertEqual(scope.plan([".gitignore"], main=main), (set(), set()))
+            for path in ("native/core.cc", "tests/unit/test_cli.py", "src/pymecari/analyzer.py"):
+                self.assertEqual(
+                    scope.plan([".gitignore", path], main=main), scope.plan([path], main=main)
+                )
+
     def test_light_changes(self):
         paths = [
             "tests/unit/test_cli.py",

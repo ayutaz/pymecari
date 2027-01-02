@@ -24,3 +24,6 @@ bazel-*
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Local development reports, including versioned plans and benchmarks
+pymecari-*.html
