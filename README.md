@@ -66,6 +66,8 @@ with Analyzer("prons_pitch") as analyzer:
         print(candidate.rank, candidate.pron)
 ```
 
+The 0.7 preview also reuses calculations within a sentence. You can use this CPU optimization with your existing code and models.
+
 ## What else can I do?
 
 | Task | Start here |

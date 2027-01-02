@@ -37,6 +37,10 @@ The new loader can reject inputs accepted by an older build. Back up custom
 models and check their provenance, size, SHA-256 and structural validation
 before changing the inference environment. See [models](MODELS.md).
 
+The [native optimization](benchmarks/v0.7.0-perf.md#native-feature-reuse)
+reuses features within one sentence. It needs no model update, training,
+GPU or new flag. It works even when the Python result cache is disabled.
+
 ## Corrections and additional training
 
 Reading rules remain opt-in. Re-run [profile checks](API.md) before applying a

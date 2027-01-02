@@ -1139,6 +1139,11 @@ pymecari analyze '今日の天気' --model prons_pitch --fields pron --offline
 The model cache, the `preprocess --cache` SQLite results and the
 [training kit](TRAINING.md) are separate. Export each model you need.
 
+The native analyzer can keep short word keys in memory across calls, even
+with the result cache off. These contain surface text, character categories
+and readings. The table belongs to the analyzer and is released when the
+engine is destroyed. See [Architecture](ARCHITECTURE.md) for the limits.
+
 ## Environment variables
 
 | Variable | Effect |
@@ -1391,6 +1396,13 @@ be used as calibrated confidence. The native response currently reports
 `candidate.complete is None` rather than claiming that the returned set is
 complete. Malformed candidate mappings are rejected rather than silently
 dropped. The regular `analyze()` path does not run this decoder.
+
+With the `prons` model cached, run
+`python examples/review_nbest.py "目下の人にも礼を尽くそう。"` from a source checkout.
+The [manual review example](../examples/review_nbest.py) prints the original
+pronunciation and, when available, one alternative from the first five paths.
+It requires a single unambiguous context match and identical surrounding tokens.
+Check the meaning before accepting a reading. No suggestion is applied or saved.
 
 `Analyzer.analyze_nbest_batch()` and `analyze_nbest_iter()` preserve input
 order and bound the Python-side batch. `Analyzer.analyze_ambiguity(text)`

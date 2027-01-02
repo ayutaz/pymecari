@@ -41,6 +41,10 @@ validation, SQLite review and Arrow batches. Finish existing 0.6 jobs with
 the version that wrote their checkpoints. The [measurements](benchmarks/v0.7.0.md)
 and [verification record](audit/v070.md) apply to development builds.
 
+The preview reuses calculations within a sentence automatically.
+The [CPU comparison](benchmarks/v0.7.0-perf.md#native-feature-reuse) measures
+two local builds on the same machine. Release-wheel results are pending.
+
 ## Upgrading from 0.5.1
 
 Phoneme mapping and braille output can change. Finish existing jobs with

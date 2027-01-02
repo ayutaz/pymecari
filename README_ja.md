@@ -66,6 +66,8 @@ with Analyzer("prons_pitch") as analyzer:
         print(candidate.rank, candidate.pron)
 ```
 
+0.7 開発版では、同じ文の中で計算結果を再利用して解析を速くしました。コードやモデルの変更は不要です。
+
 ## 目的別ガイド
 
 | やりたいこと | 使う機能 |

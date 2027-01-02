@@ -40,7 +40,9 @@ cc_test(
         "//pymecari_native:capi_header",
         "//pymecari_native:capi_impl",
         "//pymecari_native:engine",
+        "@abseil-cpp//absl/types:span",
         "@googletest//:gtest_main",
+        "@subako_nlp//subako_nlp/structured_perceptron:feature_indexer",
         "@xz//:lzma",
     ],
 )

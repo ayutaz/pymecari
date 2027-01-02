@@ -64,9 +64,18 @@ python -c "import pymecari; print(pymecari.__version__)"
 
 ### Patch audit
 
-For the v0.7 candidate, apply 0001, 0002, 0004, 0007 and 0009 through 0017 to
+For the v0.7 candidate, apply 0001, 0002, 0004, 0007 and 0009 through 0019 to
 `4c44452e`. The 0013 hunk is aligned with the updated subako-nlp include block,
-0016 covers XZ and marisa-trie, and 0017 supplies the Windows CRT file predicates. Keep the v0.6 record in the release audit.
+0016 covers XZ and marisa-trie, and 0017 supplies the Windows CRT file predicates.
+Patch 0018 reuses boundary features and accent keys within one sentence.
+At `277d9a3`, patch 0018 also calls the grouped lookup interface in 0013.
+Patch 0019 builds on both patches. It resolves shared boundary features
+once and avoids repeating dictionary span checks for the same spelling.
+For a comparison without 0018, also omit 0019. To isolate the original memo table, bypass
+only its slot reads and writes after the filter check in `LookupMemo`.
+Removing the entire patch would also remove the grouped resolver and
+filter. The [earlier cache experiment](benchmarks/v0.7.0-perf.md#independent-cache-check)
+used `b547bac`, before this dependency was introduced.
 The [training kit](TRAINING.md) is built separately on Linux x86_64 and aarch64.
 See the [release checks](RELEASING.md) for validation with an installed wheel.
 
@@ -90,7 +99,7 @@ failed at the same include. The [Windows x64](https://github.com/ayutaz/pymecari
 and [Windows ARM64](https://github.com/ayutaz/pymecari/actions/runs/52755019349/job/163295071241)
 trials stopped at Gloop's `poll.h` and `timeval` dependencies, respectively.
 Changing headers alone cannot provide these platforms with Linux process and
-synchronization semantics. The pinned [Gloop futex implementation](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/futex.h)
+synchronization semantics. The [Gloop futex implementation used in those trials](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/futex.h)
 has fatal non-Linux wait paths, and [process state](https://github.com/abseil/gloop/blob/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b/gloop/base/process_state.cc)
 uses POSIX signals and resource limits. A port needs a working backend or a
 trainer without these dependencies, followed by end-to-end output comparison.
@@ -100,7 +109,7 @@ with `scripts/prepare_training_tools.py` and the archive checks before any
 claim of support is made.
 
 For 0.5.1, patches 0001, 0002, 0004, 0007 and 0009 through 0015 apply to
-`4c44452e`. See the [overlay list](../patches/README.md).
+`651b2de4`. Version 0.6.0 uses the same pin and adds 0016. See the [overlay list](../patches/README.md).
 
 #### Historical check (2026-12-25)
 
@@ -261,6 +270,52 @@ python -m pytest tests/compatibility                        # skipped unless bot
 `.bin.xz` files are accepted). All
 test commands are in [CONTRIBUTING.md](../CONTRIBUTING.md#tests). If something
 fails, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+### Independent CLI comparison
+
+`--with-cli` builds the CLI and library from the same patched source. A change
+in shared code can affect both. To check patch 0018 on Linux, use two clean
+pymecari checkouts with initialized submodules. Build the reference CLI at
+`8e94802` and the candidate library at `b547bac`. Both pin Mecari `4c44452e`
+and include patch 0013. Keep the reference build directory intact.
+For the [grouped lookup comparison](benchmarks/v0.7.0-perf.md#single-call-throughput)
+use `b547bac` as the reference and `277d9a3` as the candidate.
+For [resolved features](benchmarks/v0.7.0-perf.md#serial-kana-with-resolved-features)
+compare `24db6a7` and `6d1c757`. Keep the CLI beside its runfiles directory
+and manifest so ICU can find the transliteration data.
+
+To repeat the [serial wheel comparison](benchmarks/v0.7.0-perf.md#quality-preserving-serial-trials)
+on Linux, install each wheel into a separate target directory, cache the
+same prons model and choose one available logical CPU. Supply 128 warm-up
+sentences and 1,000 different JSUT sentences as UTF-8 files, one per line.
+Run the same command with 512 Wikipedia sentences and a new output path
+for the second corpus.
+
+```bash
+python benchmarks/bench_serial_kana.py --cpu 6 --reference old --candidate new \
+  --warmup warm.txt --input jsut.txt --out serial.json
+```
+
+The runner starts a fresh process for each measurement. It rejects
+overlapping inputs, mismatched output digests, changes to the model or
+binaries during measurement and unexpected library paths. Check both
+sets and the independent CLI results before accepting a change.
+
+From the candidate checkout, using a Python environment with the test dependencies, run the following commands.
+
+```bash
+export REFERENCE=/absolute/path/to/reference
+export MECARI_TEST_MODEL_DIR=/absolute/path/to/models-20261226
+(cd "$REFERENCE" && python scripts/build_native.py --with-cli)
+python scripts/build_native.py --test
+export MECARI_CLI="$REFERENCE/build/bin/mecari_analyze_main"
+export PYMECARI_NATIVE_LIB="$PWD/src/pymecari/_lib/libmecari_capi.so"
+PYMECARI_OFFLINE=1 PYTHONPATH=src python -m pytest -rs tests/compatibility/test_cli_compat.py
+```
+
+Check that all five model comparisons ran. A skipped test leaves that model
+unverified. Check compact JSON, candidate order and diagnostics separately
+as described in the [comparison record](benchmarks/v0.7.0-perf.md#correctness-and-remaining-costs).
 
 ## API reference site
 

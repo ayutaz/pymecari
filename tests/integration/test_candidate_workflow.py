@@ -15,6 +15,31 @@ MODELS = ("readings", "readings_pitch", "prons", "prons_pitch", "tenji")
 
 
 @pytest.mark.parametrize("model", MODELS)
+def test_sentence_start_features_and_candidate_order(get_analyzer, model):
+    """Preserve the pinned model's ranking, including its known misreadings.
+
+    A truncated left context at position zero changes the winning path for
+    these inputs. Alternating contexts also exercises sentence-local reuse.
+    """
+    if not _native.has_nbest_api():
+        pytest.skip("N-best requires native ABI minor 12")
+    analyzer = get_analyzer(model)
+    texts = ["末尾が改行", "目下の人にも丁寧な言葉づかいをする。", "人気の映画", "人気のない夜道"]
+    expected = [("すえお", "まつび"), ("もくか", "もっか"), ("にんき", "ひとけ")]
+    if model == "tenji":
+        expected[1] = ("もっか", "もくか")
+    single = [analyzer.analyze_nbest(t, k=2) for t in texts]
+    for paths, prefixes in zip(single[:3], expected, strict=True):
+        assert len(paths) == 2
+        for path, prefix in zip(paths, prefixes, strict=True):
+            assert path.pron.startswith(prefix)
+    assert single[3][0].pron == "ひとけのないよみち"
+    assert analyzer.analyze_nbest_batch(texts + texts[::-1], k=2, num_threads=2) == (
+        single + single[::-1]
+    )
+
+
+@pytest.mark.parametrize("model", MODELS)
 def test_candidate_path_order_and_preflight(get_analyzer, model):
     analyzer = get_analyzer(model)
     if not _native.has_nbest_api():

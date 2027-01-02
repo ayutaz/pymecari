@@ -1,0 +1,679 @@
+{
+  "date": "2027-01-02",
+  "environment": "WSL2 Ubuntu 24.04.3 x86_64, Ryzen 9 5900X, CPython 3.12.16, clang 18.1.3, CPU offline",
+  "source": "8f2f1cd80154e85de696a49ffd14510d45b5ff4f",
+  "native_source": "6d1c757cd607a08f12004d52d65610153755fa24",
+  "native_sha256": "f50a9bc21cc3384e6d0ac9f21b07b2408feb612023a7bd99a30161a4a8e6e39e",
+  "models": "models-20261226",
+  "inputs": {
+    "sha256": {
+      "challenge.tsv": "a065d10e3be4c80723ac88064165ac05cc0bbe702fbf5f063cb74395659722b1",
+      "criteria.txt": "7fc4077c396e8b08eb09daf3c55ba416fae0b627169ac76d86d8ff9db4901000",
+      "test.jsonl": "b8ad6fafc16b1f014e591bcb1476c2d2551fc4381238d670f4aa1f1394970296",
+      "calibration.jsonl": "a7ec1d5d29cd5bd03c547b7662bf344107dce820620b21cff3e34e8bb1ada4ca",
+      "mecari_prons_pitch.bin": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+      "mecari_prons.bin": "0333f30d7d34e0abae4aee0edbc48625f4ce13db8449ad460f5cdd0d4dbc5091"
+    },
+    "jsut_sha256": {
+      "basic5000.yaml": "9879f4157f057630e095d6397a10ecbd7b459231b5eb009b7f64a4e7c8caef70",
+      "katakana.yaml": "04736f800638821484b87e032024071ad2079d95a555be3dba41eb8bf6325b89"
+    },
+    "jsut": {
+      "fit": [
+        2973,
+        "154a91db531edab30717101467b82cfe47101348cdc5f28dd5caad5b63eb6cc4"
+      ],
+      "dev": [
+        1030,
+        "39bc3833e02ca955b0a5072ad7bd5503f58bb16b1babf8728b4411586546f42c"
+      ],
+      "test": [
+        997,
+        "7ac0c1e8e0fdaea3acfcb9395d721b4bf65e55e12168a3369552b8475444fbcc"
+      ]
+    },
+    "reading": {
+      "dev": 20,
+      "test": 44
+    }
+  },
+  "protocol_sha256": {
+    "final.py": "83dcdeed5059585dfcf3679c415a8a2fb643d817eac454541ca35b7457924f1d",
+    "pitch.py": "f6a1e9bfa02ff7455d838d73f267b053e404db31e6819bfeb1e2800b2f627177",
+    "reading.py": "1344411a3cd96fcbe78808308771f96174e7b3b7e1f5ed47ed2fe10fdb060561",
+    "baseline.py": "d6ddbef5954a3d82a3916dbe9d5bb6b5c0e6bfcbb7c00adaad935a81ff4bfec0",
+    "review_nbest.py": "d0685d649600c4750da6cba85a97a1f9fbc4297ea0458e76b2606b588949f87e",
+    "freeze.py": "1325d00322052ddae5c4d6c6c9206afeb6914c76dd25ad0a6a95e122d48c88f0",
+    "frozen.json": "d5d2496e9322c0bd41db37f326d77e96449778f37002f76a285943ecad971cb2",
+    "pitch_dev.json": "b117fba3bcece3d9aaf9b1b73949a05f7379a1b93f2e96a7cd94f491abf0f918",
+    "read_dev.json": "6a0ac58c3acdd4430b52a05968ec240e47f142f500e7b856262234fd55a7ec32"
+  },
+  "decision": "No defaults changed. Reject automatic context and pitch corrections. Keep manual review example using only existing rules.",
+  "notes": [
+    "Target matches use loose kana on one span. JVS N-best uses normalized full pronunciation. Missing counter keys mean zero.",
+    "Same-author reading prompts share terms and patterns. JSUT aggregate was previously seen. Controls and wider candidate search are secondary analyses.",
+    "Joint uses prons_pitch with a validated dictionary replay of the suggested pronunciation. No joint interactions observed. No audio was rated.",
+    "JSUT first difference order is normalized moras, boundaries, then nuclei. Broken and fixed pitch counts require full alignment."
+  ],
+  "release": {
+    "version": "0.6.0",
+    "model": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+    "jsut": {
+      "n": 5000,
+      "prediction_errors": 0,
+      "pron_strict": {
+        "sentence_exact": 0.9228,
+        "exact_count": 4614,
+        "mora_error_rate": 0.0036455791472872773,
+        "mora_edits": 620,
+        "ref_moras": 170069
+      },
+      "pron_loose": {
+        "sentence_exact": 0.9694,
+        "exact_count": 4847,
+        "mora_error_rate": 0.002010948497374595,
+        "mora_edits": 342,
+        "ref_moras": 170069
+      },
+      "accent_all": {
+        "sentences": 5000,
+        "boundary": {
+          "precision": 0.9886348442305121,
+          "recall": 0.9867218255821713,
+          "f1": 0.9876774085824012,
+          "tp": 29576,
+          "n_hyp": 29916,
+          "n_ref": 29974
+        },
+        "nucleus_distinguish": {
+          "precision": 0.7038172108265566,
+          "recall": 0.9777431184926021,
+          "f1": 0.8184689214700328,
+          "tp": 23195,
+          "n_hyp": 32956,
+          "n_ref": 23723
+        },
+        "nucleus_odaka_as_heiban": {
+          "precision": 0.9554310664414878,
+          "recall": 0.9777431184926021,
+          "f1": 0.9664583333333332,
+          "tp": 23195,
+          "n_hyp": 24277,
+          "n_ref": 23723
+        },
+        "phrase_span_and_type_accuracy": 0.6963172642534454,
+        "phrase_span_and_type_accuracy_odaka_as_heiban": 0.943500886372734,
+        "phrases": 34974
+      },
+      "accent_pron_match": {
+        "sentences": 4576,
+        "boundary": {
+          "precision": 0.9924351312504728,
+          "recall": 0.9919098744896416,
+          "f1": 0.9921724333522405,
+          "tp": 26238,
+          "n_hyp": 26438,
+          "n_ref": 26452
+        },
+        "nucleus_distinguish": {
+          "precision": 0.7011358258400379,
+          "recall": 0.9845255613044097,
+          "f1": 0.819009259807696,
+          "tp": 20741,
+          "n_hyp": 29582,
+          "n_ref": 21067
+        },
+        "nucleus_odaka_as_heiban": {
+          "precision": 0.9610768731754784,
+          "recall": 0.9845255613044097,
+          "f1": 0.972659913712249,
+          "tp": 20741,
+          "n_hyp": 21581,
+          "n_ref": 21067
+        },
+        "phrase_span_and_type_accuracy": 0.6987881913110738,
+        "phrase_span_and_type_accuracy_odaka_as_heiban": 0.9559752481629495,
+        "phrases": 31028
+      },
+      "accent_ref_sentences": 5000
+    },
+    "jvs": {
+      "rows": 2999,
+      "hits": [
+        2800
+      ]
+    }
+  },
+  "development": {
+    "version": "0.7.0.dev0",
+    "model": "63efecd57e8e042b79fbf1593f23f3a27bb8fcbb45fd0a793b38a59bebcb309a",
+    "jsut": {
+      "n": 5000,
+      "prediction_errors": 0,
+      "pron_strict": {
+        "sentence_exact": 0.9228,
+        "exact_count": 4614,
+        "mora_error_rate": 0.0036455791472872773,
+        "mora_edits": 620,
+        "ref_moras": 170069
+      },
+      "pron_loose": {
+        "sentence_exact": 0.9694,
+        "exact_count": 4847,
+        "mora_error_rate": 0.002010948497374595,
+        "mora_edits": 342,
+        "ref_moras": 170069
+      },
+      "accent_all": {
+        "sentences": 5000,
+        "boundary": {
+          "precision": 0.9886348442305121,
+          "recall": 0.9867218255821713,
+          "f1": 0.9876774085824012,
+          "tp": 29576,
+          "n_hyp": 29916,
+          "n_ref": 29974
+        },
+        "nucleus_distinguish": {
+          "precision": 0.7038172108265566,
+          "recall": 0.9777431184926021,
+          "f1": 0.8184689214700328,
+          "tp": 23195,
+          "n_hyp": 32956,
+          "n_ref": 23723
+        },
+        "nucleus_odaka_as_heiban": {
+          "precision": 0.9554310664414878,
+          "recall": 0.9777431184926021,
+          "f1": 0.9664583333333332,
+          "tp": 23195,
+          "n_hyp": 24277,
+          "n_ref": 23723
+        },
+        "phrase_span_and_type_accuracy": 0.6963172642534454,
+        "phrase_span_and_type_accuracy_odaka_as_heiban": 0.943500886372734,
+        "phrases": 34974
+      },
+      "accent_pron_match": {
+        "sentences": 4576,
+        "boundary": {
+          "precision": 0.9924351312504728,
+          "recall": 0.9919098744896416,
+          "f1": 0.9921724333522405,
+          "tp": 26238,
+          "n_hyp": 26438,
+          "n_ref": 26452
+        },
+        "nucleus_distinguish": {
+          "precision": 0.7011358258400379,
+          "recall": 0.9845255613044097,
+          "f1": 0.819009259807696,
+          "tp": 20741,
+          "n_hyp": 29582,
+          "n_ref": 21067
+        },
+        "nucleus_odaka_as_heiban": {
+          "precision": 0.9610768731754784,
+          "recall": 0.9845255613044097,
+          "f1": 0.972659913712249,
+          "tp": 20741,
+          "n_hyp": 21581,
+          "n_ref": 21067
+        },
+        "phrase_span_and_type_accuracy": 0.6987881913110738,
+        "phrase_span_and_type_accuracy_odaka_as_heiban": 0.9559752481629495,
+        "phrases": 31028
+      },
+      "accent_ref_sentences": 5000
+    },
+    "jvs": {
+      "rows": 2999,
+      "hits": [
+        2800,
+        2840,
+        2848,
+        2852,
+        2857
+      ]
+    }
+  },
+  "same_jsut_projection_sha256": "fa203573dc016680a3d641ca2c0edf26e07029024e6efe9b05b4847fab1fd1ac",
+  "reading_dev": {
+    "rows": 20,
+    "aligned": 20,
+    "baseline": 14,
+    "top5": 18,
+    "existing": 18,
+    "forced": 20,
+    "review": 18,
+    "forced_changes": 6,
+    "forced_fixed": 6,
+    "suggestions": 4,
+    "fixed": 4,
+    "existing_changes": 4,
+    "existing_fixed": 4
+  },
+  "pitch_dev": {
+    "ref": {
+      "sentences": 1030,
+      "exact": 946,
+      "boundary": 0.9865411609280819,
+      "nucleus": 0.8162129251108985,
+      "phrase": 0.6918088256027068,
+      "nucleus_counts": {
+        "precision": 0.7010309278350515,
+        "recall": 0.9766860949208993,
+        "f1": 0.8162129251108985,
+        "tp": 4692,
+        "n_hyp": 6693,
+        "n_ref": 4804
+      }
+    },
+    "2": {
+      "summary": {
+        "sentences": 296,
+        "changed": 363,
+        "fixed": 287,
+        "broken": 16,
+        "unverified": 51,
+        "both_wrong": 9
+      },
+      "metrics": {
+        "sentences": 1030,
+        "exact": 946,
+        "boundary": 0.9865411609280819,
+        "nucleus": 0.8381259518050703,
+        "phrase": 0.7363597913435782,
+        "nucleus_counts": {
+          "precision": 0.7356502594747601,
+          "recall": 0.9737718567860116,
+          "f1": 0.8381259518050703,
+          "tp": 4678,
+          "n_hyp": 6359,
+          "n_ref": 4804
+        }
+      },
+      "types": 1260
+    },
+    "3": {
+      "summary": {
+        "sentences": 247,
+        "changed": 289,
+        "fixed": 234,
+        "unverified": 36,
+        "both_wrong": 7,
+        "broken": 12
+      },
+      "metrics": {
+        "sentences": 1030,
+        "exact": 946,
+        "boundary": 0.9865411609280819,
+        "nucleus": 0.8337340813963844,
+        "phrase": 0.7277597631467644,
+        "nucleus_counts": {
+          "precision": 0.7285603112840467,
+          "recall": 0.9743963363863447,
+          "f1": 0.8337340813963844,
+          "tp": 4681,
+          "n_hyp": 6425,
+          "n_ref": 4804
+        }
+      },
+      "types": 507
+    },
+    "5": {
+      "summary": {
+        "sentences": 175,
+        "changed": 193,
+        "fixed": 159,
+        "unverified": 25,
+        "broken": 5,
+        "both_wrong": 4
+      },
+      "metrics": {
+        "sentences": 1030,
+        "exact": 946,
+        "boundary": 0.9865411609280819,
+        "nucleus": 0.8288113124171453,
+        "phrase": 0.7170449739179473,
+        "nucleus_counts": {
+          "precision": 0.7201658731377668,
+          "recall": 0.9760616153205662,
+          "f1": 0.8288113124171453,
+          "tp": 4689,
+          "n_hyp": 6511,
+          "n_ref": 4804
+        }
+      },
+      "types": 166
+    },
+    "chosen": null,
+    "diagnostic_threshold": 5
+  },
+  "held_out": {
+    "reading": {
+      "rows": 44,
+      "aligned": 44,
+      "baseline": 28,
+      "top5": 40,
+      "existing": 30,
+      "forced": 31,
+      "review": 30,
+      "forced_changes": 3,
+      "forced_fixed": 3,
+      "suggestions": 2,
+      "fixed": 2,
+      "existing_changes": 2,
+      "existing_fixed": 2
+    },
+    "regression": {
+      "hard": {
+        "rows": 165,
+        "applicable": 6,
+        "changed": 2,
+        "fixed": 2,
+        "broken": 0,
+        "both_wrong": 0
+      },
+      "jvs": {
+        "rows": 3000,
+        "applicable": 12
+      },
+      "joyo": {
+        "rows": 13095,
+        "applicable": 29
+      }
+    },
+    "joint": {
+      "rows": 997,
+      "pitch_alone": 159,
+      "pitch_after_read": 159,
+      "applicable": 4
+    },
+    "synthetic_pitch_unscored": {
+      "rows": 44,
+      "applicable": 8,
+      "pitch_alone": 0,
+      "pitch_after_read": 0,
+      "suggested": 2,
+      "applied": 2
+    },
+    "metrics": {
+      "baseline": {
+        "sentences": 997,
+        "exact": 924,
+        "boundary": 0.9874828532235939,
+        "nucleus": 0.8185272299620048,
+        "phrase": 0.6991810470897923,
+        "nucleus_counts": {
+          "precision": 0.705002337540907,
+          "recall": 0.9756307957731292,
+          "f1": 0.8185272299620048,
+          "tp": 4524,
+          "n_hyp": 6417,
+          "n_ref": 4637
+        },
+        "odaka_as_heiban": 0.9645027182603134
+      },
+      "reading": {
+        "sentences": 997,
+        "exact": 924,
+        "boundary": 0.9874828532235939,
+        "nucleus": 0.8185272299620048,
+        "phrase": 0.6991810470897923,
+        "nucleus_counts": {
+          "precision": 0.705002337540907,
+          "recall": 0.9756307957731292,
+          "f1": 0.8185272299620048,
+          "tp": 4524,
+          "n_hyp": 6417,
+          "n_ref": 4637
+        },
+        "odaka_as_heiban": 0.9645027182603134
+      },
+      "pitch": {
+        "sentences": 997,
+        "exact": 924,
+        "boundary": 0.9874828532235939,
+        "nucleus": 0.8303932377802279,
+        "phrase": 0.7228721848493712,
+        "nucleus_counts": {
+          "precision": 0.7233872258684169,
+          "recall": 0.9745525124002588,
+          "f1": 0.8303932377802279,
+          "tp": 4519,
+          "n_hyp": 6247,
+          "n_ref": 4637
+        },
+        "odaka_as_heiban": 0.9636421793368163
+      },
+      "combined": {
+        "sentences": 997,
+        "exact": 924,
+        "boundary": 0.9874828532235939,
+        "nucleus": 0.8303932377802279,
+        "phrase": 0.7228721848493712,
+        "nucleus_counts": {
+          "precision": 0.7233872258684169,
+          "recall": 0.9745525124002588,
+          "f1": 0.8303932377802279,
+          "tp": 4519,
+          "n_hyp": 6247,
+          "n_ref": 4637
+        },
+        "odaka_as_heiban": 0.9636421793368163
+      }
+    },
+    "pitch_changes": {
+      "sentences": 159,
+      "changed": 175,
+      "fixed": 147,
+      "unverified": 22,
+      "broken": 6
+    },
+    "changes_after_reading": {
+      "sentences": 159,
+      "changed": 175,
+      "fixed": 147,
+      "unverified": 22,
+      "broken": 6
+    },
+    "directions": {
+      "fixed_final_to_flat": 146,
+      "broken_internal_to_internal": 3,
+      "broken_flat_to_internal": 1,
+      "broken_internal_to_flat": 2,
+      "fixed_internal_to_flat": 1
+    },
+    "first_difference_full_jsut": {
+      "boundary": 376,
+      "same": 676,
+      "mora": 424,
+      "nucleus": 3524
+    }
+  },
+  "diagnostic": {
+    "model_build": {
+      "abi_version": 1,
+      "pymecari_native_version": "0.0.0+unknown",
+      "upstream_commit": "4c44452e73ad097f327999efd3e6e4d7a26811dd",
+      "compiler": "clang 18.1.3",
+      "cxx_stdlib": "libstdc++ 20240904",
+      "icu_data": "embedded"
+    },
+    "absent_top5": [
+      {
+        "term": "人気",
+        "desired": "ひとけ",
+        "first": [
+          [
+            "人気",
+            "にんき"
+          ]
+        ],
+        "aligned_count": 64,
+        "returned": 64,
+        "match": 9,
+        "context": [
+          "ひとけ"
+        ],
+        "standalone_match": true
+      },
+      {
+        "term": "市場",
+        "desired": "いちば",
+        "first": [
+          [
+            "市場",
+            "しじょー"
+          ]
+        ],
+        "aligned_count": 64,
+        "returned": 64,
+        "match": 13,
+        "context": [],
+        "standalone_match": true
+      },
+      {
+        "term": "市場",
+        "desired": "いちば",
+        "first": [
+          [
+            "市場",
+            "しじょー"
+          ]
+        ],
+        "aligned_count": 64,
+        "returned": 64,
+        "match": 8,
+        "context": [],
+        "standalone_match": true
+      },
+      {
+        "term": "一日",
+        "desired": "ついたち",
+        "first": [
+          [
+            "一",
+            "いち"
+          ],
+          [
+            "日",
+            "にち"
+          ]
+        ],
+        "aligned_count": 64,
+        "returned": 64,
+        "match": 14,
+        "context": [],
+        "standalone_match": true
+      }
+    ],
+    "jvs": {
+      "miss5": 142,
+      "cap64": 140,
+      "found": 61,
+      "changed_segmentation_present": 100,
+      "miss64": 79,
+      "cap48": 1,
+      "truncated_unresolved": 2,
+      "cap32": 1
+    }
+  },
+  "supplementary": {
+    "unseen": {
+      "rows": 16,
+      "aligned": 16,
+      "baseline": 8,
+      "top5": 12,
+      "existing": 9,
+      "forced": 9,
+      "review": 9,
+      "existing_changes": 1,
+      "existing_fixed": 1,
+      "forced_changes": 1,
+      "forced_fixed": 1,
+      "suggestions": 1,
+      "fixed": 1
+    },
+    "trap": {
+      "rows": 8,
+      "aligned": 8,
+      "baseline": 5,
+      "top5": 6,
+      "existing": 5,
+      "forced": 4,
+      "forced_changes": 7,
+      "forced_broken": 4,
+      "review": 2,
+      "suggestions": 5,
+      "broken": 4,
+      "bad_suggestion": 4,
+      "forced_fixed": 3,
+      "fixed": 1
+    },
+    "sha256": "61e7670214c346b9a5fa46087cd77f5a0119f82e3052424a208e6676b557760d"
+  },
+  "manual_example_replay": {
+    "example_sha256": "107835efe0f0744d4a01eabaa15958b65acf553244abb6489b78fff9944c59d9",
+    "status": "Post hoc replay only. No new independent test.",
+    "dev": {
+      "rows": 20,
+      "baseline": 14,
+      "suggestions": 3,
+      "fixed": 3,
+      "broken": 0,
+      "bad_suggestion": 0,
+      "outside": 0,
+      "review": 17
+    },
+    "test": {
+      "rows": 44,
+      "baseline": 28,
+      "suggestions": 1,
+      "fixed": 1,
+      "broken": 0,
+      "bad_suggestion": 0,
+      "outside": 0,
+      "review": 29
+    },
+    "unseen": {
+      "rows": 16,
+      "baseline": 8,
+      "suggestions": 1,
+      "fixed": 1,
+      "broken": 0,
+      "bad_suggestion": 0,
+      "outside": 0,
+      "review": 9
+    },
+    "trap": {
+      "rows": 8,
+      "baseline": 5,
+      "suggestions": 0,
+      "fixed": 0,
+      "broken": 0,
+      "bad_suggestion": 0,
+      "outside": 0,
+      "review": 5
+    },
+    "regression": {
+      "hard": {
+        "rows": 165,
+        "applicable": 5,
+        "changed": 2,
+        "fixed": 2,
+        "broken": 0,
+        "both_wrong": 0
+      },
+      "jvs": {
+        "rows": 3000,
+        "applicable": 10
+      },
+      "joyo": {
+        "rows": 13095,
+        "applicable": 27
+      }
+    }
+  }
+}

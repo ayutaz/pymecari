@@ -48,6 +48,7 @@ gh api repos/abseil/gloop/compare/ecf1492b40015f1958f4cf2f66a25ed0c64ddc4b...22b
 - `0013-subako-lookup-memo.patch` は新しい `feature_indexer.cc` の include 位置が変わるため、`<cstring>` を含むハンクの位置を更新すれば適用できる。変更後のコードは lookup cache の挙動を変えるため、通常の5モデル比較と学習キットを別々に実行する。
 - `0016-dependency-safety.patch` は `xz_encoder_callback.patch` と `marisa_empty_copy.patch` を含む新しい `MODULE.bazel` に適用できる。
 - `0017-windows-stat.patch` は新しいファイル読み込み処理で Windows CRT のモード判定を補う。`a9041bd` の Windows x64 と ARM64 の両方で `S_ISDIR` と `S_ISREG` が未定義となった。
+- `0018-reuse-feature-keys.patch` は文中の同じ位置を共有する候補について、文字の特徴量を再利用する。`277d9a3` からは0013の一括検索も使う。上流更新時は両方を適用し、文頭の左側の範囲、重複する特徴量とその順序を確認する。比較用 CLI はこのパッチを外してビルドし、5モデルの候補順位と診断出力も照合する。[測定記録](../benchmarks/v0.7.0-perf.md#native-feature-reuse)を参照。
 - 旧依存向けのままのパッチ適用を成功扱いにしてはいけない。パッチ適用ログ、Bazelの依存解決、ネイティブテスト、ASan/UBSan/TSanを同じ作業木で保存する。
 - subako-nlp の後続コミット `546599a4` の binary MaxEnt 損失修正は、Mecariの選択した依存組み合わせに含まれるかを確認してから別途判断する。現時点で強制的に追加しない。
 

@@ -12,7 +12,7 @@ See the [development plan](docs/design/v0.6.0-plan.md) and [verification record]
 | Problem | Where |
 |---|---|
 | Installation, wheels, the Python API, model download/cache, crashes in the binding | [pymecari issues](https://github.com/ayutaz/pymecari/issues) |
-| A wrong reading / pronunciation / accent that the **official** Mecari CLI or [web demo](https://google.github.io/mecari/) also produces | Upstream: [google/mecari](https://github.com/google/mecari). pymecari runs the official core with small build / portability / speed patches ([patches/README.md](patches/README.md)) that keep its output identical to the official CLI on Linux, so it cannot fix model output. |
+| A wrong reading / pronunciation / accent that the **official** Mecari CLI or [web demo](https://google.github.io/mecari/) also produces | Upstream: [google/mecari](https://github.com/google/mecari). pymecari runs the official core with small build / portability / speed patches ([patches/README.md](patches/README.md)) and checks the results against the CLI on Linux. |
 
 If you are not sure, open a pymecari issue with the input text, the model name and
 `pymecari.__version__`; we will help route it.
@@ -91,6 +91,9 @@ from tuning examples. Review `quality.json` for both Linux architectures and
 `profile-timing.json` for timing context. For workflow changes, check
 [AGENTS.md](AGENTS.md) and the development, upstream and release guides under
 `.claude/skills/`. README-only and skill-only edits do not trigger the Docs workflow.
+
+For shared C++ changes, [build a reference CLI before applying the change](docs/BUILDING.md#independent-cli-comparison).
+Record both revisions, model versions and any skipped comparisons.
 
 ## Code style
 

@@ -17,6 +17,13 @@ gh workflow run build-wheels.yml --ref "$BRANCH"
 gh workflow run compatibility.yml --ref "$BRANCH" -f tenji-reference=true
 ```
 
+The `6b0a334` wheel checks predate patch 0018. Its
+[local comparison](benchmarks/v0.7.0-perf.md#native-feature-reuse) covers Linux x86_64.
+For a candidate that includes 0018, repeat the [independent CLI comparison](BUILDING.md#independent-cli-comparison)
+and verify the native sanitizer runs, six wheels, Windows runtime and both
+Linux training kits on that candidate. Keep performance claims tied to the
+build and workload actually measured.
+
 For the optional CPU training exercise add `-f training-exercise=true`.
 For compiler trials add `-f a16-compile-variant=all` to the CI dispatch.
 Keep experimental binaries out of release artifacts. Compare ordinary
@@ -93,6 +100,31 @@ model digest and independent test set before running the comparison. Reject
 a candidate that misses a required reading or changes a protected control.
 Use a fresh holdout for further tuning. Keep the tag and PyPI approval pending
 until the quality, installation and final main checks all pass.
+
+### Publishing the benchmark comparison
+
+Prepare the bilingual comparison for the 0.7.0 release in a separate Pages
+change. Keep it off the live site until the package is published. A merge
+to `main` can deploy Pages before the tag is created.
+
+1. Record the release wheel SHA-256, source commit, model and dictionary
+   versions, input hashes and scoring script. Use the same machine, Python
+   version and CPU budget for the 0.6.0 reference, release wheel and peers.
+   Recheck the digest against the published wheel before posting results.
+2. Compare pymecari, chibi-yomi, Haqumei, pyopenjtalk, pyopenjtalk-plus and
+   Yomogi where outputs are comparable. Mark unavailable outputs explicitly.
+   Report sentence pronunciation with strict and relaxed spelling, target
+   word readings and pitch accent separately. Give counts and denominators.
+3. Time warm single calls returning kana in sentences per second. Report
+   startup, memory, accent extraction and parallel batches separately.
+   Include the number of repeats, median, environment and raw aggregates.
+4. Explain which library worked best for each task and where pymecari
+   fell behind. Link the English and Japanese benchmark pages from the
+   release notes after checking both live pages and their data links.
+
+Earlier [local measurements](benchmarks/v0.7.0-perf.md#native-feature-reuse)
+describe the effect of a single patch. Keep them separate from release comparisons.
+<!-- TODO(verify): Check the release wheel digest and both live comparison pages. -->
 
 ## 0.6.0 publication record
 
@@ -280,7 +312,7 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
    migration guide, output changes and the release notes.
 2. Check the [ABI](ARCHITECTURE.md#3-c-abi), [overlay](../patches/README.md),
    [model manifest](audit/monitoring.md) and build inputs. For 0.7.0 the expected values are ABI
-   1.12, Mecari `4c44452` with 13 patches, `models-20261226` and the separate
+   1.12, Mecari `4c44452` with 14 patches, `models-20261226` and the separate
    Google Tenji whitespace model `models-20261227`. Verify full commits,
    artifact sizes and digests. Check [notices](../THIRD_PARTY_NOTICES.md)
    against the actual inputs and bundled licenses.

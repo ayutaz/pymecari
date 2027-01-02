@@ -4,6 +4,10 @@ This is a candidate audit. It does not make a release or support claim for
 v0.7.0 until the release workflow has produced and checked artifacts from the
 same source revision.
 
+The `6b0a334` distribution evidence predates patch 0018.
+See the [subsequent source-build checks](../benchmarks/v0.7.0-perf.md#native-feature-reuse)
+and [release checklist](../RELEASING.md#07-candidate-checks) for the remaining work.
+
 ## B19 and C03 platform scope
 
 The workflow configuration in `.github/workflows/build-wheels.yml` and

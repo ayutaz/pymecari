@@ -78,7 +78,7 @@ nav:
       - 0.7 candidate calibration: benchmarks/v0.7.0-candidates.md
       - 0.7 accent and braille: benchmarks/v0.7.0-accent-tenji.md
       - 0.6 measurements (Japanese): benchmarks/v0.6.0.md
-      - 0.7 performance baseline: benchmarks/v0.7.0-perf.md
+      - 0.7 performance and memory: benchmarks/v0.7.0-perf.md
       - 0.7 SpeechFreq-Yomi evaluation: benchmarks/v0.7.0-speechfreq.md
       - 0.7 competitor audit: audit/v070-competitors.md
       - Benchmarks (Japanese): BENCHMARKS.md

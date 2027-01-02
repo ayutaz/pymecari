@@ -1,0 +1,344 @@
+--- a/mecari/japanese_analyzer_with_linear_node_scorer.h
++++ b/mecari/japanese_analyzer_with_linear_node_scorer.h
+@@ -151,6 +151,10 @@
+     auto feature_analysis =
+         japanese_feature_extractor_->AnalyzeLattice(lattice, diagnostics);
+     [[maybe_unused]] JapaneseFeatureExtractor::Scratch scratch;
++    if constexpr (std::is_same_v<FeatureExtractor, JapaneseFeatureExtractor>) {
++      if (!diagnostics && !lattice->is_debug())
++        japanese_feature_extractor_->TryReuse(scratch);
++    }
+     for (const auto& [begin, end] : ambiguous_spans) {
+       for (auto& node : lattice->each_begin_node_in(begin, end)) {
+         if (!lattice->IsNodeAllowed(&node)) continue;
+--- a/mecari/japanese_feature_extractor.h
++++ b/mecari/japanese_feature_extractor.h
+@@ -17,11 +17,14 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <cmath>
+ #include <cstddef>
+ #include <cstdint>
+ #include <cstring>
++#include <iterator>
+ #include <memory>
++#include <new>
+ #include <optional>
+ #include <string>
+ #include <utility>
+@@ -69,17 +72,70 @@
+   struct TransientBuffer;
+ 
+   // Nodes competing at the same boundary share the same character grams.
+-  // Keep only the last position on each side. Never reuse across sentences.
++  // Entries are valid only within this sentence.
+   struct BoundaryFeatures {
+     int position = -1;
+     absl::InlinedVector<subako_nlp::IndexedFloatFeature, 18> values;
+   };
++  // Owned inference models only. A busy analyzer falls back to normal
++  // lookup rather than serializing callers. No references to caller data.
++  struct BasicEntry {
++    // Compare the actual bytes: hash collisions only evict an entry.
++    static constexpr std::size_t kMaxBytes = 48;
++    char key[kMaxBytes];
++    uint8_t surface_size, pron_size, width = 0, count;
++    subako_nlp::IndexedFloatFeature values[9];
++
++    bool Matches(absl::string_view surface, absl::string_view categories,
++                 absl::string_view pron) const {
++      return width == categories.size() && surface_size == surface.size() &&
++             pron_size == pron.size() &&
++             surface == absl::string_view(key, surface_size) &&
++             categories == absl::string_view(key + surface_size, width) &&
++             pron == absl::string_view(key + surface_size + width, pron_size);
++    }
++
++    void Store(absl::string_view surface, absl::string_view categories,
++               absl::string_view pron,
++               absl::Span<const subako_nlp::IndexedFloatFeature> features) {
++      if (features.size() > std::size(values)) return;
++      width = static_cast<uint8_t>(categories.size());
++      surface_size = static_cast<uint8_t>(surface.size());
++      pron_size = static_cast<uint8_t>(pron.size());
++      std::memcpy(key, surface.data(), surface_size);
++      std::memcpy(key + surface_size, categories.data(), width);
++      if (pron_size)
++        std::memcpy(key + surface_size + width, pron.data(), pron_size);
++      count = static_cast<uint8_t>(features.size());
++      std::copy(features.begin(), features.end(), values);
++    }
++  };
++  using BasicTable = std::array<BasicEntry, 1024>;
++
+   // A single caller owns the scratch buffer, even for a shared analyzer.
+   struct Scratch {
++    BasicTable* basic = nullptr;
++    std::atomic_flag* lease = nullptr;
++    Scratch() = default;
++    Scratch(const Scratch&) = delete;
++    Scratch& operator=(const Scratch&) = delete;
++    ~Scratch() {
++      if (lease) lease->clear(std::memory_order_release);
++    }
+     BoundaryFeatures left;
+-    BoundaryFeatures right;
++    // Right edges recur out of order when paths reconverge.
++    std::array<BoundaryFeatures, 8> right;
+     std::string key;
+   };
++  void TryReuse(Scratch& scratch) const {
++    // Version 1/2 basic features also depend on lexical accent data.
++    if (!owned_feature_indexer_ || version_ < 3 || collect_only_ ||
++        busy_.test_and_set(std::memory_order_acquire))
++      return;
++    scratch.lease = &busy_;
++    if (!basic_) basic_.reset(new (std::nothrow) BasicTable);
++    scratch.basic = basic_.get();
++  }
+   static constexpr std::size_t kNumInlineFeatures = 150;
+ 
+   JapaneseFeatureExtractor() = default;
+@@ -312,6 +368,8 @@
+       TransientBuffer* buf,
+       subako_nlp::DebugFeatureVector* dfvec = nullptr) const;
+ 
++  mutable std::atomic_flag busy_ = ATOMIC_FLAG_INIT;
++  mutable std::unique_ptr<BasicTable> basic_;
+   std::unique_ptr<subako_nlp::FeatureIndexer> owned_feature_indexer_;
+   const subako_nlp::BaseFeatureIndexer* feature_indexer_ = nullptr;
+   const JapaneseFeatureExtractorConfig* config_ = nullptr;
+@@ -829,36 +887,27 @@
+   if (scratch != nullptr) buf.key.swap(scratch->key);
+   buf.key.reserve(128);
+   buf.collect_only = collect_only_;
+-  // Scratch belongs to the inference traversal. Boundary entries hold
+-  // fingerprints too, so each node can resolve its own copy in place.
++  // Each boundary caches resolved IDs. Only the new suffix needs lookup.
+   buf.defer_lookup = scratch != nullptr;
+   if (!collect_only_ && lattice->is_debug()) {
+     buf.dfvec = lattice->mutable_debug_feature_vector(node);
+     buf.dfvec->clear();
+   }
+ 
++  // Keep the original order, including repeated terms. Resolve each
++  // shared boundary once and append its compacted IDs to every competitor.
++  std::size_t resolved = 0;
++  const auto resolve_pending = [&]() {
++    if (!buf.defer_lookup || resolved == buf.fvec.size()) return;
++    auto pending = absl::MakeSpan(buf.fvec).subspan(resolved);
++    resolved += feature_indexer_->ResolveFingerprints(pending);
++    buf.fvec.resize(resolved);
++  };
+   auto fa = CreateFeatureAdder(&buf);
+   const auto& char_categories = lattice->text_analysis().char_categories;
+ 
+   {
+-    // Basic features w/o context.
+-    fa.Add(1.0, "W", node->surface());  // surface
+-    if (version_ < 3) {
+-      fa.AddRaw(1.0, "C", char_categories.slice(node->begin(), node->end()));
+-    } else {
+-      fa.Add(1.0, "C", char_categories.slice(node->begin(), node->end()));
+-    }
+-
+-    // Length features.
+-    int num_code_points = node->end() - node->begin();
+-    fa.Add(1.0, "WL", num_code_points);
+-    fa.Add(std::sqrt(num_code_points), "SQL");
+-    fa.Add(0.5 * num_code_points, "LL");
+-
+-    // Pron / accent features
+-    //
+-    // We populate pron features only if the node has a single subnode, or it
+-    // does not have a semiotic type.
++    // The concatenated reading is also used by the context features.
+     std::string pron_concat_buf;
+     absl::string_view pron_concat;
+     if (node->subnodes.size() == 1) {
+@@ -871,25 +920,62 @@
+       pron_concat = pron_concat_buf;
+     }
+ 
+-    if (node->subnodes.size() == 1 || !node->has_semiotic_type()) {
+-      fa.Add(1.0, "R", pron_concat);                    // reading
+-      fa.Add(1.0, "WR", node->surface(), pron_concat);  // pair
+-      fa.Add(std::sqrt(pron_concat.size() / 3.0), "SQRL");
+-      fa.Add(0.5 * pron_concat.size() / 3.0, "LRL");
+-
+-      if (version_ < 3 && node->subnodes.size() == 1 &&
+-          !node->subnodes[0].lex_accent_type().empty() &&
+-          !node->has_attribute(NodeT::UNK_NODE)) {
+-        const auto single_accent = *node->subnodes[0].lex_accent_type().begin();
+-        fa.Add(1.0, "WA", node->surface(), single_accent);
+-        fa.Add(1.0, "WRA", node->surface(), pron_concat, single_accent);
+-        fa.Add(1.0, "RA", pron_concat, single_accent);
+-        fa.Add(1.0, "A", single_accent);
+-      }
+-    }
+-
+-    // Character N-grams. Both keys share the offset and length. Build the
+-    // prefix once per offset. Gram lengths are always a single digit (1-3).
++    BasicEntry* slot = nullptr;
++    const auto surface = node->surface();
++    const auto cats = char_categories.slice(node->begin(), node->end());
++    // A single ordinary dictionary reading has no context-dependent
++    // basic features. Category slices have one byte per code point.
++    if (scratch && scratch->basic && node->subnodes.size() == 1 &&
++        !node->has_semiotic_type() && !node->has_attribute(NodeT::UNK_NODE) &&
++        !cats.empty() && !surface.empty() &&
++        surface.size() + cats.size() + pron_concat.size() <=
++            BasicEntry::kMaxBytes) {
++      const auto hash =
++          feature_indexer_->Fingerprint(feature_indexer_->hash_fn(), surface);
++      slot = &(*scratch->basic)[hash % scratch->basic->size()];
++    }
++    if (slot && slot->Matches(surface, cats, pron_concat)) {
++      buf.fvec.assign(slot->values, slot->values + slot->count);
++      resolved = slot->count;
++    } else {
++      // Basic features w/o context.
++      fa.Add(1.0, "W", node->surface());  // surface
++      if (version_ < 3) {
++        fa.AddRaw(1.0, "C", char_categories.slice(node->begin(), node->end()));
++      } else {
++        fa.Add(1.0, "C", char_categories.slice(node->begin(), node->end()));
++      }
++
++      // Length features.
++      int num_code_points = node->end() - node->begin();
++      fa.Add(1.0, "WL", num_code_points);
++      fa.Add(std::sqrt(num_code_points), "SQL");
++      fa.Add(0.5 * num_code_points, "LL");
++
++      if (node->subnodes.size() == 1 || !node->has_semiotic_type()) {
++        fa.Add(1.0, "R", pron_concat);                    // reading
++        fa.Add(1.0, "WR", node->surface(), pron_concat);  // pair
++        fa.Add(std::sqrt(pron_concat.size() / 3.0), "SQRL");
++        fa.Add(0.5 * pron_concat.size() / 3.0, "LRL");
++
++        if (version_ < 3 && node->subnodes.size() == 1 &&
++            !node->subnodes[0].lex_accent_type().empty() &&
++            !node->has_attribute(NodeT::UNK_NODE)) {
++          const auto single_accent =
++              *node->subnodes[0].lex_accent_type().begin();
++          fa.Add(1.0, "WA", node->surface(), single_accent);
++          fa.Add(1.0, "WRA", node->surface(), pron_concat, single_accent);
++          fa.Add(1.0, "RA", pron_concat, single_accent);
++          fa.Add(1.0, "A", single_accent);
++        }
++      }
++
++      resolve_pending();
++      if (slot)
++        slot->Store(surface, cats, pron_concat, absl::MakeConstSpan(buf.fvec));
++    }
++
++    // Character N-grams. Both keys share the offset and length.
+     const auto add_ngrams = [&](char side, int boundary, int width,
+                                 BoundaryFeatures* cache) {
+       // Preserve the upstream unsigned loop bound: if the full window
+@@ -898,31 +984,52 @@
+       if (cache != nullptr && cache->position == boundary) {
+         buf.fvec.insert(buf.fvec.end(), cache->values.begin(),
+                         cache->values.end());
++        resolved = buf.fvec.size();
+         return;
+       }
+       const auto first = buf.fvec.size();
+       for (int begin = boundary - width; begin <= boundary; ++begin) {
+-        std::string prefix = absl::StrCat("BSS", begin - boundary, "_1:");
+-        prefix[0] = side;
+-        for (int end = begin + 1; end <= begin + 3; ++end) {
+-          if (end >= lattice->size()) break;
+-          prefix[prefix.size() - 2] = static_cast<char>('0' + (end - begin));
+-          prefix[1] = 'S';
+-          buf.key.assign(prefix).append(lattice->slice(begin, end));
+-          fa.Add(0.1, std::move(buf.key));
+-          prefix[1] = 'C';
+-          buf.key.assign(prefix).append(char_categories.slice(begin, end));
+-          fa.Add(0.1, std::move(buf.key));
++        const int offset = begin - boundary;
++        for (int end = begin + 1; end <= begin + 3 && end < lattice->size();
++             ++end) {
++          const auto text = lattice->slice(begin, end);
++          const auto cats = char_categories.slice(begin, end);
++          if (cache && offset >= -9 && text.size() <= 12 && cats.size() <= 12) {
++            // Up to three UTF-8 code points. Hash the exact same key without
++            // constructing temporary strings or formatting small integers.
++            char key[20] = {'B', 'S', 'S', '-', '0', '_', '1', ':'};
++            key[0] = side;
++            const int n = offset == 0 ? 7 : 8;
++            key[n - 4] = static_cast<char>('0' - offset);
++            key[n - 3] = '_';
++            key[n - 2] = static_cast<char>('0' + (end - begin));
++            key[n - 1] = ':';
++            std::memcpy(key + n, text.data(), text.size());
++            fa.Add(0.1, absl::string_view(key, n + text.size()));
++            key[1] = 'C';
++            std::memcpy(key + n, cats.data(), cats.size());
++            fa.Add(0.1, absl::string_view(key, n + cats.size()));
++          } else {
++            buf.key = absl::StrCat("BSS", offset, "_", end - begin, ":", text);
++            buf.key[0] = side;
++            fa.Add(0.1, std::move(buf.key));
++            buf.key = absl::StrCat("BCS", offset, "_", end - begin, ":", cats);
++            buf.key[0] = side;
++            fa.Add(0.1, std::move(buf.key));
++          }
+         }
+       }
+       if (cache != nullptr) {
++        resolve_pending();
+         cache->position = boundary;
+         cache->values.assign(buf.fvec.begin() + first, buf.fvec.end());
+       }
+     };
+     add_ngrams('B', node->begin(), config_->left_context_width(),
+                scratch ? &scratch->left : nullptr);
+-    add_ngrams('E', node->end(), 2, scratch ? &scratch->right : nullptr);
++    add_ngrams('E', node->end(), 2,
++               scratch ? &scratch->right[node->end() % scratch->right.size()]
++                       : nullptr);
+ 
+     const auto get_node_identity =
+         [this, lattice](const NodeT& node) -> absl::string_view {
+@@ -1080,9 +1187,8 @@
+   }
+   if (scratch != nullptr) buf.key.swap(scratch->key);
+   if (buf.collect_only) return absl::OkStatus();
+-  const std::size_t n = buf.defer_lookup
+-      ? feature_indexer_->ResolveFingerprints(absl::MakeSpan(buf.fvec))
+-      : buf.fvec.size();
++  resolve_pending();
++  const std::size_t n = buf.fvec.size();
+   if (n == 0) {
+     node->feature_vector = {};
+     return absl::OkStatus();
+--- a/mecari/japanese_lattice_populator.h
++++ b/mecari/japanese_lattice_populator.h
+@@ -416,6 +416,7 @@
+     if (resources_.dictionary == nullptr) return absl::OkStatus();
+     for (Span span; span.begin < lattice_->size(); ++span.begin) {
+       if (SkipPrecedingSpaces(&span)) break;
++      if (!valid_boundaries_[span.begin_ws]) continue;
+       const auto prefix = lattice_->slice(span.begin, lattice_->size());
+       for (auto [surface, values] : resources_.dictionary->PrefixSearch(prefix))
+         PopulateDictionaryPrefixMatches(values, span, prefix, surface);
+@@ -571,10 +572,12 @@
+       return pos;
+     };
+ 
++    // All readings of one spelling share the same code-point span.
++    if (entries.empty()) return false;
++    span.end = get_end_pos(span.begin, prefix.data() + surface.size());
++    if (!IsValidNode(span)) return false;
+     bool inserted = false;
+     for (const HamlexJapaneseLexicon::Entry& entry : entries) {
+-      span.end = get_end_pos(span.begin, prefix.data() + surface.size());
+-      if (!IsValidNode(span)) continue;
+       inserted = PopulateDictionaryValue(entry, span) || inserted;
+     }
+     return inserted;

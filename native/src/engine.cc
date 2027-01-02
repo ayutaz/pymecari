@@ -1546,6 +1546,12 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
     ABSL_RETURN_IF_ERROR(ValidateUtf8(raw_input));
   }
 
+  // The plain pronunciation API needs only the ordered subnode readings.
+  // Keep the token projection for diagnostics and all structured formats.
+  const bool pron_only =
+      kind == OutputKind::kPron &&
+      std::holds_alternative<PronOnlyAnalyzer>(impl_->analyzer);
+  std::string pronunciation;
   AnalysisOut a;
   icu::Edits edits;
   ScopedStageTimer normalize_timer(
@@ -1555,7 +1561,7 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
       mecari::NormalizeAndRewrite(
           mecari::NormalizeTextOptions{.for_braille =
                                            (pron_type_ == PronType::kTenji)},
-          raw_input, &edits));
+          raw_input, pron_only ? nullptr : &edits));
   normalize_timer.Stop();
 
   const std::string& normalized_text = a.normalized_text;
@@ -1606,6 +1612,16 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
               analyze_timer.Stop();
               ScopedStageTimer extract_timer(
                   Slot(profile, &AnalyzeProfile::extract_ns));
+              if (pron_only) {
+                pronunciation.reserve(normalized_text.size());
+                for (const auto* node : best_path) {
+                  for (const auto& part : node->subnodes) {
+                    if (!mecari::IsSpecialPron(part.pron()))
+                      pronunciation.append(part.pron());
+                  }
+                }
+                return absl::OkStatus();
+              }
               return ExtractTokens<JapaneseNodeMecariPronOnly,
                                    /*kIncludeAccents=*/false>(
                   raw_input, normalized_text, edits, lattice,
@@ -1625,6 +1641,7 @@ absl::StatusOr<std::string> Engine::Analyze(absl::string_view raw_input,
     case OutputKind::kCompactJson:
       return SerializeCompactJson(a, has_pitch_accent(), raw_input);
     case OutputKind::kPron:
+      if (pron_only) return pronunciation;
       return SerializePron(a);
     case OutputKind::kJson:
       break;

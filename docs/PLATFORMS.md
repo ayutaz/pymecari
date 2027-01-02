@@ -15,6 +15,11 @@ arm64. The install matrix covers CPython 3.11--3.15 and free-threaded
 are not part of the support promise until that Python release is supported by
 the package and its dependencies.
 
+The table records the [`6b0a334` distribution tests](audit/v070.md).
+Patch 0018 came later. Its [local tests](benchmarks/v0.7.0-perf.md#native-feature-reuse)
+cover Linux x86_64 under WSL2. On Windows only patch application was checked.
+<!-- TODO(verify): Repeat the distribution matrix and training checks with 0018. -->
+
 | Capability | Candidate status | Boundary |
 |---|---|---|
 | Inference wheels | [Candidate verified](audit/v070.md) | Six development wheels passed 48 install tests. Tag builds still require separate verification |

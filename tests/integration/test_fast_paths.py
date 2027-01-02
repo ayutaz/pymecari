@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -106,6 +107,26 @@ def test_shortcuts_equal_legacy(
     assert analyzer.pronunciation_batch(texts) == want_pron
     assert analyzer.g2p_batch(texts, num_threads=4) == want_g2p
     assert analyzer.accent_batch(texts, num_threads=4) == want_acc
+
+
+@pytest.mark.model("prons")
+def test_pronunciation_preserves_context_across_calls(analyzer: Analyzer) -> None:
+    """A shared surface need not have the same reading in another sentence."""
+    texts = [
+        "人気のない夜道",
+        "人気の映画",
+        "一日で終わる。",
+        "四月一日に始まる。",
+        "今日は㈱ＡＢＣに行く。",
+        "　㍻とｶﾞｷﾞと𠮷野家　",
+        "",
+        "  ",
+        "東京都に行った。" * 48,
+    ]
+    expected = [analyzer.analyze(t).pron for t in texts]
+    assert [analyzer.pronunciation(t) for t in reversed(texts)] == expected[::-1]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert list(pool.map(analyzer.pronunciation, texts * 8)) == expected * 8
 
 
 def test_iter_errors(analyzer: Analyzer, legacy: Callable[[Callable[[], Any]], Any]) -> None:

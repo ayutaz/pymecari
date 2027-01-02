@@ -8,7 +8,29 @@ loads that library with `ctypes`. Structured analysis results use compact JSON
 (or the verbose compatibility path)
 and become frozen dataclasses on the Python side; pronunciation-only batches use
 UTF-8 string views without JSON. The native library
-is built *inside* the pinned upstream source tree with Bazel, with the portability and lookup-cache patches listed in `patches/README.md`.
+is built *inside* the pinned upstream source tree with Bazel. See
+`patches/README.md` for portability fixes and inference optimizations.
+Patches 0018 and 0019 share resolved character features at word boundaries
+within one sentence. Patch 0013 resolves each new group in order. Every
+candidate still receives its original features in the original order.
+Debugging and training collection continue to use immediate lookup.
+
+For feature versions 3 and later, an extractor that owns its index can
+retain up to 1,024 short basic feature groups across calls. Each key contains
+up to 48 bytes of surface text, character categories and pronunciation.
+Entries stay in memory until replacement or extractor destruction, even
+when the Python result cache is off. Hashes select slots. Exact byte
+comparisons decide whether to reuse them. Concurrent calls skip the table
+if another caller holds it. A failed allocation also skips this optimization.
+
+For a pronunciation-only analyzer, plain kana output concatenates the
+selected readings directly. Structured results still track normalization
+edits and construct tokens.
+
+The embedded cache has priority. A bounded filter built from validated keys
+can rule out a decoder lookup after a cache miss. A possible match still
+requires the exact memo or decoder result. Concurrent readers can safely
+fall back to the original path until the immutable filter is published.
 
 ```
  Python API          pymecari: reading() / pronunciation() / accent() / g2p() / analyze()

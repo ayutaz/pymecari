@@ -34,6 +34,14 @@ pymecari is an **unofficial**, community-maintained Python binding for
 
 - Pin Google Mecari at `4c44452` and use its sized loading and validation routines.
   Check custom models before deploying this update.
+- Reuse character features across competing candidates in each sentence and
+  build shared accent key prefixes once per label.
+- Reuse resolved features and dictionary boundary checks. Short word keys can
+  remain in memory for the lifetime of the analyzer. Plain pronunciation output
+  skips token construction on pronunciation-only models.
+- Group node feature lookups and skip absent keys using a filter built during
+  model validation. This trades extra model loading time and memory for higher
+  throughput on the [tested Linux workloads](docs/benchmarks/v0.7.0-perf.md#single-call-throughput).
 - Filter candidate pairs before computing near-duplicate similarity in
   training data. Repetitive inputs may still require all comparisons.
 - Check completed shard digests on resume when the manifest includes them.

@@ -31,6 +31,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/types/span.h"
 #include "gtest/gtest.h"
 #include "lzma.h"
 #include "mecari/japanese_model_linear.lite.fbs.h"
@@ -38,6 +39,7 @@
 #include "pymecari/mecari_capi.h"
 #include "pymecari_native/src/batch.h"
 #include "pymecari_native/src/engine.h"
+#include "subako_nlp/structured_perceptron/feature_indexer.h"
 
 #if defined(__APPLE__)
 #include <mach/mach.h>
@@ -827,6 +829,45 @@ const subako_nlp::FeatureLookupCache* NodeLookupCache(
       root->node_scorer_nested_root()->indexer());
   if (indexer_out != nullptr) *indexer_out = indexer;
   return indexer->lookup_cache();
+}
+
+TEST(CapiModelTest, GroupedLookupPreservesFeatureOrderAndDuplicates) {
+  if (ModelDir().empty()) GTEST_SKIP() << "MECARI_TEST_MODEL_DIR not set";
+  auto bytes = ReadModel("prons");
+  if (!bytes) GTEST_SKIP() << "prons not available";
+  std::string raw = XzDecompressForTest(*bytes);
+  subako_nlp::FeatureIndexerData* data = nullptr;
+  NodeLookupCache(&raw, &data);
+  ASSERT_NE(data, nullptr);
+  auto grouped = subako_nlp::FeatureIndexer::New(data);
+  ASSERT_TRUE(grouped->Validate().ok());
+  // Same validated bytes, independent scalar decoder without the filter.
+  auto scalar = subako_nlp::FeatureIndexer::New(data);
+  ASSERT_TRUE(scalar->status().ok());
+  using Feature = subako_nlp::IndexedFloatFeature;
+  std::vector<Feature> entries;
+  EXPECT_EQ(grouped->ResolveFingerprints(absl::MakeSpan(entries)), 0u);
+  entries.push_back({0, 1.0f});
+  entries.push_back({UINT32_MAX, -1.0f});
+  std::mt19937 random(43);
+  for (int i = 0; i < 65536; ++i) {
+    const auto fp = static_cast<uint32_t>(random());
+    entries.push_back({fp, 0.5f});
+    entries.push_back({fp, 1.0f});
+  }
+  std::vector<Feature> expected;
+  for (const auto& entry : entries) {
+    const auto id = scalar->idFromFingerprint(entry.index);
+    if (id != Feature::kInvalidIndex) expected.push_back({id, entry.value});
+  }
+  ASSERT_FALSE(expected.empty());
+  ASSERT_LT(expected.size(), entries.size());
+  ASSERT_EQ(grouped->ResolveFingerprints(absl::MakeSpan(entries)),
+            expected.size());
+  for (size_t i = 0; i < expected.size(); ++i) {
+    EXPECT_EQ(entries[i].index, expected[i].index);
+    EXPECT_EQ(entries[i].value, expected[i].value);
+  }
 }
 
 TEST(CapiModelTest, RejectsMalformedStaticLookupCache) {

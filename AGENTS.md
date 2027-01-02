@@ -102,6 +102,11 @@ free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行�
 - Mecari は品詞推定器ではない。品詞・原形を出す機能を足さない。
 - README.md と README_ja.md は同じ内容に保つ。
 
+### 推論の高速化と比較記事
+
+- 共通のC++処理を変えたら、[変更前のCLIとの照合](docs/BUILDING.md#independent-cli-comparison)も行う。変更前後のSHAとモデルを記録し、同じソースから作ったCLIでの試験と区別する。
+- 0.7.0の他ライブラリ比較は[公開手順](docs/RELEASING.md#publishing-the-benchmark-comparison)に従う。未公開の版の数値を公開中のPagesに載せない。
+
 ## Claude Code の skill
 
 `.claude/skills/` に、作業の進め方をまとめた skill がある。該当する作業の前に読むこと。
