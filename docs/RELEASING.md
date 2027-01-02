@@ -112,8 +112,16 @@ until the quality, installation and final main checks all pass.
 ### Publishing the benchmark comparison
 
 Prepare the bilingual comparison for the 0.7.0 release in a separate Pages
-change. Keep it off the live site until the package is published. A merge
-to `main` can deploy Pages before the tag is created.
+change. Keep it off the live site until the package is published. The strict build still runs on
+the release PR and on `main`. While the first version in `CHANGELOG.md` is
+pending, both automatic and manual runs leave the published site unchanged.
+
+After confirming the distribution on PyPI, include the dated changelog entry
+(`## [X.Y.Z] - YYYY-MM-DD`), updated preview labels, data and both pages in the
+publication record PR. With `PYMECARI_PAGES=true`, the workflow on `main`
+checks that the recorded version has a non-yanked wheel and sdist on PyPI
+before uploading or deploying. If the check fails, verify the record and
+PyPI status before retrying the docs workflow. Check the live pages afterward.
 
 1. Record the release wheel SHA-256, source commit, model and dictionary
    versions, input hashes and scoring script. Use the same machine, Python
@@ -363,7 +371,7 @@ Check the source branch and snapshot explicitly when reviewing a PR.
    migration guide, output changes and the release notes.
 2. Check the [ABI](ARCHITECTURE.md#3-c-abi), [overlay](../patches/README.md),
    [model manifest](audit/monitoring.md) and build inputs. For 0.7.0 the expected values are ABI
-   1.12, Mecari `4c44452` with 14 patches, `models-20261226` and the separate
+   1.12, Mecari `4c44452` with [15 patches](../patches/README.md), `models-20261226` and the separate
    Google Tenji whitespace model `models-20261227`. Verify full commits,
    artifact sizes and digests. Check [notices](../THIRD_PARTY_NOTICES.md)
    against the actual inputs and bundled licenses.
@@ -389,8 +397,8 @@ Check the source branch and snapshot explicitly when reviewing a PR.
    exact candidate tree. Check the new main push runs, including the
    training artifacts on the squash commit.
    Repeat the matrix checks. Dispatch `compatibility.yml` on `main` with
-   `tenji-reference=true` and verify the exact SHA again. Check Pages
-   after deployment if `PYMECARI_PAGES=true`.
+   `tenji-reference=true` and verify the exact SHA again. Confirm that Pages still serves
+   the previous release while the publication record is pending.
 2. When authorized to tag, fetch `main` and compare its full commit ID
    with the verified commit. In a shell with `VERIFIED_SHA` set to that ID,
    replace `X.Y.Z` with the approved version.

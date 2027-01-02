@@ -33,7 +33,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 | `build-wheels.yml`、`wheel-platform.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。develop 向けの PR は変更に応じて CI が必要な OS のみを呼ぶ。全環境が必要なら `full-ci` を付ける。main のパッケージ更新では全6種を検証し、タグでは Release が一度だけ呼ぶ |
 | `compatibility.yml` | Linux x86_64 / aarch64 で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル＋Tenji。Tenji は pitch/markup を要求せず、完全な点字変換は別の公式参照ベクターで確認） |
 | `benchmark.yml` | main への push 後に計測。A/B 比較（前の main の wheel）。共有 runner の時間は参考値。性能ゲートは専用 runner を設定した場合のみ |
-| `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main で `PYMECARI_PAGES=true` のときに Pages へ配置 |
+| `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main では `PYMECARI_PAGES=true` と公開日・PyPIの配布状況を確認して配置 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
 
 `develop` へのマージ後は PR の試験を繰り返さない。文書・画像・MkDocs の変更は Docs、README や skill 単独は対象外。
@@ -99,7 +99,7 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
   新機能の原稿は候補ブランチで検証し、公開許可前の版を公開サイトに含めない。非公開の計画やログは `docs/` に入れない。
 - `scripts/ci/requirements-docs.txt` の環境で `python -m mkdocs build --strict`。英語と日本語の同じページを往復し、
   スマホ幅とPC幅でリンク、検索、図表、コード、OGP・Xカードを確認する。主画像や紹介文の変更時は `docs/illustrations/share-{en,ja}.png` と各ページのメタ情報も更新する。
-- PR の Docs site が成功したら依頼された統合先まで進める。develop では公開されない。main に反映した対象パスの変更は `docs.yml` が自動で公開するので、重複した手動実行は不要。
+- PR の Docs site が成功したら依頼された統合先まで進める。develop では公開されない。mainでも変更履歴の先頭の版が公開待ちなら、手動・自動ともにサイトのアップロードとデプロイは行わない。公開後の記録PRに日付、開発版表記の更新、日英の比較表と集計データを含める。PyPIの該当版のwheelとsdistを確認してから自動で切り替わる。
   デプロイ成功後、公開 URL の `/pymecari/` と `/pymecari/ja/`、変更したページ、共有画像、検索結果を確認する。外部への投稿や配布は別途許可された範囲に限る。
 
 ## ユーザーとのやりとり

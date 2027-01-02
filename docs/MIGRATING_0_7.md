@@ -5,6 +5,17 @@ The 0.7 development branch keeps the single-result Python API and CLI. Use
 the same package, models, options and input. Use a fresh output and sidecar
 when changing versions. Keep the previous output for comparison.
 
+## Reuse a dictionary or a cache
+
+Keep your existing TSV user dictionary. With the same model, you can also
+reuse its downloaded files offline. The SQLite file passed to `--cache`
+separates results by package version, native build and settings. Expect the
+first run after an upgrade to compute fresh results.
+
+A checkpoint belongs to the run that created it. If `--resume` reports a
+version mismatch, switch back to the original environment to finish the job.
+To start over with 0.7, choose a new output path and omit `--resume`.
+
 ## Select an API
 
 | Need | API | Output |
