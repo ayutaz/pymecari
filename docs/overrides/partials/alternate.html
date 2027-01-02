@@ -1,0 +1,7 @@
+{% for alt in config.extra.alternate %}
+  {% if alt.lang != config.theme.language %}
+    <a class="language-switch" href="{{ alt.link | url }}" lang="{{ alt.lang }}" hreflang="{{ alt.lang }}" rel="alternate">
+      {{ alt.name }}
+    </a>
+  {% endif %}
+{% endfor %}

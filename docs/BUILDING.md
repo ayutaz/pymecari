@@ -200,7 +200,7 @@ merged or run concurrently in the same virtual environment.
 Inspect **Build wheels OK** and all groups for each selected platform.
 The Benchmark workflow can request builds without installation tests.
 
-For a same-repository `develop` to `main` PR, the library build can save
+For a same-repository `release/*` to `main` PR, the library build can save
 its Bazel disk cache under the PR merge ref. It is unavailable to the release
 build. Only pushes to `main` or `develop` save large repository archives.
 Record runner queue time separately from build and test time when investigating
@@ -324,9 +324,16 @@ mkdocstrings) needs no native library:
 
 ```bash
 python -m pip install -r scripts/ci/requirements-docs.txt
-python -m mkdocs build --strict      # writes build/site/
+python -m mkdocs build --strict      # writes build/site/ and build/site/ja/
 python -m mkdocs serve               # http://127.0.0.1:8000/
 ```
+
+English pages use `name.md`. Place the Japanese version beside each page as
+`name.ja.md`. Update both titles in `mkdocs.yml` when changing the navigation.
+The build checks that both files exist for every navigation entry and verifies
+the main language links, search indexes and social cards.
+For pages that summarize a longer record, link to the original with its language
+clearly marked.
 
 Links from `docs/` to files outside it (`../README.md`, `../examples/...`) point at the
 repository on the site (`scripts/mkdocs_hooks.py`). The `Docs site` workflow (`docs.yml`) builds
@@ -334,7 +341,38 @@ it with `--strict` when its documented path filters match (`docs/`, package sour
 MkDocs configuration/hooks/requirements and the workflow). Matching pushes to `main`
 also publish it to GitHub Pages: the
 repository variable `PYMECARI_PAGES` is `true` and Pages uses GitHub Actions as its source. Pull
-requests and `develop` only build the site.
-The published home page returned HTTP 200 with guide navigation on 2026-12-24.
-This checks the deployed main site; candidate documentation is published only after
-its main merge and successful Docs workflow.
+requests build the site without deploying it. A merge to `develop` does not repeat the PR jobs.
+
+### Which checks run?
+
+[The selector](../.github/ci/scope.py) combines the checks for all changed paths.
+It considers both sides of a rename. CI fails when a selected job fails or is skipped.
+
+| Change in a PR to `develop` | Automatic checks |
+| --- | --- |
+| README or skills alone | None |
+| Pages content, images, styles, MkDocs configuration or docs dependencies | Strict site build |
+| Unit test modules only | Lint and the changed modules on Linux. Fixtures, deletions and mixed changes run the full unit suite. |
+| Benchmark or training probe scripts | Syntax, lint and unit tests. The native lookup benchmark also needs wheels. |
+| Examples or notebooks | Lint, unit tests, a Linux library and the adoption and demo checks |
+| Python runtime | Lint, unit tests on three operating systems, Linux integration and demos, plus docs for docstrings |
+| Native, upstream, packaging or training inputs | Full CI and both Linux wheels. The official CLI comparison follows `compatibility.yml`. |
+| Platform files | macOS exports or the Windows verification script select that OS. Windows patches also run Linux staging. |
+
+Use `full-ci` on a develop PR for all six wheels. Other labels cannot start
+wheel jobs or cancel an active build. The label stays effective on subsequent
+commits. A package release PR to `main` uses all six platforms. After the
+squash, the standalone main wheel build supplies the README badge and
+Benchmark artifacts. Only Release builds wheels for a version tag.
+
+Workflow checks validates Actions syntax and exercises the matrix selector.
+Run `python -m unittest discover -s .github/ci` with Git, Bash, jq and either
+Ruby or PyYAML to check routing locally. Use a manual CI run without options
+for the standard suite. Selecting `native-review` or `training-platforms` runs
+only those extra jobs. The manual `tenji-reference` option runs the independent
+reference and upstream tests alone. Verify the ordinary comparison separately.
+
+On 2027-01-01, the [Pages deployment](https://github.com/ayutaz/pymecari/actions/runs/53153263870)
+published the illustrated guide and benchmark charts. The live site was checked
+at desktop and mobile widths, including the illustration, benchmark details
+and search index.

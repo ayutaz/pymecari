@@ -34,7 +34,15 @@ again when modifying licenses or build inputs.
 
 On the exact candidate SHA, run the compatibility workflow with
 `tenji-reference=true` and inspect its comparison artifact and upstream test.
-Ordinary push and pull request runs skip this job. Inspect all six wheel builds and the eight
+This dispatch runs only the reference job. Check the ordinary Linux comparisons
+separately on the same SHA. If the path filter skipped them, dispatch the
+compatibility workflow without the reference option. Additional sanitizer or
+training-platform dispatches likewise run only the requested jobs.
+
+For a package release, inspect the wheel jobs within CI on the PR and the
+standalone Build wheels run on main. A tag starts only the Release workflow,
+which calls the same builder once with read-only caches.
+Inspect all six wheel builds and the eight
 install-test interpreters per platform. Read both groups in the macOS arm64 build log
 and all four installation jobs per other wheel in `wheel-platform.yml`. Count each version once and exclude the informational
 3.16 job. Check online retrieval, offline reuse,
@@ -302,12 +310,55 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
 - The GitHub Release stays a draft; publish it by hand after checking it. The workflow
   refuses to modify a release that is already published.
 
+## Release branches
+
+GitHub requires PRs for both protected branches, including for administrators.
+The `develop` ruleset allows merge commits only. The `main` ruleset allows
+squash merging only and requires linear history. Keep force pushes disabled.
+Check the source branch and snapshot explicitly when reviewing a PR.
+
+1. Merge everyday work into `develop`. Pin the full SHA of the reviewed
+   candidate and the current `main` base. Use a clean, disposable worktree
+   with the public maintainer identity and a verified GitHub noreply address.
+2. Create a short-lived `release/vX.Y.Z` from `main` in the same repository.
+   For the following example set `CANDIDATE` to the reviewed full SHA and
+   replace `X.Y.Z` and the summary. Run the steps in order and stop on error.
+
+    ```bash
+    git fetch origin main develop --tags &&
+    BASE=$(git rev-parse origin/main) &&
+    test "$(git rev-parse origin/develop)" = "${CANDIDATE:?}" &&
+    git merge-base --is-ancestor "$BASE" "$CANDIDATE" &&
+    git switch -c release/vX.Y.Z "$BASE" &&
+    git merge --squash "$CANDIDATE" &&
+    test "$(git write-tree)" = "$(git rev-parse "$CANDIDATE^{tree}")" &&
+    git commit -m "release: vX.Y.Z — summary" &&
+    git diff --exit-code "$CANDIDATE" HEAD
+    ```
+
+3. Check the outgoing commit, metadata and PR text before pushing the
+   release branch. Open a PR to `main` titled `release: vX.Y.Z — summary`.
+   Record the candidate, base and release head SHAs in the PR body.
+   Never squash the long-lived `develop` branch directly. Route fixes via
+   `develop` and use a fresh branch if the base or candidate changes.
+4. After the squash, bring `main` back into `develop` through a **merge
+   commit** PR so the published tag is reachable for setuptools-scm.
+   If there is no file diff, merge `origin/main` into a fresh branch from
+   `origin/develop` and include the publication record or the next reviewed
+   change in that PR. Preserve any newer development work. After fetching
+   both branches and tags, check `git merge-base --is-ancestor origin/main origin/develop`
+   and `git merge-base --is-ancestor vX.Y.Z origin/develop`.
+5. For publication records alone, promote a reviewed docs-only snapshot
+   through `release/vX.Y.Z-docs` with the title `docs: record vX.Y.Z publication`.
+   Check the paths, tree and applicable workflows, then sync back as above.
+   Do not include unreleased changes, create another tag or republish.
+
 ## Release checklist
 
 ### Before merging the release PR
 
 1. Confirm the scope of authorization. When publication is on hold, leave
-   the `develop` → `main` PR open with auto-merge off. Keep the date in
+   the `release/*` → `main` PR open with auto-merge off. Keep the date in
    [CHANGELOG.md](../CHANGELOG.md) pending and review both READMEs, the
    migration guide, output changes and the release notes.
 2. Check the [ABI](ARCHITECTURE.md#3-c-abi), [overlay](../patches/README.md),
@@ -316,7 +367,8 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
    Google Tenji whitespace model `models-20261227`. Verify full commits,
    artifact sizes and digests. Check [notices](../THIRD_PARTY_NOTICES.md)
    against the actual inputs and bundled licenses.
-3. Record PR head, base, test merge and workflow run IDs. Verify `headSha`,
+3. Record PR head, base, test merge and workflow run IDs.
+   Dispatch manual candidate checks on the release branch. Verify `headSha`,
    event, `status=completed` and `conclusion=success` for CI, Docs,
    Build wheels and Compatibility. Inspect the actual jobs, including the
    two Linux install jobs, all six platforms and the separate manual
@@ -329,8 +381,13 @@ The publish jobs already have `environment:`, `permissions: id-token: write` and
 
 ### After authorization and before tagging
 
-1. Merge the verified release PR through branch protection. Check the new
-   main push runs, including the training artifacts on the merge commit.
+1. Confirm the same-repository `release/*` head, unchanged `main` base and
+   matching candidate tree. Squash the PR with `--match-head-commit` set
+   to the verified release head and `--author-email` set to the verified
+   public noreply address. Use the PR title as the subject, with no commit list.
+   Confirm the squash has only the recorded base as its parent and the
+   exact candidate tree. Check the new main push runs, including the
+   training artifacts on the squash commit.
    Repeat the matrix checks. Dispatch `compatibility.yml` on `main` with
    `tenji-reference=true` and verify the exact SHA again. Check Pages
    after deployment if `PYMECARI_PAGES=true`.
@@ -362,7 +419,8 @@ Never move or delete a pushed release tag. Never force-push.
 3. Record the actual publication date, comparison links and run IDs.
    Only after PyPI has the new version, update the Colab and Spaces pins.
    Run `scripts/verify_examples.py` in a dedicated environment and
-   record hosted Colab and Space checks separately.
+   record hosted Colab and Space checks separately. Complete the
+   [post-release sync](#release-branches).
 
 ### Verify a TestPyPI upload
 

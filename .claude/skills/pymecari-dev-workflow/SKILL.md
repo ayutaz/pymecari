@@ -1,6 +1,6 @@
 ---
 name: pymecari-dev-workflow
-description: pymecari で変更を入れるときの進め方（作業ブランチ → develop → main の PR、CI 確認とマージ、WSL でのビルドと検証、ドキュメントの数値と ✅/🚧 のルール）。pymecari のコード・ドキュメント・CI を変更するとき、PR を出すとき、WSL でネイティブをビルド・計測するときに使う。
+description: pymecari で変更を入れるときの進め方（develop への通常マージ、release/* から main へのスカッシュ、公開後の同期、CI 確認とマージ、WSL でのビルドと検証、ドキュメントの数値と ✅/🚧 のルール）。pymecari のコード・ドキュメント・CI を変更するとき、PR を出すとき、WSL でネイティブをビルド・計測するときに使う。
 ---
 
 # pymecari の開発の進め方
@@ -11,11 +11,16 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 ## ブランチと PR
 
 - `main` と `develop` は保護済み（PR 必須、管理者にも適用）。直接 push しない。force push・履歴の書き換えもしない。
-- 流れ: 作業ブランチ（`feat/…`、`fix/…`、`docs/…`、`chore/…`）→ PR → `develop` → リリース PR（`develop` → `main`）→ タグ。
+- 作業ブランチ（`feat/*`、`fix/*`、`docs/*`、`chore/*`）と同期 PR は `develop` 宛て。Merge commit で開発履歴を残す。
+- `main` 宛ては同じリポジトリの `release/*` から Squash merge する。`develop` から直接送らない。
+  GitHub のルールセットはマージ方式を制限する。作成元とツリーの一致は PR ごとに確認する。
+  `docs/RELEASING.md` の「Release branches」に従い、公開後は `main` の履歴を `develop` に通常マージで戻す。
 - 依頼で許可された統合先まで進める。公開保留中はリリース PR の検証で止め、main へのマージ・自動マージ設定、タグ作成、配布は行わない。
   - 対象 SHA と必須 workflow の run ID を記録し、すべて `completed/success` を確認する。再実行直後の部分的な PR checks や `CLEAN` だけではマージしない。
   - `gh pr checks <番号> --watch` は進捗確認に使う。失敗したらログを読んで直し、同じブランチに追加コミットする。
-  - マージは `gh pr merge <番号> --merge --match-head-commit <検証した完全なSHA>`（マージコミット）。`--admin` で保護を回避しない。
+  - `gh pr view <番号> --json baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository` で統合先と両 SHA を再確認する。
+    `develop` 宛てだけ `gh pr merge <番号> --merge --match-head-commit <検証した完全なhead SHA>` を使う。
+    `main` 宛ては `pymecari-release` の `--squash` 手順に従う。`--admin` や rebase は使わない。
 - ブランチを切り替えても submodule の作業ツリーは追従しない。`third_party/mecari` を動かした後に別のブランチへ移ったら、`git submodule update third_party/mecari` で、そのブランチの固定に戻す（`git status` に ` M third_party/mecari` が出ていたら要注意）。
 - 開始時に `git status -sb`、`git worktree list` と取得済みのリモート SHA を確認する。別作業の変更は保持し、必要なら `origin/develop` から独立した worktree を作る。
 - 上流 google/mecari、subako-nlp、gloop、uMecari へ push・PR・issue 作成をしない。上流の不具合は報告文を用意して人間に渡す。
@@ -25,19 +30,22 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 | ワークフロー | 中身 |
 |---|---|
 | `ci.yml` | lint（ruff、mypy）、unit（Linux 3.11–3.14 と Windows/macOS 3.12、Arrow 必須）、ネイティブビルドと結合テスト、Linux x86_64・aarch64 学習キットの生成・監査と別ジョブでのオフライン再現、5モデルの品質比較、公開を伴わないデモ・ノートブック検証 |
-| `build-wheels.yml`、`wheel-platform.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。**develop 向けの PR では Linux の 2 種だけ**（ラベル `full-ci` で全 6 種）。develop への push（マージ後）と main 向けの PR・push では全 6 種 |
+| `build-wheels.yml`、`wheel-platform.yml` | 6 種の wheel（Linux x86_64/aarch64、macOS arm64/x86_64、Windows x64/arm64）とインストールテスト（3.11–3.15、3.13t–3.15t）。ゴールデン出力もここで照合。develop 向けの PR は変更に応じて CI が必要な OS のみを呼ぶ。全環境が必要なら `full-ci` を付ける。main のパッケージ更新では全6種を検証し、タグでは Release が一度だけ呼ぶ |
 | `compatibility.yml` | Linux x86_64 / aarch64 で公式 CLI `mecari_analyze_main` とバイト一致を確認（4 読み・発音モデル＋Tenji。Tenji は pitch/markup を要求せず、完全な点字変換は別の公式参照ベクターで確認） |
 | `benchmark.yml` | main への push 後に計測。A/B 比較（前の main の wheel）。共有 runner の時間は参考値。性能ゲートは専用 runner を設定した場合のみ |
 | `docs.yml` | 対象パスの変更時に MkDocs を厳格ビルド。main で `PYMECARI_PAGES=true` のときに Pages へ配置 |
 | `release.yml` | `v*` タグで build → 検査 → 下書き Release → `pypi` 環境の承認待ち → PyPI |
 
-`ci.yml` と `build-wheels.yml` は Markdown と `docs/**` のみの変更を除外する。`docs.yml` は `docs/**`・パッケージ・サイト設定等で動き、README や skill 単独では動かない。互換性は `compatibility.yml` のパス条件を確認する。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref develop -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
+`develop` へのマージ後は PR の試験を繰り返さない。文書・画像・MkDocs の変更は Docs、README や skill 単独は対象外。
+`.github/ci/scope.py` が変更ごとの試験を組み合わせる。単体テストだけなら変更したモジュール、ベンチマークは主に単体試験、サンプルは Linux での実行確認を行う。Python 本体は結合試験、ネイティブや配布に関わる変更は wheel も確認する。
+起動条件の変更時は `python -m unittest discover -s .github/ci` と actionlint を実行し、[選択条件](../../../docs/BUILDING.md#which-checks-run)と照合する。
+タグの配布試験は省略しない。文書のみの PR でもローカルで strict ビルドを行う。PR の head、テスト用マージと統合先の push は区別する。リリース候補では `gh workflow run compatibility.yml --ref release/vX.Y.Z -f tenji-reference=true` を追加し、対象 SHA の `tenji-reference` と `candidates_test` を確認する。main 統合後も同様に main で確認する。
 
-各 wheel のビルドが終わると、macOS arm64 はビルド機で 2 組を並行実行し、ほかの OS・CPU は 4 組の導入ジョブを開始する。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。macOS / Windows 固有の変更を入れる PR には `full-ci` ラベルを付ける。
+各 wheel のビルドが終わると、macOS arm64 はビルド機で 2 組を並行実行し、ほかの OS・CPU は 4 組の導入ジョブを開始する。3.12 は列指向試験も担当する。各 OS の 8 バージョンが重複・欠落なく揃い、`Build wheels OK` が成功したことを確認する。3.16 系の参考試験は別扱い。OS 固有の変更は対象の選択結果を確認し、自動判定で足りない場合に `full-ci` を付ける。ほかのラベルではビルドしない。
 
-遅延の調査ではジョブの作成・開始・終了を見て、キュー待ち、Bazel のキャッシュヒット、ビルド、各組の試験を分けて記録する。同一リポジトリの develop → main の PR は、ライブラリ用の Bazel disk cache をその PR 内だけで再利用できる。タグ版の Release はキャッシュの読み取りのみ。待機中は短い間隔でポーリングしない。
+遅延の調査ではジョブの作成・開始・終了を見て、キュー待ち、Bazel のキャッシュヒット、ビルド、各組の試験を分けて記録する。同一リポジトリの `release/*` → `main` の PR は、ライブラリ用の Bazel disk cache をその PR 内だけで再利用できる。タグ版の Release はキャッシュの読み取りのみ。待機中は短い間隔でポーリングしない。
 
-`ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。通常の PR 検証と区別する。
+`ci.yml` の手動入力 `native-review` は依存を含むネイティブ回帰試験、`training-platforms` は追加 OS の試験。再試験時は `training-hosts` で対象を絞れる。指定した追加試験だけが動くため、通常の PR 検証も別途確認する。
 `benchmark.yml` の `phase12-only` は長時間の Linux 負荷試験だけを実行する。通常は `phase12-part=all` で並行実行し、再試験は `stream`、`0x24`、`4x6` ごとに選べる。件数、出力一致、メモリと GIL の状態を別々に確認する。
 
 ### 結果の確認
@@ -72,10 +80,27 @@ pymecari は Google Mecari の**非公式**・コミュニティ製 Python バ�
 - 数値（速度・メモリ・サイズ・精度）は実測値だけ。測った環境（OS、CPU、Python、モデルの版）を併記する。
   過去の測定記録（BENCHMARKS.md の表、PIPER_PLUS.md の実測）は、当時の版のまま残す。書き換えるのは測り直したときだけ。
 - 未検証は 🚧 と `<!-- TODO(verify): … -->`。検証してから ✅ にする。
-- README.md と README_ja.md は同じ内容に保つ。両方の冒頭に PyPI、CI、Build wheels のバッジを残し、CI と Build wheels は `main` への push の結果を表示する。docs/ の利用者向けは英語、BENCHMARKS・DATASET_PREPROCESSING・PIPER_PLUS・TRAINING は日本語。
+- README.md と README_ja.md は同じ内容に保つ。両方の冒頭に PyPI、CI、Build wheels のバッジを残し、CI と Build wheels は `main` への push の結果を表示する。
+- Pages の記事は読み手が知りたいことから書く。最初に具体例と答えを置き、1文で伝えることを1つに絞る。
+  精度は何を何件中何件正しく読めたか、速度は何を出力し、どの時間を含めたかを明記する。
+  公開版と開発版を区別し、測定条件・再現手順・元データへ案内する。Wiki に同じ表を転記しない。
+  古い見出しへのリンクを維持し、狭い画面でも本文と表が読めるか確認する。
 - 公開 API の変更は `docs/design/python_api_contract.md`、`docs/API.md`、`docs/reference/`、`mkdocs.yml`、使用例にも反映する。`python -m mkdocs build --strict` を実行する。手順変更時には `AGENTS.md` と関連する全 skill を照合する。
 - 「非公式」「コミュニティ」を明記し、Google 公式と誤認させる表現を使わない。
 - LICENSE は Apache-2.0 の原文のまま（末尾の `Copyright [yyyy] [name of copyright owner]` は APPENDIX の雛形なので書き換えない）。
+
+## 開発と同時に Pages を更新する
+
+- 機能や検証結果に変更があれば、依頼を待たずに同じ作業で利用者向けの差分を反映する。作業日誌の追記は不要。
+  機能・CLI の変更なら使い方と実行例、モデル更新なら出力例と移行手順、実測更新なら `BENCHMARKS` と版別の測定記録、対応環境なら `PLATFORMS` を確認する。
+- 公開の既定は英語（`docs/<名前>.md`）、日本語は `docs/<名前>.ja.md`。新しい画面は両方用意し、`mkdocs.yml` の英語ナビと `nav_translations` を同時に更新する。
+  見出し、表、ボタン、説明、画像の代替文は各言語で書き、別言語の原典を示すときはリンクに言語を明記する。サンプルの日本語入力や API 名は翻訳しない。
+- 速度・精度・メモリは同じ実測ファイルと実行環境を両言語で照合する。例文は該当の公開版で実行する。
+  新機能の原稿は候補ブランチで検証し、公開許可前の版を公開サイトに含めない。非公開の計画やログは `docs/` に入れない。
+- `scripts/ci/requirements-docs.txt` の環境で `python -m mkdocs build --strict`。英語と日本語の同じページを往復し、
+  スマホ幅とPC幅でリンク、検索、図表、コード、OGP・Xカードを確認する。主画像や紹介文の変更時は `docs/illustrations/share-{en,ja}.png` と各ページのメタ情報も更新する。
+- PR の Docs site が成功したら依頼された統合先まで進める。develop では公開されない。main に反映した対象パスの変更は `docs.yml` が自動で公開するので、重複した手動実行は不要。
+  デプロイ成功後、公開 URL の `/pymecari/` と `/pymecari/ja/`、変更したページ、共有画像、検索結果を確認する。外部への投稿や配布は別途許可された範囲に限る。
 
 ## ユーザーとのやりとり
 

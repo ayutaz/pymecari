@@ -1,54 +1,77 @@
-# pymecari
+---
+title: Japanese readings and pronunciation in Python
+description: See why 人気 can mean popularity or a human presence. Try both readings in Python, correct mistakes and explore pymecari benchmarks.
+hide:
+  - toc
+  - navigation
+---
 
-Get readings, pronunciations, pitch accents and braille for Japanese text.
-pymecari is an unofficial community binding for [Google Mecari](https://github.com/google/mecari).
+# Japanese readings and pronunciation in Python
+
+The same two characters, **人気**, can mean *popularity* or *a human presence*.
+Which fits here?
+
+<figure class="reading-pair">
+  <img src="illustrations/ninki-hitoke.webp" width="1536" height="1024" alt="A crowd outside a cinema on the left and a deserted street at night on the right." fetchpriority="high">
+  <figcaption>
+    <span><ruby lang="ja">人気<rt>にんき</rt></ruby>の映画<br><small>A popular film · ninki</small></span>
+    <span><ruby lang="ja">人気<rt>ひとけ</rt></ruby>のない夜道<br><small>An empty street · hitoke</small></span>
+  </figcaption>
+</figure>
+
+pymecari is a community-built, unofficial Python binding for [Google Mecari](https://github.com/google/mecari).
+It predicts readings, pronunciation and pitch accent, and can convert Japanese text to braille.
+
+[Try it](#try-it){ .md-button .md-button--primary }
+[See benchmarks](BENCHMARKS.md){ .md-button }
+
+## Try it
+
+Install with Python 3.11 or newer. The first analysis downloads the model.
 
 ```bash
 pip install pymecari
 ```
 
+Pass both captions to the same function. The opening syllables change with the context.
+
 ```python
 import pymecari
 
-print(pymecari.reading("今日はいい天気です。"))        # きょうはいいてんきです
-print(pymecari.pronunciation("今日はいい天気です。"))  # きょーわいーてんきです
+print(pymecari.reading("人気の映画"))       # にんきのえいが
+print(pymecari.reading("人気のない夜道"))   # ひとけのないよみち
 ```
 
-The first analysis downloads a model. See [offline setup](MODELS.md#offline-and-air-gapped-use)
-or try the [quickstart notebook](../examples/colab/README.md).
+## When the reading is wrong
 
-## Choose a task
+Even a small change in wording can change the prediction. With pymecari 0.6.0,
+`夜道に人気がない` gives `にんき` instead of `ひとけ`. A rule can target just that context.
 
-| Task | Guide |
-|---|---|
-| Inspect tokens, accents or braille | [Python and command-line API](API.md) |
-| Correct readings in context | [Overrides and dictionaries](API.md#forced-readings-and-user-dictionaries) |
-| Review proposed changes offline | [Local review and approval](API.md#review-pronunciations-before-applying-changes) |
-| Move models to an offline machine | [Cache export and import](API.md#model-cache-management) |
-| Prepare speech inputs | [Phone alignment and pitch](reference/speech.md), [piper-plus](PIPER_PLUS.md) (Japanese) |
-| Move from pyopenjtalk | [G2P and dictionary import](OPENJTALK.md) |
-| Process a corpus in batches | [Preprocessing](DATASET_PREPROCESSING.md) (Japanese), [Hugging Face Datasets example](../examples/hf_datasets.py) |
-| Adapt a pronunciation model | [Training kit for Linux x86_64, WSL2 and aarch64](TRAINING.md) (Japanese) |
-| Try an interactive app | [Gradio Space example](../examples/spaces/README.md) |
+```python
+import pymecari
 
-The notebook and demo were tested locally. Hosted execution remains unverified.
-<!-- TODO(verify): Run the notebook on Colab and test the hosted Space. -->
+rule = pymecari.ContextRule("人気", "ひとけ", left="夜道に", right="がない")
+dictionary = pymecari.ContextDictionary([rule])
+with pymecari.Analyzer("prons_pitch") as analyzer:
+    result = analyzer.analyze_with("夜道に人気がない", dictionary=dictionary)
+    print(result.pron)  # よみちにひとけがない
+```
 
-## Previewing 0.7
+[Correct more readings](API.md#forced-readings-and-user-dictionaries) · [Train on corrections](TRAINING.md)
 
-See the [migration guide](MIGRATING_0_7.md) for alternative readings, model
-validation, SQLite review and Arrow batches. Finish existing 0.6 jobs with
-the version that wrote their checkpoints. The [measurements](benchmarks/v0.7.0.md)
-and [verification record](audit/v070.md) apply to development builds.
+## Which output do you need?
 
-The preview reuses calculations within a sentence automatically.
-The [CPU comparison](benchmarks/v0.7.0-perf.md#native-feature-reuse) measures
-two local builds on the same machine. Release-wheel results are pending.
+For `今日はいい天気です。`, the particle は is spelled *ha* but pronounced *wa*.
+Both functions return text. To hear it, pass the pronunciation to a speech synthesizer.
 
-## Upgrading from 0.5.1
+| Goal | Function | Output |
+|---|---|---|
+| Add furigana | `reading` | きょうはいいてんきです |
+| Prepare speech | `pronunciation` | きょーわいーてんきです |
 
-Phoneme mapping and braille output can change. Finish existing jobs with
-`pymecari==0.5.1`. See the [migration guide](MIGRATING_0_6.md),
-[release notes](release-notes/v0.6.0.md) and [tested platforms](PLATFORMS.md).
+- **Speech** — [Pitch accent](API.md#accent-information) · [piper-plus](PIPER_PLUS.md) · [Open JTalk](OPENJTALK.md)
+- **Large files** — [Batch processing and recovery](DATASET_PREPROCESSING.md) · [Offline models](MODELS.md#offline-and-air-gapped-use)
+- **Examples** — [Quickstart notebook](../examples/colab/README.md) · [Gradio app](../examples/spaces/README.md)
+- **Version 0.6.0** — [Platforms](PLATFORMS.md) · [Release notes](release-notes/v0.6.0.md) · [Upgrade from 0.5.1](MIGRATING_0_6.md)
 
-[Source](https://github.com/ayutaz/pymecari) · [Report an issue](https://github.com/ayutaz/pymecari/issues) · [Changelog](../CHANGELOG.md) · [Contributing](../CONTRIBUTING.md)
+[GitHub](https://github.com/ayutaz/pymecari) · [PyPI](https://pypi.org/project/pymecari/) · [Troubleshooting](TROUBLESHOOTING.md)

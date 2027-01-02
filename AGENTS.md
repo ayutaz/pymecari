@@ -65,6 +65,8 @@ python -m pytest tests                    # 結合・互換テストも（ネイ
 
 ### CI と配布検証の境界
 
+`develop` への PR では `.github/ci/scope.py` が変更に応じて試験を選ぶ。マージ直後の再実行は行わない。
+パッケージのリリース PR は CI 内、main への反映後は Build wheels、タグは Release 内で各 wheel の結果を確認する。
 `build-wheels.yml` の設定上は、Linux x86_64/aarch64、macOS arm64/x86_64、
 Windows x86_64/arm64 の6 wheelを作り、各 wheel で CPython 3.11–3.15 と
 free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行する。macOS arm64 はビルド機で 2 組、それ以外は別のランナーで 4 組に分ける。これは設定された
@@ -88,7 +90,11 @@ free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行�
 - **submodule の SHA を勝手に動かさない。** 上流の更新は専用の変更で、互換テストの結果と一緒に行う。
 - **モデル（`*.bin`, `*.bin.xz`）や `.cache/` をコミットしない。** モデルは実行時に公式リリースから取得する。
 - **ビルド成果物（`src/pymecari/_lib/*`, `build/`, `dist/`, `wheelhouse/`）をコミットしない。**
-- **force push しない。** 履歴の書き換えもしない。
+- **force push しない。** 履歴と公開済みタグを維持する。両ブランチとも管理者を含め PR 必須。
+- 通常の作業と公開後の同期は `develop` へ **Merge commit**。`main` は `main` 起点の短命な
+  `release/*` から **Squash merge** のみ。`develop` を直接スカッシュしない。
+  [リリース手順](docs/RELEASING.md#release-branches) に従い、検証した `develop` とツリーの一致を確認する。
+  タグは再検証した `main` のスカッシュ SHA に付け、公開後はその履歴を `develop` に戻す。
 - **検証していないものを「対応済み」「✅」にしない。** 凡例は ✅ 検証済み / 🚧 検証中 / ❌ 非対応。
   未検証の箇所には `<!-- TODO(verify): ... -->` を付ける。
 - **ドキュメントの数値（速度・メモリ・サイズ・精度）は実測値だけを書く。** 環境（OS、CPU、Python 版）を併記する。
@@ -101,6 +107,8 @@ free-threaded 3.13t–3.15t の install-test を `wheel-platform.yml` で実行�
 - `accent_type` の `0`（平板）と `None`（アクセント情報なし）を混同しない。
 - Mecari は品詞推定器ではない。品詞・原形を出す機能を足さない。
 - README.md と README_ja.md は同じ内容に保つ。
+- 機能・モデル・測定値を変更したら `pymecari-dev-workflow` の「開発と同時に Pages を更新する」に従い、
+  英語（既定）と日本語（`.ja.md`）のガイドを同時に見直す。main からの自動公開前に未公開版の混入を確認する。
 
 ### 推論の高速化と比較記事
 
