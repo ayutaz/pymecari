@@ -1,0 +1,88 @@
+name: Compare Python CPU readers
+on:
+  push:
+    branches: [ci/v070-g2p-check]
+    paths: ['benchmarks/compare_g2p.py', 'benchmarks/compare_chibi.py', '.github/workflows/compare-chibi.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      PYTHONPATH: src
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PYMECARI_NUM_THREADS: "1"
+      PYTHONHASHSEED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/build-native
+        with:
+          cache: read-only
+          cc: /usr/bin/clang
+          cxx: /usr/bin/clang++
+      - name: Verify inputs
+        run: |
+          mkdir -p model text_kana e2e_symbol
+          get() { curl --retry 3 -fsSL "$1" -o "$2"; }
+          for file in config.json model.safetensors; do
+            get "https://huggingface.co/simulacra-inc/chibi-yomi/resolve/d76d99c3c193db5bdd3086cb1723e80fb70749fd/$file" "model/$file"
+          done
+          echo 'e39c28fdb8f839eb19b36f0d000b7000e5476e68c3a26f4c409241d8578037c0  model/model.safetensors' | sha256sum -c -
+          test "$(git hash-object model/config.json)" = bf304cdb1f69d36603ea82f6b708ec6d2f783e42
+          for file in text_kana/basic5000.yaml e2e_symbol/phoneme.yaml; do
+            get "https://raw.githubusercontent.com/sarulab-speech/jsut-label/1978271ca6212e1ea742da8f149160f5679e8971/$file" "$file"
+          done
+          get https://huggingface.co/datasets/Parakeet-Inc/joyo-kanji-yomi-benchmark-parakeet/resolve/7d2d6a1c6df53d109bfe7386e7ecfa4d2b406e75/data/common_kanji_source.jsonl jkyb.jsonl
+          echo '95129d8850432d29b102badd0e72b55d538228b35a1d4c28ef2333374c1bc863  jkyb.jsonl' | sha256sum -c -
+      - name: Install Python readers in isolation
+        run: |
+          python -m pip install uv
+          uv venv .comparison
+          source .comparison/bin/activate
+          uv pip install psutil 'torch==2.9.1+cpu' numpy safetensors --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          uv pip install --no-deps 'git+https://github.com/simulacra-inc/chibi-yomi.git@14a55e047fb4457ca527c20e04637280786b8268'
+          python -c 'import pymecari; pymecari.download_model("prons_pitch"); pymecari.download_model("prons")'
+          uv pip install --python .comparison/bin/python --target previous --no-deps pymecari==0.6.0
+          uv pip install 'haqumei==0.12.5' 'yomogi==2.0.0' 'pyopenjtalk-plus==0.4.1.post11'
+      - name: Compare serial kana and first use
+        run: |
+          mkdir -p reports
+          uv pip install --python .comparison/bin/python --target original --no-deps pyopenjtalk==0.4.1
+          uv pip install --python .comparison/bin/python tqdm
+          for e in pymecari previous haqumei yomogi pyopenjtalk-plus pyopenjtalk chibi; do
+            paths=src
+            if [ "$e" = previous ]; then paths=previous; fi
+            if [ "$e" = pyopenjtalk ]; then paths=original:src; fi
+            PYTHONPATH=$paths .comparison/bin/python -u benchmarks/kana_probe.py "$e"
+          done
+      - name: Check extra readers and CPU scaling
+        env:
+          PYMECARI_OFFLINE: "1"
+          RAYON_NUM_THREADS: "1"
+        run: |
+          for engine in haqumei yomogi pyopenjtalk-plus scaling; do
+            .comparison/bin/python -u benchmarks/compare_g2p.py "$engine"
+          done
+      - name: Check original Open JTalk in its own import path
+        run: |
+          PYTHONPATH=original:src .comparison/bin/python -u benchmarks/compare_g2p.py pyopenjtalk
+      - name: Measure paired readings, accents and latency
+        run: PYMECARI_OFFLINE=1 .comparison/bin/python -u benchmarks/compare_chibi.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: comparison-aggregates
+          path: |
+            paired.json
+            reports/*.json
+          if-no-files-found: error
