@@ -1,0 +1,47 @@
+name: Cache comparison
+on:
+  push:
+    branches: [ci/v070-cache-check]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/build-native
+        with:
+          out-dir: build/memo
+          bazelrc: ${{ runner.os == 'Windows' && 'startup --output_user_root=C:/_bzl' || '' }}
+          cache: restore
+      - name: Disable only the Subako override and rebuild
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('patches/0013-subako-lookup-memo.patch')
+          text=p.read_text()
+          p.write_bytes(text[text.index('--- a/ci/BUILD'):].encode())
+          PY
+          python scripts/build_native.py --out-dir build/stock
+      - name: Validate outputs and compare two workloads
+        shell: bash
+        env:
+          PYTHONPATH: src
+          PYTHONUTF8: '1'
+        run: |
+          python -m pip install psutil==7.2.2
+          python benchmarks/memo_probe.py build/memo build/stock
+
